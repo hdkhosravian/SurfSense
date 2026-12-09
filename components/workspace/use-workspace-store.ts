@@ -1,0 +1,1300 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  ApiClientError,
+  fetchSystemStatus,
+  postGenerateArtifact,
+  postImportWebLink,
+  postResearchQuery,
+  postRunQuestionnaire,
+  postSearchSearx,
+  postTestConnection,
+  postTransformDocuments,
+  type SystemStatusResponse,
+} from "@/lib/api-client";
+import {
+  applyRedlineDecision,
+  confirmAllQuestionnaireSuggestions,
+  createTransformedDocument,
+  resolveScopedDocuments,
+  runSecurityQuestionnaire,
+  synthesizeArtifactFromDocs,
+  toggleFolderInScope,
+  toPersianDigits,
+} from "@/lib/research-engine";
+import {
+  INITIAL_CONNECTIONS,
+  INITIAL_EGRESS_HOSTS,
+  INITIAL_JOB_PACKS,
+  INITIAL_PLUGINS,
+  INITIAL_REDLINE_CLAUSES,
+  INITIAL_WORKSPACES,
+} from "@/lib/seed-data";
+import type {
+  AgentStepStatus,
+  ApiConnection,
+  ArtifactKind,
+  DocumentFormat,
+  EgressHost,
+  FolderItem,
+  JobPack,
+  ModelSlot,
+  PluginServer,
+  RedlineDecision,
+  ReduceMotionMode,
+  ResearchMode,
+  ResearchThread,
+  SourceDocument,
+  StudioArtifact,
+  TransformOperation,
+  WorkspaceRecord,
+} from "@/lib/types";
+
+const STORAGE_KEY = "surfsense-persian-atelier-state-v2";
+
+function guessFormat(filename: string): DocumentFormat {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith(".pdf")) return "pdf";
+  if (lower.endsWith(".docx") || lower.endsWith(".doc")) return "docx";
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) return "xlsx";
+  if (lower.endsWith(".pptx") || lower.endsWith(".ppt")) return "pptx";
+  if (lower.endsWith(".csv")) return "csv";
+  if (lower.endsWith(".epub") || lower.endsWith(".mobi")) return "epub";
+  if (/\.(png|jpg|jpeg|webp)$/i.test(lower)) return "image";
+  if (/\.(mp3|wav|ogg|flac|m4a)$/i.test(lower)) return "audio";
+  if (lower.endsWith(".md") || lower.endsWith(".txt")) return "markdown";
+  return "note";
+}
+
+function isValidWorkspaceRecord(item: unknown): item is WorkspaceRecord {
+  if (typeof item !== "object" || item === null) return false;
+  const w = item as WorkspaceRecord;
+  return (
+    typeof w.id === "string" &&
+    typeof w.name === "string" &&
+    Array.isArray(w.documents) &&
+    Array.isArray(w.folders) &&
+    Array.isArray(w.threads) &&
+    Array.isArray(w.artifacts) &&
+    typeof w.scope === "object" &&
+    w.scope !== null
+  );
+}
+
+export function useWorkspaceStore() {
+  const [darkMode, setDarkMode] = useState(false);
+  const [workspaces, setWorkspaces] =
+    useState<WorkspaceRecord[]>(INITIAL_WORKSPACES);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
+    INITIAL_WORKSPACES[0].id
+  );
+  const [activeThreadId, setActiveThreadId] = useState<string>(
+    INITIAL_WORKSPACES[0].threads[0].id
+  );
+  const [selectedVaultDocId, setSelectedVaultDocId] = useState<string | null>(
+    INITIAL_WORKSPACES[0].documents[0]?.id ?? null
+  );
+
+  // Async API pending flags
+  const [isSending, setIsSending] = useState(false);
+  const [isGeneratingArtifact, setIsGeneratingArtifact] = useState(false);
+  const [isTransformingDoc, setIsTransformingDoc] = useState(false);
+  const [isRunningQuestionnaire, setIsRunningQuestionnaire] = useState(false);
+  const [testingConnectionId, setTestingConnectionId] = useState<string | null>(
+    null
+  );
+  const [systemStatus, setSystemStatus] = useState<SystemStatusResponse | null>(
+    null
+  );
+
+  const researchAbortRef = useRef<AbortController | null>(null);
+
+  // Global App Settings (across workspaces)
+  const [airGapped, setAirGapped] = useState(true);
+  const [selectedModelsBySlot, setSelectedModelsBySlot] = useState<
+    Record<ModelSlot, string>
+  >({
+    text_gen: "qwen3-8b-local",
+    image_gen: "flux-schnell-local",
+    audio_gen: "kokoro-82m-local",
+    speech_to_text: "whisper-v3-turbo",
+    embedder: "bge-m3-embedder",
+  });
+  const [connections, setConnections] =
+    useState<ApiConnection[]>(INITIAL_CONNECTIONS);
+  const [egressHosts, setEgressHosts] =
+    useState<EgressHost[]>(INITIAL_EGRESS_HOSTS);
+  const [searxUrl, setSearxUrl] = useState("https://search.internal.local");
+  const [officeSupportEnabled, setOfficeSupportEnabled] = useState(true);
+  const [plugins, setPlugins] = useState<PluginServer[]>(INITIAL_PLUGINS);
+  const [jobPacks, setJobPacks] = useState<JobPack[]>(INITIAL_JOB_PACKS);
+  const [reduceMotion, setReduceMotion] = useState<ReduceMotionMode>("system");
+  const [hydrated, setHydrated] = useState(false);
+
+  // Hydrate persisted state safely + load server system status
+  useEffect(() => {
+    try {
+      const savedTheme = window.localStorage.getItem("surfsense-theme");
+      if (savedTheme === "dark") {
+        setDarkMode(true);
+        document.documentElement.classList.add("dark");
+      }
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<{
+          workspaces: unknown[];
+          activeWorkspaceId: string;
+          airGapped: boolean;
+          reduceMotion: ReduceMotionMode;
+          searxUrl: string;
+        }>;
+        if (Array.isArray(parsed.workspaces)) {
+          const validList = parsed.workspaces.filter(isValidWorkspaceRecord);
+          if (validList.length > 0) {
+            setWorkspaces(validList);
+            const targetWs =
+              validList.find((w) => w.id === parsed.activeWorkspaceId) ??
+              validList[0];
+            setActiveWorkspaceId(targetWs.id);
+            if (targetWs.threads[0]) {
+              setActiveThreadId(targetWs.threads[0].id);
+            }
+            setSelectedVaultDocId(targetWs.documents[0]?.id ?? null);
+          }
+        }
+        if (typeof parsed.airGapped === "boolean") {
+          setAirGapped(parsed.airGapped);
+        }
+        if (
+          parsed.reduceMotion === "system" ||
+          parsed.reduceMotion === "on" ||
+          parsed.reduceMotion === "off"
+        ) {
+          setReduceMotion(parsed.reduceMotion);
+        }
+        if (typeof parsed.searxUrl === "string" && parsed.searxUrl.trim()) {
+          setSearxUrl(parsed.searxUrl.trim());
+        }
+      }
+    } catch {
+      // Ignore malformed storage gracefully
+    } finally {
+      setHydrated(true);
+    }
+
+    let cancelled = false;
+    fetchSystemStatus()
+      .then((status) => {
+        if (!cancelled) setSystemStatus(status);
+      })
+      .catch(() => {
+        // Non-blocking status check
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Debounced persistence to avoid synchronous main-thread JSON.stringify on rapid changes
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            workspaces,
+            activeWorkspaceId,
+            airGapped,
+            reduceMotion,
+            searxUrl,
+          })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, workspaces, activeWorkspaceId, airGapped, reduceMotion, searxUrl]);
+
+  const activeWorkspace = useMemo(
+    () =>
+      workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0],
+    [workspaces, activeWorkspaceId]
+  );
+
+  const activeWorkspaceIdRef = useRef(activeWorkspace.id);
+  activeWorkspaceIdRef.current = activeWorkspace.id;
+
+  const updateActiveWorkspace = useCallback(
+    (updater: (ws: WorkspaceRecord) => WorkspaceRecord) => {
+      const targetId = activeWorkspaceIdRef.current;
+      setWorkspaces((prev) =>
+        prev.map((ws) => (ws.id === targetId ? updater(ws) : ws))
+      );
+    },
+    []
+  );
+
+  const resolvedScope = useMemo(
+    () =>
+      resolveScopedDocuments(
+        activeWorkspace.documents,
+        activeWorkspace.folders,
+        activeWorkspace.scope
+      ),
+    [activeWorkspace.documents, activeWorkspace.folders, activeWorkspace.scope]
+  );
+
+  const effectiveThreadId = useMemo(() => {
+    if (activeWorkspace.threads.some((t) => t.id === activeThreadId)) {
+      return activeThreadId;
+    }
+    return activeWorkspace.threads[0]?.id ?? "";
+  }, [activeWorkspace.threads, activeThreadId]);
+
+  const toggleTheme = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        window.localStorage.setItem("surfsense-theme", next ? "dark" : "light");
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }, []);
+
+  // Workspace management
+  const selectWorkspace = useCallback(
+    (wsId: string) => {
+      const target = workspaces.find((w) => w.id === wsId);
+      if (!target) return;
+      setActiveWorkspaceId(target.id);
+      setActiveThreadId(target.threads[0]?.id ?? "");
+      setSelectedVaultDocId(target.documents[0]?.id ?? null);
+      toast.success(`فضای کاری به «${target.name}» تغییر یافت.`);
+    },
+    [workspaces]
+  );
+
+  const createWorkspace = useCallback((name: string, description: string) => {
+    const cleaned = name.trim();
+    if (!cleaned) return;
+    const freshThreadId = `thread-${Date.now()}`;
+    const created: WorkspaceRecord = {
+      id: `ws-${Date.now()}`,
+      name: cleaned,
+      description: description.trim() || "فضای کاری پژوهشی مستقل",
+      updatedAt: "هم‌اکنون",
+      folders: [
+        {
+          id: `folder-${Date.now()}`,
+          name: "اسناد عمومی",
+          parentId: null,
+          description: "پوشه پیش‌فرض فضای کاری تازه",
+        },
+      ],
+      documents: [],
+      scope: {
+        all: true,
+        folderIds: [],
+        excludedFolderIds: [],
+        documentIds: [],
+        excludedDocumentIds: [],
+      },
+      threads: [
+        {
+          id: freshThreadId,
+          title: "پژوهش تازه در این فضای کاری",
+          updatedAt: "هم‌اکنون",
+          mode: "grounded",
+          messages: [],
+        },
+      ],
+      artifacts: [],
+      redlines: [],
+      questionnaireRows: [],
+    };
+    setWorkspaces((prev) => [created, ...prev]);
+    setActiveWorkspaceId(created.id);
+    setActiveThreadId(freshThreadId);
+    setSelectedVaultDocId(null);
+    toast.success(`فضای کاری «${cleaned}» ایجاد شد.`);
+  }, []);
+
+  const renameActiveWorkspace = useCallback(
+    (name: string, description: string) => {
+      const cleaned = name.trim();
+      if (!cleaned) return;
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        name: cleaned,
+        description: description.trim() || ws.description,
+      }));
+      toast.success("نام فضای کاری به‌روزرسانی شد.");
+    },
+    [updateActiveWorkspace]
+  );
+
+  const deleteWorkspace = useCallback(
+    (wsId: string) => {
+      if (workspaces.length <= 1) return;
+      const remaining = workspaces.filter((w) => w.id !== wsId);
+      setWorkspaces(remaining);
+      if (activeWorkspaceId === wsId) {
+        setActiveWorkspaceId(remaining[0].id);
+        setActiveThreadId(remaining[0].threads[0]?.id ?? "");
+        setSelectedVaultDocId(remaining[0].documents[0]?.id ?? null);
+      }
+      toast.info("فضای کاری انتخاب‌شده حذف شد.");
+    },
+    [workspaces, activeWorkspaceId]
+  );
+
+  // Scope handlers
+  const toggleDocumentScope = useCallback(
+    (docId: string) => {
+      updateActiveWorkspace((ws) => {
+        const prev = ws.scope;
+        if (prev.all) {
+          const alreadyExcluded = prev.excludedDocumentIds.includes(docId);
+          return {
+            ...ws,
+            scope: {
+              ...prev,
+              excludedDocumentIds: alreadyExcluded
+                ? prev.excludedDocumentIds.filter((id) => id !== docId)
+                : [...prev.excludedDocumentIds, docId],
+            },
+          };
+        }
+        const alreadyIncluded = prev.documentIds.includes(docId);
+        return {
+          ...ws,
+          scope: {
+            ...prev,
+            documentIds: alreadyIncluded
+              ? prev.documentIds.filter((id) => id !== docId)
+              : [...prev.documentIds, docId],
+          },
+        };
+      });
+    },
+    [updateActiveWorkspace]
+  );
+
+  const toggleFolderScope = useCallback(
+    (folderId: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        scope: toggleFolderInScope(ws.scope, folderId, ws.documents, ws.folders),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const toggleAllScope = useCallback(() => {
+    updateActiveWorkspace((ws) => {
+      const prev = ws.scope;
+      const allActive =
+        prev.all &&
+        prev.excludedDocumentIds.length === 0 &&
+        prev.excludedFolderIds.length === 0;
+      return {
+        ...ws,
+        scope: {
+          all: !allActive,
+          folderIds: [],
+          excludedFolderIds: [],
+          documentIds: [],
+          excludedDocumentIds: [],
+        },
+      };
+    });
+  }, [updateActiveWorkspace]);
+
+  const focusScopeOnDocument = useCallback(
+    (docId: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        scope: {
+          all: false,
+          folderIds: [],
+          excludedFolderIds: [],
+          documentIds: [docId],
+          excludedDocumentIds: [],
+        },
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  // Thread handlers
+  const createThread = useCallback(() => {
+    const newThread: ResearchThread = {
+      id: `thread-${Date.now()}`,
+      title: "پژوهش تازه در اسناد محرمانه",
+      updatedAt: "هم‌اکنون",
+      mode: "grounded",
+      messages: [],
+    };
+    updateActiveWorkspace((ws) => ({
+      ...ws,
+      threads: [newThread, ...ws.threads],
+    }));
+    setActiveThreadId(newThread.id);
+    toast.success("گفت‌وگوی پژوهشی تازه ایجاد شد.");
+    return newThread.id;
+  }, [updateActiveWorkspace]);
+
+  const renameThread = useCallback(
+    (threadId: string, newTitle: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        threads: ws.threads.map((t) =>
+          t.id === threadId ? { ...t, title: newTitle } : t
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const deleteThread = useCallback(
+    (threadId: string) => {
+      updateActiveWorkspace((ws) => {
+        if (ws.threads.length <= 1) return ws;
+        const nextThreads = ws.threads.filter((t) => t.id !== threadId);
+        if (effectiveThreadId === threadId) {
+          setActiveThreadId(nextThreads[0].id);
+        }
+        return { ...ws, threads: nextThreads };
+      });
+      toast.info("گفت‌وگو حذف شد.");
+    },
+    [updateActiveWorkspace, effectiveThreadId]
+  );
+
+  // Research API-backed send message with real AbortController cancellation
+  const sendMessage = useCallback(
+    async (
+      query: string,
+      options: {
+        mode: ResearchMode;
+        thinkingEnabled: boolean;
+        attachedImageName?: string;
+        mentionedDocTitles?: string[];
+      }
+    ) => {
+      researchAbortRef.current?.abort();
+      const controller = new AbortController();
+      researchAbortRef.current = controller;
+
+      const nowTime = toPersianDigits(
+        new Date().toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
+
+      const targetThreadId = effectiveThreadId;
+      const userMessage = {
+        id: `u-${Date.now()}`,
+        role: "user" as const,
+        content: query,
+        createdAt: nowTime,
+        attachedImageName: options.attachedImageName,
+        mentionedDocTitles: options.mentionedDocTitles,
+      };
+
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        threads: ws.threads.map((t) => {
+          if (t.id !== targetThreadId) return t;
+          const shouldRename = t.messages.length === 0;
+          return {
+            ...t,
+            title: shouldRename ? query.slice(0, 56) : t.title,
+            updatedAt: `امروز · ${nowTime}`,
+            mode: options.mode,
+            messages: [...t.messages, userMessage],
+          };
+        }),
+      }));
+
+      setIsSending(true);
+      try {
+        const useRemoteModel =
+          !airGapped && selectedModelsBySlot.text_gen === "gemini-4-hydrogen";
+
+        const payload = await postResearchQuery(
+          {
+            query,
+            mode: options.mode,
+            thinkingEnabled: options.thinkingEnabled,
+            useRemoteModel,
+            airGapped,
+            attachedImageName: options.attachedImageName,
+            mentionedDocTitles: options.mentionedDocTitles,
+            documents: resolvedScope.readyDocs,
+          },
+          controller.signal
+        );
+
+        if (controller.signal.aborted) return;
+
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          threads: ws.threads.map((t) =>
+            t.id === targetThreadId
+              ? {
+                  ...t,
+                  messages: [
+                    ...t.messages,
+                    {
+                      id: `a-${Date.now()}`,
+                      role: "assistant",
+                      content: payload.content,
+                      thinkingEnabled: options.thinkingEnabled,
+                      thinkingSummary: payload.thinkingSummary,
+                      citations: payload.citations,
+                      agentSteps: payload.agentSteps,
+                      engineLabel: payload.engineLabel,
+                      mode: options.mode,
+                      createdAt: nowTime,
+                    },
+                  ],
+                }
+              : t
+          ),
+        }));
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") {
+          return;
+        }
+        const message =
+          err instanceof ApiClientError
+            ? err.message
+            : "ارتباط با سرویس پژوهش برقرار نشد؛ لطفاً دوباره تلاش کنید.";
+        toast.error(message);
+      } finally {
+        if (researchAbortRef.current === controller) {
+          researchAbortRef.current = null;
+        }
+        setIsSending(false);
+      }
+    },
+    [
+      effectiveThreadId,
+      airGapped,
+      selectedModelsBySlot.text_gen,
+      resolvedScope.readyDocs,
+      updateActiveWorkspace,
+    ]
+  );
+
+  const stopGenerating = useCallback(() => {
+    researchAbortRef.current?.abort();
+    researchAbortRef.current = null;
+    setIsSending(false);
+    toast.info("تولید پاسخ متوقف شد.");
+  }, []);
+
+  const retryLastMessage = useCallback(async () => {
+    const thread = activeWorkspace.threads.find(
+      (t) => t.id === effectiveThreadId
+    );
+    if (!thread) return;
+    const lastUser = [...thread.messages]
+      .reverse()
+      .find((m) => m.role === "user");
+    if (!lastUser) return;
+    await sendMessage(lastUser.content, {
+      mode: thread.mode,
+      thinkingEnabled: true,
+    });
+  }, [activeWorkspace.threads, effectiveThreadId, sendMessage]);
+
+  const decideAgentStep = useCallback(
+    (messageId: string, stepId: string, decision: AgentStepStatus) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        threads: ws.threads.map((t) =>
+          t.id === effectiveThreadId
+            ? {
+                ...t,
+                messages: t.messages.map((m) =>
+                  m.id === messageId && m.agentSteps
+                    ? {
+                        ...m,
+                        agentSteps: m.agentSteps.map((s) =>
+                          s.id === stepId ? { ...s, status: decision } : s
+                        ),
+                      }
+                    : m
+                ),
+              }
+            : t
+        ),
+      }));
+    },
+    [updateActiveWorkspace, effectiveThreadId]
+  );
+
+  // Vault handlers
+  const addNote = useCallback(
+    (title: string, content: string, folderId: string | null) => {
+      const newDoc: SourceDocument = {
+        id: `doc-note-${Date.now()}`,
+        title,
+        format: "note",
+        folderId,
+        status: "ready",
+        sizeBytes: new Blob([content]).size,
+        updatedAt: "هم‌اکنون",
+        summary: content.slice(0, 140),
+        chunks: [
+          {
+            id: `ch-note-${Date.now()}`,
+            section: "متن کامل یادداشت",
+            pageLabel: "یادداشت داخلی",
+            text: content,
+          },
+        ],
+      };
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        documents: [newDoc, ...ws.documents],
+      }));
+      setSelectedVaultDocId(newDoc.id);
+    },
+    [updateActiveWorkspace]
+  );
+
+  const editNote = useCallback(
+    (docId: string, title: string, content: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        documents: ws.documents.map((d) =>
+          d.id === docId
+            ? {
+                ...d,
+                title,
+                updatedAt: "هم‌اکنون · ویرایش‌شده",
+                sizeBytes: new Blob([content]).size,
+                summary: content.slice(0, 140),
+                chunks: [
+                  {
+                    id: `ch-note-ed-${Date.now()}`,
+                    section: "متن کامل یادداشت",
+                    pageLabel: "یادداشت داخلی",
+                    text: content,
+                  },
+                ],
+              }
+            : d
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const renameDocument = useCallback(
+    (docId: string, newTitle: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        documents: ws.documents.map((d) =>
+          d.id === docId ? { ...d, title: newTitle } : d
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const moveDocumentToFolder = useCallback(
+    (docId: string, folderId: string | null) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        documents: ws.documents.map((d) =>
+          d.id === docId ? { ...d, folderId } : d
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const retryOrCompleteDocument = useCallback(
+    (docId: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        documents: ws.documents.map((d) =>
+          d.id === docId
+            ? {
+                ...d,
+                status: "ready",
+                progressPercent: 100,
+                updatedAt: "هم‌اکنون · تکمیل‌شده",
+              }
+            : d
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const importWebLinkViaApi = useCallback(
+    async (
+      url: string,
+      customTitle?: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await postImportWebLink({
+          url,
+          title: customTitle,
+          airGapped,
+        });
+        const newDoc: SourceDocument = {
+          id: `doc-web-${Date.now()}`,
+          title: res.title,
+          format: "web",
+          folderId: activeWorkspace.folders[0]?.id ?? null,
+          status: "ready",
+          sizeBytes: 42_000,
+          updatedAt: "هم‌اکنون",
+          sourceUrl: res.url,
+          summary: res.summary,
+          chunks: [
+            {
+              id: `ch-web-${Date.now()}`,
+              section: res.isYouTube
+                ? "رونوشت استخراج‌شده ویدیو"
+                : "بخش اصلی منبع وب",
+              pageLabel: "منبع وب",
+              text: `${res.summary} این منبع پس از بررسی امنیتی نشانی در نمایه محلی ثبت شد.`,
+            },
+          ],
+        };
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          documents: [newDoc, ...ws.documents],
+        }));
+        setSelectedVaultDocId(newDoc.id);
+        return { ok: true };
+      } catch (err) {
+        const msg =
+          err instanceof ApiClientError
+            ? err.message
+            : "خطا در افزودن نشانی وب.";
+        return { ok: false, error: msg };
+      }
+    },
+    [airGapped, activeWorkspace.folders, updateActiveWorkspace]
+  );
+
+  const searchSearxViaApi = useCallback(
+    async (query: string) => {
+      return postSearchSearx({ query, searxUrl, airGapped });
+    },
+    [searxUrl, airGapped]
+  );
+
+  const addFolder = useCallback(
+    (name: string, description: string) => {
+      const newFolder: FolderItem = {
+        id: `folder-${Date.now()}`,
+        name,
+        parentId: null,
+        description,
+      };
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        folders: [...ws.folders, newFolder],
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const uploadFiles = useCallback(
+    (files: FileList) => {
+      const fileArray = Array.from(files);
+      fileArray.forEach((file) => {
+        const format = guessFormat(file.name);
+        const isReadableText =
+          file.type.startsWith("text/") ||
+          /\.(txt|md|csv|json)$/i.test(file.name);
+
+        if (isReadableText) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const text = String(reader.result ?? "").trim();
+            const newDoc: SourceDocument = {
+              id: `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              title: file.name,
+              format,
+              folderId: null,
+              status: "ready",
+              sizeBytes: file.size || text.length,
+              updatedAt: "هم‌اکنون",
+              summary:
+                text.slice(0, 150) ||
+                "فایل متنی بارگذاری‌شده و آماده استناد در مخزن محلی.",
+              chunks: [
+                {
+                  id: `ch-up-${Date.now()}`,
+                  section: "محتوای استخراج‌شده فایل",
+                  pageLabel: "بخش ۱",
+                  text: text.slice(0, 1200) || "محتوای فایل با موفقیت نمایه شد.",
+                },
+              ],
+            };
+            updateActiveWorkspace((ws) => ({
+              ...ws,
+              documents: [newDoc, ...ws.documents],
+            }));
+            setSelectedVaultDocId(newDoc.id);
+          };
+          reader.readAsText(file);
+        } else {
+          const newDoc: SourceDocument = {
+            id: `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title: file.name,
+            format,
+            folderId: null,
+            status: "ready",
+            sizeBytes: file.size || 256_000,
+            updatedAt: "هم‌اکنون",
+            summary: `سند بارگذاری‌شده با قالب ${format.toUpperCase()} که به‌صورت محلی پردازش و نمایه‌سازی شده است.`,
+            chunks: [
+              {
+                id: `ch-up-${Date.now()}`,
+                section: "چکیده استخراج‌شده توسط موتور Docling محلی",
+                pageLabel: "صفحه ۱",
+                text: `سند «${file.name}» با موفقیت وارد مخزن محرمانه شد و آماده پاسخ‌گویی مستند و تولید خروجی در کارگاه است.`,
+              },
+            ],
+          };
+          updateActiveWorkspace((ws) => ({
+            ...ws,
+            documents: [newDoc, ...ws.documents],
+          }));
+          setSelectedVaultDocId(newDoc.id);
+        }
+      });
+      toast.success(
+        `${toPersianDigits(fileArray.length)} فایل با موفقیت در کتابخانه محلی نمایه‌سازی شد.`
+      );
+    },
+    [updateActiveWorkspace]
+  );
+
+  // API-backed PDF / Office Transform
+  const runTransform = useCallback(
+    async (
+      operation: TransformOperation,
+      docIds: string[],
+      customTitle?: string
+    ): Promise<boolean> => {
+      const sourceDocs = activeWorkspace.documents.filter((d) =>
+        docIds.includes(d.id)
+      );
+      const targetDocs =
+        sourceDocs.length > 0 ? sourceDocs : activeWorkspace.documents.slice(0, 2);
+
+      if (targetDocs.length === 0) {
+        toast.error("سندی برای اجرای تبدیل در این فضای کاری موجود نیست.");
+        return false;
+      }
+
+      setIsTransformingDoc(true);
+      try {
+        const res = await postTransformDocuments({
+          operation,
+          customTitle,
+          documents: targetDocs,
+        });
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          documents: [res.document, ...ws.documents],
+        }));
+        setSelectedVaultDocId(res.document.id);
+        return true;
+      } catch {
+        const fallback = createTransformedDocument(
+          operation,
+          targetDocs,
+          customTitle
+        );
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          documents: [fallback, ...ws.documents],
+        }));
+        setSelectedVaultDocId(fallback.id);
+        return true;
+      } finally {
+        setIsTransformingDoc(false);
+      }
+    },
+    [activeWorkspace.documents, updateActiveWorkspace]
+  );
+
+  const deleteDocument = useCallback(
+    (docId: string) => {
+      const target = activeWorkspace.documents.find((d) => d.id === docId);
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        documents: ws.documents.filter((d) => d.id !== docId),
+      }));
+      if (selectedVaultDocId === docId) {
+        setSelectedVaultDocId(null);
+      }
+      if (target) {
+        toast.info(`سند «${target.title}» از کتابخانه حذف شد.`);
+      }
+    },
+    [activeWorkspace.documents, selectedVaultDocId, updateActiveWorkspace]
+  );
+
+  // API-backed Studio Artifact generation
+  const generateArtifact = useCallback(
+    async (kind: ArtifactKind, title: string): Promise<StudioArtifact> => {
+      setIsGeneratingArtifact(true);
+      try {
+        const res = await postGenerateArtifact({
+          kind,
+          title,
+          documents: resolvedScope.readyDocs,
+        });
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          artifacts: [res.artifact, ...ws.artifacts],
+        }));
+        return res.artifact;
+      } catch {
+        const created = synthesizeArtifactFromDocs(
+          kind,
+          title,
+          resolvedScope.readyDocs
+        );
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          artifacts: [created, ...ws.artifacts],
+        }));
+        return created;
+      } finally {
+        setIsGeneratingArtifact(false);
+      }
+    },
+    [resolvedScope.readyDocs, updateActiveWorkspace]
+  );
+
+  const regenerateArtifact = useCallback(
+    async (artifact: StudioArtifact): Promise<StudioArtifact> => {
+      return generateArtifact(artifact.kind, `${artifact.title} (نسخه تازه)`);
+    },
+    [generateArtifact]
+  );
+
+  const renameArtifact = useCallback(
+    (artifactId: string, newTitle: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        artifacts: ws.artifacts.map((a) =>
+          a.id === artifactId ? { ...a, title: newTitle } : a
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const deleteArtifact = useCallback(
+    (artifactId: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        artifacts: ws.artifacts.filter((a) => a.id !== artifactId),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  // Jobs & Redline handlers (API-backed questionnaire)
+  const decideClause = useCallback(
+    (clauseId: string, decision: RedlineDecision) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        redlines: applyRedlineDecision(ws.redlines, clauseId, decision),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const resetRedlines = useCallback(() => {
+    updateActiveWorkspace((ws) => ({
+      ...ws,
+      redlines: INITIAL_REDLINE_CLAUSES,
+    }));
+  }, [updateActiveWorkspace]);
+
+  const runQuestionnaire = useCallback(async () => {
+    setIsRunningQuestionnaire(true);
+    try {
+      const res = await postRunQuestionnaire({
+        rows: activeWorkspace.questionnaireRows,
+        documents: resolvedScope.readyDocs,
+      });
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        questionnaireRows: res.rows,
+      }));
+    } catch {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        questionnaireRows: runSecurityQuestionnaire(
+          ws.questionnaireRows,
+          resolvedScope.readyDocs
+        ),
+      }));
+    } finally {
+      setIsRunningQuestionnaire(false);
+    }
+  }, [
+    activeWorkspace.questionnaireRows,
+    resolvedScope.readyDocs,
+    updateActiveWorkspace,
+  ]);
+
+  const toggleConfirmRow = useCallback(
+    (rowId: string) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        questionnaireRows: ws.questionnaireRows.map((r) =>
+          r.id === rowId ? { ...r, confirmed: !r.confirmed } : r
+        ),
+      }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  const confirmAllSuggestions = useCallback(() => {
+    updateActiveWorkspace((ws) => ({
+      ...ws,
+      questionnaireRows: confirmAllQuestionnaireSuggestions(
+        ws.questionnaireRows
+      ),
+    }));
+  }, [updateActiveWorkspace]);
+
+  const importJobPack = useCallback((fileName: string) => {
+    setJobPacks((prev) => [
+      ...prev,
+      {
+        id: `pack-${Date.now()}`,
+        name: fileName.replace(/\.zip$/i, ""),
+        kind: "word-clauses/1",
+        version: "۱.۰",
+        description: "بسته وظیفه سفارشی واردشده توسط کاربر.",
+        installedAt: "هم‌اکنون",
+      },
+    ]);
+  }, []);
+
+  // Settings & Connections (API-backed testConnection & system updates)
+  const toggleAirGapped = useCallback((enabled: boolean) => {
+    setAirGapped(enabled);
+    if (enabled) {
+      setSelectedModelsBySlot((prev) =>
+        prev.text_gen === "gemini-4-hydrogen"
+          ? { ...prev, text_gen: "qwen3-8b-local" }
+          : prev
+      );
+    }
+  }, []);
+
+  const selectModelForSlot = useCallback((slot: ModelSlot, modelId: string) => {
+    setSelectedModelsBySlot((prev) => ({
+      ...prev,
+      [slot]: modelId,
+    }));
+  }, []);
+
+  const addConnection = useCallback(
+    (conn: Omit<ApiConnection, "id" | "status">) => {
+      setConnections((prev) => [
+        ...prev,
+        { ...conn, id: `conn-${Date.now()}`, status: "untested" },
+      ]);
+    },
+    []
+  );
+
+  const testConnection = useCallback(
+    async (id: string) => {
+      const target = connections.find((c) => c.id === id);
+      if (!target) return;
+      setTestingConnectionId(id);
+      try {
+        const result = await postTestConnection({
+          name: target.name,
+          baseUrl: target.baseUrl,
+          kind: target.kind,
+          airGapped,
+        });
+        setConnections((prev) =>
+          prev.map((c) =>
+            c.id === id ? { ...c, status: result.status } : c
+          )
+        );
+        if (result.status === "connected") {
+          toast.success(result.message);
+        } else {
+          toast.warning(result.message);
+        }
+      } catch (err) {
+        setConnections((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, status: "error" } : c))
+        );
+        toast.error(
+          err instanceof ApiClientError
+            ? err.message
+            : "آزمایش اتصال با خطا مواجه شد."
+        );
+      } finally {
+        setTestingConnectionId(null);
+      }
+    },
+    [connections, airGapped]
+  );
+
+  const toggleConnection = useCallback((id: string) => {
+    setConnections((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c))
+    );
+  }, []);
+
+  const deleteConnection = useCallback((id: string) => {
+    setConnections((prev) => prev.filter((c) => c.id !== id));
+  }, []);
+
+  const toggleEgressHost = useCallback((id: string) => {
+    setEgressHosts((prev) =>
+      prev.map((h) => (h.id === id ? { ...h, allowed: !h.allowed } : h))
+    );
+  }, []);
+
+  const togglePlugin = useCallback((id: string) => {
+    setPlugins((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, enabled: !p.enabled } : p))
+    );
+  }, []);
+
+  const addCustomPlugin = useCallback(
+    (name: string, url: string, description: string) => {
+      setPlugins((prev) => [
+        ...prev,
+        {
+          id: `pl-${Date.now()}`,
+          name,
+          url,
+          description,
+          transport: "MCP · Streamable HTTP",
+          enabled: true,
+          verified: false,
+        },
+      ]);
+    },
+    []
+  );
+
+  const checkSystemUpdates = useCallback(async () => {
+    const status = await fetchSystemStatus();
+    setSystemStatus(status);
+    return status;
+  }, []);
+
+  return {
+    darkMode,
+    toggleTheme,
+    workspaces,
+    activeWorkspace,
+    effectiveThreadId,
+    setActiveThreadId,
+    selectedVaultDocId,
+    setSelectedVaultDocId,
+    resolvedScope,
+    systemStatus,
+    // Async pending flags
+    isSending,
+    isGeneratingArtifact,
+    isTransformingDoc,
+    isRunningQuestionnaire,
+    testingConnectionId,
+    // Settings
+    airGapped,
+    toggleAirGapped,
+    selectedModelsBySlot,
+    selectModelForSlot,
+    connections,
+    addConnection,
+    testConnection,
+    toggleConnection,
+    deleteConnection,
+    egressHosts,
+    toggleEgressHost,
+    searxUrl,
+    setSearxUrl,
+    officeSupportEnabled,
+    setOfficeSupportEnabled,
+    plugins,
+    togglePlugin,
+    addCustomPlugin,
+    jobPacks,
+    importJobPack,
+    reduceMotion,
+    setReduceMotion,
+    checkSystemUpdates,
+    // Workspace CRUD
+    selectWorkspace,
+    createWorkspace,
+    renameActiveWorkspace,
+    deleteWorkspace,
+    // Scope
+    toggleDocumentScope,
+    toggleFolderScope,
+    toggleAllScope,
+    focusScopeOnDocument,
+    // Research
+    createThread,
+    renameThread,
+    deleteThread,
+    sendMessage,
+    stopGenerating,
+    retryLastMessage,
+    decideAgentStep,
+    // Vault
+    addNote,
+    editNote,
+    renameDocument,
+    moveDocumentToFolder,
+    retryOrCompleteDocument,
+    importWebLinkViaApi,
+    searchSearxViaApi,
+    addFolder,
+    uploadFiles,
+    runTransform,
+    deleteDocument,
+    // Studio
+    generateArtifact,
+    regenerateArtifact,
+    renameArtifact,
+    deleteArtifact,
+    // Jobs & Redline
+    decideClause,
+    resetRedlines,
+    runQuestionnaire,
+    toggleConfirmRow,
+    confirmAllSuggestions,
+  };
+}

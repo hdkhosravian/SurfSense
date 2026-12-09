@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import { Vazirmatn, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "sonner";
+import "./globals.css";
+
+const vazirmatn = Vazirmatn({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-vazirmatn",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "سرف‌سنس فارسی | میز پژوهش محرمانه و هوشمند اسناد",
+  description:
+    "بازطراحی کامل و منحصربه‌فرد رابط کاربری فارسی سرف‌سنس با shadcn/ui؛ میز کار پژوهش مستند، کتابخانه اسناد محرمانه، کارگاه تولید خروجی‌های تعاملی و اتاق ویرایش قرارداد.",
+  openGraph: {
+    title: "سرف‌سنس فارسی | میز پژوهش محرمانه و هوشمند اسناد",
+    description:
+      "میز کار محلی و خصوصی پژوهش اسناد، استناد دقیق، کارگاه تولید خروجی و ویرایش هوشمند قرارداد به زبان فارسی.",
+    locale: "fa_IR",
+    type: "website",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="fa"
+      dir="rtl"
+      suppressHydrationWarning
+      className={`${vazirmatn.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
+        {children}
+        <Toaster
+          position="bottom-left"
+          dir="rtl"
+          toastOptions={{
+            className: "font-sans text-sm border border-border bg-card text-card-foreground",
+          }}
+        />
+      </body>
+    </html>
+  );
+}

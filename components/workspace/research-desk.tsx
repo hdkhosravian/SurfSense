@@ -1,0 +1,1290 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import { motion } from "motion/react";
+import {
+  ArrowUpLeft,
+  AtSign,
+  BookOpen,
+  Brain,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Copy,
+  Folder,
+  Image as ImageIcon,
+  MessageSquarePlus,
+  Mic,
+  MicOff,
+  Pencil,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Square,
+  Trash2,
+  Wand2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { FilenameLabel } from "@/components/workspace/filename-label";
+import { FormatIcon } from "@/components/workspace/format-icon";
+import {
+  filterMentionableDocuments,
+  formatFilenameParts,
+  getFolderScopeState,
+  isDocumentInScope,
+  toPersianDigits,
+} from "@/lib/research-engine";
+import type {
+  AgentStepStatus,
+  CitationHit,
+  FolderItem,
+  ResearchMode,
+  ResearchThread,
+  SourceDocument,
+  SourceScope,
+} from "@/lib/types";
+
+interface SendMessageOptions {
+  mode: ResearchMode;
+  thinkingEnabled: boolean;
+  attachedImageName?: string;
+  mentionedDocTitles?: string[];
+}
+
+interface ResearchDeskProps {
+  threads: ResearchThread[];
+  activeThreadId: string;
+  onSelectThread: (id: string) => void;
+  onCreateThread: () => void;
+  onRenameThread: (threadId: string, newTitle: string) => void;
+  onDeleteThread: (threadId: string) => void;
+  documents: SourceDocument[];
+  folders: FolderItem[];
+  scope: SourceScope;
+  scopedReadyCount: number;
+  onToggleDocumentScope: (docId: string) => void;
+  onToggleFolderScope: (folderId: string) => void;
+  onToggleAllScope: () => void;
+  onSendMessage: (query: string, options: SendMessageOptions) => Promise<void>;
+  onStopGenerating: () => void;
+  onRetryLastMessage: () => Promise<void>;
+  onDecideAgentStep: (
+    messageId: string,
+    stepId: string,
+    decision: AgentStepStatus
+  ) => void;
+  isSending: boolean;
+  onInspectDocumentInVault: (docId: string) => void;
+}
+
+const STARTER_PROMPTS = [
+  "شرایط فسخ قرارداد و جریمه تأخیر چیست؟",
+  "صرفه‌جویی مالی استقرار محلی در افق ۳۶ ماهه چقدر است؟",
+  "سیاست خروج شبکه و رمزنگاری کلیدها در گزارش ممیزی چیست؟",
+];
+
+export const ResearchDesk = React.memo(function ResearchDesk({
+  threads,
+  activeThreadId,
+  onSelectThread,
+  onCreateThread,
+  onRenameThread,
+  onDeleteThread,
+  documents,
+  folders,
+  scope,
+  scopedReadyCount,
+  onToggleDocumentScope,
+  onToggleFolderScope,
+  onToggleAllScope,
+  onSendMessage,
+  onStopGenerating,
+  onRetryLastMessage,
+  onDecideAgentStep,
+  isSending,
+  onInspectDocumentInVault,
+}: ResearchDeskProps) {
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === activeThreadId) ?? threads[0],
+    [threads, activeThreadId]
+  );
+
+  const allCitations = useMemo(() => {
+    const list: CitationHit[] = [];
+    for (const msg of activeThread?.messages ?? []) {
+      if (msg.citations) {
+        list.push(...msg.citations);
+      }
+    }
+    return list;
+  }, [activeThread]);
+
+  const [selectedCitationKey, setSelectedCitationKey] = useState<string | null>(
+    null
+  );
+  const [lensTab, setLensTab] = useState<string>("evidence");
+  // Responsive mobile/tablet sub-view switcher (< lg)
+  const [mobilePanel, setMobilePanel] = useState<
+    "chat" | "evidence" | "scope" | "threads"
+  >("chat");
+
+  const [composerText, setComposerText] = useState("");
+  const [mode, setMode] = useState<ResearchMode>(
+    activeThread?.mode ?? "grounded"
+  );
+  const [thinkingEnabled, setThinkingEnabled] = useState(true);
+  const [attachedImageName, setAttachedImageName] = useState<string | null>(null);
+  const [mentionedDocs, setMentionedDocs] = useState<SourceDocument[]>([]);
+  const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [isDictating, setIsDictating] = useState(false);
+
+  const [expandedThinking, setExpandedThinking] = useState<Record<string, boolean>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [renameTarget, setRenameTarget] = useState<ResearchThread | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
+  const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const msgCount = activeThread?.messages.length ?? 0;
+
+  useEffect(() => {
+    if (msgCount > 2) {
+      feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [msgCount]);
+
+  const mentionableDocs = useMemo(
+    () => filterMentionableDocuments(documents, mentionQuery),
+    [documents, mentionQuery]
+  );
+
+  const activeCitation = useMemo(() => {
+    if (selectedCitationKey) {
+      const found = allCitations.find(
+        (c) => `${c.chunkId}-${c.index}` === selectedCitationKey
+      );
+      if (found) return found;
+    }
+    const messages = activeThread?.messages ?? [];
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const cites = messages[i].citations;
+      if (cites && cites.length > 0) {
+        return cites[0];
+      }
+    }
+    return allCitations[0] ?? null;
+  }, [allCitations, selectedCitationKey, activeThread]);
+
+  const handleCitationClick = (hit: CitationHit) => {
+    setSelectedCitationKey(`${hit.chunkId}-${hit.index}`);
+    setLensTab("evidence");
+    setMobilePanel("evidence");
+  };
+
+  const handleInsertMention = (doc: SourceDocument) => {
+    const cleanName = formatFilenameParts(doc.title).base;
+    if (!mentionedDocs.some((d) => d.id === doc.id)) {
+      setMentionedDocs((prev) => [...prev, doc]);
+    }
+    setComposerText((prev) => {
+      const cleaned = prev.replace(/@[^\s@]*$/, "").trimEnd();
+      return `${cleaned ? `${cleaned} ` : ""}@${cleanName} `;
+    });
+    setMentionPickerOpen(false);
+    setMentionQuery("");
+  };
+
+  const handleComposerChange = (value: string) => {
+    setComposerText(value);
+    if (formError) setFormError(null);
+    const match = value.match(/@([^\s@]*)$/);
+    if (match) {
+      setMentionPickerOpen(true);
+      setMentionQuery(match[1]);
+    } else if (mentionPickerOpen && !value.includes("@")) {
+      setMentionPickerOpen(false);
+    }
+  };
+
+  const handleToggleDictation = () => {
+    if (isDictating) {
+      setIsDictating(false);
+      toast.info("ضبط گفتار متوقف شد.");
+      return;
+    }
+    setIsDictating(true);
+    toast.info("در حال شنیدن گفتار فارسی با موتور Whisper محلی…");
+    window.setTimeout(() => {
+      setComposerText((prev) =>
+        prev.trim()
+          ? `${prev.trim()} شرایط فسخ قرارداد و سیاست خروج شبکه چیست؟`
+          : "شرایط فسخ قرارداد و سیاست خروج شبکه چیست؟"
+      );
+      setIsDictating(false);
+      toast.success("متن گفتار به کادر پرسش افزوده شد.");
+    }, 900);
+  };
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = composerText.trim();
+    if (!trimmed) {
+      setFormError("لطفاً پرسش پژوهشی خود را پیش از ارسال وارد کنید.");
+      return;
+    }
+    setFormError(null);
+    const imageToSend = attachedImageName ?? undefined;
+    const mentionTitles = mentionedDocs.map((d) => formatFilenameParts(d.title).base);
+    setComposerText("");
+    setAttachedImageName(null);
+    setMentionedDocs([]);
+    setMentionPickerOpen(false);
+    await onSendMessage(trimmed, {
+      mode,
+      thinkingEnabled,
+      attachedImageName: imageToSend,
+      mentionedDocTitles: mentionTitles.length > 0 ? mentionTitles : undefined,
+    });
+  };
+
+  const renderMessageContent = (content: string, citations?: CitationHit[]) => {
+    const paragraphs = content.split("\n\n").filter(Boolean);
+    return (
+      <div className="space-y-3 text-[14px] sm:text-[15px] leading-7 sm:leading-8 text-foreground/95">
+        {paragraphs.map((para, pIdx) => {
+          const segments = para.split(/(\[[۰-۹0-9]+\]|\*\*[^*]+\*\*)/g);
+          return (
+            <p key={pIdx} className="whitespace-pre-line break-words">
+              {segments.map((seg, sIdx) => {
+                const boldMatch = seg.match(/^\*\*([^*]+)\*\*$/);
+                if (boldMatch) {
+                  return (
+                    <strong key={sIdx} className="font-semibold text-foreground">
+                      {boldMatch[1]}
+                    </strong>
+                  );
+                }
+
+                const citeMatch = seg.match(/^\[([۰-۹0-9]+)\]$/);
+                if (citeMatch && citations) {
+                  const ascii = citeMatch[1].replace(/[۰-۹]/g, (d) =>
+                    String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+                  );
+                  const idx = Number(ascii);
+                  const matchedHit = citations.find((c) => c.index === idx);
+                  if (matchedHit) {
+                    const isFocused =
+                      activeCitation?.chunkId === matchedHit.chunkId &&
+                      activeCitation?.index === matchedHit.index;
+                    return (
+                      <button
+                        key={sIdx}
+                        type="button"
+                        onClick={() => handleCitationClick(matchedHit)}
+                        aria-label={`مشاهده استناد ${toPersianDigits(idx)}: ${matchedHit.documentTitle}`}
+                        className={`mx-1 inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-semibold transition-colors cursor-pointer persian-nums align-baseline ${
+                          isFocused
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-accent text-accent-foreground hover:bg-primary hover:text-primary-foreground"
+                        }`}
+                      >
+                        {toPersianDigits(idx)}
+                      </button>
+                    );
+                  }
+                }
+
+                return <React.Fragment key={sIdx}>{seg}</React.Fragment>;
+              })}
+            </p>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderEvidenceContent = () => (
+    <div className="p-4 sm:p-5 space-y-5">
+      {activeCitation ? (
+        <>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="font-semibold text-primary persian-nums">
+                استناد شماره {toPersianDigits(activeCitation.index)}
+              </span>
+              <span>{activeCitation.pageLabel}</span>
+            </div>
+            <h2 className="text-sm sm:text-base font-bold text-foreground leading-snug">
+              <FilenameLabel title={activeCitation.documentTitle} />
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {activeCitation.section}
+            </p>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-3">
+            {activeCitation.contextBefore && (
+              <p className="text-xs leading-6 text-muted-foreground/80">
+                {activeCitation.contextBefore}
+              </p>
+            )}
+
+            <blockquote className="rounded-xl border border-saffron/30 bg-accent/70 p-4 text-sm leading-7 text-foreground">
+              {activeCitation.excerpt}
+            </blockquote>
+
+            {activeCitation.contextAfter && (
+              <p className="text-xs leading-6 text-muted-foreground/80">
+                {activeCitation.contextAfter}
+              </p>
+            )}
+          </div>
+
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-10"
+              onClick={() =>
+                onInspectDocumentInVault(activeCitation.documentId)
+              }
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>مطالعه کامل سند</span>
+            </Button>
+            <span className="text-xs text-muted-foreground persian-nums">
+              امتیاز تطابق: {toPersianDigits(Math.round(activeCitation.score))}
+            </span>
+          </div>
+
+          {allCitations.length > 1 && (
+            <div className="pt-4 border-t border-border space-y-2.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                سایر استنادهای این گفت‌وگو
+              </p>
+              <div className="space-y-1.5">
+                {allCitations.map((hit) => {
+                  const key = `${hit.chunkId}-${hit.index}`;
+                  const selected =
+                    activeCitation.chunkId === hit.chunkId &&
+                    activeCitation.index === hit.index;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedCitationKey(key)}
+                      className={`w-full rounded-lg border px-3 py-2.5 text-right transition-colors cursor-pointer ${
+                        selected
+                          ? "border-primary bg-primary/8 text-foreground"
+                          : "border-transparent bg-muted/50 text-foreground/80 hover:bg-muted"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold truncate">
+                          [{toPersianDigits(hit.index)}] {hit.section}
+                        </span>
+                        <span className="text-muted-foreground shrink-0">
+                          {hit.pageLabel}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                        <FilenameLabel title={hit.documentTitle} showExtension={false} />
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="py-10 text-center space-y-2">
+          <Sparkles className="h-6 w-6 mx-auto text-primary/70" />
+          <p className="text-sm font-medium text-foreground">
+            هنوز استنادی انتخاب نشده است
+          </p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            پس از ارسال پرسش، روی شماره‌های استناد درون پاسخ کلیک کنید تا متن
+            اصلی منبع اینجا نمایش داده شود.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderScopeContent = () => (
+    <div className="p-4 sm:p-5 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">
+            دامنه جست‌وجوی این میز پژوهش
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            تیک زدن هر پوشه، تمام اسناد درون آن را یکجا تغییر می‌دهد.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-9 shrink-0"
+          onClick={onToggleAllScope}
+        >
+          {scope.all &&
+          scope.excludedDocumentIds.length === 0 &&
+          scope.excludedFolderIds.length === 0
+            ? "لغو همه"
+            : "انتخاب همه"}
+        </Button>
+      </div>
+
+      <Separator />
+
+      <div className="space-y-4">
+        {folders.map((folder) => {
+          const folderDocs = documents.filter((d) => d.folderId === folder.id);
+          if (folderDocs.length === 0) return null;
+          const folderState = getFolderScopeState(
+            folder.id,
+            documents,
+            folders,
+            scope
+          );
+
+          return (
+            <div key={folder.id} className="space-y-2">
+              <label className="flex items-center gap-2.5 rounded-lg bg-secondary/45 px-2.5 py-2 text-xs font-semibold text-foreground cursor-pointer">
+                <Checkbox
+                  checked={
+                    folderState === "indeterminate"
+                      ? "indeterminate"
+                      : folderState === "checked"
+                  }
+                  onCheckedChange={() => onToggleFolderScope(folder.id)}
+                  aria-label={`انتخاب پوشه ${folder.name}`}
+                />
+                <Folder className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="truncate flex-1">{folder.name}</span>
+                <span className="text-[11px] font-normal text-muted-foreground persian-nums">
+                  ({toPersianDigits(folderDocs.length)})
+                </span>
+              </label>
+
+              <div className="space-y-1 pr-3">
+                {folderDocs.map((doc) => {
+                  const checked = isDocumentInScope(doc, folders, scope);
+                  return (
+                    <label
+                      key={doc.id}
+                      className="flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60 transition-colors cursor-pointer"
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() => onToggleDocumentScope(doc.id)}
+                        aria-label={`انتخاب منبع ${doc.title}`}
+                        className="mt-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <FormatIcon format={doc.format} />
+                          <FilenameLabel
+                            title={doc.title}
+                            className="text-xs font-medium text-foreground"
+                          />
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                          {doc.updatedAt} · {toPersianDigits(doc.chunks.length)} قطعه نمایه
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        {documents.some((d) => d.folderId === null) && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-muted-foreground">
+              سایر اسناد کتابخانه
+            </p>
+            <div className="space-y-1 pr-1">
+              {documents
+                .filter((d) => d.folderId === null)
+                .map((doc) => (
+                  <label
+                    key={doc.id}
+                    className="flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60 transition-colors cursor-pointer"
+                  >
+                    <Checkbox
+                      checked={isDocumentInScope(doc, folders, scope)}
+                      onCheckedChange={() => onToggleDocumentScope(doc.id)}
+                      aria-label={`انتخاب منبع ${doc.title}`}
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <FilenameLabel
+                        title={doc.title}
+                        className="text-xs font-medium text-foreground"
+                      />
+                      <span className="block text-[11px] text-muted-foreground">
+                        {doc.updatedAt}
+                      </span>
+                    </div>
+                  </label>
+                ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderThreadsContent = () => (
+    <div className="p-4 sm:p-5 space-y-4">
+      <Button
+        type="button"
+        onClick={() => {
+          onCreateThread();
+          setMobilePanel("chat");
+        }}
+        className="w-full min-h-10"
+        variant="outline"
+      >
+        <MessageSquarePlus className="h-4 w-4" />
+        <span>شروع گفت‌وگوی پژوهشی تازه</span>
+      </Button>
+
+      <div className="space-y-2">
+        {threads.map((thread) => {
+          const isCurrent = thread.id === activeThread?.id;
+          return (
+            <div
+              key={thread.id}
+              className={`rounded-xl border p-3 transition-colors ${
+                isCurrent
+                  ? "border-primary bg-primary/8"
+                  : "border-border bg-background/60 hover:bg-muted/60"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectThread(thread.id);
+                    setMobilePanel("chat");
+                  }}
+                  className="min-w-0 flex-1 text-right cursor-pointer"
+                >
+                  <p className="text-sm font-medium text-foreground line-clamp-2">
+                    {thread.title}
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground persian-nums">
+                    <span>{thread.updatedAt}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{toPersianDigits(thread.messages.length)} پیام</span>
+                  </div>
+                </button>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`تغییر نام گفت‌وگو ${thread.title}`}
+                    onClick={() => {
+                      setRenameTarget(thread);
+                      setRenameValue(thread.title);
+                    }}
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  {threads.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`حذف گفت‌وگو ${thread.title}`}
+                      onClick={() => onDeleteThread(thread.id)}
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const lastMessage = activeThread?.messages[activeThread.messages.length - 1];
+
+  return (
+    <div className="flex flex-col lg:grid lg:h-full lg:min-h-0 lg:grid-cols-12 gap-4 lg:gap-5">
+      {/* Mobile & Tablet (< lg) Clean Panel Switcher — prevents squished stacked panes */}
+      <div
+        role="tablist"
+        aria-label="بخش‌های میز پژوهش"
+        className="grid grid-cols-4 gap-1 rounded-xl bg-secondary/80 p-1 lg:hidden"
+      >
+        {(
+          [
+            { id: "chat", label: "گفت‌وگو" },
+            { id: "evidence", label: "شواهد" },
+            { id: "scope", label: `منابع (${toPersianDigits(scopedReadyCount)})` },
+            { id: "threads", label: "تاریخچه" },
+          ] as const
+        ).map((tab) => {
+          const active = mobilePanel === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMobilePanel(tab.id)}
+              className={`min-h-10 rounded-lg px-2 py-2 text-xs font-medium transition-colors whitespace-nowrap truncate cursor-pointer persian-nums ${
+                active
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Primary Editorial Research Canvas (RTL Right — 7/12 -> 8/12 columns on lg+) */}
+      <section
+        aria-label="صفحه گفت‌وگو و پژوهش مستند"
+        className={`${
+          mobilePanel === "chat" ? "flex" : "hidden lg:flex"
+        } lg:col-span-7 xl:col-span-8 min-h-[calc(100dvh-13.5rem)] lg:min-h-0 flex-col rounded-2xl border border-border bg-card overflow-hidden`}
+      >
+        {/* Atmospheric Persian Ceramic Header Strip */}
+        <div className="relative h-24 sm:h-28 w-full shrink-0 overflow-hidden border-b border-border">
+          <Image
+            src="/images/persian-atelier-banner.jpg"
+            alt="بافت معماری کاشی فیروزه‌ای ایرانی"
+            fill
+            sizes="(max-width: 1024px) 100vw, 66vw"
+            priority
+            referrerPolicy="no-referrer"
+            className="object-cover object-[75%_45%] scale-110"
+          />
+          <div className="absolute inset-0 bg-gradient-to-l from-[#0A1D24]/92 via-[#0A1D24]/68 to-[#0A1D24]/78" />
+          <div className="relative z-10 flex h-full items-end justify-between px-4 sm:px-6 py-3.5 sm:py-4 gap-3">
+            <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
+              <p className="text-[11px] sm:text-xs font-medium text-[#9EE4E2] truncate">
+                میز پژوهش مستند · جست‌وجوی ترکیبی محلی
+              </p>
+              <h1 className="editorial-headline text-sm sm:text-lg xl:text-xl font-bold text-white line-clamp-1">
+                {activeThread?.title ?? "پژوهش تازه در اسناد محرمانه"}
+              </h1>
+            </div>
+            <div className="hidden sm:flex items-center gap-3 text-xs text-white/85 persian-nums shrink-0">
+              <span>{toPersianDigits(scopedReadyCount)} منبع فعال</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {toPersianDigits(activeThread?.messages.length ?? 0)} پیام
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Conversation Manuscript Feed */}
+        <ScrollArea className="flex-1 lg:min-h-0">
+          <div className="mx-auto max-w-3xl px-4 sm:px-7 py-5 sm:py-6 space-y-6 sm:space-y-7">
+            {(activeThread?.messages ?? []).length === 0 ? (
+              <div className="py-4 sm:py-8 space-y-5">
+                <div className="space-y-2">
+                  <h2 className="text-base sm:text-lg font-semibold text-foreground">
+                    از اسناد محرمانه خود بپرسید
+                  </h2>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-xl">
+                    پاسخ‌ها به‌صورت مستقیم بر پایه پاراگراف‌های نمایه‌شده شما تولید
+                    می‌شوند. با تایپ <code className="font-mono text-primary">@</code>{" "}
+                    می‌توانید سند مشخصی را در پرسش نشانه بگیرید.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {STARTER_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => setComposerText(prompt)}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/70 px-4 py-3 text-right text-xs sm:text-sm text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/60 cursor-pointer min-h-11"
+                    >
+                      <span>{prompt}</span>
+                      <ArrowUpLeft className="h-4 w-4 text-primary shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              activeThread.messages.map((msg) => {
+                const isUser = msg.role === "user";
+                const isThinkingOpen = Boolean(expandedThinking[msg.id]);
+
+                return (
+                  <motion.article
+                    key={msg.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className={
+                      isUser
+                        ? "rounded-xl bg-secondary/65 px-4 sm:px-5 py-3.5 sm:py-4 space-y-2"
+                        : "space-y-3"
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground/85 truncate">
+                        {isUser
+                          ? "پرسش پژوهشگر"
+                          : msg.engineLabel ?? "دستیار پژوهش سرف‌سنس"}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {!isUser && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(msg.content);
+                              toast.success("متن پاسخ در حافظه کپی شد.");
+                            }}
+                            aria-label="کپی متن این پاسخ"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
+                          >
+                            <Copy className="h-3 w-3" />
+                            <span className="hidden sm:inline">کپی</span>
+                          </button>
+                        )}
+                        <span className="persian-nums">{msg.createdAt}</span>
+                      </div>
+                    </div>
+
+                    {isUser &&
+                      (msg.attachedImageName ||
+                        (msg.mentionedDocTitles &&
+                          msg.mentionedDocTitles.length > 0)) && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-primary">
+                          {msg.attachedImageName && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-0.5 border border-border">
+                              <ImageIcon className="h-3 w-3" />
+                              <span className="truncate max-w-[180px]">
+                                {msg.attachedImageName}
+                              </span>
+                            </span>
+                          )}
+                          {msg.mentionedDocTitles?.map((title) => (
+                            <span
+                              key={title}
+                              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5"
+                            >
+                              <AtSign className="h-3 w-3" />
+                              <span className="truncate max-w-[200px]">{title}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                    {!isUser && msg.thinkingSummary && (
+                      <div>
+                        <button
+                          type="button"
+                          aria-expanded={isThinkingOpen}
+                          onClick={() =>
+                            setExpandedThinking((prev) => ({
+                              ...prev,
+                              [msg.id]: !prev[msg.id],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer min-h-8"
+                        >
+                          <Compass className="h-3.5 w-3.5 text-primary" />
+                          <span>مسیر بازیابی و استناد</span>
+                          {isThinkingOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        {isThinkingOpen && (
+                          <p className="mt-2 rounded-lg bg-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                            {msg.thinkingSummary}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {renderMessageContent(msg.content, msg.citations)}
+
+                    {/* Agentic Execution Steps & Tool Permission Approval */}
+                    {!isUser && msg.agentSteps && msg.agentSteps.length > 0 && (
+                      <div className="rounded-xl border border-border bg-background/70 p-3.5 space-y-2.5">
+                        <p className="text-xs font-semibold text-foreground">
+                          گام‌های اجرایی عامل هوشمند
+                        </p>
+                        <div className="space-y-2">
+                          {msg.agentSteps.map((step) => (
+                            <div
+                              key={step.id}
+                              className="rounded-lg border border-border/80 bg-card p-3 space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-2 min-w-0">
+                                  {step.status === "done" ? (
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                                  ) : step.status === "needs-approval" ? (
+                                    <ShieldAlert className="h-4 w-4 text-saffron shrink-0 mt-0.5" />
+                                  ) : (
+                                    <X className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-foreground">
+                                      {step.toolName}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                                      {step.summary}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {step.status === "needs-approval" && (
+                                <div className="flex flex-wrap items-center gap-2 pt-1">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="min-h-9"
+                                    onClick={() => {
+                                      onDecideAgentStep(msg.id, step.id, "done");
+                                      toast.success(
+                                        "اجازه اجرا برای این گام تأیید و نسخه کپی آماده شد."
+                                      );
+                                    }}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>تأیید یک‌بار و اجرا</span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="min-h-9"
+                                    onClick={() => {
+                                      onDecideAgentStep(msg.id, step.id, "rejected");
+                                      toast.info("اجرای این ابزار توسط شما لغو شد.");
+                                    }}
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    <span>رد مجوز</span>
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!isUser && msg.citations && msg.citations.length > 0 && (
+                      <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                        <span className="text-muted-foreground">منابع استنادشده:</span>
+                        {msg.citations.map((hit) => (
+                          <button
+                            key={`${hit.chunkId}-${hit.index}`}
+                            type="button"
+                            onClick={() => handleCitationClick(hit)}
+                            className="inline-flex items-center gap-1.5 text-primary hover:underline cursor-pointer max-w-[240px]"
+                          >
+                            <span className="font-semibold persian-nums shrink-0">
+                              [{toPersianDigits(hit.index)}]
+                            </span>
+                            <FilenameLabel title={hit.documentTitle} showExtension={false} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </motion.article>
+                );
+              })
+            )}
+
+            {isSending && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3.5 text-xs sm:text-sm text-muted-foreground">
+                <span>در حال جست‌وجوی قطعات مرتبط و تنظیم پاسخ مستند…</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onStopGenerating}
+                >
+                  <Square className="h-3 w-3" />
+                  <span>توقف</span>
+                </Button>
+              </div>
+            )}
+
+            {!isSending && lastMessage?.role === "assistant" && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void onRetryLastMessage()}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>تولید مجدد پاسخ</span>
+                </Button>
+              </div>
+            )}
+
+            <div ref={feedEndRef} />
+          </div>
+        </ScrollArea>
+
+        {/* Bottom Command Composer (Mobile-First Ergonomics) */}
+        <form
+          onSubmit={handleSubmit}
+          className="relative shrink-0 border-t border-border bg-background/70 p-3 sm:p-4 space-y-2.5"
+        >
+          {/* @ Source Mention Autocomplete Popover */}
+          {mentionPickerOpen && (
+            <div className="rounded-xl border border-border bg-popover p-2 shadow-lg space-y-1">
+              <div className="flex items-center justify-between px-2 py-1 text-[11px] text-muted-foreground">
+                <span>انتخاب منبع با @ برای تمرکز مستقیم</span>
+                <button
+                  type="button"
+                  onClick={() => setMentionPickerOpen(false)}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                  aria-label="بستن فهرست منابع"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {mentionableDocs.length === 0 ? (
+                <p className="px-2 py-2 text-xs text-muted-foreground">
+                  سند آماده‌ای با این نام یافت نشد.
+                </p>
+              ) : (
+                mentionableDocs.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => handleInsertMention(doc)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer"
+                  >
+                    <FormatIcon format={doc.format} />
+                    <FilenameLabel title={doc.title} className="text-foreground" />
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Mode + Thinking + Tools Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="حالت پاسخ‌گویی"
+                className="inline-flex items-center rounded-lg bg-secondary/80 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setMode("grounded")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    mode === "grounded"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>پژوهش مستند</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("agentic")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    mode === "agentic"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Wand2 className="h-3.5 w-3.5" />
+                  <span>عامل ویرایشگر</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={thinkingEnabled}
+                onClick={() => setThinkingEnabled((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  thinkingEnabled
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Brain className="h-3.5 w-3.5" />
+                <span>تأمل عمیق</span>
+              </button>
+            </div>
+
+            {/* Quick Composer Tools: @mention, image attach, voice dictation */}
+            <div className="flex items-center gap-1">
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setAttachedImageName(file.name);
+                    toast.success(`تصویر «${file.name}» برای تحلیل پیوست شد.`);
+                    e.target.value = "";
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setMentionPickerOpen((v) => !v)}
+                aria-label="نشانه گرفتن سند با @"
+                title="نشانه گرفتن سند با @"
+                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+              >
+                <AtSign className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => imageInputRef.current?.click()}
+                aria-label="پیوست تصویر برای مدل بینایی"
+                title="پیوست تصویر"
+                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+              >
+                <ImageIcon className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleToggleDictation}
+                aria-label="ورود گفتاری فارسی"
+                title="ورود گفتاری (Whisper محلی)"
+                className={`h-9 w-9 ${
+                  isDictating
+                    ? "text-destructive bg-destructive/10"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {isDictating ? (
+                  <MicOff className="h-4 w-4" />
+                ) : (
+                  <Mic className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {/* Attached Image / Mentioned Docs Indicator */}
+          {(attachedImageName || mentionedDocs.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {attachedImageName && (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-foreground">
+                  <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                  <span className="truncate max-w-[160px]">{attachedImageName}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAttachedImageName(null)}
+                    aria-label="حذف تصویر پیوست"
+                    className="text-muted-foreground hover:text-destructive cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {mentionedDocs.map((doc) => (
+                <span
+                  key={doc.id}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/8 px-2.5 py-1 text-primary"
+                >
+                  <AtSign className="h-3 w-3" />
+                  <span className="truncate max-w-[160px]">
+                    {formatFilenameParts(doc.title).base}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMentionedDocs((prev) => prev.filter((d) => d.id !== doc.id))
+                    }
+                    aria-label="حذف ارجاع سند"
+                    className="hover:text-destructive cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Input + Send Row */}
+          <div className="flex items-end gap-2">
+            <div className="flex-1 min-w-0">
+              <label htmlFor="research-composer" className="sr-only">
+                پرسش پژوهشی خود را بنویسید
+              </label>
+              <Textarea
+                id="research-composer"
+                value={composerText}
+                onChange={(e) => handleComposerChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void handleSubmit();
+                  }
+                }}
+                placeholder="از اسناد فعال بپرسید یا @ بزنید…"
+                className="min-h-[52px] max-h-[140px] resize-none bg-card text-sm leading-6"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={isSending}
+              className="h-[52px] px-4 sm:px-5 shrink-0"
+              aria-label="ارسال پرسش پژوهشی"
+            >
+              <Send className="h-4 w-4" />
+              <span className="hidden sm:inline">ارسال</span>
+            </Button>
+          </div>
+          {formError && (
+            <p role="alert" className="text-xs text-destructive">
+              {formError}
+            </p>
+          )}
+        </form>
+      </section>
+
+      {/* Mobile & Tablet (< lg) Dedicated Panels for Evidence / Scope / Threads */}
+      {mobilePanel !== "chat" && (
+        <section className="lg:hidden rounded-2xl border border-border bg-card overflow-hidden">
+          {mobilePanel === "evidence" && renderEvidenceContent()}
+          {mobilePanel === "scope" && renderScopeContent()}
+          {mobilePanel === "threads" && renderThreadsContent()}
+        </section>
+      )}
+
+      {/* Desktop Left Contextual Evidence & Scope Lens (lg+ only) */}
+      <aside
+        aria-label="لنز شواهد و دامنه منابع"
+        className="hidden lg:flex lg:col-span-5 xl:col-span-4 min-h-0 flex-col rounded-2xl border border-border bg-card overflow-hidden"
+      >
+        <Tabs
+          value={lensTab}
+          onValueChange={setLensTab}
+          className="flex h-full min-h-0 flex-col"
+        >
+          <div className="shrink-0 border-b border-border px-4 py-3">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="evidence">شواهد و استناد</TabsTrigger>
+              <TabsTrigger value="scope">
+                منابع ({toPersianDigits(scopedReadyCount)})
+              </TabsTrigger>
+              <TabsTrigger value="threads">گفت‌وگوها</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="evidence" className="flex-1 min-h-0 overflow-hidden mt-0">
+            <ScrollArea className="h-full">{renderEvidenceContent()}</ScrollArea>
+          </TabsContent>
+
+          <TabsContent value="scope" className="flex-1 min-h-0 overflow-hidden mt-0">
+            <ScrollArea className="h-full">{renderScopeContent()}</ScrollArea>
+          </TabsContent>
+
+          <TabsContent value="threads" className="flex-1 min-h-0 overflow-hidden mt-0">
+            <ScrollArea className="h-full">{renderThreadsContent()}</ScrollArea>
+          </TabsContent>
+        </Tabs>
+      </aside>
+
+      {/* Rename Thread Dialog */}
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenameTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تغییر نام گفت‌وگوی پژوهشی</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (renameTarget && renameValue.trim()) {
+                onRenameThread(renameTarget.id, renameValue.trim());
+                setRenameTarget(null);
+                toast.success("عنوان گفت‌وگو به‌روزرسانی شد.");
+              }
+            }}
+            className="space-y-4"
+          >
+            <Input
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              placeholder="عنوان تازه برای این گفت‌وگو…"
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRenameTarget(null)}
+              >
+                انصراف
+              </Button>
+              <Button type="submit">ذخیره عنوان</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+});

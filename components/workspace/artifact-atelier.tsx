@@ -807,7 +807,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
         </div>
         <Button
           type="button"
-          className="min-h-10 shrink-0"
+          className="min-h-11 sm:min-h-10 shrink-0"
           onClick={() => setGenerateOpen(true)}
         >
           <Plus className="h-4 w-4" />
@@ -817,7 +817,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
 
       {/* Mobile & Tablet Horizontal Compact Artifact Selector (< lg) */}
       {artifacts.length > 0 && (
-        <div className="flex lg:hidden items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1">
           {artifacts.map((art) => {
             const meta = ARTIFACT_META[art.kind];
             const Icon = meta.icon;
@@ -827,14 +827,14 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                 key={art.id}
                 type="button"
                 onClick={() => handleSelectArtifact(art)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-right transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-11 ${
+                className={`snap-start inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-right transition-all active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer min-h-11 ${
                   isSelected
                     ? "border-primary bg-primary/10 text-foreground font-semibold"
                     : "border-border bg-card text-foreground/80"
                 }`}
               >
                 <Icon className="h-4 w-4 text-primary shrink-0" />
-                <span className="text-xs max-w-[160px] truncate">{art.title}</span>
+                <span className="text-xs max-w-[170px] truncate">{art.title}</span>
               </button>
             );
           })}

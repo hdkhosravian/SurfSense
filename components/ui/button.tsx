@@ -20,11 +20,11 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3 text-xs",
-        lg: "h-11 rounded-lg px-6 text-sm",
-        icon: "h-10 w-10",
-        "icon-sm": "h-8 w-8 rounded-md",
+        default: "h-11 sm:h-10 px-4 py-2 active:scale-[0.98]",
+        sm: "h-10 sm:h-9 rounded-md px-3 text-xs active:scale-[0.98]",
+        lg: "h-12 sm:h-11 rounded-lg px-6 text-sm active:scale-[0.98]",
+        icon: "h-11 w-11 sm:h-10 sm:w-10 active:scale-[0.96]",
+        "icon-sm": "h-10 w-10 sm:h-8 sm:w-8 rounded-md active:scale-[0.96]",
       },
     },
     defaultVariants: {

@@ -524,7 +524,7 @@ export const DocumentVault = React.memo(function DocumentVault({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
             <input
               ref={fileInputRef}
               type="file"
@@ -554,7 +554,7 @@ export const DocumentVault = React.memo(function DocumentVault({
             <Button
               type="button"
               size="sm"
-              className="min-h-10"
+              className="min-h-11 sm:min-h-10 shrink-0"
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-4 w-4" />
@@ -564,7 +564,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-10"
+              className="min-h-11 sm:min-h-10 shrink-0"
               onClick={() => folderInputRef.current?.click()}
             >
               <FolderUp className="h-4 w-4" />
@@ -575,7 +575,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-10"
+              className="min-h-11 sm:min-h-10 shrink-0"
               onClick={() => {
                 setEditingNoteDocId(null);
                 setNoteTitle("");
@@ -590,7 +590,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-10"
+              className="min-h-11 sm:min-h-10 shrink-0"
               onClick={() => setWebDialogOpen(true)}
             >
               <Globe className="h-4 w-4" />
@@ -600,7 +600,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-10"
+              className="min-h-11 sm:min-h-10 shrink-0"
               onClick={() => setTransformDialogOpen(true)}
             >
               <Wand2 className="h-4 w-4" />
@@ -610,7 +610,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="button"
               size="sm"
               variant="ghost"
-              className="min-h-10"
+              className="min-h-11 sm:min-h-10 shrink-0"
               onClick={() => setFolderDialogOpen(true)}
             >
               <FolderPlus className="h-4 w-4" />
@@ -619,12 +619,12 @@ export const DocumentVault = React.memo(function DocumentVault({
           </div>
         </div>
 
-        {/* Folder Navigation Strip (horizontally scrollable on small screens) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Folder Navigation Strip (smooth touch-scrolling on small screens) */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
             onClick={() => setActiveFolderId(null)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-9 ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-11 sm:min-h-9 active:scale-[0.98] ${
               activeFolderId === null
                 ? "bg-primary text-primary-foreground"
                 : "bg-secondary/70 text-foreground/80 hover:bg-secondary"
@@ -644,7 +644,7 @@ export const DocumentVault = React.memo(function DocumentVault({
                 key={folder.id}
                 type="button"
                 onClick={() => setActiveFolderId(folder.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-9 ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-11 sm:min-h-9 active:scale-[0.98] ${
                   active
                     ? "bg-primary text-primary-foreground"
                     : "bg-secondary/70 text-foreground/80 hover:bg-secondary"
@@ -672,17 +672,17 @@ export const DocumentVault = React.memo(function DocumentVault({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جست‌وجو در عنوان، خلاصه یا متن اسناد…"
                 aria-label="جست‌وجو در کتابخانه اسناد"
-                className="pr-9 h-10 bg-background"
+                className="pr-9 bg-background"
               />
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg bg-secondary/75 p-1 overflow-x-auto max-w-full">
+            <div className="flex items-center gap-1 rounded-xl bg-secondary/75 p-1 overflow-x-auto no-scrollbar max-w-full">
               {FORMAT_FILTERS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setFormatFilter(item.id)}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-10 sm:min-h-8 rounded-lg px-3 sm:px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     formatFilter === item.id
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"

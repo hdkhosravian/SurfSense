@@ -477,7 +477,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
 
           return (
             <div key={folder.id} className="space-y-2">
-              <label className="flex items-center gap-2.5 rounded-lg bg-secondary/45 px-2.5 py-2 text-xs font-semibold text-foreground cursor-pointer">
+              <label className="flex items-center gap-2.5 rounded-xl bg-secondary/45 px-3 py-2.5 min-h-11 text-xs font-semibold text-foreground cursor-pointer active:bg-secondary/70 transition-colors">
                 <Checkbox
                   checked={
                     folderState === "indeterminate"
@@ -494,13 +494,13 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 </span>
               </label>
 
-              <div className="space-y-1 pr-3">
+              <div className="space-y-1 pr-2 sm:pr-3">
                 {folderDocs.map((doc) => {
                   const checked = isDocumentInScope(doc, folders, scope);
                   return (
                     <label
                       key={doc.id}
-                      className="flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60 transition-colors cursor-pointer"
+                      className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
                     >
                       <Checkbox
                         checked={checked}
@@ -539,7 +539,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 .map((doc) => (
                   <label
                     key={doc.id}
-                    className="flex items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-muted/60 transition-colors cursor-pointer"
+                    className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
                   >
                     <Checkbox
                       checked={isDocumentInScope(doc, folders, scope)}
@@ -621,7 +621,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       setRenameTarget(thread);
                       setRenameValue(thread.title);
                     }}
-                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                    className="text-muted-foreground hover:text-foreground"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -632,7 +632,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       size="icon-sm"
                       aria-label={`حذف گفت‌وگو ${thread.title}`}
                       onClick={() => onDeleteThread(thread.id)}
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -649,8 +649,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   const lastMessage = activeThread?.messages[activeThread.messages.length - 1];
 
   return (
-    <div className="flex flex-col lg:grid lg:h-full lg:min-h-0 lg:grid-cols-12 gap-4 lg:gap-5">
-      {/* Mobile & Tablet (< lg) Clean Panel Switcher — prevents squished stacked panes */}
+    <div className="flex flex-col lg:grid lg:h-full lg:min-h-0 lg:grid-cols-12 gap-2.5 sm:gap-4 lg:gap-5">
+      {/* Mobile & Tablet (< lg) Clean Panel Switcher — 44px touch targets */}
       <div
         role="tablist"
         aria-label="بخش‌های میز پژوهش"
@@ -672,7 +672,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               role="tab"
               aria-selected={active}
               onClick={() => setMobilePanel(tab.id)}
-              className={`min-h-10 rounded-lg px-2 py-2 text-xs font-medium transition-colors whitespace-nowrap truncate cursor-pointer persian-nums ${
+              className={`min-h-11 rounded-lg px-1.5 sm:px-2 py-2 text-xs font-medium transition-colors whitespace-nowrap truncate cursor-pointer persian-nums active:scale-[0.98] ${
                 active
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -684,15 +684,15 @@ export const ResearchDesk = React.memo(function ResearchDesk({
         })}
       </div>
 
-      {/* Primary Editorial Research Canvas (RTL Right — 7/12 -> 8/12 columns on lg+) */}
+      {/* Primary Editorial Research Canvas (Native-style bounded scroll + docked composer on mobile) */}
       <section
         aria-label="صفحه گفت‌وگو و پژوهش مستند"
         className={`${
           mobilePanel === "chat" ? "flex" : "hidden lg:flex"
-        } lg:col-span-7 xl:col-span-8 min-h-[calc(100dvh-13.5rem)] lg:min-h-0 flex-col rounded-2xl border border-border bg-card overflow-hidden`}
+        } lg:col-span-7 xl:col-span-8 h-[calc(100dvh-11.25rem-env(safe-area-inset-bottom,0px))] sm:h-[calc(100dvh-13.25rem-env(safe-area-inset-bottom,0px))] lg:h-auto lg:min-h-0 flex-col rounded-2xl border border-border bg-card overflow-hidden`}
       >
-        {/* Atmospheric Persian Ceramic Header Strip */}
-        <div className="relative h-24 sm:h-28 w-full shrink-0 overflow-hidden border-b border-border">
+        {/* Atmospheric Persian Ceramic Header Strip (compact on mobile for max reading area) */}
+        <div className="relative h-[74px] sm:h-28 w-full shrink-0 overflow-hidden border-b border-border">
           <Image
             src="/images/persian-atelier-banner.jpg"
             alt="بافت معماری کاشی فیروزه‌ای ایرانی"
@@ -703,7 +703,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             className="object-cover object-[75%_45%] scale-110"
           />
           <div className="absolute inset-0 bg-gradient-to-l from-[#0A1D24]/92 via-[#0A1D24]/68 to-[#0A1D24]/78" />
-          <div className="relative z-10 flex h-full items-end justify-between px-4 sm:px-6 py-3.5 sm:py-4 gap-3">
+          <div className="relative z-10 flex h-full items-end justify-between px-3.5 sm:px-6 py-2.5 sm:py-4 gap-3">
             <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
               <p className="text-[11px] sm:text-xs font-medium text-[#9EE4E2] truncate">
                 میز پژوهش مستند · جست‌وجوی ترکیبی محلی
@@ -723,7 +723,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
         </div>
 
         {/* Conversation Manuscript Feed */}
-        <ScrollArea className="flex-1 lg:min-h-0">
+        <ScrollArea className="flex-1 min-h-0">
           <div className="mx-auto max-w-3xl px-4 sm:px-7 py-5 sm:py-6 space-y-6 sm:space-y-7">
             {(activeThread?.messages ?? []).length === 0 ? (
               <div className="py-4 sm:py-8 space-y-5">
@@ -783,9 +783,9 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                               toast.success("متن پاسخ در حافظه کپی شد.");
                             }}
                             aria-label="کپی متن این پاسخ"
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
+                            className="inline-flex min-h-9 min-w-9 sm:min-h-7 sm:min-w-0 items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
                           >
-                            <Copy className="h-3 w-3" />
+                            <Copy className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                             <span className="hidden sm:inline">کپی</span>
                           </button>
                         )}
@@ -1014,9 +1014,9 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             </div>
           )}
 
-          {/* Mode + Thinking + Tools Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Mode + Thinking + Tools Strip (all controls fit simultaneously on 360px+) */}
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <div
                 role="group"
                 aria-label="حالت پاسخ‌گویی"
@@ -1025,26 +1025,28 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 <button
                   type="button"
                   onClick={() => setMode("grounded")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     mode === "grounded"
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <BookOpen className="h-3.5 w-3.5" />
-                  <span>پژوهش مستند</span>
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">پژوهش</span>
+                  <span className="hidden sm:inline">پژوهش مستند</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode("agentic")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     mode === "agentic"
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Wand2 className="h-3.5 w-3.5" />
-                  <span>عامل ویرایشگر</span>
+                  <Wand2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">عامل</span>
+                  <span className="hidden sm:inline">عامل ویرایشگر</span>
                 </button>
               </div>
 
@@ -1052,19 +1054,20 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 type="button"
                 aria-pressed={thinkingEnabled}
                 onClick={() => setThinkingEnabled((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   thinkingEnabled
                     ? "border-primary/40 bg-primary/10 text-primary"
                     : "border-border bg-card text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Brain className="h-3.5 w-3.5" />
-                <span>تأمل عمیق</span>
+                <Brain className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">تأمل</span>
+                <span className="hidden sm:inline">تأمل عمیق</span>
               </button>
             </div>
 
             {/* Quick Composer Tools: @mention, image attach, voice dictation */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
               <input
                 ref={imageInputRef}
                 type="file"
@@ -1086,7 +1089,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 onClick={() => setMentionPickerOpen((v) => !v)}
                 aria-label="نشانه گرفتن سند با @"
                 title="نشانه گرفتن سند با @"
-                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+                className="h-10 w-10 sm:h-9 sm:w-9 text-muted-foreground hover:text-foreground"
               >
                 <AtSign className="h-4 w-4" />
               </Button>
@@ -1097,7 +1100,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 onClick={() => imageInputRef.current?.click()}
                 aria-label="پیوست تصویر برای مدل بینایی"
                 title="پیوست تصویر"
-                className="h-9 w-9 text-muted-foreground hover:text-foreground"
+                className="h-10 w-10 sm:h-9 sm:w-9 text-muted-foreground hover:text-foreground"
               >
                 <ImageIcon className="h-4 w-4" />
               </Button>
@@ -1108,7 +1111,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 onClick={handleToggleDictation}
                 aria-label="ورود گفتاری فارسی"
                 title="ورود گفتاری (Whisper محلی)"
-                className={`h-9 w-9 ${
+                className={`h-10 w-10 sm:h-9 sm:w-9 ${
                   isDictating
                     ? "text-destructive bg-destructive/10"
                     : "text-muted-foreground hover:text-foreground"
@@ -1181,13 +1184,13 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                   }
                 }}
                 placeholder="از اسناد فعال بپرسید یا @ بزنید…"
-                className="min-h-[52px] max-h-[140px] resize-none bg-card text-sm leading-6"
+                className="min-h-[48px] sm:min-h-[52px] max-h-[128px] resize-none bg-card text-base sm:text-sm leading-6 py-2.5"
               />
             </div>
             <Button
               type="submit"
               disabled={isSending}
-              className="h-[52px] px-4 sm:px-5 shrink-0"
+              className="h-[48px] sm:h-[52px] w-12 sm:w-auto sm:px-5 shrink-0"
               aria-label="ارسال پرسش پژوهشی"
             >
               <Send className="h-4 w-4" />

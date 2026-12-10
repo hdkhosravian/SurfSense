@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
   Compass,
   Menu,
@@ -91,6 +91,21 @@ export function SurfSenseShell() {
   const [newNoteSignal, setNewNoteSignal] = useState(0);
   const [generateArtifactSignal, setGenerateArtifactSignal] = useState(0);
 
+  // Lock page scroll and allow Escape dismissal while the mobile drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
   const handleOpenCreateWorkspace = useCallback(() => {
     setWsNameInput("");
     setWsDescInput("");
@@ -162,7 +177,7 @@ export function SurfSenseShell() {
             store.createThread();
             setActiveNav("research");
           }}
-          className="min-h-9 whitespace-nowrap shrink-0"
+          className="h-9 sm:h-9 px-3 whitespace-nowrap shrink-0"
         >
           <MessageSquarePlus className="h-4 w-4" />
           <span>پژوهش تازه</span>
@@ -174,7 +189,7 @@ export function SurfSenseShell() {
         <Button
           type="button"
           size="sm"
-          className="min-h-9 whitespace-nowrap shrink-0"
+          className="h-9 sm:h-9 px-3 whitespace-nowrap shrink-0"
           onClick={() => setNewNoteSignal((n) => n + 1)}
         >
           <Plus className="h-4 w-4" />
@@ -187,7 +202,7 @@ export function SurfSenseShell() {
         <Button
           type="button"
           size="sm"
-          className="min-h-9 whitespace-nowrap shrink-0"
+          className="h-9 sm:h-9 px-3 whitespace-nowrap shrink-0"
           onClick={() => setGenerateArtifactSignal((n) => n + 1)}
         >
           <Sparkles className="h-4 w-4" />
@@ -199,7 +214,7 @@ export function SurfSenseShell() {
       <Button
         type="button"
         size="sm"
-        className="min-h-9 whitespace-nowrap shrink-0"
+        className="h-9 sm:h-9 px-3 whitespace-nowrap shrink-0"
         onClick={() => setActiveNav("research")}
       >
         <Compass className="h-4 w-4" />
@@ -229,52 +244,69 @@ export function SurfSenseShell() {
             />
           </aside>
 
-          {/* Mobile/Tablet Slide-Over Navigation & Workspace Drawer */}
-          {mobileMenuOpen && (
-            <div className="fixed inset-0 z-50 flex lg:hidden">
-              <div className="relative z-10 w-[284px] max-w-[85vw] bg-card border-l border-border shadow-xl">
-                <NavigationRail
-                  activeNav={activeNav}
-                  onSelectNav={setActiveNav}
-                  workspaces={store.workspaces}
-                  activeWorkspace={store.activeWorkspace}
-                  onSelectWorkspace={store.selectWorkspace}
-                  onOpenCreateWorkspace={handleOpenCreateWorkspace}
-                  onOpenRenameWorkspace={handleOpenRenameWorkspace}
-                  onDeleteWorkspace={store.deleteWorkspace}
-                  darkMode={store.darkMode}
-                  onToggleTheme={store.toggleTheme}
-                  airGapped={store.airGapped}
-                  onCloseMobileMenu={() => setMobileMenuOpen(false)}
+          {/* Mobile/Tablet Animated Slide-Over Navigation & Workspace Drawer */}
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="فهرست فضاهای کاری و ناوبری"
+                className="fixed inset-0 z-50 flex lg:hidden"
+              >
+                <motion.div
+                  initial={{ x: "100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "100%" }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative z-10 w-[292px] max-w-[86vw] h-full bg-card border-l border-border shadow-2xl pb-safe"
+                >
+                  <NavigationRail
+                    activeNav={activeNav}
+                    onSelectNav={setActiveNav}
+                    workspaces={store.workspaces}
+                    activeWorkspace={store.activeWorkspace}
+                    onSelectWorkspace={store.selectWorkspace}
+                    onOpenCreateWorkspace={handleOpenCreateWorkspace}
+                    onOpenRenameWorkspace={handleOpenRenameWorkspace}
+                    onDeleteWorkspace={store.deleteWorkspace}
+                    darkMode={store.darkMode}
+                    onToggleTheme={store.toggleTheme}
+                    airGapped={store.airGapped}
+                    onCloseMobileMenu={() => setMobileMenuOpen(false)}
+                  />
+                </motion.div>
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  aria-label="بستن پس‌زمینه فهرست"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex-1 bg-black/45 backdrop-blur-[2px] cursor-pointer"
                 />
               </div>
-              <button
-                type="button"
-                aria-label="بستن پس‌زمینه فهرست"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex-1 bg-black/45 backdrop-blur-[1px]"
-              />
-            </div>
-          )}
+            )}
+          </AnimatePresence>
 
           {/* Main Viewport Area */}
           <div className="flex min-w-0 flex-1 flex-col lg:overflow-hidden">
-            {/* Clean Contextual Top Bar (56px height) */}
-            <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card/90 px-3 sm:px-6 backdrop-blur-md">
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {/* Compact Mobile Top Bar (48px mobile / 56px desktop — keeps sticky chrome <= 14%) */}
+            <header className="sticky top-0 z-30 flex h-12 lg:h-14 shrink-0 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card/92 px-2.5 sm:px-6 backdrop-blur-md">
+              <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="باز کردن فهرست فضاهای کاری و تنظیمات ظاهری"
-                  className="lg:hidden h-10 w-10 shrink-0"
+                  className="lg:hidden h-11 w-11 shrink-0 rounded-xl"
                 >
                   <Menu className="h-5 w-5" />
                 </Button>
 
-                <div className="flex items-center gap-2 text-sm min-w-0">
-                  <span className="font-semibold text-foreground whitespace-nowrap shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
+                  <span className="text-sm font-semibold text-foreground leading-tight whitespace-nowrap truncate">
                     {currentNavMeta.label}
                   </span>
                   <span
@@ -283,7 +315,7 @@ export function SurfSenseShell() {
                   >
                     /
                   </span>
-                  <span className="hidden sm:inline text-xs text-muted-foreground truncate">
+                  <span className="text-[11px] sm:text-xs text-muted-foreground leading-tight truncate max-w-[140px] sm:max-w-[240px]">
                     {store.activeWorkspace.name}
                   </span>
                 </div>
@@ -305,7 +337,7 @@ export function SurfSenseShell() {
             </header>
 
             {/* Workspace Viewport */}
-            <main className="flex-1 lg:min-h-0 lg:overflow-hidden p-3 sm:p-5 pb-20 lg:pb-5">
+            <main className="flex-1 lg:min-h-0 lg:overflow-hidden px-2.5 pt-2.5 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-5">
               <motion.div
                 key={`${store.activeWorkspace.id}-${activeNav}`}
                 initial={{ opacity: 0, y: 4 }}
@@ -428,30 +460,47 @@ export function SurfSenseShell() {
           {/* Mobile & Tablet Thumb-Zone Bottom Navigation Bar (< lg) */}
           <nav
             aria-label="ناوبری پایین صفحه"
-            className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 border-t border-border bg-card/95 backdrop-blur-md grid grid-cols-5 px-1"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-safe"
           >
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setActiveNav(item.id)}
-                  className={`flex flex-col items-center justify-center gap-1 min-h-12 rounded-lg transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    active
-                      ? "text-primary font-semibold"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  <span className="text-[11px] leading-none whitespace-nowrap">
-                    {item.shortLabel}
-                  </span>
-                </button>
-              );
-            })}
+            <div className="grid h-14 grid-cols-5 px-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeNav === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => {
+                      setActiveNav(item.id);
+                      if (typeof window !== "undefined") {
+                        window.scrollTo({ top: 0, behavior: "instant" });
+                      }
+                    }}
+                    className={`relative flex flex-col items-center justify-center gap-1 min-h-12 rounded-xl transition-all duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      active
+                        ? "text-primary font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-0 h-0.5 w-7 rounded-full bg-primary"
+                      />
+                    )}
+                    <Icon
+                      className={`h-5 w-5 shrink-0 transition-transform ${
+                        active ? "scale-105" : ""
+                      }`}
+                    />
+                    <span className="text-[10.5px] leading-none whitespace-nowrap">
+                      {item.shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </nav>
 
           {/* Create / Rename Workspace Dialog */}

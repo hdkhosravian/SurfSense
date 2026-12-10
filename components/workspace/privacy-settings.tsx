@@ -189,19 +189,19 @@ export const PrivacySettings = React.memo(function PrivacySettings({
         {/* Organized 4-Tab Settings Suite */}
         <Tabs defaultValue="models" className="space-y-4">
           <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto gap-1">
-            <TabsTrigger value="models" className="min-h-10">
+            <TabsTrigger value="models" className="min-h-11 sm:min-h-10">
               <Cpu className="h-3.5 w-3.5 shrink-0" />
               <span>مدل‌ها و اتصال‌ها</span>
             </TabsTrigger>
-            <TabsTrigger value="network" className="min-h-10">
+            <TabsTrigger value="network" className="min-h-11 sm:min-h-10">
               <GlobeLock className="h-3.5 w-3.5 shrink-0" />
               <span>امنیت و شبکه</span>
             </TabsTrigger>
-            <TabsTrigger value="plugins" className="min-h-10">
+            <TabsTrigger value="plugins" className="min-h-11 sm:min-h-10">
               <Plug className="h-3.5 w-3.5 shrink-0" />
               <span>افزونه‌ها (MCP)</span>
             </TabsTrigger>
-            <TabsTrigger value="general" className="min-h-10">
+            <TabsTrigger value="general" className="min-h-11 sm:min-h-10">
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
               <span>عمومی و منابع</span>
             </TabsTrigger>

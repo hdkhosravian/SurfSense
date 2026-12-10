@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Vazirmatn, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
@@ -16,6 +16,16 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1319" },
+  ],
+};
 
 export const metadata: Metadata = {
   title: "سرف‌سنس فارسی | میز پژوهش محرمانه و هوشمند اسناد",
@@ -42,13 +52,15 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${vazirmatn.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
+      <body className="min-h-dvh bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
         {children}
         <Toaster
-          position="bottom-left"
+          position="top-center"
           dir="rtl"
+          offset={16}
+          mobileOffset={{ top: 56, left: 12, right: 12 }}
           toastOptions={{
-            className: "font-sans text-sm border border-border bg-card text-card-foreground",
+            className: "font-sans text-sm border border-border bg-card text-card-foreground shadow-lg",
           }}
         />
       </body>

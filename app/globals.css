@@ -91,9 +91,20 @@
     direction: rtl;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased selection:bg-primary/20 selection:text-foreground;
+    overflow-x: clip;
+  }
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  label {
+    touch-action: manipulation;
   }
   :focus-visible {
     outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
@@ -121,4 +132,17 @@
 
 .editorial-headline {
   text-wrap: balance;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

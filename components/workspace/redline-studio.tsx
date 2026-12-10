@@ -461,7 +461,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-9"
+                  className="min-h-10 sm:min-h-9"
                   disabled={isRunningQuestionnaire}
                   onClick={async () => {
                     await onRunQuestionnaire();
@@ -478,7 +478,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                 <Button
                   type="button"
                   size="sm"
-                  className="min-h-9"
+                  className="min-h-10 sm:min-h-9"
                   onClick={() => {
                     onConfirmAllSuggestions();
                     toast.success("تمام پاسخ‌های پیشنهادی معتبر یکجا تأیید شدند.");
@@ -491,7 +491,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="min-h-9"
+                  className="min-h-10 sm:min-h-9"
                   onClick={handleExportQuestionnaireCsv}
                 >
                   <Download className="h-4 w-4" />
@@ -500,7 +500,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
               {(
                 [
                   { id: "all", label: `همه (${toPersianDigits(qStats.total)})` },
@@ -512,7 +512,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   key={f.id}
                   type="button"
                   onClick={() => setQFilter(f.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer persian-nums ${
+                  className={`min-h-11 sm:min-h-9 rounded-xl px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer persian-nums active:scale-[0.98] transition-colors ${
                     qFilter === f.id
                       ? "bg-primary text-primary-foreground"
                       : "bg-secondary/75 text-foreground/80 hover:bg-secondary"

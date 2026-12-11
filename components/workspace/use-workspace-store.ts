@@ -4,16 +4,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ApiClientError,
+  type EmbedProbeApiResponse,
   fetchSystemStatus,
   postGenerateArtifact,
   postImportWebLink,
+  postIngestDocument,
+  postProbeEmbedding,
+  postReembedWorkspace,
   postResearchQuery,
+  postRunPersianEval,
   postRunQuestionnaire,
   postSearchSearx,
   postTestConnection,
   postTransformDocuments,
   type SystemStatusResponse,
 } from "@/lib/api-client";
+import {
+  createBuildingIndex,
+  promoteIndexAtomically,
+} from "@/lib/persian-rag/index-lifecycle";
+import { chunkPersianDocument } from "@/lib/persian-rag/structure-chunker";
 import {
   applyRedlineDecision,
   confirmAllQuestionnaireSuggestions,
@@ -28,6 +38,7 @@ import {
   INITIAL_CONNECTIONS,
   INITIAL_EGRESS_HOSTS,
   INITIAL_JOB_PACKS,
+  INITIAL_PERSIAN_RAG_CONFIG,
   INITIAL_PLUGINS,
   INITIAL_REDLINE_CLAUSES,
   INITIAL_WORKSPACES,
@@ -38,10 +49,14 @@ import type {
   ArtifactKind,
   DocumentFormat,
   EgressHost,
+  EmbeddingRunnerKind,
   FolderItem,
   JobPack,
   ModelSlot,
+  PersianEvalReport,
+  PersianRagConfig,
   PluginServer,
+  RagProfile,
   RedlineDecision,
   ReduceMotionMode,
   ResearchMode,
@@ -131,6 +146,14 @@ export function useWorkspaceStore() {
   const [plugins, setPlugins] = useState<PluginServer[]>(INITIAL_PLUGINS);
   const [jobPacks, setJobPacks] = useState<JobPack[]>(INITIAL_JOB_PACKS);
   const [reduceMotion, setReduceMotion] = useState<ReduceMotionMode>("system");
+  const [ragConfig, setRagConfig] = useState<PersianRagConfig>(
+    INITIAL_PERSIAN_RAG_CONFIG
+  );
+  const [lastEvalReport, setLastEvalReport] =
+    useState<PersianEvalReport | null>(null);
+  const [isProbingEmbedding, setIsProbingEmbedding] = useState(false);
+  const [isReembedding, setIsReembedding] = useState(false);
+  const [isRunningEval, setIsRunningEval] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   // Hydrate persisted state safely + load server system status
@@ -149,6 +172,7 @@ export function useWorkspaceStore() {
           airGapped: boolean;
           reduceMotion: ReduceMotionMode;
           searxUrl: string;
+          ragConfig: Partial<PersianRagConfig>;
         }>;
         if (Array.isArray(parsed.workspaces)) {
           const validList = parsed.workspaces.filter(isValidWorkspaceRecord);
@@ -176,6 +200,21 @@ export function useWorkspaceStore() {
         }
         if (typeof parsed.searxUrl === "string" && parsed.searxUrl.trim()) {
           setSearxUrl(parsed.searxUrl.trim());
+        }
+        if (parsed.ragConfig && typeof parsed.ragConfig === "object") {
+          setRagConfig((prev) => ({
+            ...prev,
+            ...parsed.ragConfig,
+            embeddingIndexes:
+              Array.isArray(parsed.ragConfig?.embeddingIndexes) &&
+              parsed.ragConfig.embeddingIndexes.length > 0
+                ? parsed.ragConfig.embeddingIndexes
+                : prev.embeddingIndexes,
+            utilityLlm: parsed.ragConfig?.utilityLlm ?? prev.utilityLlm,
+            visionParseLlm:
+              parsed.ragConfig?.visionParseLlm ?? prev.visionParseLlm,
+            reranker: parsed.ragConfig?.reranker ?? prev.reranker,
+          }));
         }
       }
     } catch {
@@ -211,6 +250,7 @@ export function useWorkspaceStore() {
             airGapped,
             reduceMotion,
             searxUrl,
+            ragConfig,
           })
         );
       } catch {
@@ -218,7 +258,15 @@ export function useWorkspaceStore() {
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [hydrated, workspaces, activeWorkspaceId, airGapped, reduceMotion, searxUrl]);
+  }, [
+    hydrated,
+    workspaces,
+    activeWorkspaceId,
+    airGapped,
+    reduceMotion,
+    searxUrl,
+    ragConfig,
+  ]);
 
   const activeWorkspace = useMemo(
     () =>
@@ -502,6 +550,15 @@ export function useWorkspaceStore() {
       );
 
       const targetThreadId = effectiveThreadId;
+      const priorMessages =
+        activeWorkspace.threads
+          .find((t) => t.id === targetThreadId)
+          ?.messages.slice(-4)
+          .map((m) => ({
+            role: m.role,
+            content: m.content.slice(0, 480),
+          })) ?? [];
+
       const userMessage = {
         id: `u-${Date.now()}`,
         role: "user" as const,
@@ -541,6 +598,8 @@ export function useWorkspaceStore() {
             attachedImageName: options.attachedImageName,
             mentionedDocTitles: options.mentionedDocTitles,
             documents: resolvedScope.readyDocs,
+            history: priorMessages,
+            ragConfig,
           },
           controller.signal
         );
@@ -564,6 +623,8 @@ export function useWorkspaceStore() {
                       citations: payload.citations,
                       agentSteps: payload.agentSteps,
                       engineLabel: payload.engineLabel,
+                      ragProfile: payload.ragProfile,
+                      queryPlan: payload.queryPlan,
                       mode: options.mode,
                       createdAt: nowTime,
                     },
@@ -589,10 +650,12 @@ export function useWorkspaceStore() {
       }
     },
     [
+      activeWorkspace.threads,
       effectiveThreadId,
       airGapped,
       selectedModelsBySlot.text_gen,
       resolvedScope.readyDocs,
+      ragConfig,
       updateActiveWorkspace,
     ]
   );
@@ -645,11 +708,16 @@ export function useWorkspaceStore() {
     [updateActiveWorkspace, effectiveThreadId]
   );
 
-  // Vault handlers
+  // Vault handlers (Zero-Normalization Structure-Aware Chunking + Async Contextual Enrichment)
   const addNote = useCallback(
     (title: string, content: string, folderId: string | null) => {
+      const docId = `doc-note-${Date.now()}`;
+      const structuredChunks = chunkPersianDocument(content, {
+        documentId: docId,
+        documentTitle: title,
+      });
       const newDoc: SourceDocument = {
-        id: `doc-note-${Date.now()}`,
+        id: docId,
         title,
         format: "note",
         folderId,
@@ -657,26 +725,63 @@ export function useWorkspaceStore() {
         sizeBytes: new Blob([content]).size,
         updatedAt: "هم‌اکنون",
         summary: content.slice(0, 140),
-        chunks: [
-          {
-            id: `ch-note-${Date.now()}`,
-            section: "متن کامل یادداشت",
-            pageLabel: "یادداشت داخلی",
-            text: content,
-          },
-        ],
+        parseStrategy: "text_layer",
+        chunkingPolicyVersion: "persian-v2-zero-norm",
+        chunks:
+          structuredChunks.length > 0
+            ? structuredChunks
+            : [
+                {
+                  id: `ch-note-${Date.now()}`,
+                  position: 0,
+                  section: "متن کامل یادداشت",
+                  pageLabel: "یادداشت داخلی",
+                  text: content,
+                },
+              ],
       };
       updateActiveWorkspace((ws) => ({
         ...ws,
         documents: [newDoc, ...ws.documents],
       }));
       setSelectedVaultDocId(newDoc.id);
+
+      // Run background server ingest (LLM Contextual Enrichment + Active Index Embedding)
+      void postIngestDocument({
+        title,
+        format: "note",
+        rawText: content,
+        folderId,
+        ragConfig,
+        airGapped,
+      })
+        .then((res) => {
+          updateActiveWorkspace((ws) => ({
+            ...ws,
+            documents: ws.documents.map((d) =>
+              d.id === docId
+                ? {
+                    ...res.document,
+                    id: docId,
+                  }
+                : d
+            ),
+          }));
+        })
+        .catch(() => {
+          // Local structured chunks are already indexed & ready
+        });
     },
-    [updateActiveWorkspace]
+    [airGapped, ragConfig, updateActiveWorkspace]
   );
 
   const editNote = useCallback(
     (docId: string, title: string, content: string) => {
+      const editStamp = `هم‌اکنون · ویرایش‌شده`;
+      const structuredChunks = chunkPersianDocument(content, {
+        documentId: docId,
+        documentTitle: title,
+      });
       updateActiveWorkspace((ws) => ({
         ...ws,
         documents: ws.documents.map((d) =>
@@ -684,23 +789,55 @@ export function useWorkspaceStore() {
             ? {
                 ...d,
                 title,
-                updatedAt: "هم‌اکنون · ویرایش‌شده",
+                updatedAt: editStamp,
                 sizeBytes: new Blob([content]).size,
                 summary: content.slice(0, 140),
-                chunks: [
-                  {
-                    id: `ch-note-ed-${Date.now()}`,
-                    section: "متن کامل یادداشت",
-                    pageLabel: "یادداشت داخلی",
-                    text: content,
-                  },
-                ],
+                chunkingPolicyVersion: "persian-v2-zero-norm",
+                chunks:
+                  structuredChunks.length > 0
+                    ? structuredChunks
+                    : [
+                        {
+                          id: `ch-note-ed-${Date.now()}`,
+                          position: 0,
+                          section: "متن کامل یادداشت",
+                          pageLabel: "یادداشت داخلی",
+                          text: content,
+                        },
+                      ],
               }
             : d
         ),
       }));
+
+      // Refresh LLM contextual enrichment and active index embeddings for the edited note
+      void postIngestDocument({
+        title,
+        format: "note",
+        rawText: content,
+        ragConfig,
+        airGapped,
+      })
+        .then((res) => {
+          updateActiveWorkspace((ws) => ({
+            ...ws,
+            documents: ws.documents.map((d) =>
+              d.id === docId && d.title === title
+                ? {
+                    ...res.document,
+                    id: docId,
+                    folderId: d.folderId,
+                    updatedAt: editStamp,
+                  }
+                : d
+            ),
+          }));
+        })
+        .catch(() => {
+          // Local structured chunks are already applied
+        });
     },
-    [updateActiveWorkspace]
+    [airGapped, ragConfig, updateActiveWorkspace]
   );
 
   const renameDocument = useCallback(
@@ -831,31 +968,63 @@ export function useWorkspaceStore() {
           const reader = new FileReader();
           reader.onload = () => {
             const text = String(reader.result ?? "").trim();
+            const docId = `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            const structuredChunks = chunkPersianDocument(text, {
+              documentId: docId,
+              documentTitle: file.name,
+            });
             const newDoc: SourceDocument = {
-              id: `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              id: docId,
               title: file.name,
               format,
               folderId: null,
               status: "ready",
               sizeBytes: file.size || text.length,
               updatedAt: "هم‌اکنون",
+              parseStrategy: "text_layer",
+              chunkingPolicyVersion: "persian-v2-zero-norm",
               summary:
                 text.slice(0, 150) ||
                 "فایل متنی بارگذاری‌شده و آماده استناد در مخزن محلی.",
-              chunks: [
-                {
-                  id: `ch-up-${Date.now()}`,
-                  section: "محتوای استخراج‌شده فایل",
-                  pageLabel: "بخش ۱",
-                  text: text.slice(0, 1200) || "محتوای فایل با موفقیت نمایه شد.",
-                },
-              ],
+              chunks:
+                structuredChunks.length > 0
+                  ? structuredChunks
+                  : [
+                      {
+                        id: `ch-up-${Date.now()}`,
+                        position: 0,
+                        section: "محتوای استخراج‌شده فایل",
+                        pageLabel: "بخش ۱",
+                        text:
+                          text.slice(0, 1800) ||
+                          "محتوای فایل با موفقیت نمایه شد.",
+                      },
+                    ],
             };
             updateActiveWorkspace((ws) => ({
               ...ws,
               documents: [newDoc, ...ws.documents],
             }));
             setSelectedVaultDocId(newDoc.id);
+
+            void postIngestDocument({
+              title: file.name,
+              format,
+              rawText: text,
+              ragConfig,
+              airGapped,
+            })
+              .then((res) => {
+                updateActiveWorkspace((ws) => ({
+                  ...ws,
+                  documents: ws.documents.map((d) =>
+                    d.id === docId ? { ...res.document, id: docId } : d
+                  ),
+                }));
+              })
+              .catch(() => {
+                // Keep structured local chunks
+              });
           };
           reader.readAsText(file);
         } else {
@@ -888,7 +1057,7 @@ export function useWorkspaceStore() {
         `${toPersianDigits(fileArray.length)} فایل با موفقیت در کتابخانه محلی نمایه‌سازی شد.`
       );
     },
-    [updateActiveWorkspace]
+    [airGapped, ragConfig, updateActiveWorkspace]
   );
 
   // API-backed PDF / Office Transform
@@ -1214,6 +1383,168 @@ export function useWorkspaceStore() {
     return status;
   }, []);
 
+  // Persian RAG Config, URL+Dimensions Embedding Probe, Zero-Downtime Re-embed & Eval
+  const updateRagConfig = useCallback(
+    (updater: (prev: PersianRagConfig) => PersianRagConfig) => {
+      setRagConfig((prev) => updater(prev));
+    },
+    []
+  );
+
+  const setRagProfile = useCallback((profile: RagProfile) => {
+    setRagConfig((prev) => ({
+      ...prev,
+      profile,
+      topK: profile === "max_precision" ? 6 : profile === "fast" ? 4 : 5,
+    }));
+  }, []);
+
+  const probeEmbeddingEndpointAction = useCallback(
+    async (draft: {
+      runnerKind: EmbeddingRunnerKind;
+      baseUrl: string;
+      modelId: string;
+      dimensions: number;
+      sendDimensionsParam: boolean;
+      queryPrefix?: string;
+      documentPrefix?: string;
+    }): Promise<EmbedProbeApiResponse> => {
+      setIsProbingEmbedding(true);
+      try {
+        return await postProbeEmbedding({ ...draft, airGapped });
+      } finally {
+        setIsProbingEmbedding(false);
+      }
+    },
+    [airGapped]
+  );
+
+  const buildAndActivateEmbeddingIndex = useCallback(
+    async (draft: {
+      label: string;
+      runnerKind: EmbeddingRunnerKind;
+      baseUrl: string;
+      modelId: string;
+      dimensions: number;
+      sendDimensionsParam: boolean;
+      cosineFloor: number;
+      queryPrefix?: string;
+      documentPrefix?: string;
+      maxTokens: number;
+    }) => {
+      setIsReembedding(true);
+      // 1. Construct the `building` index synchronously BEFORE state update (safe under React 19 concurrent batching)
+      const { newIndex } = createBuildingIndex(ragConfig, {
+        ...draft,
+        semanticWeight: 0.65,
+      });
+      const createdIndexId = newIndex.id;
+
+      setRagConfig((prev) => ({
+        ...prev,
+        embeddingIndexes: [newIndex, ...prev.embeddingIndexes],
+      }));
+
+      const rollbackBuildingIndex = () => {
+        setRagConfig((prev) => ({
+          ...prev,
+          embeddingIndexes: prev.embeddingIndexes.filter(
+            (idx) => idx.id !== createdIndexId
+          ),
+        }));
+      };
+
+      try {
+        if (draft.runnerKind === "local_lexical_fallback") {
+          setRagConfig((prev) =>
+            promoteIndexAtomically(
+              prev,
+              createdIndexId,
+              activeWorkspace.documents.reduce(
+                (acc, d) => acc + d.chunks.length,
+                0
+              )
+            )
+          );
+          toast.success("ایندکس واژگانی بدون بردار فعال شد.");
+          return;
+        }
+
+        const res = await postReembedWorkspace({
+          documents: activeWorkspace.documents,
+          targetIndex: newIndex,
+          airGapped,
+        });
+
+        if (res.ok) {
+          updateActiveWorkspace((ws) => ({
+            ...ws,
+            documents: res.documents,
+          }));
+          setRagConfig((prev) =>
+            promoteIndexAtomically(
+              {
+                ...prev,
+                embeddingIndexes: prev.embeddingIndexes.map((idx) =>
+                  idx.id === createdIndexId
+                    ? { ...idx, dimensions: res.actualDimensions }
+                    : idx
+                ),
+              },
+              createdIndexId,
+              res.embeddedChunkCount
+            )
+          );
+          toast.success(
+            `ایندکس جدید (${toPersianDigits(res.actualDimensions)} بُعدی) با ${toPersianDigits(res.embeddedChunkCount)} قطعه ساخته و بدون قطعی فعال شد.`
+          );
+        } else {
+          rollbackBuildingIndex();
+          toast.warning(
+            res.error ??
+              "درگاه امبدینگ در دسترس نبود؛ ایندکس قبلی بدون قطعی فعال باقی ماند."
+          );
+        }
+      } catch (err) {
+        rollbackBuildingIndex();
+        toast.warning(
+          err instanceof ApiClientError
+            ? `${err.message} (ایندکس قبلی بدون قطعی فعال باقی ماند.)`
+            : "بازبرداری‌سازی انجام نشد؛ ایندکس قبلی بدون قطعی فعال باقی ماند."
+        );
+      } finally {
+        setIsReembedding(false);
+      }
+    },
+    [activeWorkspace.documents, airGapped, ragConfig, updateActiveWorkspace]
+  );
+
+  const activateExistingEmbeddingIndex = useCallback((indexId: string) => {
+    setRagConfig((prev) => promoteIndexAtomically(prev, indexId));
+    toast.success("ایندکس برداری انتخاب‌شده فعال شد.");
+  }, []);
+
+  const runPersianEvalAction = useCallback(async () => {
+    setIsRunningEval(true);
+    try {
+      const res = await postRunPersianEval({ ragConfig, airGapped });
+      setLastEvalReport(res.report);
+      toast.success(
+        `بنچمارک فارسی کامل شد · امتیاز کل: ${toPersianDigits(res.report.overallScore)} از ۱۰۰`
+      );
+      return res.report;
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError
+          ? err.message
+          : "اجرای بنچمارک ارزیابی فارسی با خطا مواجه شد."
+      );
+      return null;
+    } finally {
+      setIsRunningEval(false);
+    }
+  }, [airGapped, ragConfig]);
+
   return {
     darkMode,
     toggleTheme,
@@ -1255,6 +1586,18 @@ export function useWorkspaceStore() {
     reduceMotion,
     setReduceMotion,
     checkSystemUpdates,
+    // Persian RAG Engine
+    ragConfig,
+    updateRagConfig,
+    setRagProfile,
+    lastEvalReport,
+    isProbingEmbedding,
+    isReembedding,
+    isRunningEval,
+    probeEmbeddingEndpointAction,
+    buildAndActivateEmbeddingIndex,
+    activateExistingEmbeddingIndex,
+    runPersianEvalAction,
     // Workspace CRUD
     selectWorkspace,
     createWorkspace,

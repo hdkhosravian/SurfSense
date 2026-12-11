@@ -57,6 +57,7 @@ import type {
   AgentStepStatus,
   CitationHit,
   FolderItem,
+  RagProfile,
   ResearchMode,
   ResearchThread,
   SourceDocument,
@@ -94,6 +95,8 @@ interface ResearchDeskProps {
   ) => void;
   isSending: boolean;
   onInspectDocumentInVault: (docId: string) => void;
+  ragProfile?: RagProfile;
+  onChangeRagProfile?: (profile: RagProfile) => void;
 }
 
 const STARTER_PROMPTS = [
@@ -122,6 +125,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   onDecideAgentStep,
   isSending,
   onInspectDocumentInVault,
+  ragProfile = "balanced",
+  onChangeRagProfile,
 }: ResearchDeskProps) {
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) ?? threads[0],
@@ -339,27 +344,43 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               <FilenameLabel title={activeCitation.documentTitle} />
             </h2>
             <p className="text-xs text-muted-foreground">
-              {activeCitation.section}
+              {activeCitation.headingPath || activeCitation.section}
             </p>
+            {activeCitation.llmContext && (
+              <p className="mt-1.5 rounded-lg bg-primary/6 border border-primary/15 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/85">
+                <span className="font-semibold text-primary">بافت زمینه‌ای بازیابی: </span>
+                {activeCitation.llmContext}
+              </p>
+            )}
           </div>
 
           <Separator />
 
           <div className="space-y-3">
             {activeCitation.contextBefore && (
-              <p className="text-xs leading-6 text-muted-foreground/80">
-                {activeCitation.contextBefore}
-              </p>
+              <div className="space-y-0.5">
+                <span className="text-[10.5px] font-medium text-muted-foreground">
+                  قطعه همسایه پیشین:
+                </span>
+                <p className="text-xs leading-6 text-muted-foreground/85">
+                  {activeCitation.contextBefore}
+                </p>
+              </div>
             )}
 
-            <blockquote className="rounded-xl border border-saffron/30 bg-accent/70 p-4 text-sm leading-7 text-foreground">
+            <blockquote className="rounded-xl border border-saffron/30 bg-accent/70 p-4 text-sm leading-7 text-foreground whitespace-pre-wrap">
               {activeCitation.excerpt}
             </blockquote>
 
             {activeCitation.contextAfter && (
-              <p className="text-xs leading-6 text-muted-foreground/80">
-                {activeCitation.contextAfter}
-              </p>
+              <div className="space-y-0.5">
+                <span className="text-[10.5px] font-medium text-muted-foreground">
+                  قطعه همسایه پسین:
+                </span>
+                <p className="text-xs leading-6 text-muted-foreground/85">
+                  {activeCitation.contextAfter}
+                </p>
+              </div>
             )}
           </div>
 
@@ -376,9 +397,20 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               <BookOpen className="h-3.5 w-3.5" />
               <span>مطالعه کامل سند</span>
             </Button>
-            <span className="text-xs text-muted-foreground persian-nums">
-              امتیاز تطابق: {toPersianDigits(Math.round(activeCitation.score))}
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground persian-nums">
+              <span>
+                امتیاز: <strong className="text-foreground">{toPersianDigits(Math.round(activeCitation.score))}</strong>
+              </span>
+              {activeCitation.semanticScore !== undefined && (
+                <span>· معنایی {toPersianDigits(activeCitation.semanticScore)}٪</span>
+              )}
+              {activeCitation.lexicalScore !== undefined && (
+                <span>· واژگانی {toPersianDigits(activeCitation.lexicalScore)}٪</span>
+              )}
+              {activeCitation.rerankScore !== undefined && (
+                <span>· Rerank {toPersianDigits(activeCitation.rerankScore)}٪</span>
+              )}
+            </div>
           </div>
 
           {allCitations.length > 1 && (
@@ -840,9 +872,15 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                           )}
                         </button>
                         {isThinkingOpen && (
-                          <p className="mt-2 rounded-lg bg-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                            {msg.thinkingSummary}
-                          </p>
+                          <div className="mt-2 rounded-lg bg-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground space-y-1.5">
+                            <p>{msg.thinkingSummary}</p>
+                            {msg.queryPlan && msg.queryPlan.lexicalVariants.length > 0 && (
+                              <p className="text-[11px] text-foreground/80">
+                                <span className="font-semibold">کلیدواژه‌های برنامه‌ریز: </span>
+                                {msg.queryPlan.lexicalVariants.slice(0, 6).join(" · ")}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </div>
                     )}
@@ -1064,6 +1102,35 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 <span className="sm:hidden">تأمل</span>
                 <span className="hidden sm:inline">تأمل عمیق</span>
               </button>
+
+              {onChangeRagProfile && (
+                <div
+                  role="group"
+                  aria-label="پروفایل دقت و سرعت بازیابی فارسی"
+                  className="hidden md:inline-flex items-center rounded-lg border border-border bg-card p-0.5"
+                >
+                  {(
+                    [
+                      { id: "fast", label: "سریع" },
+                      { id: "balanced", label: "متعادل" },
+                      { id: "max_precision", label: "حداکثر دقت" },
+                    ] as const
+                  ).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => onChangeRagProfile(p.id)}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        ragProfile === p.id
+                          ? "bg-primary/12 text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Quick Composer Tools: @mention, image attach, voice dictation */}

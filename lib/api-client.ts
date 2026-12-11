@@ -3,7 +3,15 @@ import type {
   ApiConnection,
   ArtifactKind,
   CitationHit,
+  DocumentFormat,
+  EmbeddingIndexRecord,
+  EmbeddingRunnerKind,
+  PersianEvalReport,
+  PersianRagConfig,
+  PersianTriageReport,
+  QueryPlanResult,
   QuestionnaireRow,
+  RagProfile,
   ResearchMode,
   SourceDocument,
   StudioArtifact,
@@ -71,6 +79,8 @@ export interface ResearchApiResponse {
   citations: CitationHit[];
   agentSteps?: AgentStep[];
   engineLabel: string;
+  ragProfile?: RagProfile;
+  queryPlan?: QueryPlanResult;
 }
 
 export function postResearchQuery(
@@ -83,6 +93,8 @@ export function postResearchQuery(
     attachedImageName?: string;
     mentionedDocTitles?: string[];
     documents: SourceDocument[];
+    history?: Array<{ role: "user" | "assistant"; content: string }>;
+    ragConfig?: PersianRagConfig;
   },
   signal?: AbortSignal
 ): Promise<ResearchApiResponse> {
@@ -91,6 +103,88 @@ export function postResearchQuery(
     body: JSON.stringify(payload),
     signal,
     timeoutMs: 30_000,
+  });
+}
+
+export interface EmbedProbeApiResponse {
+  ok: boolean;
+  actualDimensions: number;
+  requestedDimensions: number;
+  dimensionsMatched: boolean;
+  calibratedCosineFloor: number;
+  relatedSimilarity: number;
+  unrelatedSimilarity: number;
+  latencyMs: number;
+  providerLabel: string;
+  message: string;
+}
+
+export function postProbeEmbedding(payload: {
+  runnerKind: EmbeddingRunnerKind;
+  baseUrl: string;
+  modelId: string;
+  dimensions: number;
+  sendDimensionsParam: boolean;
+  queryPrefix?: string;
+  documentPrefix?: string;
+  airGapped: boolean;
+}): Promise<EmbedProbeApiResponse> {
+  return requestJson<EmbedProbeApiResponse>("/api/rag/embed-probe", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    timeoutMs: 18_000,
+  });
+}
+
+export function postIngestDocument(payload: {
+  title: string;
+  format: DocumentFormat;
+  rawText: string;
+  imageDataUrl?: string;
+  folderId?: string | null;
+  ragConfig: PersianRagConfig;
+  airGapped: boolean;
+}): Promise<{
+  document: SourceDocument;
+  triage: PersianTriageReport;
+  usedVlm: boolean;
+  enrichedCount: number;
+  embeddedCount: number;
+}> {
+  return requestJson("/api/rag/ingest", {
+    method: "POST",
+    body: JSON.stringify({ action: "ingest_document", ...payload }),
+    timeoutMs: 35_000,
+  });
+}
+
+export function postReembedWorkspace(payload: {
+  documents: SourceDocument[];
+  targetIndex: EmbeddingIndexRecord;
+  airGapped: boolean;
+}): Promise<{
+  ok: boolean;
+  documents: SourceDocument[];
+  embeddedChunkCount: number;
+  actualDimensions: number;
+  vectorTableSpec: { tableName: string; ddl: string };
+  error?: string;
+}> {
+  return requestJson("/api/rag/ingest", {
+    method: "POST",
+    body: JSON.stringify({ action: "reembed_workspace", ...payload }),
+    timeoutMs: 45_000,
+  });
+}
+
+export function postRunPersianEval(payload: {
+  ragConfig: PersianRagConfig;
+  airGapped: boolean;
+}): Promise<{ report: PersianEvalReport }> {
+  return requestJson("/api/rag/eval", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    timeoutMs: 40_000,
   });
 }
 

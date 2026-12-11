@@ -137,8 +137,12 @@ export function validateSafeHttpUrl(
   }
 
   const isInternal = isPrivateOrLoopbackHost(parsed.hostname);
-  // Always block cloud metadata endpoint even when local loopback is permitted
-  if (parsed.hostname === "169.254.169.254") {
+  // Always block cloud metadata & link-local 169.254.0.0/16 range even when local loopback is permitted
+  if (
+    parsed.hostname === "169.254.169.254" ||
+    parsed.hostname.startsWith("169.254.") ||
+    parsed.hostname.toLowerCase() === "metadata.google.internal"
+  ) {
     return {
       valid: false,
       error: "دسترسی به نشانی‌های متادیتای شبکه مسدود است.",

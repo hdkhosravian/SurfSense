@@ -16,6 +16,7 @@ import {
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Wifi,
 } from "lucide-react";
@@ -34,14 +35,21 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { SystemStatusResponse } from "@/lib/api-client";
+import { PersianRagSettings } from "@/components/workspace/persian-rag-settings";
+import type {
+  EmbedProbeApiResponse,
+  SystemStatusResponse,
+} from "@/lib/api-client";
 import { toPersianDigits } from "@/lib/research-engine";
 import { validateSafeHttpUrl } from "@/lib/security";
 import type {
   ApiConnection,
   EgressHost,
+  EmbeddingRunnerKind,
   ModelOption,
   ModelSlot,
+  PersianEvalReport,
+  PersianRagConfig,
   PluginServer,
   ReduceMotionMode,
 } from "@/lib/types";
@@ -74,6 +82,35 @@ interface PrivacySettingsProps {
   systemStatus: SystemStatusResponse | null;
   onCheckUpdates: () => Promise<SystemStatusResponse>;
   onImportMarkdownArchive: () => void;
+  ragConfig: PersianRagConfig;
+  onUpdateRagConfig: (updater: (prev: PersianRagConfig) => PersianRagConfig) => void;
+  onProbeEmbedding: (draft: {
+    runnerKind: EmbeddingRunnerKind;
+    baseUrl: string;
+    modelId: string;
+    dimensions: number;
+    sendDimensionsParam: boolean;
+    queryPrefix?: string;
+    documentPrefix?: string;
+  }) => Promise<EmbedProbeApiResponse>;
+  onBuildAndActivateIndex: (draft: {
+    label: string;
+    runnerKind: EmbeddingRunnerKind;
+    baseUrl: string;
+    modelId: string;
+    dimensions: number;
+    sendDimensionsParam: boolean;
+    cosineFloor: number;
+    queryPrefix?: string;
+    documentPrefix?: string;
+    maxTokens: number;
+  }) => Promise<void>;
+  onActivateExistingIndex: (indexId: string) => void;
+  onRunPersianEval: () => Promise<PersianEvalReport | null>;
+  lastEvalReport: PersianEvalReport | null;
+  isProbingEmbedding: boolean;
+  isReembedding: boolean;
+  isRunningEval: boolean;
 }
 
 const SLOT_LABELS: Record<ModelSlot, { title: string; subtitle: string }> = {
@@ -127,6 +164,16 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   systemStatus,
   onCheckUpdates,
   onImportMarkdownArchive,
+  ragConfig,
+  onUpdateRagConfig,
+  onProbeEmbedding,
+  onBuildAndActivateIndex,
+  onActivateExistingIndex,
+  onRunPersianEval,
+  lastEvalReport,
+  isProbingEmbedding,
+  isReembedding,
+  isRunningEval,
 }: PrivacySettingsProps) {
   const [connDialogOpen, setConnDialogOpen] = useState(false);
   const [connName, setConnName] = useState("");
@@ -186,9 +233,13 @@ export const PrivacySettings = React.memo(function PrivacySettings({
           </div>
         </section>
 
-        {/* Organized 4-Tab Settings Suite */}
-        <Tabs defaultValue="models" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto gap-1">
+        {/* Organized 5-Tab Settings Suite */}
+        <Tabs defaultValue="persian_rag" className="space-y-4">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 h-auto gap-1">
+            <TabsTrigger value="persian_rag" className="min-h-11 sm:min-h-10">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>موتور فارسی و امبدینگ</span>
+            </TabsTrigger>
             <TabsTrigger value="models" className="min-h-11 sm:min-h-10">
               <Cpu className="h-3.5 w-3.5 shrink-0" />
               <span>مدل‌ها و اتصال‌ها</span>
@@ -206,6 +257,23 @@ export const PrivacySettings = React.memo(function PrivacySettings({
               <span>عمومی و منابع</span>
             </TabsTrigger>
           </TabsList>
+
+          {/* TAB 0: Persian RAG Engine, URL+Dimensions Embedder & 6-Slice Eval */}
+          <TabsContent value="persian_rag" className="mt-0">
+            <PersianRagSettings
+              airGapped={airGapped}
+              ragConfig={ragConfig}
+              onUpdateRagConfig={onUpdateRagConfig}
+              onProbeEmbedding={onProbeEmbedding}
+              onBuildAndActivateIndex={onBuildAndActivateIndex}
+              onActivateExistingIndex={onActivateExistingIndex}
+              onRunPersianEval={onRunPersianEval}
+              lastEvalReport={lastEvalReport}
+              isProbingEmbedding={isProbingEmbedding}
+              isReembedding={isReembedding}
+              isRunningEval={isRunningEval}
+            />
+          </TabsContent>
 
           {/* TAB 1: Models across all 5 Slots + OpenAI-Compatible Connections */}
           <TabsContent value="models" className="space-y-5 mt-0">

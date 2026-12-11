@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI } from "@google/genai";
+import { ThinkingLevel } from "@google/genai";
 import {
-  retrievePassages,
+  sanitizeConversationHistory,
+  sanitizeRagConfig,
+  sanitizeSourceDocuments,
+} from "@/lib/persian-rag/config-sanitizer";
+import { retrieveHybridPersian } from "@/lib/persian-rag/hybrid-retriever";
+import { callConfiguredLlm, createGeminiClient } from "@/lib/persian-rag/llm-client";
+import { planPersianQuery } from "@/lib/persian-rag/query-planner";
+import {
   synthesizeLocalPersianAnswer,
   toPersianDigits,
 } from "@/lib/research-engine";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import type { ResearchMode, SourceDocument } from "@/lib/types";
+import type { ResearchMode } from "@/lib/types";
 
 interface ResearchRequestBody {
   query?: unknown;
@@ -17,30 +24,20 @@ interface ResearchRequestBody {
   attachedImageName?: unknown;
   mentionedDocTitles?: unknown;
   documents?: unknown;
+  history?: unknown;
+  ragConfig?: unknown;
 }
 
-function sanitizeDocuments(raw: unknown): SourceDocument[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.slice(0, API_LIMITS.maxDocumentsPerRequest).filter((doc): doc is SourceDocument => {
-    return (
-      typeof doc === "object" &&
-      doc !== null &&
-      typeof (doc as SourceDocument).id === "string" &&
-      typeof (doc as SourceDocument).title === "string" &&
-      Array.isArray((doc as SourceDocument).chunks)
-    );
-  }).map((doc) => ({
-    ...doc,
-    title: sanitizeBoundedText(doc.title, API_LIMITS.maxTitleLength),
-    summary: sanitizeBoundedText(doc.summary, 600),
-    chunks: doc.chunks.slice(0, API_LIMITS.maxChunksPerDocument).map((c) => ({
-      ...c,
-      section: sanitizeBoundedText(c.section, 200),
-      pageLabel: sanitizeBoundedText(c.pageLabel, 80),
-      text: sanitizeBoundedText(c.text, API_LIMITS.maxChunkTextLength),
-    })),
-  }));
-}
+const STATIC_RESEARCH_SYSTEM_PROMPT = [
+  "شما دستیار پژوهش مستند لنز (Lenz Research) هستید.",
+  "قوانین الزامی پاسخ‌گویی:",
+  "1. صرفاً بر اساس قطعات موجود در بلوک <retrieved_context> به زبان فارسی دقیق، شیوا و حرفه‌ای پاسخ دهید.",
+  "2. پس از هر ادعا، شماره استناد دقیق را با ارقام فارسی مانند [۱] یا [۲] درج کنید.",
+  "3. در اسناد پزشکی، آزمایشگاهی، حقوقی و مالی هرگز هیچ عدد، دوز دارو، واحد اندازه‌گیری، بازه مرجع، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
+  "4. اگر پاسخ در قطعات بازیابی‌شده وجود ندارد، صراحتاً اعلام کنید که شواهد کافی در اسناد انتخابی یافت نشد.",
+].join("\n");
+
+
 
 export async function POST(req: NextRequest) {
   try {
@@ -65,65 +62,167 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const documents = sanitizeDocuments(body.documents);
-    // Prioritize explicitly @mentioned documents when retrieving passages
-    const prioritizedDocs =
+    const documents = sanitizeSourceDocuments(body.documents);
+    const history = sanitizeConversationHistory(body.history);
+    const ragConfig = sanitizeRagConfig(body.ragConfig);
+
+    // Prioritize explicitly @mentioned documents when user pins them
+    const targetDocs =
       mentionedDocTitles.length > 0
-        ? [
-            ...documents.filter((d) =>
+        ? (() => {
+            const matched = documents.filter((d) =>
               mentionedDocTitles.some((m) => d.title.includes(m))
-            ),
-            ...documents.filter(
-              (d) => !mentionedDocTitles.some((m) => d.title.includes(m))
-            ),
-          ]
+            );
+            return matched.length > 0 ? matched : documents;
+          })()
         : documents;
 
-    const hits = retrievePassages(query, prioritizedDocs, 3);
-    const apiKey = process.env.GEMINI_API_KEY;
+    // 1. Single-shot LLM Query Planner (zero-normalization variant expansion + coreference)
+    const queryPlan = await planPersianQuery({
+      query,
+      history,
+      profile: ragConfig.profile,
+      utilityLlm: ragConfig.utilityLlm,
+      airGapped,
+    });
 
-    if (useRemoteModel && apiKey && hits.length > 0) {
-      try {
-        const ai = new GoogleGenAI({ apiKey });
-        const contextBlock = hits
-          .map(
-            (h) =>
-              `[${toPersianDigits(h.index)}] سند: ${h.documentTitle} | ${h.section} (${h.pageLabel})\n${h.excerpt}`
-          )
-          .join("\n\n");
+    // 2. Calibrated Hybrid Retrieval + Fast Reranker + Neighbor Expansion
+    const retrieval = await retrieveHybridPersian({
+      query,
+      queryPlan,
+      docs: targetDocs,
+      config: ragConfig,
+      airGapped,
+      allowOnDemandEmbedding: !airGapped || ragConfig.embeddingIndexes.some(
+        (idx) => idx.id === ragConfig.activeIndexId && idx.runnerKind === "openai_compatible"
+      ),
+    });
 
-        const modeDirective =
-          mode === "agentic"
-            ? "در پایان پاسخ، یک گام اجرایی پیشنهادی بدون تغییر فایل اصلی ارائه دهید."
-            : "پاسخ را دقیق، تحلیلی و صرفاً متکی بر شواهد زیر بنویسید.";
+    const hits = retrieval.citations;
 
-        const response = await ai.models.generateContent({
-          model: "gemini-4-hydrogen",
-          contents: `شما دستیار پژوهش مستند لنز (Lenz Research) هستید. تنها بر اساس قطعات زیر به زبان فارسی شیوا و حرفه‌ای پاسخ دهید و پس از هر ادعا شماره استناد دقیق مانند [۱] یا [۲] بگذارید. ${modeDirective}\n\nقطعات بازیابی‌شده:\n${contextBlock}\n\n${attachedImageName ? `تصویر پیوست‌شده توسط کاربر: ${attachedImageName}\n` : ""}پرسش کاربر: ${query}`,
-        });
-
-        const text = response.text?.trim();
-        if (text) {
-          const localForSteps =
-            mode === "agentic"
-              ? synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled)
-              : null;
-
-          return NextResponse.json({
-            content: text,
-            thinkingSummary: thinkingEnabled
-              ? `استدلال عمیق از طریق درگاه امن ابری با ارجاع به ${toPersianDigits(hits.length)} قطعه کلیدی انجام شد.`
-              : `پاسخ مستند از طریق درگاه امن ابری با ارجاع به ${toPersianDigits(hits.length)} قطعه کلیدی تولید شد.`,
-            citations: hits,
-            agentSteps: localForSteps?.agentSteps,
-            engineLabel: "درگاه امن ابری (Gemini 4 Hydrogen)",
-          });
+    // Assemble KV-cache-friendly user message (`<retrieved_context>` strictly in user turn)
+    const contextBlock = hits
+      .map((h) => {
+        const parts = [
+          `[${toPersianDigits(h.index)}] سند: ${h.documentTitle} | مسیر: ${h.headingPath ?? h.section} (${h.pageLabel})`,
+        ];
+        if (h.contextBefore) {
+          parts.push(`متن پیشین همسایه: ${h.contextBefore}`);
         }
-      } catch {
-        // Gracefully fall back to deterministic local synthesis
+        parts.push(`متن دقیق قطعه:\n${h.excerpt}`);
+        if (h.contextAfter) {
+          parts.push(`متن پسین همسایه: ${h.contextAfter}`);
+        }
+        return parts.join("\n");
+      })
+      .join("\n\n---\n\n");
+
+    const modeDirective =
+      mode === "agentic"
+        ? "در پایان پاسخ، یک گام اجرایی پیشنهادی بدون تغییر فایل اصلی ارائه دهید."
+        : "پاسخ را دقیق، تحلیلی و صرفاً متکی بر شواهد بالا بنویسید.";
+
+    const historyBlock =
+      history.length > 0
+        ? `<recent_history>\n${history
+            .slice(-4)
+            .map((t) => `${t.role === "user" ? "کاربر" : "دستیار"}: ${t.content}`)
+            .join("\n")}\n</recent_history>\n\n`
+        : "";
+
+    const kvFriendlyUserPrompt = [
+      historyBlock,
+      `<retrieved_context>\n${contextBlock}\n</retrieved_context>`,
+      attachedImageName ? `تصویر پیوست‌شده توسط کاربر: ${attachedImageName}` : "",
+      `دستور حالت: ${modeDirective}`,
+      `پرسش کاربر: ${query}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const retrievalMetaNote = [
+      queryPlan.usedLlm ? "برنامه‌ریز LLM فعال" : "حالت سریع محلی",
+      retrieval.usedVectors ? "ترکیب برداری+واژگانی کالیبره‌شده" : "واژگانی چندستونه بدون نرمال‌سازی",
+      retrieval.usedReranker ? "بازرتبه‌بندی دقیق (Rerank)" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    // Path A: Remote Gemini 4 Hydrogen (when user opted into remote model & not air-gapped)
+    if (useRemoteModel && hits.length > 0) {
+      const ai = createGeminiClient();
+      if (ai) {
+        try {
+          const response = await ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: kvFriendlyUserPrompt,
+            config: {
+              systemInstruction: STATIC_RESEARCH_SYSTEM_PROMPT,
+              thinkingConfig: {
+                thinkingLevel: thinkingEnabled
+                  ? ThinkingLevel.MEDIUM
+                  : ThinkingLevel.LOW,
+              },
+            },
+          });
+
+          const text = response.text?.trim();
+          if (text) {
+            const localForSteps =
+              mode === "agentic"
+                ? synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled)
+                : null;
+
+            return NextResponse.json({
+              content: text,
+              thinkingSummary: `${retrievalMetaNote} · ارجاع به ${toPersianDigits(hits.length)} قطعه برتر (پروفایل ${ragConfig.profile}).`,
+              citations: hits,
+              agentSteps: localForSteps?.agentSteps,
+              engineLabel: "درگاه امن ابری (Gemini 4 Hydrogen · موتور فارسی v2)",
+              ragProfile: ragConfig.profile,
+              queryPlan,
+            });
+          }
+        } catch {
+          // Fall through cleanly to local OpenAI-compatible or deterministic synthesis
+        }
       }
     }
 
+    // Path B: User-configured local OpenAI-compatible LLM (Ollama / vLLM / LM Studio)
+    if (
+      ragConfig.utilityLlm.enabled &&
+      ragConfig.utilityLlm.providerKind === "openai_compatible" &&
+      hits.length > 0
+    ) {
+      const localLlmRes = await callConfiguredLlm({
+        endpoint: ragConfig.utilityLlm,
+        systemPrompt: STATIC_RESEARCH_SYSTEM_PROMPT,
+        userPrompt: kvFriendlyUserPrompt,
+        airGapped,
+        maxOutputTokens: 1200,
+        timeoutMs: 14_000,
+      });
+
+      if (localLlmRes?.text) {
+        const localForSteps =
+          mode === "agentic"
+            ? synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled)
+            : null;
+
+        return NextResponse.json({
+          content: localLlmRes.text,
+          thinkingSummary: `${retrievalMetaNote} · تولید پاسخ توسط ${localLlmRes.providerLabel}.`,
+          citations: hits,
+          agentSteps: localForSteps?.agentSteps,
+          engineLabel: `${localLlmRes.providerLabel} · موتور فارسی v2`,
+          ragProfile: ragConfig.profile,
+          queryPlan,
+        });
+      }
+    }
+
+    // Path C: Deterministic local grounded synthesis (always works 100% air-gapped)
     const local = synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled);
     const imageNotice = attachedImageName
       ? `\n\n**بررسی پیوست تصویری:** تصویر «${attachedImageName}» در کنار قطعات بازیابی‌شده لحاظ شد.`
@@ -131,13 +230,15 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       content: `${local.content}${imageNotice}`,
-      thinkingSummary: local.thinkingSummary,
+      thinkingSummary: `${retrievalMetaNote} · ${local.thinkingSummary}`,
       citations: hits,
       agentSteps: local.agentSteps,
       engineLabel:
         mode === "agentic"
-          ? "عامل هوشمند محلی · تحلیل و اقدام"
-          : "موتور محلی Qwen3-8B · کاملاً آفلاین",
+          ? "عامل هوشمند محلی · موتور فارسی v2"
+          : "موتور محلی ترکیبی فارسی v2 · کاملاً آفلاین",
+      ragProfile: ragConfig.profile,
+      queryPlan,
     });
   } catch {
     return NextResponse.json(
@@ -146,3 +247,4 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+

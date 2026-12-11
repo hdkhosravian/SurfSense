@@ -18,7 +18,22 @@ export interface DocumentChunk {
   section: string;
   pageLabel: string;
   text: string;
+  position?: number;
+  startLine?: number;
+  endLine?: number;
+  headingPath?: string;
+  llmContext?: string;
+  embedding?: number[];
+  embeddingIndexId?: string;
+  isTable?: boolean;
 }
+
+export type ParseStrategy =
+  | "text_layer"
+  | "docx_native"
+  | "vlm_markdown"
+  | "docling"
+  | "manual";
 
 export interface SourceDocument {
   id: string;
@@ -33,6 +48,11 @@ export interface SourceDocument {
   summary: string;
   sourceUrl?: string;
   durationLabel?: string;
+  parseStrategy?: ParseStrategy;
+  chunkingPolicyVersion?: string;
+  embeddingIndexId?: string;
+  bidiWarning?: boolean;
+  triageScore?: number;
   chunks: DocumentChunk[];
 }
 
@@ -63,6 +83,14 @@ export interface CitationHit {
   contextBefore?: string;
   contextAfter?: string;
   score: number;
+  headingPath?: string;
+  llmContext?: string;
+  semanticScore?: number;
+  lexicalScore?: number;
+  rerankScore?: number;
+  expandedNeighbor?: boolean;
+  startLine?: number;
+  endLine?: number;
 }
 
 export type ResearchMode = "grounded" | "agentic";
@@ -75,6 +103,20 @@ export interface AgentStep {
   summary: string;
   targetLabel?: string;
   status: AgentStepStatus;
+}
+
+export type RagProfile = "fast" | "balanced" | "max_precision";
+
+export type QueryIntent = "exact_lookup" | "analytical" | "bilingual" | "general";
+
+export interface QueryPlanResult {
+  semanticQuery: string;
+  lexicalVariants: string[];
+  queryIntent: QueryIntent;
+  dynamicSemanticWeight: number;
+  usedLlm: boolean;
+  latencyMs: number;
+  cacheHit?: boolean;
 }
 
 export interface ResearchMessage {
@@ -90,6 +132,8 @@ export interface ResearchMessage {
   citations?: CitationHit[];
   agentSteps?: AgentStep[];
   engineLabel?: string;
+  ragProfile?: RagProfile;
+  queryPlan?: QueryPlanResult;
 }
 
 export interface ResearchThread {
@@ -312,6 +356,110 @@ export interface WorkspaceRecord {
   artifacts: StudioArtifact[];
   redlines: RedlineClause[];
   questionnaireRows: QuestionnaireRow[];
+}
+
+export type EmbeddingRunnerKind =
+  | "openai_compatible"
+  | "gemini"
+  | "local_lexical_fallback";
+
+export type EmbeddingIndexState = "active" | "building" | "retired";
+
+export interface EmbeddingIndexRecord {
+  id: string;
+  label: string;
+  runnerKind: EmbeddingRunnerKind;
+  baseUrl: string;
+  modelId: string;
+  dimensions: number;
+  sendDimensionsParam: boolean;
+  cosineFloor: number;
+  semanticWeight: number;
+  queryPrefix?: string;
+  documentPrefix?: string;
+  maxTokens: number;
+  state: EmbeddingIndexState;
+  chunkCount: number;
+  createdAt: string;
+  lastProbedAt?: string;
+}
+
+export type RagEndpointProviderKind =
+  | "openai_compatible"
+  | "gemini"
+  | "disabled";
+
+export interface RagEndpointConfig {
+  providerKind: RagEndpointProviderKind;
+  baseUrl: string;
+  modelId: string;
+  enabled: boolean;
+}
+
+export type RerankerProviderKind =
+  | "external_rerank"
+  | "llm_listwise"
+  | "disabled";
+
+export interface RerankerConfig {
+  providerKind: RerankerProviderKind;
+  baseUrl: string;
+  modelId: string;
+  enabled: boolean;
+  candidatePool: number;
+}
+
+export interface PersianRagConfig {
+  profile: RagProfile;
+  embeddingIndexes: EmbeddingIndexRecord[];
+  activeIndexId: string;
+  utilityLlm: RagEndpointConfig;
+  visionParseLlm: RagEndpointConfig;
+  reranker: RerankerConfig;
+  enableContextualChunking: boolean;
+  enableNeighborExpansion: boolean;
+  neighborWindowSize: number;
+  topK: number;
+}
+
+export interface PersianTriageReport {
+  passed: boolean;
+  recommendedStrategy: "text_layer" | "docx_native" | "vlm_markdown";
+  score: number;
+  reasons: string[];
+  presentationFormsRatio: number;
+  replacementCharCount: number;
+  isolatedCharRatio: number;
+  hasMarkdownTable: boolean;
+}
+
+export type PersianEvalSliceId =
+  | "medical"
+  | "legal"
+  | "bidi_triage"
+  | "bilingual_tech"
+  | "colloquial_zwnj"
+  | "multi_turn";
+
+export interface PersianEvalSliceResult {
+  id: PersianEvalSliceId;
+  label: string;
+  casesTotal: number;
+  top1Hits: number;
+  top5Hits: number;
+  mrr: number;
+  scoreOutOf100: number;
+  notes: string;
+}
+
+export interface PersianEvalReport {
+  ranAt: string;
+  profile: RagProfile;
+  overallScore: number;
+  passedTarget80: boolean;
+  avgLatencyMs: number;
+  usedLiveLlm: boolean;
+  slices: PersianEvalSliceResult[];
 }
 
 export type NavSection = "research" | "vault" | "atelier" | "redline" | "privacy";

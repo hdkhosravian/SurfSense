@@ -366,6 +366,8 @@ export function LenzShell() {
                     onDecideAgentStep={store.decideAgentStep}
                     isSending={store.isSending}
                     onInspectDocumentInVault={handleInspectDocumentInVault}
+                    ragProfile={store.ragConfig.profile}
+                    onChangeRagProfile={store.setRagProfile}
                   />
                 )}
 
@@ -451,6 +453,16 @@ export function LenzShell() {
                     systemStatus={store.systemStatus}
                     onCheckUpdates={store.checkSystemUpdates}
                     onImportMarkdownArchive={handleImportMarkdownArchive}
+                    ragConfig={store.ragConfig}
+                    onUpdateRagConfig={store.updateRagConfig}
+                    onProbeEmbedding={store.probeEmbeddingEndpointAction}
+                    onBuildAndActivateIndex={store.buildAndActivateEmbeddingIndex}
+                    onActivateExistingIndex={store.activateExistingEmbeddingIndex}
+                    onRunPersianEval={store.runPersianEvalAction}
+                    lastEvalReport={store.lastEvalReport}
+                    isProbingEmbedding={store.isProbingEmbedding}
+                    isReembedding={store.isReembedding}
+                    isRunningEval={store.isRunningEval}
                   />
                 )}
               </motion.div>

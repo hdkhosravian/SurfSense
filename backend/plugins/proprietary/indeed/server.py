@@ -1,4 +1,4 @@
-"""SurfSense's Indeed plugin: public job postings, behind the license."""
+"""Lenz Research's Indeed plugin: public job postings, behind the license."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager

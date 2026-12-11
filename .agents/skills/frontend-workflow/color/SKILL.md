@@ -1,10 +1,10 @@
 <!-- Inert: bundled reference file, not a discovered skill. The frontmatter below has no effect. -->
 ---
 name: color-system
-description: Applies and reviews SurfSense's canonical light and dark color palette, semantic design tokens, typography, charts, borders, shadows, and theme mappings. Use when creating or changing frontend colors, themes, component styling, data visualizations, or design tokens.
+description: Applies and reviews Lenz Research's canonical light and dark color palette, semantic design tokens, typography, charts, borders, shadows, and theme mappings. Use when creating or changing frontend colors, themes, component styling, data visualizations, or design tokens.
 ---
 
-# SurfSense Color System
+# Lenz Research Color System
 
 Use [PALETTE.css](PALETTE.css) as the canonical palette contract. Preserve its
 token names and values unless the user explicitly requests a palette change.

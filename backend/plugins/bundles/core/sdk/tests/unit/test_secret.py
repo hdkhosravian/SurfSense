@@ -3,7 +3,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 READS_TOKEN = """
-from surfsense_plugin_sdk import action, secret
+from lenz_plugin_sdk import action, secret
 
 
 @action("echo")
@@ -23,7 +23,7 @@ def test_a_declared_secret_is_read_from_the_environment_the_app_set(plugin) -> N
     plugin.write(READS_TOKEN)
 
     finished = plugin.run(
-        "echo", {"text": "hi"}, context={"SURFSENSE_PLUGIN_SECRET_TOKEN": "s3cret"}
+        "echo", {"text": "hi"}, context={"LENZ_PLUGIN_SECRET_TOKEN": "s3cret"}
     )
 
     assert finished.returncode == 0, finished.stderr
@@ -35,7 +35,7 @@ def test_a_secret_the_manifest_does_not_declare_is_refused_by_name(plugin) -> No
     plugin.write(READS_TOKEN)
 
     finished = plugin.run(
-        "echo", {"text": "hi"}, context={"SURFSENSE_PLUGIN_SECRET_TOKEN": "s3cret"}
+        "echo", {"text": "hi"}, context={"LENZ_PLUGIN_SECRET_TOKEN": "s3cret"}
     )
 
     assert finished.returncode == 1
@@ -52,4 +52,4 @@ def test_a_declared_secret_with_no_value_is_refused_by_name(plugin) -> None:
 
     assert finished.returncode == 1
     assert 'secret "token" has no value' in finished.stderr
-    assert "SURFSENSE_PLUGIN_SECRET_TOKEN" in finished.stderr
+    assert "LENZ_PLUGIN_SECRET_TOKEN" in finished.stderr

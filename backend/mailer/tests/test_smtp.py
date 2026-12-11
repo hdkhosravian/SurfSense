@@ -26,7 +26,7 @@ pytestmark = pytest.mark.unit
 def smtp_config(monkeypatch):
     from mailer.settings import config
 
-    monkeypatch.setattr(config, "SMTP_FROM", "licenses@surfsense.test")
+    monkeypatch.setattr(config, "SMTP_FROM", "licenses@lenz.test")
     monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.test")
     monkeypatch.setattr(config, "SMTP_PORT", 587)
     monkeypatch.setattr(config, "SMTP_USERNAME", "user")
@@ -39,20 +39,20 @@ def smtp_config(monkeypatch):
 def _message() -> OutboundEmail:
     return OutboundEmail(
         to="buyer@example.com",
-        subject="Your SurfSense license",
+        subject="Your Lenz Research license",
         text_body="body",
-        attachments=(Attachment(filename="surfsense.lic", content=b"CERT"),),
+        attachments=(Attachment(filename="lenz.lic", content=b"CERT"),),
     )
 
 
 def test_mime_carries_the_license_as_a_binary_attachment(smtp_config):
-    mime = _build_mime(_message(), sender="licenses@surfsense.test")
+    mime = _build_mime(_message(), sender="licenses@lenz.test")
 
     assert mime["To"] == "buyer@example.com"
-    assert mime["From"] == "licenses@surfsense.test"
+    assert mime["From"] == "licenses@lenz.test"
     attachments = list(mime.iter_attachments())
     assert len(attachments) == 1
-    assert attachments[0].get_filename() == "surfsense.lic"
+    assert attachments[0].get_filename() == "lenz.lic"
     assert attachments[0].get_content_type() == "application/octet-stream"
     assert attachments[0].get_payload(decode=True) == b"CERT"
 
@@ -62,11 +62,11 @@ def test_reply_to_travels_on_the_message(smtp_config):
     from dataclasses import replace
 
     with_reply = _build_mime(
-        replace(_message(), reply_to="support@surfsense.test"), sender="a@b.test"
+        replace(_message(), reply_to="support@lenz.test"), sender="a@b.test"
     )
     without = _build_mime(_message(), sender="a@b.test")
 
-    assert with_reply["Reply-To"] == "support@surfsense.test"
+    assert with_reply["Reply-To"] == "support@lenz.test"
     assert without["Reply-To"] is None
 
 
@@ -82,10 +82,10 @@ def test_a_message_sender_overrides_the_deployment_default(smtp_config, monkeypa
     import asyncio
 
     asyncio.run(
-        SmtpMailer().send(replace(_message(), sender="licenses@surfsense.test"))
+        SmtpMailer().send(replace(_message(), sender="licenses@lenz.test"))
     )
 
-    assert captured["mime"]["From"] == "licenses@surfsense.test"
+    assert captured["mime"]["From"] == "licenses@lenz.test"
 
 
 def test_a_message_without_a_sender_falls_back_to_smtp_from(smtp_config, monkeypatch):
@@ -184,4 +184,4 @@ async def test_successful_send_passes_the_rendered_mime_through(
     await SmtpMailer().send(_message())
 
     assert captured["mime"]["To"] == "buyer@example.com"
-    assert captured["mime"]["Subject"] == "Your SurfSense license"
+    assert captured["mime"]["Subject"] == "Your Lenz Research license"

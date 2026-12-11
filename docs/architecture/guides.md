@@ -1,8 +1,8 @@
 # Guides
 
-The app links to the step-by-step guides on `surfsense.com` (`/docs/v2/guides`): short silent videos and a screenshot for each step, one page per task. Nothing is bundled or fetched: installers have size budgets, the screenshots are of the English app, and the app fetches no media on its own. Each link opens in the OS browser on a click, like every other `surfsense.com` link ([about](about.md#links)).
+The app links to the step-by-step guides on `lenzresearch.com` (`/docs/v2/guides`): short silent videos and a screenshot for each step, one page per task. Nothing is bundled or fetched: installers have size budgets, the screenshots are of the English app, and the app fetches no media on its own. Each link opens in the OS browser on a click, like every other `lenzresearch.com` link ([about](about.md#links)).
 
-**Code:** [`surfsense_local/frontend/src/features/guides/`](../../surfsense_local/frontend/src/features/guides/), [`surfsense_local/electron/src/main/menu/help-menu.ts`](../../surfsense_local/electron/src/main/menu/help-menu.ts). The pages and how they are captured: [`www/scripts/guides/`](../../www/scripts/guides/) and [`plans/community-local/tutorials.md`](../../plans/community-local/tutorials.md).
+**Code:** [`lenz_local/frontend/src/features/guides/`](../../lenz_local/frontend/src/features/guides/), [`lenz_local/electron/src/main/menu/help-menu.ts`](../../lenz_local/electron/src/main/menu/help-menu.ts). The pages and how they are captured: [`www/scripts/guides/`](../../www/scripts/guides/) and [`plans/community-local/tutorials.md`](../../plans/community-local/tutorials.md).
 
 ## Where they open from
 

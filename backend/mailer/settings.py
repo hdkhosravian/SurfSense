@@ -1,4 +1,4 @@
-"""The SMTP connection, under surfsense_backend's names and meanings, so a deployment copies its values."""
+"""The SMTP connection, under lenz_backend's names and meanings, so a deployment copies its values."""
 
 import os
 from collections.abc import Mapping

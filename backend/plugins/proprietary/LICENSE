@@ -1,7 +1,7 @@
-Copyright (c) 2026 SurfSense Inc.
+Copyright (c) 2026 Lenz Research Inc.
 
 The files in this directory tree (backend/plugins/proprietary/**) were under the
-Business Source License 1.1 until 21 Nov 2026, when SurfSense Inc. relicensed them
+Business Source License 1.1 until 21 Nov 2026, when Lenz Research Inc. relicensed them
 under the Apache License, Version 2.0 below (docs/adr/0092). The folder keeps its name
 so that imports and paths stay as they were.
 

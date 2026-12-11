@@ -1,0 +1,84 @@
+# The image with the checkout's source mounted in, beside a real install
+# (docs/architecture/docker.md#developing-the-image).
+#   docker compose -f docker/lenz/dev/compose.yml up --build --watch
+# then open http://127.0.0.1:4930. The frontend reloads as you save; the backend,
+# the entry, the sidecars and Caddy restart the app container under --watch.
+# Its own folder, so its .env is its own and never the install's beside docker-compose.yml.
+name: lenz-dev
+
+services:
+  lenz:
+    build:
+      context: ../../..
+      dockerfile: docker/lenz/Dockerfile
+      target: app
+    ports:
+      # One above the install's 4929 and 4943, so both run at once. Every network
+      # this machine is on, as the install publishes, so a phone tests it at
+      # http://<this machine's address>:4930; LENZ_BIND=127.0.0.1 keeps it
+      # to this machine on a network you don't trust.
+      - "${LENZ_BIND:-0.0.0.0}:${LENZ_PORT:-4930}:80"
+      - "${LENZ_BIND:-0.0.0.0}:${LENZ_HTTPS_PORT:-4944}:443"
+    volumes:
+      - lenz_data:/data
+      # Writable: a fresh checkout lacks the mountpoints below, which Docker creates in it.
+      - ../../../lenz_local/backend:/app/lenz_local/backend
+      # The image's venv and bundled models, over the checkout's. Compose keeps these
+      # across recreates, so a dependency change needs --renew-anon-volumes.
+      - /app/lenz_local/backend/.venv
+      - /app/lenz_local/backend/models
+      - ../../../lenz_local/sidecars:/app/lenz_local/sidecars:ro
+      - ../../../lenz_local/headless:/app/lenz_local/headless:ro
+      - ../caddy:/app/caddy:ro
+      - ./spa.caddy:/app/caddy/spa.caddy:ro
+    environment:
+      LENZ_LOCAL_PUBLIC_PORT: ${LENZ_PORT:-4930}
+      LENZ_LOCAL_SECRET: ${LENZ_SECRET:-}
+      LENZ_PASSWORD: ${LENZ_PASSWORD:-}
+      LENZ_ALLOWED_HOSTS: ${LENZ_ALLOWED_HOSTS:-}
+      LENZ_AUTH: ${LENZ_AUTH:-}
+      LENZ_TLS: ${LENZ_TLS:-}
+      LENZ_DOMAIN: ${LENZ_DOMAIN:-}
+      LENZ_HTTPS_PORT: ${LENZ_HTTPS_PORT:-4944}
+    stop_grace_period: 30s
+    develop:
+      watch:
+        - path: ../../../lenz_local/backend
+          action: restart
+          ignore: [.venv/, models/, tests/, __pycache__/, .pytest_cache/, .ruff_cache/]
+        - path: ../../../lenz_local/sidecars
+          action: restart
+          ignore: [node_modules/]
+        - path: ../../../lenz_local/headless
+          action: restart
+          ignore: [node_modules/]
+        - path: ../caddy
+          action: restart
+        - path: ./spa.caddy
+          action: restart
+
+  # Vite with the image build's settings; Caddy proxies every page and its HMR socket here.
+  frontend:
+    build:
+      context: ../../..
+      dockerfile: docker/lenz/Dockerfile
+      target: frontend-dev
+    volumes:
+      - ../../../lenz_local/frontend:/src/lenz_local/frontend
+      - ../../../lenz_local/VERSION:/src/lenz_local/VERSION:ro
+      # Linux's, never the checkout's own node_modules.
+      - frontend_node_modules:/src/lenz_local/frontend/node_modules
+      - pnpm_store:/pnpm-store
+    environment:
+      VITE_API_BASE: /api
+      VITE_LENZ_RUNTIME: docker
+    # Every interface: Caddy reaches it across the compose network; nothing publishes it.
+    command:
+      - sh
+      - -c
+      - pnpm install --frozen-lockfile --store-dir /pnpm-store && VITE_LENZ_VERSION="$$(cat ../VERSION)" pnpm dev --host 0.0.0.0
+
+volumes:
+  lenz_data:
+  frontend_node_modules:
+  pnpm_store:

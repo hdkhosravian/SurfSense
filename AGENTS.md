@@ -4,15 +4,15 @@ Nearest `AGENTS.md` wins. Edit this file, not `CLAUDE.md` (`CLAUDE.md` is a syml
 
 ## Overview
 
-Desktop app plus SurfSense's own backend. Three trees:
+Desktop app plus Lenz Research's own backend. Three trees:
 
 | Tree | Role |
 |------|------|
-| `www` | Next.js site at `www.surfsense.com`, and the update feed and usage routes the desktop calls |
-| `surfsense_local` | Electron desktop |
-| `backend` | The one SurfSense backend, one process run by `server/`: the [license portal](docs/architecture/license/portal.md) in `license/`, its `mailer/`, and `plugins/`, which holds SurfSense's own plugin servers ([plugin host](docs/architecture/plugin-host.md)) and the [registry](docs/architecture/plugin-registry.md); `plugins/bundles/` holds the earlier, local design's SDK and tooling, deferred |
+| `www` | Next.js site at `www.lenzresearch.com`, and the update feed and usage routes the desktop calls |
+| `lenz_local` | Electron desktop |
+| `backend` | The one Lenz Research backend, one process run by `server/`: the [license portal](docs/architecture/license/portal.md) in `license/`, its `mailer/`, and `plugins/`, which holds Lenz Research's own plugin servers ([plugin host](docs/architecture/plugin-host.md)) and the [registry](docs/architecture/plugin-registry.md); `plugins/bundles/` holds the earlier, local design's SDK and tooling, deferred |
 
-The hosted service closed on 18 Oct 2026, when its user data was purged. The self-hosted stack, `surfsense_backend`, `surfsense_web`, `surfsense_mcp` and `docker/`, lives only on the `legacy` branch ([legacy stack](docs/architecture/legacy.md)). Product direction is local + API.
+The hosted service closed on 18 Oct 2026, when its user data was purged. The self-hosted stack, `lenz_backend`, `lenz_web`, `lenz_mcp` and `docker/`, lives only on the `legacy` branch ([legacy stack](docs/architecture/legacy.md)). Product direction is local + API.
 
 ## Code organization
 
@@ -43,7 +43,7 @@ The tree is inconsistent. New work follows this. Old work stays until a task exp
 
 - Before changing a feature, read its doc in `docs/architecture/` and the ADRs it links.
 - If a change alters behaviour a doc describes, update the doc in the same change. Fixing a Known gap deletes its line.
-- The user docs at `www.surfsense.com/docs` are `www/content/docs/v2/`, separate from `docs/`. A change to what users see (a setting, label, flow or limit) updates the page that describes it in the same change. Rules: [`www/AGENTS.md`](www/AGENTS.md#user-docs).
+- The user docs at `www.lenzresearch.com/docs` are `www/content/docs/v2/`, separate from `docs/`. A change to what users see (a setting, label, flow or limit) updates the page that describes it in the same change. Rules: [`www/AGENTS.md`](www/AGENTS.md#user-docs).
 - Run `python scripts/check_docs.py` after editing anything under `docs/` or `plans/`.
 
 ## Commands
@@ -55,13 +55,13 @@ cd www && pnpm dev
 cd www && pnpm format
 
 # desktop
-cd surfsense_local/electron && pnpm dev
+cd lenz_local/electron && pnpm dev
 
-# backend/: the one backend: the license portal and SurfSense's own plugins
+# backend/: the one backend: the license portal and Lenz Research's own plugins
 cd backend && uv sync
 cd backend && PYTHONPATH=plugins uv run python -m server
 
-# bundles (deferred): the manifest rules, the SDK, the surfsense-plugins command
+# bundles (deferred): the manifest rules, the SDK, the lenz-plugins command
 cd backend/plugins/bundles/core/manifest && uv sync
 cd backend/plugins/bundles/core/sdk && uv sync
 cd backend/plugins/bundles/core/sdk && uv run pyright
@@ -81,12 +81,12 @@ pre-commit run --all-files
 | Bundles: SDK | `cd backend/plugins/bundles/core/sdk && uv run pytest -m unit` |
 | Bundles: SDK against the app | `cd backend/plugins/bundles/core/sdk && uv run pytest -m contract` (starts the desktop backend; `uv sync` it first) |
 | Bundles: CLI | `cd backend/plugins/bundles/core/cli && uv run pytest` (starts the desktop backend; `uv sync` it first) |
-| Desktop | `cd surfsense_local/electron && pnpm test` |
-| Docker entry | `cd surfsense_local/headless && pnpm test` |
-| Frontend in Docker mode | `cd surfsense_local/frontend && pnpm test:docker` (tests tagged `docker`; `pnpm test` leaves them out) |
+| Desktop | `cd lenz_local/electron && pnpm test` |
+| Docker entry | `cd lenz_local/headless && pnpm test` |
+| Frontend in Docker mode | `cd lenz_local/frontend && pnpm test:docker` (tests tagged `docker`; `pnpm test` leaves them out) |
 | Docker installers | `node --test docker/scripts/install.test.ts` (both scripts against a stand-in `docker`; `install.ps1`'s half needs `pwsh`) |
-| Docker image | `SURFSENSE_TEST_IMAGE=<image> node --test surfsense_local/headless/image.test.ts` (starts the image on ports 4929 and 4943; `SURFSENSE_TEST_IMAGE_PORT=4931` moves them to 4931 and 4945, beside a running install) |
-| Backend in the image | build `docker/surfsense/Dockerfile --target backend-tests` and run it with `tests/` and `docs/contracts/` mounted, as `docker-tests.yml` does; it runs `pytest -m image` |
+| Docker image | `LENZ_TEST_IMAGE=<image> node --test lenz_local/headless/image.test.ts` (starts the image on ports 4929 and 4943; `LENZ_TEST_IMAGE_PORT=4931` moves them to 4931 and 4945, beside a running install) |
+| Backend in the image | build `docker/lenz/Dockerfile --target backend-tests` and run it with `tests/` and `docs/contracts/` mounted, as `docker-tests.yml` does; it runs `pytest -m image` |
 CI: `.github/workflows/`. New behavior: one failing test, then the minimum code to pass it. Use the `tdd` skill. Tests hit public seams, not internals.
 
 ## Pull requests
@@ -97,7 +97,7 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md). The parts agents miss:
 - `gh pr create --body` skips the PR template. Keep its headings: What, Why, `Fixes #`, How to test.
 - Commit messages and PR titles are Conventional Commits, `type(scope): summary`. The commitizen hook runs only where it is installed; CI does not run it.
 - A new feature starts as a proposal PR in `docs/proposals/`, not as code.
-- The whole repository is Apache-2.0, `backend/plugins/proprietary/` included since 21 Nov 2026 ([ADR 0092](docs/adr/0092-surfsense-is-free-and-licensing-is-off.md)). A change to `docs/contracts/` needs the owners of both sides.
+- The whole repository is Apache-2.0, `backend/plugins/proprietary/` included since 21 Nov 2026 ([ADR 0092](docs/adr/0092-lenz-is-free-and-licensing-is-off.md)). A change to `docs/contracts/` needs the owners of both sides.
 
 ## Skills
 
@@ -107,10 +107,10 @@ Canonical dir: `.agents/skills/`. `.claude/skills` is a symlink to it.
 |-------|------|
 | `tdd` | New behavior or a bug fix with a testable seam |
 | `codebase-design` | Module shape, seam, depth — `tdd` depends on this vocabulary |
-| `fastapi` | FastAPI / Pydantic work. Symlink into the installed wheel; repair the **same** root link, into `surfsense_local/backend/.venv`, after a FastAPI or Python bump. |
-| `frontend-workflow` | Frontend work in `www` and `surfsense_local/frontend`: React/Next performance, color tokens, UI polish, motion. Bundles `react-performance/`, `color/`, `polish/`, `motion/`, and `base-ui.md` for Base UI in `surfsense_local/frontend`; routes out to `shadcn`. |
+| `fastapi` | FastAPI / Pydantic work. Symlink into the installed wheel; repair the **same** root link, into `lenz_local/backend/.venv`, after a FastAPI or Python bump. |
+| `frontend-workflow` | Frontend work in `www` and `lenz_local/frontend`: React/Next performance, color tokens, UI polish, motion. Bundles `react-performance/`, `color/`, `polish/`, `motion/`, and `base-ui.md` for Base UI in `lenz_local/frontend`; routes out to `shadcn`. |
 | `shadcn` | UI components in a tree with `components.json`. Standalone — it inspects the project live and grants its own CLI, which only works as a discovered skill. Load it after `frontend-workflow`, not instead of it. |
-| `translate` | Interface strings in `surfsense_local`: adding a message in code (`en.json` is generated from it), moving hard-coded text into messages, translating Japanese and German. Holds the key shape, tone and glossary. |
+| `translate` | Interface strings in `lenz_local`: adding a message in code (`en.json` is generated from it), moving hard-coded text into messages, translating Japanese and German. Holds the key shape, tone and glossary. |
 
 Do not install skill catalogs. Do not add `CONTEXT.md` or a second rules tree.
 

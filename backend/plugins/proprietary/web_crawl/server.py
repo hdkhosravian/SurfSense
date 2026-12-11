@@ -1,4 +1,4 @@
-"""SurfSense's Web Crawl plugin: pages read as clean markdown, or a site crawled by its links, behind the license."""
+"""Lenz Research's Web Crawl plugin: pages read as clean markdown, or a site crawled by its links, behind the license."""
 
 import asyncio
 import json

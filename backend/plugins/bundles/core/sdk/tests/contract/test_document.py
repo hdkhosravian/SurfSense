@@ -11,7 +11,7 @@ def test_add_leaves_the_note_and_its_document_metadata_in_the_app(
     workspace = real_app.new_workspace()
     plugin.write(
         """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -50,7 +50,7 @@ def test_list_returns_every_document_the_app_holds(plugin, real_app) -> None:
         )
     plugin.write(
         """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -77,7 +77,7 @@ def test_update_changes_the_note_in_the_app(plugin, real_app) -> None:
     )
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -102,7 +102,7 @@ def test_a_refusal_carries_the_apps_own_reason(plugin, real_app) -> None:
     workspace = real_app.new_workspace()
     plugin.write(
         """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")

@@ -1,4 +1,4 @@
-"""`/admin/usage/*`: the meter's records for SurfSense's own reports, behind a bearer token.
+"""`/admin/usage/*`: the meter's records for Lenz Research's own reports, behind a bearer token.
 
 The host serves them only when `USAGE_ADMIN_TOKEN` is set; otherwise they are 404.
 """

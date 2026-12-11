@@ -1,0 +1,36 @@
+# Lenz Research in one container (docs/architecture/docker.md).
+#   cp .env.example .env && docker compose up -d
+# then open http://localhost:4929.
+name: lenz
+
+services:
+  lenz:
+    image: ${LENZ_IMAGE:-ghcr.io/modsetter/lenz}:${LENZ_VERSION:-latest}${LENZ_VARIANT:+-${LENZ_VARIANT}}
+    ports:
+      # Every network the server is on, behind the password (ADR 0074);
+      # LENZ_BIND=127.0.0.1 keeps it to this machine.
+      - "${LENZ_BIND:-0.0.0.0}:${LENZ_PORT:-4929}:80"
+      # HTTPS, once LENZ_TLS or LENZ_DOMAIN asks for it; nothing listens here otherwise.
+      - "${LENZ_BIND:-0.0.0.0}:${LENZ_HTTPS_PORT:-4943}:443"
+    volumes:
+      - lenz_data:/data
+    environment:
+      # Sign-ins send the browser back through the published port.
+      LENZ_LOCAL_PUBLIC_PORT: ${LENZ_PORT:-4929}
+      # Optional: otherwise the install's secret is created once in the volume.
+      LENZ_LOCAL_SECRET: ${LENZ_SECRET:-}
+      # Optional: sets the sign-in password at start; it can also be created in the app.
+      LENZ_PASSWORD: ${LENZ_PASSWORD:-}
+      LENZ_ALLOWED_HOSTS: ${LENZ_ALLOWED_HOSTS:-}
+      # none: your own proxy or VPN signs people in, and Lenz Research never asks.
+      LENZ_AUTH: ${LENZ_AUTH:-}
+      LENZ_TLS: ${LENZ_TLS:-}
+      LENZ_DOMAIN: ${LENZ_DOMAIN:-}
+      # Plain HTTP on another address redirects to HTTPS on this, the published port.
+      LENZ_HTTPS_PORT: ${LENZ_HTTPS_PORT:-4943}
+    # The supervisor gives each sidecar 5 s after SIGTERM; Docker's 10 s is too tight.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  lenz_data:

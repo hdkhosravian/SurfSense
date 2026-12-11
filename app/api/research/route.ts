@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
         const response = await ai.models.generateContent({
           model: "gemini-4-hydrogen",
-          contents: `شما دستیار پژوهش مستند سرف‌سنس هستید. تنها بر اساس قطعات زیر به زبان فارسی شیوا و حرفه‌ای پاسخ دهید و پس از هر ادعا شماره استناد دقیق مانند [۱] یا [۲] بگذارید. ${modeDirective}\n\nقطعات بازیابی‌شده:\n${contextBlock}\n\n${attachedImageName ? `تصویر پیوست‌شده توسط کاربر: ${attachedImageName}\n` : ""}پرسش کاربر: ${query}`,
+          contents: `شما دستیار پژوهش مستند لنز (Lenz Research) هستید. تنها بر اساس قطعات زیر به زبان فارسی شیوا و حرفه‌ای پاسخ دهید و پس از هر ادعا شماره استناد دقیق مانند [۱] یا [۲] بگذارید. ${modeDirective}\n\nقطعات بازیابی‌شده:\n${contextBlock}\n\n${attachedImageName ? `تصویر پیوست‌شده توسط کاربر: ${attachedImageName}\n` : ""}پرسش کاربر: ${query}`,
         });
 
         const text = response.text?.trim();

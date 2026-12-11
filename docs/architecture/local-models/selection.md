@@ -7,7 +7,7 @@ computed on read and never stored, so a threshold can move on evidence without a
 migration or a re-selection. Finishing onboarding is a separate marker that
 choosing or clearing a model never touches.
 
-**Code:** [`surfsense_local/backend/modules/llm/selection.py`](../../../surfsense_local/backend/modules/llm/selection.py), [`surfsense_local/backend/modules/llm/model_type.py`](../../../surfsense_local/backend/modules/llm/model_type.py), [`surfsense_local/backend/modules/llm/selectable.py`](../../../surfsense_local/backend/modules/llm/selectable.py), [`surfsense_local/backend/modules/llm/models.py`](../../../surfsense_local/backend/modules/llm/models.py), [`surfsense_local/backend/modules/llm/profile/`](../../../surfsense_local/backend/modules/llm/profile/), [`surfsense_local/backend/modules/llm/prompting/`](../../../surfsense_local/backend/modules/llm/prompting/), [`surfsense_local/backend/modules/llm/resolution.py`](../../../surfsense_local/backend/modules/llm/resolution.py), [`surfsense_local/backend/modules/llm/router.py`](../../../surfsense_local/backend/modules/llm/router.py), [`surfsense_local/backend/modules/llm/transcription/`](../../../surfsense_local/backend/modules/llm/transcription/)
+**Code:** [`lenz_local/backend/modules/llm/selection.py`](../../../lenz_local/backend/modules/llm/selection.py), [`lenz_local/backend/modules/llm/model_type.py`](../../../lenz_local/backend/modules/llm/model_type.py), [`lenz_local/backend/modules/llm/selectable.py`](../../../lenz_local/backend/modules/llm/selectable.py), [`lenz_local/backend/modules/llm/models.py`](../../../lenz_local/backend/modules/llm/models.py), [`lenz_local/backend/modules/llm/profile/`](../../../lenz_local/backend/modules/llm/profile/), [`lenz_local/backend/modules/llm/prompting/`](../../../lenz_local/backend/modules/llm/prompting/), [`lenz_local/backend/modules/llm/resolution.py`](../../../lenz_local/backend/modules/llm/resolution.py), [`lenz_local/backend/modules/llm/router.py`](../../../lenz_local/backend/modules/llm/router.py), [`lenz_local/backend/modules/llm/transcription/`](../../../lenz_local/backend/modules/llm/transcription/)
 **Decisions:** [ADR 0011](../../adr/0011-llama-cpp-local-runtime.md), [ADR 0015](../../adr/0015-openai-compatible-connections.md)
 
 ## One row per model type
@@ -34,7 +34,7 @@ brings the client that calls it.
 manifest and an engine can describe an embedder, never a slot. The embedder
 belongs to the library's index, fixed when onboarding finishes
 ([search](../search.md), [ADR 0037](../../adr/0037-embedding-is-a-type-not-a-slot.md)). `SLOTS` in
-[`selectable.py`](../../../surfsense_local/backend/modules/llm/selectable.py) is every type but it:
+[`selectable.py`](../../../lenz_local/backend/modules/llm/selectable.py) is every type but it:
 `selectable_for` never offers `embedding`, not even to a model nothing
 recognises, and both `/llm/selection/{model_type}` routes answer `422` for it.
 
@@ -50,7 +50,7 @@ when the provider is `openai_compatible`, a second (`local_runtime_type`) lets
 `llamacpp` hold only `text_gen`, `sdcpp` only `image_gen`, `image_edit` and
 `video_gen` (revision `0018`), and `audiocpp` only `audio_gen` and
 `speech_to_text` (revision `0030`), and deleting a connection cascades to the
-rows that name it. `provider` is the SurfSense inference provider, never the
+rows that name it. `provider` is the Lenz Research inference provider, never the
 model's publisher.
 
 `GET /llm/selection/{model_type}` returns the row with its computed `tier`, or
@@ -105,7 +105,7 @@ of the types its engine fills that named it, `image_gen` and `image_edit` both f
 model chosen for each, and reports
 `selection_cleared`; nothing chooses another
 model in its place, except that at the next start an empty `audio_gen` row takes
-the voice the app ships ([`default_voice.py`](../../../surfsense_local/backend/modules/llm/default_voice.py)).
+the voice the app ships ([`default_voice.py`](../../../lenz_local/backend/modules/llm/default_voice.py)).
 That runs at every start, after the catalog settles, so a fresh install and an
 upgrade from the Python Kokoro voice podcasts without a trip to Settings; a
 model already chosen is left alone. Revision `0012`, which replaced Ollama with llama.cpp,
@@ -195,7 +195,7 @@ otherwise; image, image editing, video and audio models are optional. Its body
 may name `embedding_model`, a curated embedder already downloaded; the route
 locks it as the library's embedder before writing the marker, refusing `409` one
 not yet downloaded and leaving onboarding unfinished. No name locks the bundled
-bge-small ([`choose.py`](../../../surfsense_local/backend/modules/embedding/choose.py)). The marker means the user finished
+bge-small ([`choose.py`](../../../lenz_local/backend/modules/embedding/choose.py)). The marker means the user finished
 choosing, and it is the one thing that must not become true early.
 
 Two invariants, both easy to break from the frontend: selecting or clearing a
@@ -208,14 +208,14 @@ The onboarding page opens on a welcome screen, then the privacy choices ([usage 
 
 The embedding step comes last and is not a slot, but it is the same component
 as the chat step below, with its own entry in their tables
-([`model-step/`](../../../surfsense_local/frontend/src/features/onboarding/model-step/)).
+([`model-step/`](../../../lenz_local/frontend/src/features/onboarding/model-step/)).
 What a step does on Use is its own hook: the chat step's
-([`use-chat-step.ts`](../../../surfsense_local/frontend/src/features/onboarding/model-step/kinds/use-chat-step.ts))
+([`use-chat-step.ts`](../../../lenz_local/frontend/src/features/onboarding/model-step/kinds/use-chat-step.ts))
 saves the selection, and the embedding step's
-([`use-embedding-step.ts`](../../../surfsense_local/frontend/src/features/onboarding/model-step/kinds/use-embedding-step.ts))
+([`use-embedding-step.ts`](../../../lenz_local/frontend/src/features/onboarding/model-step/kinds/use-embedding-step.ts))
 only marks a choice, In use until another is used, bge-small by default and again
 if the chosen one is deleted. Its downloads install with `select: false`; a
-Hugging Face pick is labelled not tested by SurfSense; the bundled bge-small has
+Hugging Face pick is labelled not tested by Lenz Research; the bundled bge-small has
 no Delete. Its search is `ModelSearch` given the embedding endpoints, which answer
 in the GGUF search's shapes, with a note that larger models are slower. A notice
 above the list says the choice can't be changed later and that the default suits
@@ -225,7 +225,7 @@ Finish with the choice untouched, sends none, which means bge-small
 ([embedding](../embedding.md)).
 
 The model steps are one component
-([`frontend/src/features/onboarding/model-step/`](../../../surfsense_local/frontend/src/features/onboarding/model-step/)),
+([`frontend/src/features/onboarding/model-step/`](../../../lenz_local/frontend/src/features/onboarding/model-step/)),
 built on the same hooks as Settings but with its own screens. The chat step lists every
 model this computer can run at once: models downloaded from Hugging Face first, then the curated list with its starred row first, with
 Download, Use and Delete as in Settings, and no Delete on a model the app ships; a download's progress shows under its
@@ -262,7 +262,7 @@ language, English, and `auto` is `422`. Both answer `409` `needs_speech_model` w
 
 The intent lives in the row's `settings` under `transcription`, as
 `{"language": "ja"}`, read and written only by
-[`language_intent.py`](../../../surfsense_local/backend/modules/llm/transcription/language_intent.py).
+[`language_intent.py`](../../../lenz_local/backend/modules/llm/transcription/language_intent.py).
 A kept language the model no longer lists reads as `auto`, and nothing rewrites
 it from a detection. A request names the language's locale from the entry's
 `family_codes` (`ja-JP` for Nemotron), and `auto` names none, so the model
@@ -326,9 +326,9 @@ some templates, is retried once unconstrained. Chat prose is deliberately
 unconstrained.
 
 Studio passes a schema through `run_model()`
-([`generate.py`](../../../surfsense_local/backend/worker/studio/shared/generate.py)),
+([`generate.py`](../../../lenz_local/backend/worker/studio/shared/generate.py)),
 each format's beside its prompts, as the quiz's
-([`schema.py`](../../../surfsense_local/backend/worker/studio/content/quiz/schema.py)).
+([`schema.py`](../../../lenz_local/backend/worker/studio/content/quiz/schema.py)).
 Every list in a schema has a `maxItems`, so a model that repeats stops at the
 ceiling instead of filling the window and cutting its JSON short.
 A reply that arrives unconstrained, from an endpoint that ignores
@@ -336,9 +336,9 @@ A reply that arrives unconstrained, from an endpoint that ignores
 
 ## How it is tested
 
-[`surfsense_local/backend/tests/unit/llm/profile/`](../../../surfsense_local/backend/tests/unit/llm/profile/)
+[`lenz_local/backend/tests/unit/llm/profile/`](../../../lenz_local/backend/tests/unit/llm/profile/)
 covers `classify()` and fingerprinting, and
-[`surfsense_local/backend/tests/unit/llm/prompting/`](../../../surfsense_local/backend/tests/unit/llm/prompting/)
+[`lenz_local/backend/tests/unit/llm/prompting/`](../../../lenz_local/backend/tests/unit/llm/prompting/)
 asserts every case ships all three tiers and that slots fill.
 `tests/integration/llm/test_routes.py` covers selection, onboarding and delete
 over HTTP; `test_speech_catalog_routes.py` and `test_speech_language_routes.py`

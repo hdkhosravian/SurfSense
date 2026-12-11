@@ -7,7 +7,7 @@ def test_the_named_action_runs_with_its_inputs(plugin) -> None:
     """The app names an action and writes its inputs; the function gets them by name."""
     plugin.write(
         """
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -26,7 +26,7 @@ def test_an_optional_input_left_empty_arrives_as_none(plugin) -> None:
     """The app leaves an unset input out of the file; the function still gets it."""
     plugin.write(
         """
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -59,7 +59,7 @@ def test_an_action_that_fails_exits_non_zero_with_its_reason(
         f"""
 import sys
 
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -101,7 +101,7 @@ def test_main_imports_the_plugins_own_package(plugin) -> None:
     plugin.write(
         """
 from example_tools.shout import shout
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -128,7 +128,7 @@ def test_a_plugin_module_named_like_the_standard_library_does_not_replace_it(
         """
 import csv
 
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -152,7 +152,7 @@ def test_dependencies_import_from_site_packages_and_their_pth_files_run(
         """
 import pinned
 import through_pth
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -176,7 +176,7 @@ def test_an_action_marked_on_two_functions_is_refused(plugin) -> None:
     """Otherwise the second would silently replace the first."""
     plugin.write(
         """
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")

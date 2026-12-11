@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-BACKEND_DIR = Path(__file__).resolve().parents[6] / "surfsense_local" / "backend"
+BACKEND_DIR = Path(__file__).resolve().parents[6] / "lenz_local" / "backend"
 
 # The app as a user has it once onboarding is done: plugins run only after it,
 # so the embedder is fixed (bge-small, the default) before the API starts.
@@ -45,7 +45,7 @@ def example_manifest() -> dict:
         "id": "example",
         "name": "Example",
         "description": "Echoes its input.",
-        "author": "SurfSense",
+        "author": "Lenz Research",
         "access": "free",
         "hosts": [],
         "actions": [
@@ -86,7 +86,7 @@ def plugin(tmp_path: Path) -> Plugin:
 
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
-    """A home folder of the test's own, so no test reads the author's ~/.surfsense."""
+    """A home folder of the test's own, so no test reads the author's ~/.lenz."""
     folder = tmp_path / "home"
     folder.mkdir()
     return folder
@@ -94,7 +94,7 @@ def home(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def cli(home: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
-    """Runs surfsense-plugins as an author would, in a home of its own."""
+    """Runs lenz-plugins as an author would, in a home of its own."""
 
     def run(
         *arguments: str,
@@ -103,7 +103,7 @@ def cli(home: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     ) -> subprocess.CompletedProcess[str]:
         """One call of the command, with what the author typed at any prompt."""
         return subprocess.run(
-            [sys.executable, "-m", "surfsense_plugin_cli", *arguments],
+            [sys.executable, "-m", "lenz_plugin_cli", *arguments],
             env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
             | {"HOME": str(home), "USERPROFILE": str(home)}
             | (environment or {}),
@@ -166,10 +166,10 @@ def _started_app(folder: Path) -> Iterator[RealApp]:
     url = f"http://127.0.0.1:{port}"
     log = folder / "app.log"
     environment = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"} | {
-        "SURFSENSE_LOCAL_DATA_DIR": str(folder / "data"),
-        "SURFSENSE_LOCAL_SECRET": "cli-tests",
-        "SURFSENSE_LOCAL_HOST": "127.0.0.1",
-        "SURFSENSE_LOCAL_PORT": str(port),
+        "LENZ_LOCAL_DATA_DIR": str(folder / "data"),
+        "LENZ_LOCAL_SECRET": "cli-tests",
+        "LENZ_LOCAL_HOST": "127.0.0.1",
+        "LENZ_LOCAL_PORT": str(port),
     }
     with log.open("w") as output:
         app = subprocess.Popen(
@@ -216,7 +216,7 @@ def fresh_app(tmp_path: Path) -> Iterator[RealApp]:
 
 
 ADDS_A_NOTE = """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")

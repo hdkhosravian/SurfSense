@@ -50,7 +50,7 @@ async def refresh_license(payload: LicenseRefreshRequest, request: Request) -> R
         content=keyed.certificate,
         media_type="text/plain",
         headers={
-            "Content-Disposition": 'attachment; filename="surfsense.lic"',
+            "Content-Disposition": 'attachment; filename="lenz.lic"',
             "Cache-Control": "no-store",
         },
     )

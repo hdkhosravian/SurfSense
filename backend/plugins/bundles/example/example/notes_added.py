@@ -1,6 +1,6 @@
 """How many notes the word counter has added, kept in its own data folder."""
 
-from surfsense_plugin_sdk import data
+from lenz_plugin_sdk import data
 
 
 def next_note_number() -> int:

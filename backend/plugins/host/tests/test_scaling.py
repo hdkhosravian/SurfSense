@@ -76,7 +76,7 @@ def stop(base: str, headers: dict[str, str]) -> httpx2.Response:
     return httpx2.post(f"{base}/cancel", headers=headers)
 
 
-THREAD = {"authorization": "License k-1", "x-surfsense-calls": "t-1"}
+THREAD = {"authorization": "License k-1", "x-lenz-calls": "t-1"}
 
 
 def test_any_copy_answers_a_request_another_copy_began() -> None:
@@ -124,8 +124,8 @@ def test_stop_cancels_the_thread_s_call(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "other",
     [
-        {"authorization": "License k-1", "x-surfsense-calls": "t-2"},
-        {"authorization": "License k-2", "x-surfsense-calls": "t-1"},
+        {"authorization": "License k-1", "x-lenz-calls": "t-2"},
+        {"authorization": "License k-2", "x-lenz-calls": "t-1"},
     ],
 )
 def test_stop_from_another_thread_or_license_cancels_nothing(

@@ -1,7 +1,7 @@
 import pytest
 
 PRINTS_ITS_INPUTS = """
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")

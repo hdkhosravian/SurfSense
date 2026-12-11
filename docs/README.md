@@ -1,4 +1,4 @@
-# SurfSense engineering docs
+# Lenz Research engineering docs
 
 How the desktop app and its hosted services work, why they are built that way, and where to find what is being worked on. Written for maintainers, contributors and coding agents alike. Start with [`architecture/overview.md`](architecture/overview.md).
 
@@ -33,7 +33,7 @@ Two exceptions: a proposal's `status` field, and the **Known gaps** list at the 
    ```yaml
    ---
    status: proposed
-   tracking: https://github.com/MODSetter/SurfSense/issues/<number>
+   tracking: https://github.com/MODSetter/Lenz Research/issues/<number>
    code:
      - where/the/work/will/live/
    ---

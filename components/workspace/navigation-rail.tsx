@@ -60,9 +60,17 @@ export const NavigationRail = React.memo(function NavigationRail({
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs shrink-0">
               <BookMarked className="h-4 w-4" />
             </div>
-            <span className="text-base font-extrabold tracking-tight text-foreground whitespace-nowrap">
-              سرف‌سنس
-            </span>
+            <div className="flex flex-col leading-tight">
+              <span className="text-base font-extrabold tracking-tight text-foreground whitespace-nowrap">
+                لنز
+              </span>
+              <span
+                dir="ltr"
+                className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase whitespace-nowrap"
+              >
+                Lenz Research
+              </span>
+            </div>
           </div>
           {onCloseMobileMenu && (
             <button

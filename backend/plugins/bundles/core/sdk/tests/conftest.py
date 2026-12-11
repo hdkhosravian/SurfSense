@@ -33,7 +33,7 @@ def example_manifest() -> dict:
         "id": "example",
         "name": "Example",
         "description": "Echoes its input.",
-        "author": "SurfSense",
+        "author": "Lenz Research",
         "access": "free",
         "hosts": [],
         "actions": [
@@ -89,7 +89,7 @@ class Plugin:
                 sys.executable,
                 "-S",
                 "-m",
-                "surfsense_plugin_sdk.run",
+                "lenz_plugin_sdk.run",
                 str(self.folder),
                 action,
                 "--inputs",
@@ -150,10 +150,10 @@ class StubApp:
     def context(self, **overrides: str) -> dict[str, str]:
         """The environment the runner gives a plugin started in workspace 7."""
         return {
-            "SURFSENSE_PLUGIN_API_URL": self.url,
-            "SURFSENSE_PLUGIN_WORKSPACE_ID": "7",
-            "SURFSENSE_PLUGIN_RUN_ID": "41",
-            "SURFSENSE_PLUGIN_ID": "example",
+            "LENZ_PLUGIN_API_URL": self.url,
+            "LENZ_PLUGIN_WORKSPACE_ID": "7",
+            "LENZ_PLUGIN_RUN_ID": "41",
+            "LENZ_PLUGIN_ID": "example",
             **overrides,
         }
 
@@ -212,7 +212,7 @@ def _serving() -> Iterator[StubApp]:
 
 @pytest.fixture
 def app() -> Iterator[StubApp]:
-    """The app's API, reached through SURFSENSE_PLUGIN_API_URL."""
+    """The app's API, reached through LENZ_PLUGIN_API_URL."""
     with _serving() as stub:
         yield stub
 

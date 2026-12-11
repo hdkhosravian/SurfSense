@@ -70,7 +70,7 @@ def test_a_sealed_signed_pack_is_accepted(trusted_pack_key) -> None:
 def test_the_signed_bytes_are_the_apps() -> None:
     assert (
         signature.signed_payload({"b": 1, "a": "é"})
-        == b'surfsense-job-pack/1\n{"a":"\xc3\xa9","b":1}'
+        == b'lenz-job-pack/1\n{"a":"\xc3\xa9","b":1}'
     )
 
 
@@ -362,7 +362,7 @@ def _misnamed_skill(manifest: dict) -> None:
 @pytest.mark.parametrize(
     "edit",
     [
-        pytest.param(_set("schema", "surfsense-job-pack/2"), id="another schema"),
+        pytest.param(_set("schema", "lenz-job-pack/2"), id="another schema"),
         pytest.param(_set("id", "Sample-Jobs"), id="an id in capitals"),
         pytest.param(_set("version", "1.0"), id="a two-part version"),
         # The app sends it back as installed_version, each part at most 9 digits.

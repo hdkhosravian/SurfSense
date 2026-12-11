@@ -3,7 +3,7 @@ import shutil
 
 import pytest
 
-from surfsense_plugin_cli.repository import PLUGINS
+from lenz_plugin_cli.repository import PLUGINS
 
 pytestmark = pytest.mark.app
 

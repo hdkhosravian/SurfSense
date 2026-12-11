@@ -79,7 +79,7 @@ async def test_a_known_key_gets_a_fresh_file(keygen_store: FakeKeygen) -> None:
     assert reply.status_code == 200
     assert reply.text == "CERT-lic-firm"
     assert (
-        reply.headers["content-disposition"] == 'attachment; filename="surfsense.lic"'
+        reply.headers["content-disposition"] == 'attachment; filename="lenz.lic"'
     )
     # The file carries the key; no proxy may keep a copy.
     assert reply.headers["cache-control"] == "no-store"

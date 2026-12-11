@@ -15,7 +15,7 @@ from mcp.server.mcpserver import Context
 from mcp_types import CallToolResult, TextContent
 
 # Sent by a client that reads only the text, so the items need not go twice.
-TEXT_ONLY_HEADER = "x-surfsense-text-only"
+TEXT_ONLY_HEADER = "x-lenz-text-only"
 # About 8,000 tokens: a page of results, not a context window.
 MAX_TEXT_BYTES = 32_000
 # A longer string is cut here, so one long field cannot crowd out the other items.
@@ -52,7 +52,7 @@ def tool_result(
 
 
 def wants_text_only(ctx: Context | None) -> bool:
-    """Whether the request asked for the text alone, with `x-surfsense-text-only: 1`."""
+    """Whether the request asked for the text alone, with `x-lenz-text-only: 1`."""
     try:
         headers = ctx.headers if ctx is not None else None
     except ValueError:

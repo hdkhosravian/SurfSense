@@ -1,4 +1,4 @@
-"""SurfSense's Google Search plugin: Google's results pages, behind the license."""
+"""Lenz Research's Google Search plugin: Google's results pages, behind the license."""
 
 import asyncio
 import logging
@@ -121,7 +121,7 @@ def server() -> MCPServer:
             # Searched as a term, a page's URL costs a render and finds nothing useful.
             raise ToolError(
                 f"Google Search only searches; {', '.join(pages)} is a page to "
-                "read, not a search. Read it with SurfSense's Web Crawl, if it "
+                "read, not a search. Read it with Lenz Research's Web Crawl, if it "
                 "is connected, or give search terms or Google Search URLs such as "
                 "https://www.google.com/search?q=..."
             )

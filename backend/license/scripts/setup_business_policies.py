@@ -34,7 +34,7 @@ from license.settings import config
 
 # Names our policies in their metadata, so a rename in Keygen does not make a
 # second run create them again.
-MARKER = "surfsensePolicy"
+MARKER = "lenzPolicy"
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,7 +248,7 @@ async def setup(*, dry_run: bool = False, product_token: bool = False) -> list[s
             json={
                 "data": {
                     "type": "tokens",
-                    "attributes": {"name": "SurfSense license server"},
+                    "attributes": {"name": "Lenz Research license server"},
                 }
             },
         )

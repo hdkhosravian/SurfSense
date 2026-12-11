@@ -1,12 +1,12 @@
 ---
 name: frontend-workflow
-description: Frontend and UI work in www and surfsense_local/frontend — building, refactoring, styling, animating, or reviewing React and Next.js components, shadcn/ui, color tokens and themes, visual polish, and motion. Load this first for any UI task, including adding or changing a shadcn/ui component (dialog, button, dropdown, form, sidebar, table) in a tree with components.json — it owns the color palette, polish rules, and the precedence order, then routes to the separate shadcn skill for component wiring and the CLI. Use for any frontend component, page, style, animation, hover state, icon, layout, or UI review task.
+description: Frontend and UI work in www and lenz_local/frontend — building, refactoring, styling, animating, or reviewing React and Next.js components, shadcn/ui, color tokens and themes, visual polish, and motion. Load this first for any UI task, including adding or changing a shadcn/ui component (dialog, button, dropdown, form, sidebar, table) in a tree with components.json — it owns the color palette, polish rules, and the precedence order, then routes to the separate shadcn skill for component wiring and the CLI. Use for any frontend component, page, style, animation, hover state, icon, layout, or UI review task.
 ---
 
 # Frontend Workflow
 
 Single entry point for frontend work in `www` and
-`surfsense_local/frontend`. Both are React + Tailwind + shadcn/ui with their own
+`lenz_local/frontend`. Both are React + Tailwind + shadcn/ui with their own
 `components.json`. Detect which tree the task touches, and treat that tree's
 `package.json`, `components.json`, and styling setup as authoritative. All
 guidance lives in this skill's own folders; load only what the task touches.
@@ -17,7 +17,7 @@ guidance lives in this skill's own folders; load only what the task touches.
 |---|---|
 | [react-performance/SKILL.md](./react-performance/SKILL.md) | React or Next.js code — components, pages, data fetching, bundles, re-renders |
 | [../shadcn/SKILL.md](../shadcn/SKILL.md) | shadcn/ui components, or any project with `components.json`. Separate skill — it inspects the project live and grants its own CLI. |
-| [base-ui.md](./base-ui.md) | Components in `surfsense_local/frontend` — composition, menus, dialogs, tooltips, tabs, and testing them on Base UI |
+| [base-ui.md](./base-ui.md) | Components in `lenz_local/frontend` — composition, menus, dialogs, tooltips, tabs, and testing them on Base UI |
 | [color/SKILL.md](./color/SKILL.md) | Colors, themes, charts, design tokens, borders, shadows |
 | [polish/SKILL.md](./polish/SKILL.md) | Typography, surfaces, icons, micro-interactions, enter/exit transitions |
 | [motion/apple-design.md](./motion/apple-design.md) | Gesture-driven or physical motion — drag, swipe, sheets, springs, momentum, interruptible transitions, translucent materials |

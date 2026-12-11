@@ -1,5 +1,5 @@
 name: Submit a plugin
-description: List your MCP server as a plugin anyone can connect in SurfSense
+description: List your MCP server as a plugin anyone can connect in Lenz Research
 title: "[plugin submission] "
 labels: [plugin-submission]
 body:
@@ -69,7 +69,7 @@ body:
     id: icon
     attributes:
       label: Icon
-      description: Drag a square PNG (at least 64×64) or SVG in here, or paste an https link to one. At most 32 KB, and an SVG with no scripts or outside references. Without one, SurfSense shows your name's first letter.
+      description: Drag a square PNG (at least 64×64) or SVG in here, or paste an https link to one. At most 32 KB, and an SVG with no scripts or outside references. Without one, Lenz Research shows your name's first letter.
   - type: dropdown
     id: access
     attributes:

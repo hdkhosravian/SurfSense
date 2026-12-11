@@ -17,7 +17,7 @@ from license.job_packs.schemas import RUNNER_PATTERN, VERSION_PATTERN
 
 MANIFEST = "job-pack.json"
 SIGNATURE = "job-pack.sig"
-SCHEMA = "surfsense-job-pack/1"
+SCHEMA = "lenz-job-pack/1"
 _ID = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
 # An installed pack's version goes back in every request as installed_version,
 # which contract 6 holds to 1 to 9 digits a part, in the manifest as in the request.
@@ -186,9 +186,9 @@ def _job(raw: object, files: dict[str, str]) -> PackJob:
             raise PackRefusedError(
                 "BAD_MANIFEST", f"Job {key}'s skill folder has no SKILL.md."
             )
-        if not folder.name.startswith("surfsense-job-"):
+        if not folder.name.startswith("lenz-job-"):
             raise PackRefusedError(
-                "BAD_MANIFEST", "A job skill's folder is named surfsense-job-<key>."
+                "BAD_MANIFEST", "A job skill's folder is named lenz-job-<key>."
             )
     entitlement = raw.get("entitlement")
     if entitlement is not None and (

@@ -2,13 +2,13 @@
 
 Local generation runs in one `llama-server` process in router mode, which
 Electron starts beside the API and restarts whenever the API rewrites its preset
-file. llama.cpp owns layer placement and model lifecycle; SurfSense owns
+file. llama.cpp owns layer placement and model lifecycle; Lenz Research owns
 everything around them: which files sit in the models directory, the launch
 arguments each model gets, and every byte downloaded from Hugging Face. The
 shaping rule is to assume nothing worked until something says it did, because
 llama.cpp's common failures exit 0 and look like success.
 
-**Code:** [`surfsense_local/backend/modules/llm/providers/llamacpp/`](../../../surfsense_local/backend/modules/llm/providers/llamacpp/), [`surfsense_local/sidecars/llamacpp.ts`](../../../surfsense_local/sidecars/llamacpp.ts), [`surfsense_local/sidecars/watch-generation-preset.ts`](../../../surfsense_local/sidecars/watch-generation-preset.ts) (preset watcher), [`surfsense_local/runtimes/fetch-llamacpp.mjs`](../../../surfsense_local/runtimes/fetch-llamacpp.mjs)
+**Code:** [`lenz_local/backend/modules/llm/providers/llamacpp/`](../../../lenz_local/backend/modules/llm/providers/llamacpp/), [`lenz_local/sidecars/llamacpp.ts`](../../../lenz_local/sidecars/llamacpp.ts), [`lenz_local/sidecars/watch-generation-preset.ts`](../../../lenz_local/sidecars/watch-generation-preset.ts) (preset watcher), [`lenz_local/runtimes/fetch-llamacpp.mjs`](../../../lenz_local/runtimes/fetch-llamacpp.mjs)
 **Decisions:** [ADR 0011](../../adr/0011-llama-cpp-local-runtime.md), [ADR 0012](../../adr/0012-vulkan-only-gpu-backend.md), [ADR 0015](../../adr/0015-openai-compatible-connections.md), [ADR 0049](../../adr/0049-prompts-grow-at-the-end.md)
 
 How each model's window and cache precision are chosen is in
@@ -93,7 +93,7 @@ directory.
   model, once loaded, stays resident while the app runs and chat stays on it.
   Three things call `RouterClient.unload()`. Choosing another provider for chat
   does, as a background task after the response that waits for local text still
-  generating, as an image's hold does ([`residency.py`](../../../surfsense_local/backend/modules/llm/residency.py)):
+  generating, as an image's hold does ([`residency.py`](../../../lenz_local/backend/modules/llm/residency.py)):
   a 1.7B held 1.5 GB of RAM and 6.1 GB of graphics memory, which Windows counts
   against the page file, for a runtime no one was using.
   Studio does before a local image, which shares the graphics card, and before
@@ -126,8 +126,8 @@ directory.
   file, and on a clean install nothing has written one yet.
 
 Electron hands the same locations to the Python sidecars as
-`SURFSENSE_LOCAL_LLAMACPP_BASE_URL`, `SURFSENSE_LOCAL_LLAMACPP_MODELS_DIR` and
-`SURFSENSE_LOCAL_LLAMACPP_LIBRARY_DIR`; the last is where the API loads ggml to
+`LENZ_LOCAL_LLAMACPP_BASE_URL`, `LENZ_LOCAL_LLAMACPP_MODELS_DIR` and
+`LENZ_LOCAL_LLAMACPP_LIBRARY_DIR`; the last is where the API loads ggml to
 probe the hardware ([`fit.md`](fit.md)). The sidecar
 runs in development too, from `electron/llamacpp/`, which `predev` fills: a pinned
 build has to be started by the app in both modes, or development tests a version
@@ -205,7 +205,7 @@ flash-attn = on
   read back rather than read again. Measured on Qwen3 1.7B: an agent step after a
   Studio call read 924 tokens with it and 6,634 without. It is a quarter of
   the memory the capacity budget gives a model, at most llama.cpp's own
-  8,192 ([`fit/prompt_cache.py`](../../../surfsense_local/backend/modules/llm/fit/prompt_cache.py)),
+  8,192 ([`fit/prompt_cache.py`](../../../lenz_local/backend/modules/llm/fit/prompt_cache.py)),
   and pinned because that default, unbudgeted, let a 1.7B model's server grow
   to 7.4 GB. A model the plan keeps whole on a discrete card gets `0`, which
   turns the cache off: the card reads a prompt again at thousands of tokens a
@@ -235,7 +235,7 @@ when the rendered text is unchanged. A real change is written to a sibling
 
 ## From download to answerable
 
-llama.cpp's catalog engine, `LlamaCppEngine.reprice()` ([`models_folder/preset.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/models_folder/preset.py)), writes the preset for every `.gguf` in the models
+llama.cpp's catalog engine, `LlamaCppEngine.reprice()` ([`models_folder/preset.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/models_folder/preset.py)), writes the preset for every `.gguf` in the models
 directory and every model used in place, at its own path, at API startup (on the warm thread, after the device probe), after
 every install and after every delete. A catalog read also rewrites it when the
 folder contains a readable model that the preset does not name. Later catalog
@@ -363,7 +363,7 @@ llama-server reuses a prompt up to its first changed token and reads the rest.
 Measured at `b11050`, a streamed chat's last chunk carries `timings`, asked or
 not, with `cache_n` the tokens reused and `prompt_n` those read. The provider
 logs one line per reply from it, such as `qwen3 reused 5442 of 5476 prompt
-tokens` ([`prompt_reuse.py`](../../../surfsense_local/backend/modules/llm/providers/prompt_reuse.py)),
+tokens` ([`prompt_reuse.py`](../../../lenz_local/backend/modules/llm/providers/prompt_reuse.py)),
 so a prompt that stopped matching what the runtime holds shows as a number
 rather than as a slow answer. Nothing is asked for it, and nothing leaves the
 machine; the opt-in usage report carries no such number ([ADR 0070](../../adr/0070-opt-in-id-less-update-checks-and-usage-statistics.md)).
@@ -382,8 +382,8 @@ downloads, the preset, waiting for the router to list a model, and warming.
 | Template capabilities and the loaded window | `GET /props?model=<id>` (`chat_template_caps`, `default_generation_settings.n_ctx`), plus `architecture.input_modalities` from `GET /models` |
 | Exact token counts | `POST /tokenize`, proxied to the model's worker, which autoloads it |
 | Chat | `POST /v1/chat/completions`, through `OpenAICompatibleChatProvider` |
-| Download | SurfSense fetches `resolve/{revision}/{path}` itself and checks each file against its sha256 when it has one ([`catalog.md`](catalog.md)) |
-| Delete | SurfSense unlinks every file the install record names ([`catalog.md`](catalog.md)) |
+| Download | Lenz Research fetches `resolve/{revision}/{path}` itself and checks each file against its sha256 when it has one ([`catalog.md`](catalog.md)) |
+| Delete | Lenz Research unlinks every file the install record names ([`catalog.md`](catalog.md)) |
 
 Chat is composed, not reimplemented. llama-server speaks OpenAI on
 `/v1/chat/completions`, so the streaming, deadlines, error handling and message
@@ -399,12 +399,12 @@ A request carries the sampling its curated entry commits for the mode it
 answers in: `temperature`, `top_p`, `top_k` and `min_p` from the `thinking` set
 when the template reasons and thinking is not turned off, else `non_thinking`,
 and none of them when that mode has no set, rather than the other mode's
-([`sampling.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/sampling.py)).
+([`sampling.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/sampling.py)).
 `top_k` and `min_p` are llama-server's own fields beside OpenAI's. A caller's
 own temperature, such as the title's zero, wins; callers set none of the rest.
 
 There is no `pull()`. Fetching weights by name made sense when the runtime owned
-the download; here SurfSense fetches the GGUF itself, because an in-process fetch
+the download; here Lenz Research fetches the GGUF itself, because an in-process fetch
 is the only place `egress.require()` can hold, and it buys resume as well.
 
 Delete unlinks the file rather than calling `DELETE /models`, except for a
@@ -412,7 +412,7 @@ model used where another app keeps it, which is only forgotten: its record goes,
 the preset is rewritten, and the file stays that app's. The router only
 removes what it downloaded into its own cache and refuses everything else:
 measured, `model name=… is not removable (not from cache)`, a 500, with the file
-left on disk. Everything SurfSense installs lands in `--models-dir`, so that call
+left on disk. Everything Lenz Research installs lands in `--models-dir`, so that call
 can never succeed for it.
 
 `/props` is read once per model rather than once per message, cached by model id:
@@ -475,7 +475,7 @@ Staging, in order:
 5. Swap the stage into `electron/llamacpp/`, which electron-builder copies
    verbatim to `resources/llamacpp/`.
 
-SurfSense ships no generation weights: model licences are not permission to
+Lenz Research ships no generation weights: model licences are not permission to
 redistribute them, so the app downloads the file its manifest pins, or one the
 user finds by search, into the writable data directory. Rules for the packaged
 runtime:
@@ -517,11 +517,11 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   because resolving it never touches the sidecar. An install still downloads and
   ends with "Downloaded. It becomes available once the runtime restarts.", and
   one asked to select the model, as onboarding's are, ends the same way without
-  choosing it ([`steps.py`](../../../surfsense_local/backend/modules/llm/catalog/local/install_jobs/steps.py)).
+  choosing it ([`steps.py`](../../../lenz_local/backend/modules/llm/catalog/local/install_jobs/steps.py)).
   Choosing a local model answers `503` `local_runtime_unavailable`
-  ([`selection.py`](../../../surfsense_local/backend/modules/llm/selection.py)),
+  ([`selection.py`](../../../lenz_local/backend/modules/llm/selection.py)),
   which onboarding and Settings show as a toast with Report issue
-  ([`toast-use-failure.ts`](../../../surfsense_local/frontend/src/features/models/selection/toast-use-failure.ts)).
+  ([`toast-use-failure.ts`](../../../lenz_local/frontend/src/features/models/selection/toast-use-failure.ts)).
 - **No Vulkan loader.** `dlopen` fails, ggml skips the backend silently, and the
   CPU runs. The `.deb` recommends `libvulkan1` and the `.rpm` `vulkan-loader`,
   so apt and dnf install the loader by default, and the snap stages it; a user
@@ -539,7 +539,7 @@ The rest of the installer is in [`../packaging.md`](../packaging.md).
   controls.
 - **The local runtime answers a chat with a 500.** That is llama-server saying it
   could not load the file: an architecture this build cannot build, or builds and
-  then aborts on. Chat reports `MODEL_CANNOT_RUN`, "SurfSense cannot run this
+  then aborts on. Chat reports `MODEL_CANNOT_RUN`, "Lenz Research cannot run this
   model. Pick another model.", not advice to retry.
 - **Hugging Face unreachable.** Search returns a 503 naming the host; curated and
   installed rows are unaffected.
@@ -564,8 +564,8 @@ test.
 ## How it is tested
 
 Unit tests in
-[`surfsense_local/backend/tests/unit/llm/providers/llamacpp/`](../../../surfsense_local/backend/tests/unit/llm/providers/llamacpp/)
-run the provider against a fake router. [`surfsense_local/sidecars/llamacpp.test.ts`](../../../surfsense_local/sidecars/llamacpp.test.ts)
+[`lenz_local/backend/tests/unit/llm/providers/llamacpp/`](../../../lenz_local/backend/tests/unit/llm/providers/llamacpp/)
+run the provider against a fake router. [`lenz_local/sidecars/llamacpp.test.ts`](../../../lenz_local/sidecars/llamacpp.test.ts)
 holds the sidecar's working directory, `--models-autoload`, and the absence of a
 layer count, of `--reasoning-budget` and of `--sleep-idle-seconds`.
 

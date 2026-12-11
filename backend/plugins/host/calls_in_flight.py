@@ -8,7 +8,7 @@ from contextlib import contextmanager
 import anyio
 
 # A token for the user's thread, which the app sends with each call and with its Stop.
-CALLS_HEADER = "x-surfsense-calls"
+CALLS_HEADER = "x-lenz-calls"
 
 
 def caller(authorization: str) -> str:

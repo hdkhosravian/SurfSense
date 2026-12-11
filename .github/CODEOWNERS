@@ -9,24 +9,24 @@
 /docs/contracts/                                @CREDO23 @AnishSarkar22
 /plans/                                         @MODSetter
 
-/surfsense_local/frontend/                      @AnishSarkar22
-/surfsense_local/backend/modules/llm/           @AnishSarkar22
-/surfsense_local/backend/worker/studio/         @CREDO23 @AnishSarkar22
-/surfsense_local/backend/modules/artifacts/     @CREDO23 @AnishSarkar22
-/surfsense_local/backend/modules/chat/          @CREDO23 @AnishSarkar22
-/surfsense_local/backend/modules/documents/     @CREDO23 @AnishSarkar22
-/surfsense_local/backend/worker/ingestion/      @CREDO23 @AnishSarkar22
-/surfsense_local/backend/shared/search.py       @CREDO23 @AnishSarkar22
-/surfsense_local/backend/modules/license/       @CREDO23
-/surfsense_local/backend/modules/migration/     @CREDO23
-/surfsense_local/backend/modules/egress/        @CREDO23
-/surfsense_local/backend/shared/secrets.py      @CREDO23
-/surfsense_local/electron/                      @CREDO23 @AnishSarkar22
-/surfsense_local/sidecars/                      @AnishSarkar22
-/surfsense_local/runtimes/                      @AnishSarkar22
-/surfsense_local/headless/                      @AnishSarkar22
-/docker/surfsense/                              @AnishSarkar22
-/surfsense_local/RELEASE.md                     @CREDO23 @AnishSarkar22
+/lenz_local/frontend/                      @AnishSarkar22
+/lenz_local/backend/modules/llm/           @AnishSarkar22
+/lenz_local/backend/worker/studio/         @CREDO23 @AnishSarkar22
+/lenz_local/backend/modules/artifacts/     @CREDO23 @AnishSarkar22
+/lenz_local/backend/modules/chat/          @CREDO23 @AnishSarkar22
+/lenz_local/backend/modules/documents/     @CREDO23 @AnishSarkar22
+/lenz_local/backend/worker/ingestion/      @CREDO23 @AnishSarkar22
+/lenz_local/backend/shared/search.py       @CREDO23 @AnishSarkar22
+/lenz_local/backend/modules/license/       @CREDO23
+/lenz_local/backend/modules/migration/     @CREDO23
+/lenz_local/backend/modules/egress/        @CREDO23
+/lenz_local/backend/shared/secrets.py      @CREDO23
+/lenz_local/electron/                      @CREDO23 @AnishSarkar22
+/lenz_local/sidecars/                      @AnishSarkar22
+/lenz_local/runtimes/                      @AnishSarkar22
+/lenz_local/headless/                      @AnishSarkar22
+/docker/lenz/                              @AnishSarkar22
+/lenz_local/RELEASE.md                     @CREDO23 @AnishSarkar22
 /.github/workflows/release-local.yml            @CREDO23 @AnishSarkar22
 /.github/workflows/docker-tests.yml             @AnishSarkar22
 /.github/workflows/release-docker.yml           @AnishSarkar22

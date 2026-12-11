@@ -1,11 +1,11 @@
 # Plugin host
 
-> **Not running since 27 Nov 2026, kept for a relaunch** ([ADR 0092](../adr/0092-surfsense-is-free-and-licensing-is-off.md)). SurfSense Inc. closed and its servers went with it; this describes the code as it stands, which nothing serves. `plugins.surfsense.com` now serves only the registry's and OAuth sign-in's static files, from the website.
+> **Not running since 27 Nov 2026, kept for a relaunch** ([ADR 0092](../adr/0092-lenz-is-free-and-licensing-is-off.md)). Lenz Research Inc. closed and its servers went with it; this describes the code as it stands, which nothing serves. `plugins.lenzresearch.com` now serves only the registry's and OAuth sign-in's static files, from the website.
 
-The plugin host is the one server that runs SurfSense's own plugins, free and paid, each an MCP server at `/<id>/mcp`. It is apart from `surfsense_backend` and the desktop app, and imports neither. It serves `/health`, `/cancel`, `/license` and each plugin folder, checks the SurfSense license for paid ones, and counts each plugin's tool calls per license ([usage meter](#usage-meter)). All ten scraper plugins are written: [Reddit](#the-reddit-plugin), [YouTube, Amazon, Walmart and Google Maps](#youtube-amazon-walmart-and-google-maps), [Google Search](#the-google-search-plugin), and [Instagram, TikTok, Indeed and Web Crawl](#instagram-tiktok-indeed-and-web-crawl). Since November 2026 the app's first-party list offers none of them: its Add from the web and its agent read pages, YouTube transcripts and SearXNG's results on the user's own connection ([sources from the web](web-sources.md), [agent](agent.md#surfsenses-tools)). All ten keep running, unchanged and under the license, for the apps that still list them and for users who connected one, until the host stops serving them. The [registry](plugin-registry.md#the-container) is served on the same hostname by a container of its own; the host does not serve it. Both are deployed at `plugins.surfsense.com`.
+The plugin host is the one server that runs Lenz Research's own plugins, free and paid, each an MCP server at `/<id>/mcp`. It is apart from `lenz_backend` and the desktop app, and imports neither. It serves `/health`, `/cancel`, `/license` and each plugin folder, checks the Lenz Research license for paid ones, and counts each plugin's tool calls per license ([usage meter](#usage-meter)). All ten scraper plugins are written: [Reddit](#the-reddit-plugin), [YouTube, Amazon, Walmart and Google Maps](#youtube-amazon-walmart-and-google-maps), [Google Search](#the-google-search-plugin), and [Instagram, TikTok, Indeed and Web Crawl](#instagram-tiktok-indeed-and-web-crawl). Since November 2026 the app's first-party list offers none of them: its Add from the web and its agent read pages, YouTube transcripts and SearXNG's results on the user's own connection ([sources from the web](web-sources.md), [agent](agent.md#lenzs-tools)). All ten keep running, unchanged and under the license, for the apps that still list them and for users who connected one, until the host stops serving them. The [registry](plugin-registry.md#the-container) is served on the same hostname by a container of its own; the host does not serve it. Both are deployed at `plugins.lenzresearch.com`.
 
 **Code:** [`backend/plugins/`](../../backend/plugins/), run by [`backend/server/`](../../backend/server/)
-**Decisions:** [ADR 0054](../adr/0054-surfsenses-plugins-run-on-one-plugin-host.md), [ADR 0047](../adr/0047-premium-plugins-are-source-available.md)
+**Decisions:** [ADR 0054](../adr/0054-lenzs-plugins-run-on-one-plugin-host.md), [ADR 0047](../adr/0047-premium-plugins-are-source-available.md)
 
 ## Layout
 
@@ -20,9 +20,9 @@ The host is part of the [one backend](backend.md), whose `server/` runs it. `bac
 
 The license check is `license_check/`, not `license/`: a `license/` folder beside the `LICENSE` file is one path on macOS and Windows.
 
-- **One license.** `backend/plugins/proprietary/` was under the Business Source License 1.1 by its own [`LICENSE`](../../backend/plugins/proprietary/LICENSE) until 21 Nov 2026, when SurfSense Inc. relicensed it Apache-2.0 like the rest of the repository ([ADR 0092](../adr/0092-surfsense-is-free-and-licensing-is-off.md)); the folder keeps its name so imports stay.
+- **One license.** `backend/plugins/proprietary/` was under the Business Source License 1.1 by its own [`LICENSE`](../../backend/plugins/proprietary/LICENSE) until 21 Nov 2026, when Lenz Research Inc. relicensed it Apache-2.0 like the rest of the repository ([ADR 0092](../adr/0092-lenz-is-free-and-licensing-is-off.md)); the folder keeps its name so imports stay.
 - **The open build runs without it.** `test_without_proprietary_the_free_plugins_still_run` deletes `proprietary/` and serves the rest, so Apache-2.0 code never imports from it.
-- **The backend keeps its copy.** The scrapers and `scraping/` were copied from `surfsense_backend/app/proprietary/` and `app/utils/` (`proxy/`, `captcha/`, `crawl/`, `browser_loop.py`), which still serve the backend's scraper API, `surfsense_mcp` and outside clients. A fix to a scraper goes to both copies until that API is retired, never before the purge on 18 Oct 2026. The helpers that are Apache-2.0 in the backend are BSL here.
+- **The backend keeps its copy.** The scrapers and `scraping/` were copied from `lenz_backend/app/proprietary/` and `app/utils/` (`proxy/`, `captcha/`, `crawl/`, `browser_loop.py`), which still serve the backend's scraper API, `lenz_mcp` and outside clients. A fix to a scraper goes to both copies until that API is retired, never before the purge on 18 Oct 2026. The helpers that are Apache-2.0 in the backend are BSL here.
 
 ## Adding a plugin
 
@@ -35,7 +35,7 @@ Every plugin joins the same way, with no change to the host, the image's layout 
 | Its first-party list entry | `access: free`, `auth: none` | `access: license`, `auth: license` |
 
 - The folder holds `server.py`, whose `server()` returns its `MCPServer`, and its tests.
-- In the same change: its Python packages in `backend/pyproject.toml`, its system packages and binaries in `server/Dockerfile`, its settings in `server/.env.example`, and its entry in the app's [first-party list](plugins.md#surfsenses-own-plugins), whose `tools` `test_first_party_list.py` checks against the server.
+- In the same change: its Python packages in `backend/pyproject.toml`, its system packages and binaries in `server/Dockerfile`, its settings in `server/.env.example`, and its entry in the app's [first-party list](plugins.md#lenzs-own-plugins), whose `tools` `test_first_party_list.py` checks against the server.
 - Nothing blocks the event loop (ruff's `ASYNC` rules), and a tool's failure is returned as its MCP error.
 - A plugin that must run apart is the same image started with `PLUGINS=<id>`, reached at the same `/<id>/mcp` through a path rule in front.
 
@@ -63,7 +63,7 @@ The same pass cuts every `http://`, `https://`, `ws://` or `wss://` address in a
 
 ## The image
 
-[`server/Dockerfile`](../../backend/server/Dockerfile) builds the one image every copy of the backend runs, from `python:3.12-slim`, with `backend/` as its build context: `docker build -f backend/server/Dockerfile -t surfsense-backend backend`. It leaves out `plugins/bundles/` and `plugins/registry/`, which has its own image.
+[`server/Dockerfile`](../../backend/server/Dockerfile) builds the one image every copy of the backend runs, from `python:3.12-slim`, with `backend/` as its build context: `docker build -f backend/server/Dockerfile -t lenz-backend backend`. It leaves out `plugins/bundles/` and `plugins/registry/`, which has its own image.
 
 - **Python packages** are exported from `host/uv.lock` with no dev tools and installed as locked, so a rebuild never drifts.
 - **Browsers:** `scrapling install` adds Playwright's Chromium and the system libraries it needs, and `patchright install chromium` the build Scrapling's stealth fetchers launch, both under `/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`) so an unprivileged user can start them.
@@ -75,7 +75,7 @@ The same pass cuts every `http://`, `https://`, `ws://` or `wss://` address in a
 
 ## Stop
 
-opencode cancels a call by sending `notifications/cancelled` as a request of its own, leaving the call's connection open, and no copy without sessions can match it to the call. So the app sends each plugin on the plugin host a token for the user's thread, `X-SurfSense-Calls`, and calls `POST /cancel` with it and the license when the user stops the reply ([agent](agent.md#plugins)).
+opencode cancels a call by sending `notifications/cancelled` as a request of its own, leaving the call's connection open, and no copy without sessions can match it to the call. So the app sends each plugin on the plugin host a token for the user's thread, `X-Lenz Research-Calls`, and calls `POST /cancel` with it and the license when the user stops the reply ([agent](agent.md#plugins)).
 
 - Each copy runs a call that carries the token where it can be cancelled, under the hash of its `Authorization` and the token ([`calls_in_flight.py`](../../backend/plugins/host/calls_in_flight.py), [`cancellable_calls.py`](../../backend/plugins/host/cancellable_calls.py)). A Stop with another token or another license cancels nothing.
 - `POST /cancel` without a token is `400 missing_token`; otherwise `202`, and the Stop is passed to every copy ([`cancel_broadcast.py`](../../backend/plugins/host/cancel_broadcast.py)): on a Redis channel when `REDIS_URL` is set, within the process otherwise. A copy starts while Redis is down and reconnects when it returns; a Stop sent while Redis is down still ends the calls on the copy that took it.
@@ -133,7 +133,7 @@ Each is the backend's scraper, copied as the others were, behind one tool per ba
 
 ## The license check
 
-A plugin's `server.py` may set `access`, an object with `refusal(headers)` ([`access.py`](../../backend/plugins/mcp_server/access.py)). The host asks it before every request reaches the plugin, and answers a refusal itself with its status and `{"reason": ...}` ([`refused_unless_allowed.py`](../../backend/plugins/host/refused_unless_allowed.py)). A plugin without `access` is open: SurfSense offers no free plugin yet, and nothing limits an open one per IP address ([Known gaps](#known-gaps)).
+A plugin's `server.py` may set `access`, an object with `refusal(headers)` ([`access.py`](../../backend/plugins/mcp_server/access.py)). The host asks it before every request reaches the plugin, and answers a refusal itself with its status and `{"reason": ...}` ([`refused_unless_allowed.py`](../../backend/plugins/host/refused_unless_allowed.py)). A plugin without `access` is open: Lenz Research offers no free plugin yet, and nothing limits an open one per IP address ([Known gaps](#known-gaps)).
 
 A paid plugin sets `access = shared_access()` ([`license_access.py`](../../backend/plugins/proprietary/license_check/license_access.py)): one `LicenseAccess` for the process, shared by every paid plugin, so a key is asked about once for all of them. It applies [contract 2](../contracts/02-scraper-api-auth.md):
 
@@ -153,14 +153,14 @@ A paid plugin sets `access = shared_access()` ([`license_access.py`](../../backe
 - Keygen is asked about a key once at a time: every request carrying it, on any plugin, waits for the same answer, and one giving up leaves it to the others.
 - Keygen is asked on one kept client, which reuses its connection ([`scraping/api_clients.py`](../../backend/plugins/proprietary/scraping/api_clients.py)), as the captcha solvers are; they poll CapSolver every second.
 - The check uses Keygen's `validate-key` action ([`keygen.py`](../../backend/plugins/proprietary/license_check/keygen.py)), which takes no token: the key is the credential, so the check holds no Keygen secret. The [license portal](license/portal.md) in the same backend does: its product token creates, validates, checks out and suspends licenses.
-- Its settings are the backend's, under the same names and meanings, so a deployment gives both the same values: `KEYGEN_API_URL`, the accounts endpoint, Keygen Cloud's `https://api.keygen.sh/v1/accounts` unless set; `KEYGEN_ACCOUNT_ID`, SurfSense's account, without which a paid plugin stops the host from starting; and `KEYGEN_HOST`, a self-hosted Keygen CE's hostname, sent as `Host` with `X-Forwarded-Proto: https`, since CE finds the account from `Host` and redirects plain HTTP unless a proxy vouches for it ([portal](license/portal.md)). Production's CE is reached inside the deployment, at `http://keygen-web:3000/v1/accounts` with `KEYGEN_HOST=keygen.internal`, as the backend reaches it.
+- Its settings are the backend's, under the same names and meanings, so a deployment gives both the same values: `KEYGEN_API_URL`, the accounts endpoint, Keygen Cloud's `https://api.keygen.sh/v1/accounts` unless set; `KEYGEN_ACCOUNT_ID`, Lenz Research's account, without which a paid plugin stops the host from starting; and `KEYGEN_HOST`, a self-hosted Keygen CE's hostname, sent as `Host` with `X-Forwarded-Proto: https`, since CE finds the account from `Host` and redirects plain HTTP unless a proxy vouches for it ([portal](license/portal.md)). Production's CE is reached inside the deployment, at `http://keygen-web:3000/v1/accounts` with `KEYGEN_HOST=keygen.internal`, as the backend reaches it.
 
 
 `GET /license` answers whether a request's license unlocks the paid plugins, once for all of them, so the app need not list each paid plugin to learn it ([`license_route.py`](../../backend/plugins/host/license_route.py)). It is the first mounted paid plugin's own check, so its answers, cache and grace are the table's: `200 {"status": "valid"}`, or the refusal's status and `reason`. A host without a paid plugin, the open build, has no `/license`.
 
 ## Usage meter
 
-The host counts each plugin's tool calls per license ([`usage_meter/`](../../backend/plugins/host/usage_meter/)), so SurfSense can detect abuse, plan fair-use limits and see which plugins and tools to improve, the purposes section 4.4 of the website's [privacy policy](../../www/app/(home)/privacy/page.tsx) names. The license is a flat price, so nothing is billed from these counts. [ADR 0016](../adr/0016-no-telemetry.md) keeps such counts on the server, never in the app, and the app sends nothing new for them.
+The host counts each plugin's tool calls per license ([`usage_meter/`](../../backend/plugins/host/usage_meter/)), so Lenz Research can detect abuse, plan fair-use limits and see which plugins and tools to improve, the purposes section 4.4 of the website's [privacy policy](../../www/app/(home)/privacy/page.tsx) names. The license is a flat price, so nothing is billed from these counts. [ADR 0016](../adr/0016-no-telemetry.md) keeps such counts on the server, never in the app, and the app sends nothing new for them.
 
 - **What is counted.** Only JSON-RPC `tools/call` requests to `/<id>/mcp`, per UTC day, license, plugin, tool and outcome, each with a call count and the calls' total milliseconds. `initialize`, `tools/list`, `GET /license`, `/cancel` and `/health` are not counted.
 
@@ -173,7 +173,7 @@ The host counts each plugin's tool calls per license ([`usage_meter/`](../../bac
   | `error` | Anything else: a JSON-RPC error, another HTTP status, or no answer |
 
 - **The license** is Keygen's license id, `data.id` in the same `validate-key` answer the check already asks for, so counting costs no Keygen call. The check sets it as `checked_license` ([`access.py`](../../backend/plugins/mcp_server/access.py)) for the request, allowed or refused. A call with no key or a key Keygen does not know, and any free plugin's call, counts as `unlicensed`.
-- **Never read or kept:** the tool's arguments, the license key, the `X-SurfSense-Calls` token and the IP address. Only the tool's name is read from the request, and a name the plugin has no tool for is kept as `unknown`, since the caller chose it. Of the response, only the outcome is kept.
+- **Never read or kept:** the tool's arguments, the license key, the `X-Lenz Research-Calls` token and the IP address. Only the tool's name is read from the request, and a name the plugin has no tool for is kept as `unknown`, since the caller chose it. Of the response, only the outcome is kept.
 - **Where it sits.** `MeteredCalls` wraps each plugin inside `PostOnly` and outside the license check, so refusals are counted ([`metered_calls.py`](../../backend/plugins/host/usage_meter/metered_calls.py)). It reads at most 1 MiB of a body before that check, so no caller can make the host hold more; a longer call reaches the plugin whole, uncounted. It is best effort: a failure in the meter is logged once and never fails, blocks or slows a call.
 - **Storage.** Counts are kept in memory and written every 60 seconds, and at shutdown after the last call, to SQLite at `USAGE_DB_PATH`, off the event loop ([`usage_store.py`](../../backend/plugins/host/usage_meter/usage_store.py)). It defaults to `usage/plugin-usage.sqlite3` under the working directory, `/srv/remote/usage/` in the image. A write that fails keeps its counts for the next one. Each license's first day with a call, whatever its outcome, is kept too, for the license cohort report.
 - **Retention.** Once a day the host deletes the rows older than 13 months, and a license's first day once the license has no row left, as section 8 of the website's [privacy policy](../../www/app/(home)/privacy/page.tsx) says.
@@ -191,7 +191,7 @@ opencode keeps only a tool result's text when it has any, so whatever the text l
 
 - The text is the summary, then each item as one compact line of JSON, with the fields `project` picks. Nulls, empty strings and empty lists or objects are dropped, and a string over 2,000 characters (`clip_chars`) is cut with an ellipsis.
 - The text stays within 32,000 bytes (`max_text_bytes`), about 8,000 tokens. The items that do not fit are left out in order and counted on the last line: `N more items not shown: this reply is full`. A first item too long on its own is cut to fit: its one long string, such as a page's text, when that is enough, and otherwise its line, so the agent still reads its start, such as a place's first reviews. Items past the cap are never serialised.
-- `structured_content` holds the items whole, as before, unless the request carries `x-surfsense-text-only: 1` (`wants_text_only(ctx)`).
+- `structured_content` holds the items whole, as before, unless the request carries `x-lenz-text-only: 1` (`wants_text_only(ctx)`).
 
 A client gives up on a call after a silence, 200 seconds for opencode, and only a progress notification resets it. `stage(ctx, message, done=..., total=...)` ([`progress.py`](../../backend/plugins/mcp_server/progress.py)) reports each stage of a call, such as an attempt started or a page fetched, not only each item done: at most once a second per call, always the item that first reaches the total, the value rising with every notification as MCP requires, from the browser loop too, and never raising.
 

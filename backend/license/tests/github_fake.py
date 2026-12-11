@@ -12,7 +12,7 @@ import httpx2
 
 API = "https://api.github.com"
 STORAGE_HOST = "release-assets.githubusercontent.com"
-REPO = "MODSetter/surfsense-job-packs"
+REPO = "MODSetter/lenz-job-packs"
 TOKEN = "github_pat_test_only"  # pragma: allowlist secret
 
 

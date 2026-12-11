@@ -6,7 +6,7 @@
 
 ## Context
 
-Users with little room on their default drive asked to keep downloaded models elsewhere. Uploads and Studio outputs can be large too, so moving only models does not cover everyone. Everything lived under one fixed folder, and Electron has no path for models: `app.setPath` cannot help, because SurfSense computes these folders itself.
+Users with little room on their default drive asked to keep downloaded models elsewhere. Uploads and Studio outputs can be large too, so moving only models does not cover everyone. Everything lived under one fixed folder, and Electron has no path for models: `app.setPath` cannot help, because Lenz Research computes these folders itself.
 
 ## Decision
 

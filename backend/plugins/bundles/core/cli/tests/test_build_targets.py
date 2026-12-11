@@ -4,7 +4,7 @@ import sys
 import pytest
 import typer
 
-from surfsense_plugin_cli.build_targets import this_platform
+from lenz_plugin_cli.build_targets import this_platform
 
 pytestmark = pytest.mark.unit
 

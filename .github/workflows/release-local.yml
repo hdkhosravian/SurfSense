@@ -1,6 +1,6 @@
 name: Desktop Release
 
-# Builds the desktop app (surfsense_local) into per-OS installers and attaches
+# Builds the desktop app (lenz_local) into per-OS installers and attaches
 # them to a GitHub Release. Apps from 2.4.0 on read signed `release*.yml`;
 # `update-manifests` signs them, and after the 2.4.0 handover also freezes
 # `stable.yml` and `stable-mac.yml` on 2.4.0 for every app before it (ADR 0091).
@@ -10,7 +10,7 @@ name: Desktop Release
 # repository and, last, SHA256SUMS, and `update-gate` checks every manifest on
 # the draft. `snap` packs the Snap Store build; nothing waits on it.
 #
-# Trigger: push a tag like `v2.0.0`, matching surfsense_local/VERSION. Or run
+# Trigger: push a tag like `v2.0.0`, matching lenz_local/VERSION. Or run
 # manually for a dry run.
 
 on:
@@ -74,7 +74,7 @@ jobs:
             ROUTE=before
           elif ! grep -qE "$RELEASE_NUMBER" <<<"$HANDOVER"; then
             if [ "$EVENT" = "push" ]; then
-              echo "::error::Set the repository variable UPDATE_HANDOVER_VERSION to the handover release (2.4.0): it decides which update manifests v$VERSION publishes (surfsense_local/RELEASE.md)."
+              echo "::error::Set the repository variable UPDATE_HANDOVER_VERSION to the handover release (2.4.0): it decides which update manifests v$VERSION publishes (lenz_local/RELEASE.md)."
               exit 1
             fi
             echo "::notice::UPDATE_HANDOVER_VERSION is not set, so this dry run signs no update manifests."
@@ -185,9 +185,9 @@ jobs:
             exit 1
           fi
           if [ "${{ github.event_name }}" = "push" ]; then
-            TRACKED="$(tr -d '[:space:]' < surfsense_local/VERSION)"
+            TRACKED="$(tr -d '[:space:]' < lenz_local/VERSION)"
             if [ "$VERSION" != "$TRACKED" ]; then
-              echo "::error::Tag v$VERSION does not match surfsense_local/VERSION ($TRACKED); run surfsense_local/scripts/bump-version.sh and commit before tagging."
+              echo "::error::Tag v$VERSION does not match lenz_local/VERSION ($TRACKED); run lenz_local/scripts/bump-version.sh and commit before tagging."
               exit 1
             fi
           fi
@@ -212,7 +212,7 @@ jobs:
         uses: pnpm/action-setup@v6
         with:
           # Both desktop trees pin the same pnpm; the root one is the web app's.
-          package_json_file: surfsense_local/electron/package.json
+          package_json_file: lenz_local/electron/package.json
 
       # Node 24, as desktop-tests: the Node that Electron 44 embeds.
       - name: Setup Node.js
@@ -221,30 +221,30 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: |
-            surfsense_local/frontend/pnpm-lock.yaml
-            surfsense_local/electron/pnpm-lock.yaml
+            lenz_local/frontend/pnpm-lock.yaml
+            lenz_local/electron/pnpm-lock.yaml
 
       - name: Cache electron download
         uses: actions/cache@v5
         with:
           path: ${{ matrix.electron_cache }}
-          key: electron-${{ runner.os }}-${{ hashFiles('surfsense_local/electron/pnpm-lock.yaml') }}
+          key: electron-${{ runner.os }}-${{ hashFiles('lenz_local/electron/pnpm-lock.yaml') }}
 
       - name: Install backend deps
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv sync
 
       - name: Fetch the minimal OpenCV build
         uses: actions/download-artifact@v8
         with:
           name: opencv-${{ runner.os }}
-          path: surfsense_local/backend/opencv-wheel
+          path: lenz_local/backend/opencv-wheel
 
       # The same cv2 with only the modules the app calls, which build-opencv.yml
       # checked answers every call as PyPI's wheel does. A later `uv run` would
       # sync PyPI's wheel back, so UV_NO_SYNC keeps the venv as it is from here.
       - name: Swap in the minimal OpenCV
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: |
           uv pip install --python .venv --no-deps --reinstall opencv-wheel/*.whl
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
@@ -259,18 +259,18 @@ jobs:
           PY
 
       - name: Refuse to build with the test signing key
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         # addopts pins -m 'not packaging'; the later -m on the command line wins.
         run: uv run pytest tests/packaging/test_license_key.py -m packaging
 
       - name: Freeze the backend binary
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv run scripts/build_binaries.py
 
       # Before the frozen checks: OCR and Docling read only the pack's models,
       # and the bundle carries no copy of its own.
       - name: Stage embedding, voice, voice activity, and Docling parser packs
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: |
           uv run scripts/fetch_embedding_model.py models
           uv run scripts/fetch_bundled_voice.py models
@@ -278,32 +278,32 @@ jobs:
           uv run scripts/fetch_docling_models.py models
 
       - name: Smoke the frozen Docling vision runtime and scan OCR
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: |
-          BIN="dist/backend/surfsense-backend"
+          BIN="dist/backend/lenz-backend"
           if [ "$RUNNER_OS" = "Windows" ]; then BIN="${BIN}.exe"; fi
           "$BIN" --check-vision-runtime
-          SURFSENSE_LOCAL_MODELS_DIR="$PWD/models" "$BIN" --check-scan-ocr
+          LENZ_LOCAL_MODELS_DIR="$PWD/models" "$BIN" --check-scan-ocr
 
       # Both roles boot from the one binary, the API role cannot reach the
       # worker's stack, and what the bundle leaves out stays out.
       - name: Run both roles of the frozen backend
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         # addopts pins -m 'not packaging'; the later -m on the command line wins.
         run: |
-          BIN="dist/backend/surfsense-backend"
+          BIN="dist/backend/lenz-backend"
           if [ "$RUNNER_OS" = "Windows" ]; then BIN="${BIN}.exe"; fi
-          SURFSENSE_TEST_FROZEN_BACKEND="$BIN" uv run pytest tests/packaging/test_real_binaries.py -m packaging
+          LENZ_TEST_FROZEN_BACKEND="$BIN" uv run pytest tests/packaging/test_real_binaries.py -m packaging
 
       # The bundle ships torch as bytecode and only the transformers models the
       # layout engine loads: Docling must read a table and a scan exactly as the
       # source tree does.
       - name: Compare the frozen Docling reading with source
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: |
-          BIN="dist/backend/surfsense-backend"
+          BIN="dist/backend/lenz-backend"
           if [ "$RUNNER_OS" = "Windows" ]; then BIN="${BIN}.exe"; fi
-          SURFSENSE_TEST_FROZEN_BACKEND="$BIN" SURFSENSE_LOCAL_MODELS_DIR="$PWD/models" \
+          LENZ_TEST_FROZEN_BACKEND="$BIN" LENZ_LOCAL_MODELS_DIR="$PWD/models" \
             uv run pytest tests/packaging/test_frozen_docling_reading.py -m packaging
 
       # A script is not analysed when the backend is frozen, so a library the
@@ -311,32 +311,32 @@ jobs:
       # the same holds for the decode child's miniaudio, and for any native
       # extension a strip step broke.
       - name: Run document scripts, decode a recording and read a page in the frozen worker
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         # addopts pins -m 'not packaging'; the later -m on the command line wins.
         run: |
-          BIN="dist/backend/surfsense-backend"
+          BIN="dist/backend/lenz-backend"
           if [ "$RUNNER_OS" = "Windows" ]; then BIN="${BIN}.exe"; fi
-          SURFSENSE_TEST_FROZEN_BACKEND="$BIN" uv run pytest tests/packaging/test_frozen_document_scripts.py tests/packaging/test_frozen_native_extensions.py tests/packaging/test_frozen_page_reading.py -m packaging
+          LENZ_TEST_FROZEN_BACKEND="$BIN" uv run pytest tests/packaging/test_frozen_document_scripts.py tests/packaging/test_frozen_native_extensions.py tests/packaging/test_frozen_page_reading.py -m packaging
 
       - name: Build frontend SPA
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: |
           pnpm install --frozen-lockfile
           pnpm build
 
       - name: Build Electron main + preload
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           pnpm install --frozen-lockfile
           pnpm build
 
       - name: Stage llama.cpp
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: node ../runtimes/fetch-llamacpp.mjs
 
       # On by default (runtimes/opencode/enabled.mjs): every installer carries the agent.
       - name: Stage opencode
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: node ../runtimes/opencode/stage.mjs
 
       - name: Fetch the audio.cpp build
@@ -344,10 +344,10 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: audiocpp-${{ runner.os }}
-          path: surfsense_local/electron
+          path: lenz_local/electron
 
       - name: Stage audio.cpp
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           if [ -f audiocpp.tar ]; then tar -xf audiocpp.tar && rm audiocpp.tar; fi
           node ../runtimes/audiocpp/stage.mjs --strict
@@ -357,10 +357,10 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: sdcpp-${{ runner.os }}
-          path: surfsense_local/electron
+          path: lenz_local/electron
 
       - name: Stage sd.cpp
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           if [ -f sdcpp.tar ]; then tar -xf sdcpp.tar && rm sdcpp.tar; fi
           node ../runtimes/sdcpp/stage.mjs --strict
@@ -369,7 +369,7 @@ jobs:
       # folders. Fails when an npm, Python or native dependency has no licence
       # text and scripts/notices/allowed-without-text.json gives no reason.
       - name: Generate third-party notices
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: pnpm build:notices
 
       # The rpm target shells out to rpmbuild. Installed after the backend is
@@ -383,7 +383,7 @@ jobs:
           fi
 
       - name: Package installer
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROD: ${{ steps.sign.outputs.prod }}
@@ -430,7 +430,7 @@ jobs:
       # Without one, this build and every update to it would install unchecked.
       - name: Check app-update.yml names a publisher (Windows)
         if: runner.os == 'Windows'
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/update-signing/check-publisher-name.mjs release/win-unpacked/resources/app-update.yml
 
       # The manifests electron-builder wrote, for update-manifests to sign. A
@@ -440,8 +440,8 @@ jobs:
         with:
           name: update-manifests-${{ matrix.os }}
           path: |
-            surfsense_local/electron/release/stable*.yml
-            surfsense_local/electron/release/release*.yml
+            lenz_local/electron/release/stable*.yml
+            lenz_local/electron/release/release*.yml
           if-no-files-found: error
 
       # electron-builder's afterSign hook (electron/scripts/opencode/after-sign.mjs) already
@@ -449,21 +449,21 @@ jobs:
       # was made or uploaded. Linux signs nothing and skips that hook, so this is
       # its check of the packaged copy, and a second look on the other two.
       - name: Smoke the bundled opencode
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           case "$RUNNER_OS" in
             Linux) DIR=release/linux-unpacked/resources/opencode ;;
             Windows) DIR=release/win-unpacked/resources/opencode ;;
-            macOS) DIR=release/mac-arm64/SurfSense.app/Contents/Resources/opencode ;;
+            macOS) DIR=release/mac-arm64/Lenz Research.app/Contents/Resources/opencode ;;
           esac
           node ../runtimes/opencode/check-stage.mjs "$DIR"
 
       # electron-builder only warns when an extraResources folder is missing.
       - name: Smoke the packaged backend (Windows)
         if: runner.os == 'Windows'
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
-          BIN=release/win-unpacked/resources/backend/surfsense-backend.exe
+          BIN=release/win-unpacked/resources/backend/lenz-backend.exe
           test -f "$BIN"
           "$BIN" --check-retrieval-runtime
           "$BIN" --check-vision-runtime
@@ -474,19 +474,19 @@ jobs:
       # a draft (RELEASE.md). A dry run's copy is unsigned; this repeats the frozen check.
       - name: Import every native extension of the packaged backend (Windows)
         if: runner.os == 'Windows'
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         # addopts pins -m 'not packaging'; the later -m on the command line wins.
         run: |
-          SURFSENSE_TEST_FROZEN_BACKEND=../electron/release/win-unpacked/resources/backend/surfsense-backend.exe \
+          LENZ_TEST_FROZEN_BACKEND=../electron/release/win-unpacked/resources/backend/lenz-backend.exe \
             uv run pytest tests/packaging/test_frozen_native_extensions.py -m packaging
 
       - name: Smoke the frozen API (Linux)
         if: matrix.os == 'ubuntu-22.04'
         run: |
           set -e
-          export SURFSENSE_LOCAL_DATA_DIR="$RUNNER_TEMP/ss-smoke"
-          export SURFSENSE_LOCAL_PORT=8137
-          ./surfsense_local/electron/release/linux-unpacked/resources/backend/surfsense-backend api &
+          export LENZ_LOCAL_DATA_DIR="$RUNNER_TEMP/ss-smoke"
+          export LENZ_LOCAL_PORT=8137
+          ./lenz_local/electron/release/linux-unpacked/resources/backend/lenz-backend api &
           API=$!
           for i in $(seq 1 60); do
             if curl -fsS "http://127.0.0.1:8137/health" >/dev/null; then
@@ -500,7 +500,7 @@ jobs:
         if: matrix.os == 'ubuntu-22.04'
         run: |
           set -e
-          DIR=./surfsense_local/electron/release/linux-unpacked/resources/llamacpp
+          DIR=./lenz_local/electron/release/linux-unpacked/resources/llamacpp
           # Run from the library directory: ggml scans the running executable's
           # own directory for backends and silently reports none anywhere else,
           # which is indistinguishable from a machine with no GPU.
@@ -514,12 +514,12 @@ jobs:
       # fetch-llamacpp.mjs could only check the staging directory.
       - name: Smoke the bundled llama.cpp (macOS and Windows)
         if: runner.os != 'Linux'
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           set -e
           case "$RUNNER_OS" in
             Windows) DIR=release/win-unpacked/resources/llamacpp; SERVER=./llama-server.exe ;;
-            macOS) DIR=release/mac-arm64/SurfSense.app/Contents/Resources/llamacpp; SERVER=./llama-server ;;
+            macOS) DIR=release/mac-arm64/Lenz Research.app/Contents/Resources/llamacpp; SERVER=./llama-server ;;
           esac
           if [ "$RUNNER_OS" = "macOS" ]; then
             codesign --display --verbose=2 "$DIR/llama-server" 2>&1 | grep -E "^(Authority|TeamIdentifier|Runtime)" || true
@@ -536,7 +536,7 @@ jobs:
         if: matrix.os == 'ubuntu-22.04'
         run: |
           set -e
-          DIR=./surfsense_local/electron/release/linux-unpacked/resources/audiocpp
+          DIR=./lenz_local/electron/release/linux-unpacked/resources/audiocpp
           # From its own directory, where ggml looks for its backends.
           OUT=$(cd "$DIR" && ./audiocpp_server --list-devices 2>&1)
           echo "$OUT"
@@ -556,7 +556,7 @@ jobs:
         if: matrix.os == 'ubuntu-22.04'
         run: |
           set -e
-          DIR=./surfsense_local/electron/release/linux-unpacked/resources/sdcpp
+          DIR=./lenz_local/electron/release/linux-unpacked/resources/sdcpp
           # From its own directory, where ggml looks for its backends.
           (cd "$DIR" && ./sd-server --help > /dev/null)
           test -f "$DIR/libggml-vulkan.so"
@@ -566,7 +566,7 @@ jobs:
         if: matrix.os == 'ubuntu-22.04'
         run: |
           set -e
-          DIR=./surfsense_local/electron/release/linux-unpacked/resources/licenses
+          DIR=./lenz_local/electron/release/linux-unpacked/resources/licenses
           test -s "$DIR/THIRD_PARTY_NOTICES.json"
           test -s "$DIR/THIRD_PARTY_NOTICES.txt"
           test ! -e "$DIR/fragments"
@@ -574,16 +574,16 @@ jobs:
       - name: Upload installers
         uses: actions/upload-artifact@v7
         with:
-          name: surfsense-local-${{ matrix.os }}
+          name: lenz-local-${{ matrix.os }}
           path: |
-            surfsense_local/electron/release/*.AppImage
-            surfsense_local/electron/release/*.deb
-            surfsense_local/electron/release/*.rpm
-            surfsense_local/electron/release/*.dmg
-            surfsense_local/electron/release/*.zip
-            surfsense_local/electron/release/*.exe
-            surfsense_local/electron/release/*.blockmap
-            surfsense_local/electron/release/*.yml
+            lenz_local/electron/release/*.AppImage
+            lenz_local/electron/release/*.deb
+            lenz_local/electron/release/*.rpm
+            lenz_local/electron/release/*.dmg
+            lenz_local/electron/release/*.zip
+            lenz_local/electron/release/*.exe
+            lenz_local/electron/release/*.blockmap
+            lenz_local/electron/release/*.yml
           if-no-files-found: ignore
 
       # The snap job packs this same app on Ubuntu 24.04, the host a core24 build
@@ -593,7 +593,7 @@ jobs:
       - name: Archive the packaged Linux app for the snap
         if: runner.os == 'Linux'
         continue-on-error: true
-        working-directory: surfsense_local/electron/release
+        working-directory: lenz_local/electron/release
         run: |
           tar --anchored \
             --exclude=linux-unpacked/resources/package-type \
@@ -619,25 +619,25 @@ jobs:
       # (ADR 0091); a fork's build is not Developer ID signed and skips those.
       - name: Smoke the dmg (macOS)
         if: runner.os == 'macOS'
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           set -euo pipefail
-          DMG=release/SurfSense-arm64.dmg
+          DMG=release/LenzResearch-arm64.dmg
           hdiutil imageinfo "$DMG" | grep -E '^Format: ULFO$'
           time hdiutil verify "$DMG"
           MNT=$(mktemp -d)
           time hdiutil attach "$DMG" -nobrowse -readonly -noautoopen -mountpoint "$MNT"
           trap 'hdiutil detach "$MNT" -force >/dev/null 2>&1 || true' EXIT
-          test -d "$MNT/SurfSense.app"
-          codesign --verify --deep --strict --verbose=2 "$MNT/SurfSense.app"
-          if codesign -dv --verbose=2 "$MNT/SurfSense.app" 2>&1 | grep -q '^Authority=Developer ID Application:'; then
-            node scripts/mac-signing/designated-requirement.mjs "$MNT/SurfSense.app"
-            spctl -a -vv -t exec "$MNT/SurfSense.app"
-            xcrun stapler validate "$MNT/SurfSense.app"
+          test -d "$MNT/Lenz Research.app"
+          codesign --verify --deep --strict --verbose=2 "$MNT/Lenz Research.app"
+          if codesign -dv --verbose=2 "$MNT/Lenz Research.app" 2>&1 | grep -q '^Authority=Developer ID Application:'; then
+            node scripts/mac-signing/designated-requirement.mjs "$MNT/Lenz Research.app"
+            spctl -a -vv -t exec "$MNT/Lenz Research.app"
+            xcrun stapler validate "$MNT/Lenz Research.app"
             UNZIPPED=$(mktemp -d)
-            ditto -x -k release/SurfSense-arm64.zip "$UNZIPPED"
-            codesign --verify --deep --strict --verbose=2 "$UNZIPPED/SurfSense.app"
-            node scripts/mac-signing/designated-requirement.mjs "$UNZIPPED/SurfSense.app"
+            ditto -x -k release/LenzResearch-arm64.zip "$UNZIPPED"
+            codesign --verify --deep --strict --verbose=2 "$UNZIPPED/Lenz Research.app"
+            node scripts/mac-signing/designated-requirement.mjs "$UNZIPPED/Lenz Research.app"
             rm -rf "$UNZIPPED"
           elif [ "${{ github.event_name }}" = "push" ]; then
             echo "::error::a tag's Mac app must be Developer ID signed: Gatekeeper and every installed app's updater would refuse this one"
@@ -646,10 +646,10 @@ jobs:
             echo "::notice::not Developer ID signed: the designated requirement, Gatekeeper and notarization are not checked"
           fi
           COPY=$(mktemp -d)
-          time ditto "$MNT/SurfSense.app" "$COPY/SurfSense.app"
+          time ditto "$MNT/Lenz Research.app" "$COPY/Lenz Research.app"
           # The backend a Mac user launches: stripped, then signed with the
           # hardened runtime. Every frozen check above ran it before signing.
-          BIN="$COPY/SurfSense.app/Contents/Resources/backend/surfsense-backend"
+          BIN="$COPY/Lenz Research.app/Contents/Resources/backend/lenz-backend"
           test -x "$BIN"
           "$BIN" --check-retrieval-runtime
           "$BIN" --check-vision-runtime
@@ -660,7 +660,7 @@ jobs:
       # missing or over its budget in scripts/installer-size-budgets.json;
       # prints every size either way.
       - name: Check installer sizes
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: node scripts/check-installer-size.mjs
 
   # The update manifests apps from 2.4.0 on read, each signed with UPDATE_SIGNING_KEY
@@ -694,18 +694,18 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          package_json_file: surfsense_local/electron/package.json
+          package_json_file: lenz_local/electron/package.json
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: surfsense_local/electron/pnpm-lock.yaml
+          cache-dependency-path: lenz_local/electron/pnpm-lock.yaml
 
       # electron-updater's own manifest reader, for the checks.
       - name: Install the app's update code
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       # A re-run after the undraft would swap live manifests under users' feet.
@@ -731,7 +731,7 @@ jobs:
           BUILT="$RUNNER_TEMP/built"
           OUT="$RUNNER_TEMP/manifests"
           mkdir -p "$OUT"
-          sign() { node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON surfsense_local/electron/scripts/update-signing/sign-manifest.mjs "$@"; }
+          sign() { node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lenz_local/electron/scripts/update-signing/sign-manifest.mjs "$@"; }
           if [ "$ROUTE" = handover ]; then
             for platform in "" -mac -linux; do
               sign "$BUILT/stable$platform.yml" "$OUT/release$platform.yml"
@@ -767,7 +767,7 @@ jobs:
           mkdir -p "$CHECK"
           cp "$RUNNER_TEMP/manifests"/* "$CHECK/"
           if [ "$ROUTE" = handover ]; then cp "$RUNNER_TEMP/built"/stable*.yml "$CHECK/"; fi
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON surfsense_local/electron/scripts/update-signing/check-release-manifests.mjs "$CHECK" \
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lenz_local/electron/scripts/update-signing/check-release-manifests.mjs "$CHECK" \
             --version "$VERSION" --handover "$HANDOVER" ${{ needs.update-path.outputs.windows != 'azure' && needs.update-path.outputs.route == 'after' && '--windows-carried' || '' }}
 
       - name: Upload them to the draft
@@ -848,7 +848,7 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Unpack the packaged Linux app
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: |
           mkdir -p release
           tar --zstd -xf "$RUNNER_TEMP/linux-unpacked.tar.zst" -C release
@@ -857,18 +857,18 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          package_json_file: surfsense_local/electron/package.json
+          package_json_file: lenz_local/electron/package.json
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: surfsense_local/electron/pnpm-lock.yaml
+          cache-dependency-path: lenz_local/electron/pnpm-lock.yaml
 
       # Only electron-builder runs here, on an app that is already packaged.
       - name: Install electron-builder
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       # unsquashfs is for the checks below. Snapcraft 8, not 9: electron-builder 26
@@ -895,7 +895,7 @@ jobs:
       # As this user, not root: a new sudo session picks up the lxd group added
       # above, and PATH keeps setup-node's node and /snap/bin.
       - name: Package the snap
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
@@ -907,13 +907,13 @@ jobs:
             -c.snapcraft.core24.useLXD=true
 
       - name: Check the snap
-        working-directory: surfsense_local/electron/release
+        working-directory: lenz_local/electron/release
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          unsquashfs -l SurfSense.snap > "$RUNNER_TEMP/snap-files.txt"
-          grep -qx 'squashfs-root/app/surfsense-local' "$RUNNER_TEMP/snap-files.txt"
+          unsquashfs -l Lenz Research.snap > "$RUNNER_TEMP/snap-files.txt"
+          grep -qx 'squashfs-root/app/lenz-local' "$RUNNER_TEMP/snap-files.txt"
           # Strict confinement runs it with --no-sandbox, so the setuid helper must be gone.
           if grep -q '/chrome-sandbox$' "$RUNNER_TEMP/snap-files.txt"; then
             echo "::error::the snap still carries chrome-sandbox"; exit 1
@@ -921,18 +921,18 @@ jobs:
           if grep -qE '/resources/(package-type|app-update\.yml)$' "$RUNNER_TEMP/snap-files.txt"; then
             echo "::error::the snap carries an electron-updater file; the store updates it"; exit 1
           fi
-          SNAP_YAML=$(unsquashfs -cat SurfSense.snap meta/snap.yaml)
+          SNAP_YAML=$(unsquashfs -cat Lenz Research.snap meta/snap.yaml)
           grep -qx 'confinement: strict' <<<"$SNAP_YAML"
-          INFO=$(snap info ./SurfSense.snap)
+          INFO=$(snap info ./Lenz Research.snap)
           echo "$INFO"
-          grep -qE '^name:[[:space:]]+surfsense-local$' <<<"$INFO"
+          grep -qE '^name:[[:space:]]+lenz-local$' <<<"$INFO"
           grep -qE "^version:[[:space:]]+${VERSION}([[:space:]]|$)" <<<"$INFO"
 
       - name: Upload the snap
         uses: actions/upload-artifact@v7
         with:
-          name: surfsense-local-snap
-          path: surfsense_local/electron/release/SurfSense.snap
+          name: lenz-local-snap
+          path: lenz_local/electron/release/Lenz Research.snap
           compression-level: 0
           if-no-files-found: error
 
@@ -950,10 +950,10 @@ jobs:
 
       - name: Upload to the Snap Store's candidate channel
         if: steps.store.outputs.upload == 'true'
-        working-directory: surfsense_local/electron/release
+        working-directory: lenz_local/electron/release
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-        run: snapcraft upload --release=candidate SurfSense.snap
+        run: snapcraft upload --release=candidate Lenz Research.snap
 
   # While the release is still a draft, after every upload above: the install
   # scripts, the apt repository built from the deb on the draft, and last
@@ -983,8 +983,8 @@ jobs:
       - name: Attach the install scripts
         run: |
           gh release upload "$TAG" \
-            surfsense_local/packaging/install/install.sh \
-            surfsense_local/packaging/install/install.ps1 \
+            lenz_local/packaging/install/install.sh \
+            lenz_local/packaging/install/install.ps1 \
             --clobber
 
       - name: Check for the apt signing key
@@ -1017,8 +1017,8 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends apt-utils
           fi
-          gh release download "$TAG" --pattern SurfSense.deb --dir "$RUNNER_TEMP/deb"
-          bash surfsense_local/packaging/apt/build-apt-repo.sh "$RUNNER_TEMP/deb/SurfSense.deb" "$RUNNER_TEMP/apt"
+          gh release download "$TAG" --pattern Lenz Research.deb --dir "$RUNNER_TEMP/deb"
+          bash lenz_local/packaging/apt/build-apt-repo.sh "$RUNNER_TEMP/deb/Lenz Research.deb" "$RUNNER_TEMP/apt"
           gh release upload "$TAG" "$RUNNER_TEMP"/apt/* --clobber
 
       # Drafts are missing from /releases/tags/<tag>, so the list is read whole.
@@ -1028,7 +1028,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3; do
             gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
-            if node surfsense_local/packaging/checksums/write-sha256sums.mjs \
+            if node lenz_local/packaging/checksums/write-sha256sums.mjs \
               --releases "$RUNNER_TEMP/releases.json" --tag "$TAG" --out "$RUNNER_TEMP/SHA256SUMS"; then
               break
             fi
@@ -1038,10 +1038,10 @@ jobs:
           cat "$RUNNER_TEMP/SHA256SUMS"
           # The API's digests against bytes this job holds.
           mkdir "$RUNNER_TEMP/held"
-          cp surfsense_local/packaging/install/install.sh surfsense_local/packaging/install/install.ps1 "$RUNNER_TEMP/held/"
+          cp lenz_local/packaging/install/install.sh lenz_local/packaging/install/install.ps1 "$RUNNER_TEMP/held/"
           if [ -d "$RUNNER_TEMP/apt" ]; then
             cp "$RUNNER_TEMP"/apt/* "$RUNNER_TEMP/held/"
-            ln "$RUNNER_TEMP/deb/SurfSense.deb" "$RUNNER_TEMP/held/SurfSense.deb"
+            ln "$RUNNER_TEMP/deb/Lenz Research.deb" "$RUNNER_TEMP/held/Lenz Research.deb"
           fi
           (cd "$RUNNER_TEMP/held" && sha256sum --check --ignore-missing "$RUNNER_TEMP/SHA256SUMS")
           gh release upload "$TAG" "$RUNNER_TEMP/SHA256SUMS" --clobber
@@ -1072,17 +1072,17 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          package_json_file: surfsense_local/electron/package.json
+          package_json_file: lenz_local/electron/package.json
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: surfsense_local/electron/pnpm-lock.yaml
+          cache-dependency-path: lenz_local/electron/pnpm-lock.yaml
 
       - name: Install the app's update code
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       # Drafts are missing from /releases/tags/<tag>, but gh reads them by tag.
@@ -1095,6 +1095,6 @@ jobs:
 
       - name: Check every update manifest on the draft
         run: |
-          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON surfsense_local/electron/scripts/update-signing/check-release-manifests.mjs "$RUNNER_TEMP/draft" \
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lenz_local/electron/scripts/update-signing/check-release-manifests.mjs "$RUNNER_TEMP/draft" \
             --version "${GITHUB_REF_NAME#v}" --handover "${{ needs.update-path.outputs.handover }}" --legacy --handover-assets \
             ${{ needs.update-path.outputs.windows != 'azure' && needs.update-path.outputs.route == 'after' && '--windows-carried' || '' }}

@@ -145,9 +145,9 @@ def account(monkeypatch: pytest.MonkeyPatch) -> FakeAccount:
 
 def business_policies(account: FakeAccount) -> dict[str, dict]:
     return {
-        policy["attributes"]["metadata"]["surfsensePolicy"]: policy
+        policy["attributes"]["metadata"]["lenzPolicy"]: policy
         for policy in account.policies.values()
-        if "surfsensePolicy" in policy["attributes"]["metadata"]
+        if "lenzPolicy" in policy["attributes"]["metadata"]
     }
 
 

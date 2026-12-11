@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# SurfSense in Docker: installs it, and updates it when run again (docs/architecture/docker.md).
+# Lenz Research in Docker: installs it, and updates it when run again (docs/architecture/docker.md).
 #
-#   curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh | bash
 #
-# The install lives in ./surfsense: docker-compose.yml, which each run replaces,
+# The install lives in ./lenz: docker-compose.yml, which each run replaces,
 # and .env, which only the first run writes.
 
 set -euo pipefail
@@ -12,9 +12,9 @@ set -euo pipefail
 main() {
 
 # A test points this at a local copy of the repository.
-SOURCE="${SURFSENSE_INSTALL_SOURCE:-https://raw.githubusercontent.com/MODSetter/SurfSense/main}"
-PROJECT="surfsense"
-# Another project's containers in "surfsense" are none of this install's business.
+SOURCE="${LENZ_INSTALL_SOURCE:-https://raw.githubusercontent.com/MODSetter/Lenz Research/main}"
+PROJECT="lenz"
+# Another project's containers in "lenz" are none of this install's business.
 export COMPOSE_IGNORE_ORPHANS=1
 
 # The app's dark palette (frontend-workflow's color/PALETTE.css), since a terminal is
@@ -37,10 +37,10 @@ else
     PRIMARY=""; FOREGROUND=""; MUTED=""; SUCCESS=""; WARNING=""; DESTRUCTIVE=""; BOLD=""; RESET=""
 fi
 
-info()    { printf '%s[SurfSense]%s %s\n' "$MUTED" "$RESET" "$1"; }
-success() { printf '%s[SurfSense] %s%s\n' "$SUCCESS" "$1" "$RESET"; }
-warn()    { printf '%s[SurfSense] %s%s\n' "$WARNING" "$1" "$RESET"; }
-error()   { printf '%s[SurfSense] ERROR: %s%s\n' "$DESTRUCTIVE" "$1" "$RESET" >&2; exit 1; }
+info()    { printf '%s[Lenz Research]%s %s\n' "$MUTED" "$RESET" "$1"; }
+success() { printf '%s[Lenz Research] %s%s\n' "$SUCCESS" "$1" "$RESET"; }
+warn()    { printf '%s[Lenz Research] %s%s\n' "$WARNING" "$1" "$RESET"; }
+error()   { printf '%s[Lenz Research] ERROR: %s%s\n' "$DESTRUCTIVE" "$1" "$RESET" >&2; exit 1; }
 step()    { printf '\n%s%s── %s%s\n' "$BOLD" "$FOREGROUND" "$1" "$RESET"; }
 # The outcome, set apart: heavy rules and an emoji on a terminal, a plain step in a log.
 done_step() {
@@ -69,7 +69,7 @@ env_value() {
     printf '%s' "$value"
 }
 
-is_this_install() { grep -qE '^  surfsense:' "$1/docker-compose.yml" 2>/dev/null; }
+is_this_install() { grep -qE '^  lenz:' "$1/docker-compose.yml" 2>/dev/null; }
 
 download() {
     curl -fsSL "$SOURCE/$1" -o "$INSTALL_DIR/$2.download" \
@@ -105,39 +105,39 @@ success "Docker Compose found."
 ARCH=$(docker info --format '{{.Architecture}}' 2>/dev/null < /dev/null || true)
 case "$ARCH" in
     x86_64|amd64) ;;
-    *) error "SurfSense runs on x86-64 (amd64) servers only, for now. This one is ${ARCH:-unknown}." ;;
+    *) error "Lenz Research runs on x86-64 (amd64) servers only, for now. This one is ${ARCH:-unknown}." ;;
 esac
 
 # Run again from any folder, it finds the install by its container.
 FOUND=$(docker ps -a \
     --filter "label=com.docker.compose.project=$PROJECT" \
-    --filter "label=com.docker.compose.service=surfsense" \
+    --filter "label=com.docker.compose.service=lenz" \
     --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null < /dev/null | head -n 1 || true)
 
 if [[ -n "$FOUND" ]] && is_this_install "$FOUND"; then
     INSTALL_DIR="$FOUND"
-elif [[ -e "$PWD/surfsense" ]]; then
-    INSTALL_DIR="$PWD/surfsense"
+elif [[ -e "$PWD/lenz" ]]; then
+    INSTALL_DIR="$PWD/lenz"
     if ! is_this_install "$INSTALL_DIR" && [[ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ]]; then
-        error "./surfsense already holds something else. Move it, or run this command from another folder."
+        error "./lenz already holds something else. Move it, or run this command from another folder."
     fi
 else
-    INSTALL_DIR="$PWD/surfsense"
+    INSTALL_DIR="$PWD/lenz"
 fi
 
 if [[ -f "$INSTALL_DIR/.env" ]]; then
     UPDATING=true
-    step "Updating SurfSense in $INSTALL_DIR"
+    step "Updating Lenz Research in $INSTALL_DIR"
     info "Keeping your settings (.env)."
 else
     UPDATING=false
-    step "Downloading SurfSense"
+    step "Downloading Lenz Research"
     info "Installing into $INSTALL_DIR"
 fi
 
 mkdir -p "$INSTALL_DIR"
-download docker/surfsense/docker-compose.yml docker-compose.yml
-download docker/surfsense/.env.example .env.example
+download docker/lenz/docker-compose.yml docker-compose.yml
+download docker/lenz/.env.example .env.example
 if ! $UPDATING; then
     cp "$INSTALL_DIR/.env.example" "$INSTALL_DIR/.env"
     success "Created $INSTALL_DIR/.env"
@@ -148,18 +148,18 @@ IMAGE=$(compose config --images 2>/dev/null | head -n 1 || true)
 BEFORE=$(image_id "$IMAGE")
 
 if [[ -z "$BEFORE" ]]; then
-    step "Pulling SurfSense (about 5 GB the first time)"
+    step "Pulling Lenz Research (about 5 GB the first time)"
 else
-    step "Pulling SurfSense"
+    step "Pulling Lenz Research"
 fi
-compose pull || error "Couldn't download the SurfSense image. Check your internet connection and try again."
+compose pull || error "Couldn't download the Lenz Research image. Check your internet connection and try again."
 AFTER=$(image_id "$IMAGE")
 
-step "Starting SurfSense"
-info "Waiting for SurfSense to be ready. A first start takes a minute or two."
+step "Starting Lenz Research"
+info "Waiting for Lenz Research to be ready. A first start takes a minute or two."
 if ! compose up -d --wait --wait-timeout 600; then
-    compose logs --tail=40 surfsense || true
-    error "SurfSense didn't start. Logs: cd $INSTALL_DIR && docker compose logs"
+    compose logs --tail=40 lenz || true
+    error "Lenz Research didn't start. Logs: cd $INSTALL_DIR && docker compose logs"
 fi
 
 if [[ -n "$BEFORE" && "$BEFORE" != "$AFTER" ]]; then
@@ -169,21 +169,21 @@ if [[ -n "$BEFORE" && "$BEFORE" != "$AFTER" ]]; then
     fi
 fi
 
-VERSION=$(compose exec -T surfsense cat /app/VERSION 2>/dev/null | tr -d '[:space:]' || true)
-PINNED=$(env_value SURFSENSE_VERSION)
-PORT=$(env_value SURFSENSE_PORT); PORT="${PORT:-4929}"
-BIND=$(env_value SURFSENSE_BIND)
-DOMAIN=$(env_value SURFSENSE_DOMAIN)
+VERSION=$(compose exec -T lenz cat /app/VERSION 2>/dev/null | tr -d '[:space:]' || true)
+PINNED=$(env_value LENZ_VERSION)
+PORT=$(env_value LENZ_PORT); PORT="${PORT:-4929}"
+BIND=$(env_value LENZ_BIND)
+DOMAIN=$(env_value LENZ_DOMAIN)
 
 if ! $UPDATING; then
-    done_step "🎉" "SurfSense ${VERSION:+$VERSION }is running"
+    done_step "🎉" "Lenz Research ${VERSION:+$VERSION }is running"
 elif [[ "$BEFORE" == "$AFTER" ]]; then
-    done_step "✅" "SurfSense ${VERSION:+$VERSION }is already up to date"
+    done_step "✅" "Lenz Research ${VERSION:+$VERSION }is already up to date"
 else
-    done_step "✨" "SurfSense updated${VERSION:+ to $VERSION}"
+    done_step "✨" "Lenz Research updated${VERSION:+ to $VERSION}"
 fi
 if [[ -n "$PINNED" && "$PINNED" != "latest" ]]; then
-    warn "Pinned to $PINNED by SURFSENSE_VERSION in $INSTALL_DIR/.env. Set it to latest to update."
+    warn "Pinned to $PINNED by LENZ_VERSION in $INSTALL_DIR/.env. Set it to latest to update."
 fi
 
 echo ""

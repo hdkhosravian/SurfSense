@@ -20,7 +20,7 @@ def _clean_cache():
 @pytest.fixture
 def smtp_configured(monkeypatch):
     monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.test")
-    monkeypatch.setattr(config, "SMTP_FROM", "noreply@surfsense.test")
+    monkeypatch.setattr(config, "SMTP_FROM", "noreply@lenz.test")
     monkeypatch.setattr(config, "SMTP_SECURITY", "starttls")
     monkeypatch.setattr(config, "SMTP_USERNAME", "user")
     return config

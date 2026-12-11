@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-04
-- **Amends:** [ADR 0080](0080-surfsense-sells-one-business-license-priced-per-person.md): its founding price was "locked for early customers"; a Business license's price can now change at a renewal, with notice. The rest of ADR 0080 stands.
+- **Amends:** [ADR 0080](0080-lenz-sells-one-business-license-priced-per-person.md): its founding price was "locked for early customers"; a Business license's price can now change at a renewal, with notice. The rest of ADR 0080 stands.
 - **Source:** maintainer decision, 4 Nov 2026 (no permalink)
 
 ## Context
@@ -14,7 +14,7 @@ A lock leaves no way to raise what an early customer pays, however long they ren
 ## Decision
 
 - The founding price stays $60 a year for each person, the first included, and Business stays a yearly subscription.
-- SurfSense may change what a Business license costs, but only from a renewal, and only after emailing the address on the license at least 30 days before that renewal: the new price, the date it applies from, and how to cancel before then. New buyers pay the price shown at checkout.
+- Lenz Research may change what a Business license costs, but only from a renewal, and only after emailing the address on the license at least 30 days before that renewal: the new price, the date it applies from, and how to cancel before then. New buyers pay the price shown at checkout.
 - Individual licenses keep renewing at the price they were bought at when they become Business Solo: those sold by 1 Nov 2026 under ADR 0080's Decision, and those sold since under Terms section 5, "a licence you have already bought keeps the terms and price you bought it on". This ADR changes neither.
 - The pricing pages say it in one line: a founding price, and a price change applies only at renewal, after at least 30 days' notice by email.
 

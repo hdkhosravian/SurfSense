@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 API = "https://api.github.com"
 API_VERSION = "2022-11-28"
-USER_AGENT = "SurfSense-license-server"
+USER_AGENT = "Lenz Research-license-server"
 _TIMEOUT = httpx2.Timeout(15.0, connect=5.0)
 # 1,000 releases: years of versions, and a bound on a listing that never ends.
 _MAX_PAGES = 10

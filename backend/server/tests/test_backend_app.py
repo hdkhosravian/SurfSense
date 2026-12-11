@@ -17,7 +17,7 @@ from mailer.settings import config as mail_config
 from server.app import backend_app
 
 SAMPLES = Path(__file__).resolve().parents[2] / "plugins/host/tests/sample_plugins"
-SITE = "https://www.surfsense.com"
+SITE = "https://www.lenzresearch.com"
 KEY = "KEY-never-echoed-4f0c"
 
 
@@ -54,7 +54,7 @@ def test_the_license_routes_are_served_only_with_the_keygen_admin_token(
 def test_the_job_pack_route_is_served_only_with_the_keygen_token(
     monkeypatch: pytest.MonkeyPatch, licensed: None
 ) -> None:
-    """Served, a job SurfSense does not sell is refused before Keygen is asked."""
+    """Served, a job Lenz Research does not sell is refused before Keygen is asked."""
 
     def no_keygen(client=None):
         raise AssertionError("an unsold job reached Keygen")

@@ -1,6 +1,6 @@
 """`POST /stripe/webhook`: verify Stripe's signature, then act on a license's purchase, renewal, seats, end or returned money.
 
-surfsense_backend's credit purchases stayed with it; any other event is acknowledged and dropped.
+lenz_backend's credit purchases stayed with it; any other event is acknowledged and dropped.
 """
 
 from __future__ import annotations

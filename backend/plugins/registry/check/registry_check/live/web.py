@@ -4,7 +4,7 @@ import httpx2
 
 # A listed server answers a listing in well under this; a slower one would stall a turn.
 TIMEOUT_SECONDS = 15.0
-USER_AGENT = "SurfSense-registry-check"
+USER_AGENT = "Lenz Research-registry-check"
 
 
 def web_client(*, on_response=None) -> httpx2.AsyncClient:

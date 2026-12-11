@@ -55,7 +55,7 @@ def test_a_valid_entry_has_no_problems(tmp_path):
         ({"added": "October 2026"}, "added"),
         ({"added": "2026-10-12"}, "added"),
         ({"transport": "websocket"}, "transport"),
-        # MCP deprecated it, and neither of SurfSense's engines speaks it.
+        # MCP deprecated it, and neither of Lenz Research's engines speaks it.
         ({"transport": "sse"}, "transport"),
         ({"auth": {"type": "headers"}}, "auth"),
         ({"auth": {"type": "headers", "headers": []}}, "auth"),

@@ -2,7 +2,7 @@
   "id": "example",
   "name": "Word counter",
   "description": "Counts the words in a text and keeps the count as a note.",
-  "author": "SurfSense",
+  "author": "Lenz Research",
   "access": "free",
   "hosts": [],
   "actions": [

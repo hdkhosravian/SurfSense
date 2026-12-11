@@ -261,7 +261,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
             <div className="relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-xl border border-border">
               <Image
                 src="/images/podcast-cover-art.jpg"
-                alt="طرح جلد پادکست پژوهشی سرف‌سنس"
+                alt="طرح جلد پادکست پژوهشی لنز"
                 fill
                 sizes="112px"
                 referrerPolicy="no-referrer"
@@ -388,7 +388,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = "surfsense-report.html";
+                  a.download = "lenz-research-report.html";
                   a.click();
                   URL.revokeObjectURL(url);
                   toast.success("فایل HTML امن صفحه وب دانلود شد.");

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-14
-- **Source:** [Pivot plan L80](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L80), [Pivot plan L83](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L83), [Pivot plan L231](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L231)
+- **Source:** [Pivot plan L80](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L80), [Pivot plan L83](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L83), [Pivot plan L231](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L231)
 
 ## Context
 

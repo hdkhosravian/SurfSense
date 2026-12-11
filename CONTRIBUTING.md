@@ -1,19 +1,19 @@
 # Contributing
 
-Bug fixes and docs are welcome without asking first. A new feature starts with a short design proposal, so we can agree it belongs here before you spend time on a large PR. If you are not sure an idea fits, ask on [Discord](https://discord.gg/ejRNvftDp9) or in [Discussions](https://github.com/MODSetter/SurfSense/discussions) first.
+Bug fixes and docs are welcome without asking first. A new feature starts with a short design proposal, so we can agree it belongs here before you spend time on a large PR. If you are not sure an idea fits, ask on [Discord](https://discord.gg/ejRNvftDp9) or in [Discussions](https://github.com/MODSetter/Lenz Research/discussions) first.
 
 Security: [SECURITY.md](SECURITY.md). Conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Find something to work on
 
-- Issues labelled [`good first issue`](https://github.com/MODSetter/SurfSense/labels/good%20first%20issue) or [`help wanted`](https://github.com/MODSetter/SurfSense/labels/help%20wanted) are ready to pick up. Comment on one to claim it.
+- Issues labelled [`good first issue`](https://github.com/MODSetter/Lenz Research/labels/good%20first%20issue) or [`help wanted`](https://github.com/MODSetter/Lenz Research/labels/help%20wanted) are ready to pick up. Comment on one to claim it.
 - Every doc in [`docs/architecture/`](docs/architecture/overview.md) ends with a **Known gaps** list: the places where the code does not yet do what the doc says. Each line is a concrete task.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) shows what the maintainers are working on now and next.
-- Check [existing issues](https://github.com/MODSetter/SurfSense/issues) and [PRs](https://github.com/MODSetter/SurfSense/pulls) so you do not duplicate work.
+- Check [existing issues](https://github.com/MODSetter/Lenz Research/issues) and [PRs](https://github.com/MODSetter/Lenz Research/pulls) so you do not duplicate work.
 
 ## Read before you change anything
 
-[`docs/README.md`](docs/README.md) explains how the docs are organised. For the desktop app, start with [`docs/architecture/overview.md`](docs/architecture/overview.md), the map of `surfsense_local/`, then read the doc for the feature you are touching. Each feature doc links the decision records in [`docs/adr/`](docs/adr/README.md) that explain why it is built the way it is.
+[`docs/README.md`](docs/README.md) explains how the docs are organised. For the desktop app, start with [`docs/architecture/overview.md`](docs/architecture/overview.md), the map of `lenz_local/`, then read the doc for the feature you are touching. Each feature doc links the decision records in [`docs/adr/`](docs/adr/README.md) that explain why it is built the way it is.
 
 ## Getting set up
 
@@ -21,15 +21,15 @@ Clone the repo once, then open the README for the part you want to change. You d
 
 | If you want to work on | Open |
 |------------------------|------|
-| Desktop app | [`surfsense_local/README.md`](surfsense_local/README.md) |
+| Desktop app | [`lenz_local/README.md`](lenz_local/README.md) |
 | Website | [`www/README.md`](www/README.md) |
 | A plugin, your MCP server listed in the app | [`backend/plugins/registry/README.md`](backend/plugins/registry/README.md) |
 
-The self-hosted stack is on the [`legacy` branch](https://github.com/MODSetter/SurfSense/tree/legacy). A fix to it is a PR into `legacy`.
+The self-hosted stack is on the [`legacy` branch](https://github.com/MODSetter/Lenz Research/tree/legacy). A fix to it is a PR into `legacy`.
 
 ```bash
-git clone https://github.com/<you>/SurfSense.git
-cd SurfSense
+git clone https://github.com/<you>/Lenz Research.git
+cd Lenz Research
 git checkout dev
 git checkout -b fix/short-name
 ```
@@ -58,6 +58,6 @@ Small, focused PRs are easier to review.
 
 ## Review and merge
 
-CI on the PR should be green. `code-quality.yml` runs the docs checker, file checks and a secrets scan on every PR. Each product lints, scans and tests itself when its files change: `desktop-tests.yml` for `surfsense_local`. The self-hosted stack is tested on the `legacy` branch. [CODEOWNERS](.github/CODEOWNERS) asks the maintainer who owns the files you touched to review. One maintainer approval is enough to merge. Merged work lands on `dev` and reaches `main` with the next release.
+CI on the PR should be green. `code-quality.yml` runs the docs checker, file checks and a secrets scan on every PR. Each product lints, scans and tests itself when its files change: `desktop-tests.yml` for `lenz_local`. The self-hosted stack is tested on the `legacy` branch. [CODEOWNERS](.github/CODEOWNERS) asks the maintainer who owns the files you touched to review. One maintainer approval is enough to merge. Merged work lands on `dev` and reaches `main` with the next release.
 
 If you work with a coding agent, [AGENTS.md](AGENTS.md) gives it the same rules, along with the repo's layout and commands.

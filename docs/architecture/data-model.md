@@ -1,20 +1,20 @@
 # Data model
 
-Everything the desktop app knows lives in one SQLite file, `surfsense.db`, and in the files under `data/`; the job queues live apart in `huey.db`. The schema is a subset of the hosted SurfSense domain model, keeping the words users know (workspace, document, chunk, chat thread, artifact) and fixing the names that had drifted. The models are the source of truth, Alembic is the only thing that creates schema, and every revision is written by hand, because the database is one user's only copy.
+Everything the desktop app knows lives in one SQLite file, `lenz.db`, and in the files under `data/`; the job queues live apart in `huey.db`. The schema is a subset of the hosted Lenz Research domain model, keeping the words users know (workspace, document, chunk, chat thread, artifact) and fixing the names that had drifted. The models are the source of truth, Alembic is the only thing that creates schema, and every revision is written by hand, because the database is one user's only copy.
 
-**Code:** [`shared/db.py`](../../surfsense_local/backend/shared/db.py), [`shared/migrations.py`](../../surfsense_local/backend/shared/migrations.py), [`alembic/versions/`](../../surfsense_local/backend/alembic/versions/), the `models.py` in each folder of [`modules/`](../../surfsense_local/backend/modules/)
+**Code:** [`shared/db.py`](../../lenz_local/backend/shared/db.py), [`shared/migrations.py`](../../lenz_local/backend/shared/migrations.py), [`alembic/versions/`](../../lenz_local/backend/alembic/versions/), the `models.py` in each folder of [`modules/`](../../lenz_local/backend/modules/)
 **Decisions:** [ADR 0005](../adr/0005-hand-written-migrations.md), [ADR 0003](../adr/0003-artifacts-as-documents.md), [ADR 0006](../adr/0006-hybrid-retrieval.md), [ADR 0007](../adr/0007-bundled-embeddings.md), [ADR 0036](../adr/0036-the-index-records-its-embedder.md), [ADR 0018](../adr/0018-keychain-envelope-encryption.md)
 
 ## Principles
 
-1. **Same domain language.** Workspace, document, chunk, artifact, chat thread and chat message mean what they mean in hosted SurfSense.
+1. **Same domain language.** Workspace, document, chunk, artifact, chat thread and chat message mean what they mean in hosted Lenz Research.
 2. **Subset.** Tables and columns the desktop app does not ship are left out: users, memberships, connectors, Zero, the git knowledge base, LangGraph state.
 3. **Fix on paste.** Stale `new_*` prefixes, redundant columns and JSONB status blobs become the local shapes below.
 4. **No auth.** There is no users table, no memberships and no tokens.
 5. **SQLite.** One file, with JSON columns only where they earn their keep: document metadata, message content, artifact metadata.
 6. **Queue mechanics stay in `huey.db`.** User-visible job state is `documents.status`, and `plugin_runs.status` for a plugin's run.
 
-The conventions every table follows are in [`shared/db.py`](../../surfsense_local/backend/shared/db.py):
+The conventions every table follows are in [`shared/db.py`](../../lenz_local/backend/shared/db.py):
 
 - **Enums are text behind a CHECK constraint.** SQLite has no enum type, so `text_enum()` stores the values and names a CHECK that rejects anything else.
 - **Constraints are named** by a fixed naming convention, because SQLite lets them stay unnamed and Alembic's batch mode cannot drop what it cannot name.
@@ -48,7 +48,7 @@ The conventions every table follows are in [`shared/db.py`](../../surfsense_loca
 | `cloud_id` | nullable, unique: the hosted workspace an import came from, so re-importing the same bundle reuses the row ([`import.md`](import.md)) |
 | `has_unkeyed_imported_threads` | true only when a message signature identifies chat history imported before hosted thread ids were retained; re-import claims a uniquely matching legacy thread and otherwise leaves that history untouched |
 
-The API seeds one workspace, "My Workspace", at startup when none exists. Deleting a workspace first stops its plugin runs ([`stop_workspace_runs.py`](../../surfsense_local/backend/modules/plugins/bundles/stop_workspace_runs.py)), then cascades its documents, threads, artifacts and runs.
+The API seeds one workspace, "My Workspace", at startup when none exists. Deleting a workspace first stops its plugin runs ([`stop_workspace_runs.py`](../../lenz_local/backend/modules/plugins/bundles/stop_workspace_runs.py)), then cascades its documents, threads, artifacts and runs.
 
 ### `documents`
 
@@ -97,7 +97,7 @@ Both cascade with their workspace, and `folders` with its root and its parent.
 
 Three triggers on `chunks` keep the keyword index in step. `chunks_after_insert` adds the text to `chunks_fts`; `chunks_after_update` deletes the old text and adds the new; `chunks_after_delete` deletes the text from `chunks_fts` and the row from `chunk_vectors`. An external-content table keeps no copy, so a delete must hand it the old text or it goes on matching. The triggers fire on cascade too, which is how every real delete arrives, since the user removes a document or a workspace, never a chunk. Nothing else could reach these tables: a virtual table takes no foreign key.
 
-Ingest writes the `chunk_vectors` row itself, because only ingest holds the vector. `0001` creates the table at 384, bge-small-en-v1.5's width; on a fresh install, finishing onboarding drops the still empty table and creates it again at the chosen model's width ([`lock.py`](../../surfsense_local/backend/modules/embedding/lock.py)), the one place outside migrations that emits DDL. `upgrade_to_head()` reads the declared width back from `sqlite_master` and refuses to start when it differs from the active index's spec: vectors from another model are unrelated numbers, not merely the wrong shape. How the two legs are queried is in [`search.md`](search.md).
+Ingest writes the `chunk_vectors` row itself, because only ingest holds the vector. `0001` creates the table at 384, bge-small-en-v1.5's width; on a fresh install, finishing onboarding drops the still empty table and creates it again at the chosen model's width ([`lock.py`](../../lenz_local/backend/modules/embedding/lock.py)), the one place outside migrations that emits DDL. `upgrade_to_head()` reads the declared width back from `sqlite_master` and refuses to start when it differs from the active index's spec: vectors from another model are unrelated numbers, not merely the wrong shape. How the two legs are queried is in [`search.md`](search.md).
 
 ### `embedding_indexes`
 
@@ -117,7 +117,7 @@ One `active` row, enforced in code rather than by a singleton constraint, becaus
 |---|---|---|
 | `chat_threads` | `id`, `workspace_id`, `cloud_id`, `title`, `agent_engine`, `opencode_session_id`, `claude_session_id`, `claude_account`, `source_scope`, `history_start_message_id`, `created_at`, `updated_at` | `cloud_id` is the nullable, unique hosted thread id. `title` is nullable; the API defaults it to "New chat". `agent_engine`, from `0032`, is `opencode` or `claude_code` on a thread the agent answers, whose turns live in that engine's session rather than in `chat_messages`, and `NULL` on a chat thread; `0032` set `opencode` on every thread that had an opencode session ([`chat.md`](chat.md#agent-threads)). `opencode_session_id`, from `0021`, is the thread's opencode session once opencode has run it, and `claude_session_id`, from `0032`, its Claude Code session once Claude Code has, with `claude_account` a digest of the Claude account that session runs under ([Claude plan](claude-plan.md#sessions)). `source_scope`, JSON from `0024`, holds the sources ticked for the thread; null means every source ([`chat.md`](chat.md#source-scope)). `history_start_message_id`, from `0026`, is the oldest message the model is still sent once history was trimmed, and `NULL` until it first was ([`chat.md`](chat.md#message-assembly)) |
 | `chat_messages` | `id`, `chat_thread_id`, `role`, `content`, `created_at`, `completed_at` | `role` is `user`, `assistant` or `system`; `completed_at` arrived in `0002` |
-| `claude_session_entries` | `id`, `thread_id`, `session_id`, `uuid`, `entry` | From `0032`. SurfSense's copy of a thread's Claude Code transcript, one row per line in the order written, since Claude Code deletes its own after 30 days. `(session_id, uuid)` is unique, so a batch the SDK retries is kept once; a line without a `uuid` is always kept. Deleted with the thread ([Claude plan](claude-plan.md#sessions)) |
+| `claude_session_entries` | `id`, `thread_id`, `session_id`, `uuid`, `entry` | From `0032`. Lenz Research's copy of a thread's Claude Code transcript, one row per line in the order written, since Claude Code deletes its own after 30 days. `(session_id, uuid)` is unique, so a batch the SDK retries is kept once; a line without a `uuid` is always kept. Deleted with the thread ([Claude plan](claude-plan.md#sessions)) |
 | `claude_reply_endings` | `thread_id`, `reply_id`, `ending` | From `0032`. How a Claude Code reply that did not finish ended, stopped, failed or interrupted, which opencode keeps in its session's metadata instead. Deleted with the thread |
 
 `content` is JSON: `{"text"}` for a user turn, plus `images: [{"key", "mime", "size_bytes", "sha256"}]` when it carried any, and `source_scope` with `resolved: {"count", "ids_sha256"}` when it was grounded on a scope, and `{"text", "citations"}` for an assistant turn, whose text carries `[citation:<chunk_id>]` markers. The server reads `text` to build the model's history, and a user turn's `images` for the newest turn that carried some; the citations are for the UI. Imported user turns also carry an empty `citations` list. Messages are indexed on `(chat_thread_id, created_at)` and cascade with their thread. Visibility, authorship, cloning, turn ids, token usage and LangGraph checkpoints are left out. See [`chat.md`](chat.md).
@@ -159,7 +159,7 @@ Connections are in [`connections.md`](connections.md); selection and onboarding 
 |---|---|---|
 | `license_state` | `id`, `certificate`, `imported_at`, `clock_watermark` | a singleton; plan and expiry are re-derived from the certificate on every read, and `clock_watermark` is the highest instant ever seen |
 | `egress_destinations` | `destination`, `enabled`, `last_call_at` | one row per host; `enabled` defaults to false |
-| `web_search_settings` | `id`, `searxng_url` | From `0034`. A singleton (`CHECK id = 1`): the SearXNG server Add from the web searches with, or `NULL`, like no row, for SurfSense's own ([`web-sources.md`](web-sources.md#routes)) |
+| `web_search_settings` | `id`, `searxng_url` | From `0034`. A singleton (`CHECK id = 1`): the SearXNG server Add from the web searches with, or `NULL`, like no row, for Lenz Research's own ([`web-sources.md`](web-sources.md#routes)) |
 
 A destination is `host:<hostname>`: `host:huggingface.co` for model search and downloads, and one per remote host, shared by every connection to it; a loopback endpoint needs none. Revision `0027` removes rows under the earlier names `model_download`, `model_search` and `image_model_pull`, carrying a grant to `host:huggingface.co` only where search and a download were both allowed and the host had no answer of its own. See [`license/app.md`](license/app.md) and [`egress.md`](egress.md).
 
@@ -191,8 +191,8 @@ From `0033`. A firm's choices for one job, kept for every run of it ([`jobs.md`]
 ## On-disk layout
 
 ```text
-<data dir>/                       ~/.surfsense by default
-├── surfsense.db
+<data dir>/                       ~/.lenz by default
+├── lenz.db
 ├── backups/<from>-<to>.db       the database as it was before a migration; the newest two are kept
 ├── huey.db                       three queues, ingest, studio and plugins, in one file
 ├── usage-counts.json             hourly counts for usage statistics, pruned after 40 days, no content
@@ -415,14 +415,14 @@ erDiagram
 | `0033` | `0033_job_settings.py` | `job_settings`, one row per job: the firm's settings and the checker model; downgrading drops it |
 | `0035` | `0035_elevenlabs_connection.py` | `provider_connections.auth_kind` accepts `elevenlabs`; the table rebuilt, as `0031` did; downgrading deletes those connections |
 
-- Before the API applies a pending revision to an existing database, `upgrade_to_head` writes a `VACUUM INTO` copy to `<data>/backups/<from>-<to>.db` (via `.partial`, renamed once complete) and keeps the newest two ([`migration_snapshot.py`](../../surfsense_local/backend/shared/migration_snapshot.py)). A new database or one at head writes none. If the copy fails, nothing migrates and the API start fails with the reason. To restore: quit SurfSense, replace `surfsense.db` with the snapshot, and start the app.
+- Before the API applies a pending revision to an existing database, `upgrade_to_head` writes a `VACUUM INTO` copy to `<data>/backups/<from>-<to>.db` (via `.partial`, renamed once complete) and keeps the newest two ([`migration_snapshot.py`](../../lenz_local/backend/shared/migration_snapshot.py)). A new database or one at head writes none. If the copy fails, nothing migrates and the API start fails with the reason. To restore: quit Lenz Research, replace `lenz.db` with the snapshot, and start the app.
 - Migrations run on every API start and are idempotent. Autogenerate is off: it renders a rename as a drop plus an add, which deletes a column's data silently, and `env.py` carries no `target_metadata`, so it cannot be used by accident.
 - SQLite cannot alter a CHECK constraint in place, so `0004`, `0009`, `0012`, `0013`, `0016`, `0018` and `0030` copy `selected_models` into a new table. A copy names every column the table has by then: one written from an older rebuild drops what later revisions added.
 - A revision that touches a table already holding rows should read the live schema first (`op.get_bind()`, `sa.inspect`) rather than assume its shape.
-- [`tests/integration/test_migrations.py`](../../surfsense_local/backend/tests/integration/test_migrations.py) fails when the models and the migration history disagree, when a second upgrade is not a no-op, and when a failed migration leaves anything behind. `test_migration_0012.py`, `test_migration_0013.py`, `test_migration_0014.py`, `test_migration_0027.py`, `test_migration_0029.py`, `test_migration_0030.py` and `test_migration_0033.py` beside it test what those revisions change.
+- [`tests/integration/test_migrations.py`](../../lenz_local/backend/tests/integration/test_migrations.py) fails when the models and the migration history disagree, when a second upgrade is not a no-op, and when a failed migration leaves anything behind. `test_migration_0012.py`, `test_migration_0013.py`, `test_migration_0014.py`, `test_migration_0027.py`, `test_migration_0029.py`, `test_migration_0030.py` and `test_migration_0033.py` beside it test what those revisions change.
 
 ## Known gaps
 
 - Deleting a folder is permanent: the Trash is designed, not built ([proposal](../proposals/file-agent/01-sources-and-folders.md)).
-- The snapshot needs free disk about the size of `surfsense.db`, and nothing checks for it first: when the copy fails, the API does not start and the app quits after a dialog naming the failure ([overview](overview.md)).
+- The snapshot needs free disk about the size of `lenz.db`, and nothing checks for it first: when the copy fails, the API does not start and the app quits after a dialog naming the failure ([overview](overview.md)).
 - A release cannot open a database a later release migrated, since its migrations do not know the newer revision, so its API does not start. Going back a version means restoring the snapshot by hand, as going from 2.2.0 to 2.1.0 takes `backups/0023-0027.db`.

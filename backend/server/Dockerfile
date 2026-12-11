@@ -1,9 +1,9 @@
 # syntax=docker.io/docker/dockerfile:1
-# The one SurfSense backend: one image for the backend and every SurfSense plugin.
+# The one Lenz Research backend: one image for the backend and every Lenz Research plugin.
 #
 # The build context is backend/; the registry has its own image (backend/plugins/registry/).
-#   docker build -f backend/server/Dockerfile -t surfsense-backend backend
-#   docker run --env-file backend/server/.env -p 8000:8000 surfsense-backend
+#   docker build -f backend/server/Dockerfile -t lenz-backend backend
+#   docker run --env-file backend/server/.env -p 8000:8000 lenz-backend
 # Settings are environment variables; server/.env.example lists them.
 
 FROM python:3.12-slim

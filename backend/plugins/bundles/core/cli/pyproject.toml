@@ -1,20 +1,20 @@
 [project]
-name = "surfsense-plugin-cli"
+name = "lenz-plugin-cli"
 # Never published: authors, CI and maintainers run it from this repository.
 version = "0.0.0"
-description = "The surfsense-plugins command: what authors, CI and maintainers run on a plugin outside the app."
+description = "The lenz-plugins command: what authors, CI and maintainers run on a plugin outside the app."
 # The Python plugins run on, as backend/plugins/bundles/core/build-targets.json names it:
 # invoke runs a plugin on this interpreter.
 requires-python = "==3.12.*"
 license = { text = "Apache-2.0" }
 # uv as a package, so every machine pins and installs with the same uv.
-dependencies = ["typer>=0.15", "uv>=0.8", "surfsense-plugin-manifest"]
+dependencies = ["typer>=0.15", "uv>=0.8", "lenz-plugin-manifest"]
 
 [project.scripts]
-surfsense-plugins = "surfsense_plugin_cli.main:app"
+lenz-plugins = "lenz_plugin_cli.main:app"
 
 [tool.uv.sources]
-surfsense-plugin-manifest = { path = "../manifest", editable = true }
+lenz-plugin-manifest = { path = "../manifest", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.8"]
@@ -24,7 +24,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["surfsense_plugin_cli"]
+packages = ["lenz_plugin_cli"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

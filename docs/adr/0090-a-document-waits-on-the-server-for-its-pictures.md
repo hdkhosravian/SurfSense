@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-10
-- **Supersedes:** in part, [ADR 0087](0087-the-agent-makes-pictures-with-its-own-surfsense-tool.md): "A document needing a picture still being drawn waits for the user's next message"
+- **Supersedes:** in part, [ADR 0087](0087-the-agent-makes-pictures-with-its-own-lenz-tool.md): "A document needing a picture still being drawn waits for the user's next message"
 - **Source:** maintainer decision, 10 Nov 2026 (no permalink)
 
 ## Context

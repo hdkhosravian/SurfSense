@@ -1,8 +1,8 @@
 # Resource usage
 
-Settings › Resources shows the machine's CPU, RAM, graphics memory and GPU load, with the app's share of each in the brand color. When the machine is full, a user can tell whether SurfSense is the cause or something else is, and see which runtime holds what. It reads the process table and the operating system's own counters. Nothing leaves the machine.
+Settings › Resources shows the machine's CPU, RAM, graphics memory and GPU load, with the app's share of each in the brand color. When the machine is full, a user can tell whether Lenz Research is the cause or something else is, and see which runtime holds what. It reads the process table and the operating system's own counters. Nothing leaves the machine.
 
-**Code:** [`surfsense_local/backend/modules/resource_usage/`](../../surfsense_local/backend/modules/resource_usage/), [`surfsense_local/frontend/src/features/resources/`](../../surfsense_local/frontend/src/features/resources/), [`surfsense_local/sidecars/python.ts`](../../surfsense_local/sidecars/python.ts)
+**Code:** [`lenz_local/backend/modules/resource_usage/`](../../lenz_local/backend/modules/resource_usage/), [`lenz_local/frontend/src/features/resources/`](../../lenz_local/frontend/src/features/resources/), [`lenz_local/sidecars/python.ts`](../../lenz_local/sidecars/python.ts)
 **Decisions:** [ADR 0070](../adr/0070-opt-in-id-less-update-checks-and-usage-statistics.md), which leaves this panel's readings on the machine; the opt-in usage report buckets memory and the GPU separately ([usage statistics](usage-statistics.md))
 
 ```text
@@ -19,7 +19,7 @@ Settings › Resources shows the machine's CPU, RAM, graphics memory and GPU loa
 
 ## What counts as the app
 
-Electron passes its main process's pid to the API as `SURFSENSE_LOCAL_SHELL_PID`. Everything under it is the app: the sidecars, llama-server's per-model workers, and Chromium's renderer and GPU processes. Each child of the shell starts a branch, and the executable that started the branch names it. `llama-server` is llama.cpp, `sd-server` stable-diffusion.cpp, `audiocpp_server` audio.cpp, `api`, `worker` or `python*` the backend, and anything else the interface. Naming the branch rather than each process is what files a router's model worker under llama.cpp, and a venv's interpreter under the launcher that started it. Without the variable, as when the API runs alone, the API's own process is the root.
+Electron passes its main process's pid to the API as `LENZ_LOCAL_SHELL_PID`. Everything under it is the app: the sidecars, llama-server's per-model workers, and Chromium's renderer and GPU processes. Each child of the shell starts a branch, and the executable that started the branch names it. `llama-server` is llama.cpp, `sd-server` stable-diffusion.cpp, `audiocpp_server` audio.cpp, `api`, `worker` or `python*` the backend, and anything else the interface. Naming the branch rather than each process is what files a router's model worker under llama.cpp, and a venv's interpreter under the launcher that started it. Without the variable, as when the API runs alone, the API's own process is the root.
 
 The process table comes from psutil's `_ppid_map()`, the one snapshot its own `children()` is built on. Measured on Windows: 26 ms, where `process_iter(["ppid"])` took 13 s cold and 290 ms warm. It is private upstream, so a unit test fails if a psutil bump drops it; the fallback is `process_iter`. A process born before its listed parent is left out: Windows keeps a dead parent's pid as the child's ppid, and that pid can since belong to one of ours.
 

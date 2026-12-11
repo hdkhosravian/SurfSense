@@ -70,11 +70,11 @@ def pack_zip(
             job["entitlement"] = entitlement
         entries.append(job)
     manifest: dict = {
-        "schema": "surfsense-job-pack/1",
+        "schema": "lenz-job-pack/1",
         "id": pack_id,
         "version": version,
         "name": "Sample jobs",
-        "publisher": "SurfSense tests",
+        "publisher": "Lenz Research tests",
         "description": "A made-up pack for the license server's tests.",
         "access": access,
         "license_file": "LICENSE.txt",

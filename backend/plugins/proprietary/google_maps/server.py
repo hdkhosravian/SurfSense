@@ -1,4 +1,4 @@
-"""SurfSense's Google Maps plugin: public places and their reviews, behind the license."""
+"""Lenz Research's Google Maps plugin: public places and their reviews, behind the license."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager

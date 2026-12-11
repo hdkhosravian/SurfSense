@@ -49,13 +49,13 @@ jobs:
             # Either side can break the other: a route the SDK calls, or the SDK.
             sdk_or_app_changed:
               - 'backend/plugins/bundles/core/sdk/**'
-              - 'surfsense_local/backend/**'
+              - 'lenz_local/backend/**'
               - '.github/workflows/plugins-pull-request-checks.yml'
             # invoke runs the SDK and the example against the real app.
             cli_changed:
               - 'backend/plugins/bundles/core/**'
               - 'backend/plugins/bundles/example/**'
-              - 'surfsense_local/backend/**'
+              - 'lenz_local/backend/**'
               - '.github/workflows/plugins-pull-request-checks.yml'
             plugin_host_changed:
               - 'backend/server/**'
@@ -171,7 +171,7 @@ jobs:
 
       # The contract tests start the real backend, so it needs its own packages.
       - name: Install the app's dependencies
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv sync
 
       - name: Install the SDK's dependencies
@@ -200,7 +200,7 @@ jobs:
 
       # invoke's tests run plugins against the real backend.
       - name: Install the app's dependencies
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv sync
 
       - name: Install dependencies

@@ -7,7 +7,7 @@ def test_data_is_the_folder_the_app_keeps_for_the_plugin(plugin) -> None:
     """What a plugin writes there is still there on its next run."""
     plugin.write(
         """
-from surfsense_plugin_sdk import action, data
+from lenz_plugin_sdk import action, data
 
 
 @action("echo")

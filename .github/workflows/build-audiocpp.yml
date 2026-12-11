@@ -1,5 +1,5 @@
 # Compile audio.cpp's server for Windows and Linux with the recipe in
-# surfsense_local/runtimes/audiocpp/, check it against the app's
+# lenz_local/runtimes/audiocpp/, check it against the app's
 # floors, and hand the staged folder to the desktop release as an artifact.
 # Check that upstream's macOS archive, which the release ships as it is, has
 # every curated family too. A pull request that changes the recipe, or the
@@ -14,21 +14,21 @@ on:
   workflow_call:
   pull_request:
     paths:
-      - surfsense_local/runtimes/audiocpp/**
-      - surfsense_local/runtimes/not-staged/**
-      - surfsense_local/runtimes/msvc-runtime.mjs
-      - surfsense_local/runtimes/pinned-download.mjs
-      - surfsense_local/backend/modules/llm/providers/audiocpp/**
-      - surfsense_local/backend/modules/llm/catalog/local/engines/audiocpp/**
-      - surfsense_local/backend/modules/llm/catalog/local/manifest/models.json
-      - surfsense_local/backend/modules/llm/transcription/**
-      - surfsense_local/backend/worker/ingestion/audio/**
-      - surfsense_local/backend/worker/audio_decode/**
-      - surfsense_local/backend/modules/documents/recordings/**
-      - surfsense_local/backend/tests/packaging/test_audiocpp_voicing.py
-      - surfsense_local/backend/tests/packaging/test_audiocpp_transcription.py
-      - surfsense_local/backend/tests/packaging/test_audiocpp_transcription_config.py
-      - surfsense_local/backend/tests/packaging/test_recording_transcription.py
+      - lenz_local/runtimes/audiocpp/**
+      - lenz_local/runtimes/not-staged/**
+      - lenz_local/runtimes/msvc-runtime.mjs
+      - lenz_local/runtimes/pinned-download.mjs
+      - lenz_local/backend/modules/llm/providers/audiocpp/**
+      - lenz_local/backend/modules/llm/catalog/local/engines/audiocpp/**
+      - lenz_local/backend/modules/llm/catalog/local/manifest/models.json
+      - lenz_local/backend/modules/llm/transcription/**
+      - lenz_local/backend/worker/ingestion/audio/**
+      - lenz_local/backend/worker/audio_decode/**
+      - lenz_local/backend/modules/documents/recordings/**
+      - lenz_local/backend/tests/packaging/test_audiocpp_voicing.py
+      - lenz_local/backend/tests/packaging/test_audiocpp_transcription.py
+      - lenz_local/backend/tests/packaging/test_audiocpp_transcription_config.py
+      - lenz_local/backend/tests/packaging/test_recording_transcription.py
       - .github/workflows/build-audiocpp.yml
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
     steps:
       - uses: actions/checkout@v6
 
@@ -64,8 +64,8 @@ jobs:
       - id: cache
         uses: actions/cache@v5
         with:
-          path: surfsense_local/electron/audiocpp
-          key: audiocpp-${{ runner.os }}-${{ hashFiles('surfsense_local/runtimes/audiocpp/**/*.mjs', 'surfsense_local/runtimes/msvc-runtime.mjs', 'surfsense_local/runtimes/pinned-download.mjs') }}
+          path: lenz_local/electron/audiocpp
+          key: audiocpp-${{ runner.os }}-${{ hashFiles('lenz_local/runtimes/audiocpp/**/*.mjs', 'lenz_local/runtimes/msvc-runtime.mjs', 'lenz_local/runtimes/pinned-download.mjs') }}
 
       - name: Install GCC 13
         # audio.cpp requires it, and 22.04 has GCC 11. This job, not the
@@ -87,7 +87,7 @@ jobs:
 
       - name: Gate on the app's Linux floor
         if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
-        working-directory: surfsense_local/electron/audiocpp
+        working-directory: lenz_local/electron/audiocpp
         # glibc 2.34 and RHEL 9's GCC 11 libgcc_s, nothing after GCC_7.0.0:
         # stricter than the app's Linux floor, glibc 2.35 and GCC 12's libstdc++,
         # which the backend and llama.cpp set (docs/architecture/packaging.md).
@@ -109,7 +109,7 @@ jobs:
 
       - name: Gate on per-CPU ggml libraries (Windows)
         if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
-        working-directory: surfsense_local/electron/audiocpp
+        working-directory: lenz_local/electron/audiocpp
         # Git Bash has no /dev/stderr, so no tee as on Linux.
         run: |
           ls ggml-cpu-*.dll
@@ -126,10 +126,10 @@ jobs:
       # unloaded after. The test checks each file against the manifest's hash.
       # A cached build runs it too: the app's side changes more often.
       - name: Gate on every curated model voicing
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         env:
-          SURFSENSE_TEST_AUDIOCPP_DIR: ${{ github.workspace }}/surfsense_local/electron/audiocpp
-          SURFSENSE_TEST_AUDIO_MODELS: ${{ runner.temp }}/audio-models
+          LENZ_TEST_AUDIOCPP_DIR: ${{ github.workspace }}/lenz_local/electron/audiocpp
+          LENZ_TEST_AUDIO_MODELS: ${{ runner.temp }}/audio-models
         run: |
           uv sync
           uv run python - <<'EOF'
@@ -139,7 +139,7 @@ jobs:
 
           from modules.llm.catalog.local.manifest import load_local_manifest
 
-          folder = Path(os.environ["SURFSENSE_TEST_AUDIO_MODELS"])
+          folder = Path(os.environ["LENZ_TEST_AUDIO_MODELS"])
           folder.mkdir(parents=True, exist_ok=True)
           for model in load_local_manifest().models:
               if model.audio is not None:
@@ -153,7 +153,7 @@ jobs:
 
       - id: recogniser
         name: Read the curated recogniser's pin
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: |
           uv run python - >> "$GITHUB_OUTPUT" <<'EOF'
           from modules.llm.catalog.local.manifest import load_local_manifest
@@ -181,17 +181,17 @@ jobs:
       # through ingest, the API and that server. The test checks the file
       # against the manifest's hash; Silero's check runs once it is staged.
       - name: Gate on speech recognition through the app
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         env:
-          SURFSENSE_TEST_AUDIOCPP_DIR: ${{ github.workspace }}/surfsense_local/electron/audiocpp
-          SURFSENSE_TEST_AUDIO_MODELS: ${{ runner.temp }}/audio-models
+          LENZ_TEST_AUDIOCPP_DIR: ${{ github.workspace }}/lenz_local/electron/audiocpp
+          LENZ_TEST_AUDIO_MODELS: ${{ runner.temp }}/audio-models
           RECOGNISER: ${{ runner.temp }}/recogniser/${{ steps.recogniser.outputs.name }}
         run: |
           if [ ! -f "$RECOGNISER" ]; then
             mkdir -p "$(dirname "$RECOGNISER")"
             curl -fsSL --retry 3 -o "$RECOGNISER" "${{ steps.recogniser.outputs.url }}"
           fi
-          cp "$RECOGNISER" "$SURFSENSE_TEST_AUDIO_MODELS/"
+          cp "$RECOGNISER" "$LENZ_TEST_AUDIO_MODELS/"
           uv run scripts/fetch_silero_vad.py models
           uv run pytest tests/packaging/test_audiocpp_transcription_config.py tests/packaging/test_audiocpp_transcription.py tests/packaging/test_recording_transcription.py -m packaging
 
@@ -202,7 +202,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: audiocpp-${{ runner.os }}
-          path: surfsense_local/electron/audiocpp.tar
+          path: lenz_local/electron/audiocpp.tar
           retention-days: 7
 
   # macOS ships upstream's archive, which the recipe does not build, so a
@@ -213,7 +213,7 @@ jobs:
     runs-on: macos-15
     defaults:
       run:
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
     steps:
       - uses: actions/checkout@v6
 

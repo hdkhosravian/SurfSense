@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-05
-- **Source:** [Background chats proposal, the model route](https://github.com/MODSetter/SurfSense/blob/38f368088/docs/proposals/background-chats/05-model-route.md)
+- **Source:** [Background chats proposal, the model route](https://github.com/MODSetter/Lenz Research/blob/38f368088/docs/proposals/background-chats/05-model-route.md)
 
 ## Context
 

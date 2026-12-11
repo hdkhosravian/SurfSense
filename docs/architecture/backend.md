@@ -1,8 +1,8 @@
 # Backend
 
-> **Not running since 27 Nov 2026, kept for a relaunch** ([ADR 0092](../adr/0092-surfsense-is-free-and-licensing-is-off.md)). SurfSense Inc. closed and its servers went with it; this describes the code as it stands, which nothing serves.
+> **Not running since 27 Nov 2026, kept for a relaunch** ([ADR 0092](../adr/0092-lenz-is-free-and-licensing-is-off.md)). Lenz Research Inc. closed and its servers went with it; this describes the code as it stands, which nothing serves.
 
-`backend/` is the one SurfSense backend: what runs on SurfSense's own servers, as one process in one container, at `plugins.surfsense.com` and, after the cutover, `api.surfsense.com`. Each module is a folder; `server/` runs them together. Its modules are the [license portal](license/portal.md), the mailer it sends with, and SurfSense's plugins, served by the [plugin host](plugin-host.md); the [registry](plugin-registry.md) and the deferred bundles sit beside the plugins in `plugins/`.
+`backend/` is the one Lenz Research backend: what runs on Lenz Research's own servers, as one process in one container, at `plugins.lenzresearch.com` and, after the cutover, `api.lenzresearch.com`. Each module is a folder; `server/` runs them together. Its modules are the [license portal](license/portal.md), the mailer it sends with, and Lenz Research's plugins, served by the [plugin host](plugin-host.md); the [registry](plugin-registry.md) and the deferred bundles sit beside the plugins in `plugins/`.
 
 **Code:** [`backend/`](../../backend/)
 

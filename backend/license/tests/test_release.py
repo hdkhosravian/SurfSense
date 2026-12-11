@@ -30,7 +30,7 @@ def test_each_link_is_the_site_redirect_for_its_platform():
         "/downloads/linux-appimage",
     ]
     for link in installer_links():
-        assert link.url.startswith("https://www.surfsense.com/downloads/")
+        assert link.url.startswith("https://www.lenzresearch.com/downloads/")
 
 
 def test_a_sent_mail_stays_pinned_to_its_build_and_says_it_came_from_mail():
@@ -49,4 +49,4 @@ def test_links_never_point_at_a_moving_target():
 def test_a_tag_can_be_named_explicitly():
     url = installer_link("windows", tag="v2.0.2")
 
-    assert url == "https://www.surfsense.com/downloads/windows?src=email&v=v2.0.2"
+    assert url == "https://www.lenzresearch.com/downloads/windows?src=email&v=v2.0.2"

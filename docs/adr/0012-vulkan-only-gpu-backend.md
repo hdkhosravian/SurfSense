@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; for Docker images, which may carry CUDA, superseded by [ADR 0035](0035-docker-compose-runs-the-desktop-stack.md)
 - **Date:** 2026-09-19
-- **Source:** [llama.cpp runtime plan L47](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/api/07-llamacpp-runtime.md#L47), [CUDA backend plan L44–57](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/api/08-cuda-backend.md#L44-L57)
+- **Source:** [llama.cpp runtime plan L47](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/api/07-llamacpp-runtime.md#L47), [CUDA backend plan L44–57](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/api/08-cuda-backend.md#L44-L57)
 
 ## Context
 
@@ -11,7 +11,7 @@ llama.cpp publishes a separate build per GPU backend. Off Apple Silicon a user's
 ## Decision
 
 - macOS on Apple Silicon ships llama.cpp's arm64 build, which runs on Metal. Windows x64 and Linux x64 ship the Vulkan build. No CUDA payload ships.
-- [`runtimes/fetch-llamacpp.mjs`](../../surfsense_local/runtimes/fetch-llamacpp.mjs) pins the build and each archive's SHA-256, and refuses to stage if any target other than macOS is not the Vulkan build.
+- [`runtimes/fetch-llamacpp.mjs`](../../lenz_local/runtimes/fetch-llamacpp.mjs) pins the build and each archive's SHA-256, and refuses to stage if any target other than macOS is not the Vulkan build.
 - CUDA stays a deferred proposal ([`proposals/cuda-backend.md`](../proposals/cuda-backend.md)): not yet, revisited on new evidence rather than on a schedule.
 
 ## Consequences

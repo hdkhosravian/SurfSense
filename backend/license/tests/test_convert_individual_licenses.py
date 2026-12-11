@@ -67,12 +67,12 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Billing:
             "policy-business": {
                 **POLICY,
                 "name": "Business",
-                "metadata": {"surfsensePolicy": "business"},
+                "metadata": {"lenzPolicy": "business"},
             },
             "policy-business-trial": {
                 **POLICY,
                 "name": "Business trial",
-                "metadata": {"surfsensePolicy": "business-trial"},
+                "metadata": {"lenzPolicy": "business-trial"},
             },
         }
     )
@@ -760,7 +760,7 @@ async def test_apply_makes_the_license_business_solo_and_mails_one_notice(
     }
     (mail,) = env.mail
     assert mail.to == "solo@example.com"
-    assert mail.subject == "Your SurfSense license is now Business Solo"
+    assert mail.subject == "Your Lenz Research license is now Business Solo"
     assert [attachment.content for attachment in mail.attachments] == [b"CERT-lic-solo"]
     assert "is now Business Solo, the Business license for one person" in mail.text_body
     # Its buyer may never have read that it renews, so the notice names the day.
@@ -847,7 +847,7 @@ async def test_the_move_answered_with_the_policy_still_keeps_the_license_whole(
                     "data": {
                         "id": "policy-business",
                         "type": "policies",
-                        "attributes": {"metadata": {"surfsensePolicy": "business"}},
+                        "attributes": {"metadata": {"lenzPolicy": "business"}},
                     }
                 },
             )
@@ -861,7 +861,7 @@ async def test_the_move_answered_with_the_policy_still_keeps_the_license_whole(
     assert metadata["email"] == "solo@example.com"
     assert metadata["checkoutSessionId"] == "cs_lic-solo"
     assert metadata["plan"] == "business"
-    assert "surfsensePolicy" not in metadata
+    assert "lenzPolicy" not in metadata
     assert len(env.mail) == 1
 
 
@@ -1156,8 +1156,8 @@ async def test_a_renewal_paid_between_two_runs_is_kept(
     assert held(env)["policy"] == "policy-business"
     # It renewed as Individual, then converted.
     assert [mail.subject for mail in env.mail] == [
-        "Your SurfSense license has renewed",
-        "Your SurfSense license is now Business Solo",
+        "Your Lenz Research license has renewed",
+        "Your Lenz Research license is now Business Solo",
     ]
     assert RENEWS in env.mail[1].text_body
 
@@ -1181,7 +1181,7 @@ async def test_a_license_moved_but_not_mailed_is_mailed_once_by_the_next_run(
     assert await run("--apply", "--yes") == 0
 
     (mail,) = env.mail
-    assert mail.subject == "Your SurfSense license is now Business Solo"
+    assert mail.subject == "Your Lenz Research license is now Business Solo"
     # Only the mark that the notice went: nothing done before is done again.
     (marked,) = env.keygen.writes("lic-solo")[writes:]
     attributes = json.loads(marked.content)["data"]["attributes"]
@@ -1538,7 +1538,7 @@ async def test_a_converted_license_renews_on_its_key_as_business(env: Billing) -
     assert expiry_of(env) == next_end + GRACE
     assert held(env)["attributes"]["maxUsers"] == 1
     (mail,) = env.mail
-    assert mail.subject == "Your SurfSense Business license has renewed"
+    assert mail.subject == "Your Lenz Research Business license has renewed"
     assert PORTAL in mail.text_body
 
 
@@ -1730,7 +1730,7 @@ async def test_a_license_stripe_failed_for_fails_the_run_while_the_others_conver
     [
         (
             "policy-business-trial",
-            "KEYGEN_POLICY_BUSINESS names Business trial, whose surfsensePolicy is "
+            "KEYGEN_POLICY_BUSINESS names Business trial, whose lenzPolicy is "
             "business-trial, not the Business policy",
         ),
         (

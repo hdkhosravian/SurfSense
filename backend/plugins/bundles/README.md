@@ -2,9 +2,9 @@
 
 > Deferred. This is the earlier design's guide, kept with its SDK and tooling as the base for bundles ([proposal](../../../docs/proposals/plugins/bundles/README.md)). The desktop runner still uses the SDK and the manifest rules, but nothing in the app offers bundles to users. Plugins are being built as remote MCP servers ([plugins proposal](../../../docs/proposals/plugins/README.md)).
 
-A plugin adds something to SurfSense: a sidebar action that fetches, converts or writes documents into the user's workspace. Each plugin is a folder here, `backend/plugins/bundles/<id>/`, and you add one with a pull request. It ships with the next SurfSense release, and users install it from the app.
+A plugin adds something to Lenz Research: a sidebar action that fetches, converts or writes documents into the user's workspace. Each plugin is a folder here, `backend/plugins/bundles/<id>/`, and you add one with a pull request. It ships with the next Lenz Research release, and users install it from the app.
 
-Thank you for writing one. This guide takes you from nothing to a plugin running in your own SurfSense, then covers what to know before opening the pull request. [`example/`](example/) is a complete plugin to read alongside it: it counts the words in a text, uses a library, and remembers how many notes it has added.
+Thank you for writing one. This guide takes you from nothing to a plugin running in your own Lenz Research, then covers what to know before opening the pull request. [`example/`](example/) is a complete plugin to read alongside it: it counts the words in a text, uses a library, and remembers how many notes it has added.
 
 ## Your first plugin
 
@@ -14,18 +14,18 @@ Once, from the repository root, install the command every step uses:
 uv tool install --editable backend/plugins/bundles/core/cli
 ```
 
-If your shell cannot find `surfsense-plugins` afterwards, uv printed the folder it installed into: add that folder to your `PATH`. This happens in the terminal of an editor installed as a snap. You can also skip the install and put `uv run --project backend/plugins/bundles/core/cli` in front of every command.
+If your shell cannot find `lenz-plugins` afterwards, uv printed the folder it installed into: add that folder to your `PATH`. This happens in the terminal of an editor installed as a snap. You can also skip the install and put `uv run --project backend/plugins/bundles/core/cli` in front of every command.
 
 Then:
 
 | Step | Command |
 |---|---|
-| Start a plugin | `surfsense-plugins new hn-search` |
-| Add a library it needs | `surfsense-plugins add hn-search requests` |
-| Drop one it no longer needs | `surfsense-plugins remove hn-search requests` |
-| Try it in your SurfSense | `surfsense-plugins invoke hn-search add-note --input text="Hello"` |
+| Start a plugin | `lenz-plugins new hn-search` |
+| Add a library it needs | `lenz-plugins add hn-search requests` |
+| Drop one it no longer needs | `lenz-plugins remove hn-search requests` |
+| Try it in your Lenz Research | `lenz-plugins invoke hn-search add-note --input text="Hello"` |
 
-`new` lays out a plugin that runs as it is, so you can `invoke` it before changing a line. `invoke` needs SurfSense running: start it with `pnpm dev` in `surfsense_local/electron`, and `invoke` finds it on its own. The note it adds appears in your Sources.
+`new` lays out a plugin that runs as it is, so you can `invoke` it before changing a line. `invoke` needs Lenz Research running: start it with `pnpm dev` in `lenz_local/electron`, and `invoke` finds it on its own. The note it adds appears in your Sources.
 
 Every command explains itself with `--help`.
 
@@ -34,7 +34,7 @@ Every command explains itself with `--help`.
 ```
 backend/plugins/bundles/hn-search/
   manifest.json       what the app must know before it runs the plugin
-  main.py             where SurfSense starts it; it imports your actions
+  main.py             where Lenz Research starts it; it imports your actions
   hn_search/          your code, in a package named after the plugin
   requirements.in     the libraries you asked for, written by add and remove
   requirements.txt    every version and file hash, never edited by hand
@@ -53,14 +53,14 @@ Put your code in a package named after the plugin, as `new` does. A module of yo
 | `hosts` | Every host the plugin reaches, such as `hn.algolia.com`. The user allows them before its first run. |
 | `secrets` | What the user enters once in Settings, such as an API token: `name`, `title`, and an optional `description` saying where to get it |
 | `actions` | What the user can run: `name`, `title`, `inputs`, and an optional `timeout_seconds`, 1800 when left out |
-| `platforms` | Optional: only when the plugin cannot run on every system SurfSense supports |
+| `platforms` | Optional: only when the plugin cannot run on every system Lenz Research supports |
 
 An input is `{ "name", "title", "kind", "required" }`, with `kind` one of `string`, `number` or `boolean`. You never write a version: the release sets it.
 
 ## Writing the code
 
 ```python
-from surfsense_plugin_sdk import action, data, document, http, secret
+from lenz_plugin_sdk import action, data, document, http, secret
 
 
 @action("search")
@@ -91,7 +91,7 @@ Send every request through `http`, and list every host it reaches in `hosts`, re
 
 ## Dependencies
 
-Add a library with `surfsense-plugins add`, and never edit `requirements.txt` by hand: it pins every version and file hash for every system SurfSense runs on. Prefer pure-Python libraries, which ship as one small download for every system. A library with compiled code is fine if it publishes wheels for every platform in [`core/build-targets.json`](core/build-targets.json).
+Add a library with `lenz-plugins add`, and never edit `requirements.txt` by hand: it pins every version and file hash for every system Lenz Research runs on. Prefer pure-Python libraries, which ship as one small download for every system. A library with compiled code is fine if it publishes wheels for every platform in [`core/build-targets.json`](core/build-targets.json).
 
 `invoke` installs your dependencies for your own system only, so a library missing a wheel for another system shows up in the pull request's checks, not in `invoke`.
 
@@ -105,7 +105,7 @@ An app can move your plugin back to an older version when a newer one is blocked
 
 ## Releasing
 
-You never write a version. Once your pull request is merged, the plugin ships with the next SurfSense release, stamped with its version, and appears in the app's plugin list.
+You never write a version. Once your pull request is merged, the plugin ships with the next Lenz Research release, stamped with its version, and appears in the app's plugin list.
 
 ## When the SDK is missing something
 

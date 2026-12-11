@@ -16,7 +16,7 @@ A host one action needs is not always reached during it. Claude Code refreshes i
 - One Allow switches every host the question named, in one request committed whole (`PUT /egress`): all are allowed or none is.
 - Consent stays per host: each is its own row in Settings › Network, switched off alone, and checked on every call.
 - The question says what each host receives when they differ: a Claude plan's API host gets what is sent to the model, its sign-in host only the sign-in's refresh.
-- Only hosts SurfSense names are ever asked about. A host a program SurfSense runs tries on its own, such as a new one in a future Claude Code, is refused until a release adds it, reviewed and described, to that program's list.
+- Only hosts Lenz Research names are ever asked about. A host a program Lenz Research runs tries on its own, such as a new one in a future Claude Code, is refused until a release adds it, reviewed and described, to that program's list.
 
 ## Consequences
 

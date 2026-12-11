@@ -56,9 +56,9 @@ def entry_problems(entry: dict[str, Any]) -> list[str]:
     problems += _page_problems(entry)
     problems += _listing_problems(entry)
     if entry.get("transport", "streamable_http") != "streamable_http":
-        # MCP deprecated SSE, and neither of SurfSense's engines speaks it.
+        # MCP deprecated SSE, and neither of Lenz Research's engines speaks it.
         problems.append(
-            "transport: SurfSense speaks Streamable HTTP only; give the server's "
+            "transport: Lenz Research speaks Streamable HTTP only; give the server's "
             "Streamable HTTP address and remove this field"
         )
     version = entry.get("min_app_version")

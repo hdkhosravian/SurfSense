@@ -20,7 +20,7 @@ REGISTRY = Path(__file__).resolve().parents[2] / "plugins.json"
 PUBLISHED = REGISTRY.parent / "published"
 FIRST_PARTY = (
     Path(__file__).resolve().parents[5]
-    / "surfsense_local/backend/modules/plugins/lists/first_party/plugins.json"
+    / "lenz_local/backend/modules/plugins/lists/first_party/plugins.json"
 )
 
 

@@ -3,9 +3,9 @@
 Settings, under the backend's own names and meanings, so a deployment gives both the
 same values:
 
-- `KEYGEN_API_URL`: the accounts endpoint, Keygen Cloud's unless set. SurfSense's
+- `KEYGEN_API_URL`: the accounts endpoint, Keygen Cloud's unless set. Lenz Research's
   self-hosted Keygen CE is reached inside the deployment, as `http://keygen-web:3000/v1/accounts`.
-- `KEYGEN_ACCOUNT_ID`: SurfSense's Keygen account. Not a secret: it is part of every
+- `KEYGEN_ACCOUNT_ID`: Lenz Research's Keygen account. Not a secret: it is part of every
   validation URL.
 - `KEYGEN_HOST`: CE's own hostname, such as `keygen.internal`. CE finds the account
   from `Host` and redirects plain HTTP unless a proxy vouches for it, so when this is
@@ -55,7 +55,7 @@ class Keygen:
     def __post_init__(self) -> None:
         if not self.account_id:
             raise ValueError(
-                "KEYGEN_ACCOUNT_ID is not set: SurfSense's Keygen account, as the backend's"
+                "KEYGEN_ACCOUNT_ID is not set: Lenz Research's Keygen account, as the backend's"
             )
 
     async def validation(self, key: str) -> Validation:

@@ -1,4 +1,4 @@
-# The registry container: the signed list, its icons and SurfSense's OAuth files.
+# The registry container: the signed list, its icons and Lenz Research's OAuth files.
 # Static and read-only; anything not named here is a 404.
 {
 	admin off

@@ -1,5 +1,5 @@
 import pytest
-from surfsense_plugin_manifest import load_manifest
+from lenz_plugin_manifest import load_manifest
 
 
 @pytest.mark.unit
@@ -21,7 +21,7 @@ def test_new_says_how_to_try_the_plugin(cli, tmp_path) -> None:
     """The next step, ready to copy."""
     finished = cli("new", str(tmp_path / "plugins" / "hn-search"))
 
-    assert "surfsense-plugins invoke hn-search add-note --input text=" in (
+    assert "lenz-plugins invoke hn-search add-note --input text=" in (
         finished.stdout
     )
 
@@ -66,8 +66,8 @@ def test_a_new_plugin_runs_with_invoke_unchanged(cli, tmp_path, real_app) -> Non
     ("name", "reason"),
     [
         ("HN Search", 'must be lowercase letters, digits and "-"'),
-        ("core", "core is reserved for SurfSense's own plugins"),
-        ("surfsense-scraper", "surfsense-scraper is reserved for SurfSense's own"),
+        ("core", "core is reserved for Lenz Research's own plugins"),
+        ("lenz-scraper", "lenz-scraper is reserved for Lenz Research's own"),
     ],
 )
 def test_new_refuses_an_id_it_cannot_take(

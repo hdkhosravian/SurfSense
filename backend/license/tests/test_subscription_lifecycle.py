@@ -92,7 +92,7 @@ async def test_a_renewal_mails_the_renewed_file_in_the_business_copy(
 
     (mail,) = env.mail
     assert mail.to == "partner@acme.example"
-    assert mail.subject == "Your SurfSense Business license has renewed"
+    assert mail.subject == "Your Lenz Research Business license has renewed"
     assert mail.attachments[0].content == b"CERT-lic-firm"
     assert "Acme Accounting LLP" in mail.text_body
 
@@ -208,7 +208,7 @@ async def test_an_individual_renewal_mails_the_individual_copy(env: Billing) -> 
     await post_event(paid("in_solo2", "sub_solo", "subscription_cycle"))
 
     (mail,) = env.mail
-    assert mail.subject == "Your SurfSense license has renewed"
+    assert mail.subject == "Your Lenz Research license has renewed"
     assert "Business" not in mail.text_body
 
 

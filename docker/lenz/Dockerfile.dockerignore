@@ -1,0 +1,24 @@
+# The build context is the repository root; only what the image is built from passes.
+*
+!docker/lenz/caddy/
+!backend/plugins/bundles/core/manifest/
+!backend/plugins/bundles/core/sdk/
+!lenz_local/backend/
+!lenz_local/frontend/
+!lenz_local/runtimes/
+!lenz_local/sidecars/
+!lenz_local/headless/
+!lenz_local/VERSION
+
+# Anything a checkout builds or caches locally.
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/dist/
+lenz_local/backend/models/
+lenz_local/backend/tests/
+lenz_local/frontend/src/i18n/compiled/
+**/*.test.ts
+**/*.test.mjs

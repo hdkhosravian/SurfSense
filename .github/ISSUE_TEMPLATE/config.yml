@@ -4,8 +4,8 @@ contact_links:
     url: https://discord.gg/ejRNvftDp9
     about: Questions and setup help
   - name: Discussions
-    url: https://github.com/MODSetter/SurfSense/discussions
+    url: https://github.com/MODSetter/Lenz Research/discussions
     about: Open-ended conversation
   - name: Security
-    url: https://github.com/MODSetter/SurfSense/security/advisories/new
+    url: https://github.com/MODSetter/Lenz Research/security/advisories/new
     about: Private vulnerability report

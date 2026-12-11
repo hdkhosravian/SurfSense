@@ -99,14 +99,14 @@ async def test_a_business_license_gets_the_contract_redline_from_its_own_pack(
     """Business sells it beside the questionnaire, and every Business license lists both."""
     licensed(pack_portal, jobs=jobs_metadata())
     write_pack(pack_portal.packs)
-    write_pack(pack_portal.packs, pack_id="surfsense-contract-redline", jobs=(REDLINE,))
+    write_pack(pack_portal.packs, pack_id="lenz-contract-redline", jobs=(REDLINE,))
 
     reply = await pack_portal.ask(
         KEY, "JOB_CONTRACT_REDLINE", runners=("workbook-rows/1", "word-clauses/1")
     )
 
     assert reply.status_code == 200
-    assert reply.headers["x-job-pack-id"] == "surfsense-contract-redline"
+    assert reply.headers["x-job-pack-id"] == "lenz-contract-redline"
 
 
 async def test_jobs_written_with_spaces_still_match(
@@ -213,7 +213,7 @@ async def test_an_app_without_the_packs_runner_needs_a_newer_version(
 
     assert refusal(reply, 409) == (
         "needs_newer_app",
-        "This job needs a newer version of SurfSense. Update the app, then try again.",
+        "This job needs a newer version of Lenz Research. Update the app, then try again.",
     )
 
 
@@ -296,14 +296,14 @@ async def test_a_body_that_is_not_json_is_422_and_echoes_nothing(
     assert KEY not in reply.text
 
 
-async def test_a_job_surfsense_does_not_sell_is_422_before_any_keygen_call(
+async def test_a_job_lenz_does_not_sell_is_422_before_any_keygen_call(
     pack_portal: PackPortal,
 ) -> None:
     reply = await pack_portal.ask(KEY, "JOB_NOT_SOLD")
 
     assert refusal(reply, 422) == (
         "unknown_job",
-        "SurfSense has no job with that code.",
+        "Lenz Research has no job with that code.",
     )
     assert pack_portal.keygen.requests == []
 

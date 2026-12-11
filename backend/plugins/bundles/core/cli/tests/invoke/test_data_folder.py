@@ -3,7 +3,7 @@ import pytest
 pytestmark = pytest.mark.app
 
 COUNTS_ITS_RUNS = """
-from surfsense_plugin_sdk import action, data
+from lenz_plugin_sdk import action, data
 
 
 @action("echo")

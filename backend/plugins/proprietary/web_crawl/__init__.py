@@ -1,4 +1,4 @@
-"""SurfSense's web crawler: one page's text, or a site crawled to a depth, as clean markdown."""
+"""Lenz Research's web crawler: one page's text, or a site crawled to a depth, as clean markdown."""
 
 from proprietary.web_crawl.connector import (
     CrawlOutcome,

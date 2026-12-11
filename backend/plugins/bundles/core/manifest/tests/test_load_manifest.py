@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from surfsense_plugin_manifest import ManifestError, load_manifest
+from lenz_plugin_manifest import ManifestError, load_manifest
 
 pytestmark = pytest.mark.unit
 

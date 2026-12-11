@@ -9,7 +9,7 @@ allowed-tools: Bash(npx shadcn@latest *), Bash(pnpm dlx shadcn@latest *), Bash(b
 
 A framework for building ui, components and design systems. Components are added as source code to the user's project via the CLI.
 
-> **SurfSense:** load the `frontend-workflow` skill first — it owns color tokens,
+> **Lenz Research:** load the `frontend-workflow` skill first — it owns color tokens,
 > polish, motion, and the precedence order for conflicts. Come back here for
 > component wiring, the registry, and the CLI.
 

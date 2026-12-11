@@ -1,4 +1,4 @@
-"""SurfSense's Reddit plugin: public posts, comments, users and communities, behind the license."""
+"""Lenz Research's Reddit plugin: public posts, comments, users and communities, behind the license."""
 
 from collections import Counter
 from collections.abc import AsyncIterator

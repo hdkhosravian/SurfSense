@@ -23,7 +23,7 @@ def test_add_writes_a_note_marked_with_where_it_came_from(plugin, app) -> None:
     )
     plugin.write(
         """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -61,7 +61,7 @@ def test_list_returns_every_document_however_many_pages_the_app_needs(
     app.answer("GET", "/workspaces/7/documents?limit=200&offset=200", 200, rest)
     plugin.write(
         """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -82,7 +82,7 @@ def test_update_sends_only_what_changes_and_returns_the_document(plugin, app) ->
     app.answer("PATCH", "/workspaces/7/documents/3", 200, _row(3, "Note hi"))
     plugin.write(
         """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -101,7 +101,7 @@ def echo(text: str) -> None:
 
 
 UPDATES_A_FILE = """
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 
 
 @action("echo")
@@ -152,7 +152,7 @@ def test_a_verb_run_without_the_app_says_how_to_reach_one(plugin) -> None:
     finished = plugin.run("echo", {"text": "hi"})
 
     assert finished.returncode == 1
-    assert "SURFSENSE_PLUGIN_API_URL is not set" in finished.stderr
+    assert "LENZ_PLUGIN_API_URL is not set" in finished.stderr
     assert "--api-url" in finished.stderr
 
 

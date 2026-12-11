@@ -1,0 +1,25 @@
+{
+	"folders": [
+		{
+			"name": "Lenz Research",
+			"path": "."
+		},
+		{
+			"name": "local backend",
+			"path": "lenz_local/backend"
+		},
+		{
+			"name": "plugin CLI",
+			"path": "backend/plugins/bundles/core/cli"
+		},
+		{
+			"name": "plugin SDK",
+			"path": "backend/plugins/bundles/core/sdk"
+		},
+		{
+			"name": "plugin manifest rules",
+			"path": "backend/plugins/bundles/core/manifest"
+		}
+	],
+	"settings": {}
+}

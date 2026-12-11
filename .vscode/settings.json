@@ -1,9 +1,9 @@
 {
 	"biome.requireConfiguration": true,
 	"deepscan.ignoreConfirmWarning": true,
-	"python.defaultInterpreterPath": "${workspaceFolder}/surfsense_local/backend/.venv/bin/python",
+	"python.defaultInterpreterPath": "${workspaceFolder}/lenz_local/backend/.venv/bin/python",
 	"basedpyright.analysis.extraPaths": [
-		"${workspaceFolder}/surfsense_local/backend",
+		"${workspaceFolder}/lenz_local/backend",
 		"${workspaceFolder}/plugins/bundles/core/sdk"
 	],
 	"python-envs.pythonProjects": []

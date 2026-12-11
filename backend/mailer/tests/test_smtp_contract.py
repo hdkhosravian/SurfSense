@@ -51,10 +51,10 @@ def mailpit(monkeypatch):
     monkeypatch.setattr(config, "SMTP_PASSWORD", "")
     monkeypatch.setattr(config, "SMTP_SECURITY", "none")
     monkeypatch.setattr(config, "SMTP_TIMEOUT_SECONDS", 10)
-    monkeypatch.setattr(config, "SMTP_FROM", "noreply@surfsense.test")
-    monkeypatch.setattr(license_config, "SMTP_LICENSE_FROM", "licenses@surfsense.test")
+    monkeypatch.setattr(config, "SMTP_FROM", "noreply@lenz.test")
+    monkeypatch.setattr(license_config, "SMTP_LICENSE_FROM", "licenses@lenz.test")
     monkeypatch.setattr(
-        license_config, "SMTP_LICENSE_REPLY_TO", "support@surfsense.test"
+        license_config, "SMTP_LICENSE_REPLY_TO", "support@lenz.test"
     )
 
     with httpx2.Client(base_url=MAILPIT_API, timeout=10.0) as client:
@@ -81,7 +81,7 @@ async def test_a_license_email_survives_a_real_smtp_conversation(mailpit):
     )
 
     message = _latest(mailpit)
-    assert message["From"]["Address"] == "licenses@surfsense.test"
+    assert message["From"]["Address"] == "licenses@lenz.test"
     assert [r["Address"] for r in message["To"]] == ["buyer@example.com"]
     assert "resent" in message["Subject"]
 
@@ -100,7 +100,7 @@ async def test_the_license_file_arrives_byte_for_byte(mailpit):
 
     message = _latest(mailpit)
     attachment = message["Attachments"][0]
-    assert attachment["FileName"] == "surfsense.lic"
+    assert attachment["FileName"] == "lenz.lic"
     assert attachment["ContentType"] == "application/octet-stream"
 
     body = (
@@ -118,8 +118,8 @@ async def test_the_per_feature_sender_reaches_the_wire(mailpit):
     )
 
     message = _latest(mailpit)
-    assert message["From"]["Address"] == "licenses@surfsense.test"
-    assert [r["Address"] for r in message["ReplyTo"]] == ["support@surfsense.test"]
+    assert message["From"]["Address"] == "licenses@lenz.test"
+    assert [r["Address"] for r in message["ReplyTo"]] == ["support@lenz.test"]
 
 
 async def test_several_licenses_arrive_as_separate_attachments(mailpit):
@@ -132,6 +132,6 @@ async def test_several_licenses_arrive_as_separate_attachments(mailpit):
 
     message = _latest(mailpit)
     assert [a["FileName"] for a in message["Attachments"]] == [
-        "surfsense-1.lic",
-        "surfsense-2.lic",
+        "lenz-1.lic",
+        "lenz-2.lic",
     ]

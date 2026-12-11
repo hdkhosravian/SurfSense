@@ -6,14 +6,14 @@
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense，可物理隔离运行、面向机密文档的私有 AI" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research，可物理隔离运行、面向机密文档的私有 AI" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>可物理隔离运行、面向机密文档的私有 AI。</b>
@@ -22,16 +22,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>下载</b></a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>下载</b></a> ·
     <a href="#每种格式能做什么">格式</a> ·
     <a href="#快速开始">快速开始</a> ·
-    <a href="#surfsense-与同类工具对比">对比</a> ·
+    <a href="#lenz-与同类工具对比">对比</a> ·
     <a href="#插件">插件</a> ·
-    <a href="https://www.surfsense.com/pricing">定价</a> ·
+    <a href="https://www.lenzresearch.com/pricing">定价</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     <a href="README.md">English</a> | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | 简体中文
@@ -46,22 +46,22 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-SurfSense 是一款免费开源的桌面应用，专为机密文档而做。它是一个私有的、类似 NotebookLM 的 AI 智能体，在你自己的电脑上研究、转换和编辑你的文档。索引留在你的硬盘里，模型由你来选，本地或远程都可以，而且不需要账号。
+Lenz Research 是一款免费开源的桌面应用，专为机密文档而做。它是一个私有的、类似 NotebookLM 的 AI 智能体，在你自己的电脑上研究、转换和编辑你的文档。索引留在你的硬盘里，模型由你来选，本地或远程都可以，而且不需要账号。
 
 | 平台 | 下载 |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > 用 Docker 在服务器上自托管，并在你网络中的任何设备上打开。再次运行同一条命令即可更新。
 
 ## 快速开始
 
-1. 安装 SurfSense，完成初始设置。
+1. 安装 Lenz Research，完成初始设置。
 2. 把文件或文件夹拖放到来源中。
 3. 让智能体搜索、提取或编辑你的文件。
 
@@ -92,9 +92,9 @@ SurfSense 是一款免费开源的桌面应用，专为机密文档而做。它�
 
 **内置且免费：** 智能体以及来源中的**从网页添加**都通过你在 设置 › 网络 中添加的 SearXNG 服务器在网上搜索，并使用你自己的网络连接读取网页和 YouTube 文字稿，既不需要插件，也不需要许可证。
 
-## SurfSense 与同类工具对比
+## Lenz Research 与同类工具对比
 
-| | NotebookLM（现为 Gemini Notebook） | SurfSense |
+| | NotebookLM（现为 Gemini Notebook） | Lenz Research |
 |---|---|---|
 | 可离线 / 物理隔离运行 | 否 | **是** |
 | 文档会离开你的电脑 | 会 | **不会**，除非你选择远程模型 |
@@ -104,10 +104,10 @@ SurfSense 是一款免费开源的桌面应用，专为机密文档而做。它�
 
 ## 社区
 
-- [Discord](https://discord.gg/ejRNvftDp9) 用来求助，[Issues](https://github.com/MODSetter/SurfSense/issues) 用来报告缺陷，[Discussions](https://github.com/MODSetter/SurfSense/discussions) 用来交流想法。
-- **参与贡献：** PR 请提交到 `dev` 分支；开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [`surfsense_local/`](./surfsense_local)。工作原理见 [`docs/`](docs/README.md)。
+- [Discord](https://discord.gg/ejRNvftDp9) 用来求助，[Issues](https://github.com/MODSetter/Lenz Research/issues) 用来报告缺陷，[Discussions](https://github.com/MODSetter/Lenz Research/discussions) 用来交流想法。
+- **参与贡献：** PR 请提交到 `dev` 分支；开发流程见 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [`lenz_local/`](./lenz_local)。工作原理见 [`docs/`](docs/README.md)。
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="为 SurfSense 做出贡献的人" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="为 Lenz Research 做出贡献的人" /></a>
 
 ## 许可证
 

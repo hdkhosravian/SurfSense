@@ -166,7 +166,7 @@ async def test_the_purchase_mail_is_the_business_one(env: Billing) -> None:
 
     (mail,) = env.mail
     assert mail.to == "partner@acme.example"
-    assert mail.subject == "Your SurfSense Business license"
+    assert mail.subject == "Your Lenz Research Business license"
     assert "Acme Accounting LLP" in mail.text_body
     assert "3 people" in mail.text_body
     assert PORTAL in mail.text_body

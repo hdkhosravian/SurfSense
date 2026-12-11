@@ -1,7 +1,7 @@
 # syntax=docker.io/docker/dockerfile:1
-# The registry container, beside the plugin host at plugins.surfsense.com.
-#   docker build -t surfsense-registry backend/plugins/registry
-#   docker run -p 8080:8080 surfsense-registry
+# The registry container, beside the plugin host at plugins.lenzresearch.com.
+#   docker build -t lenz-registry backend/plugins/registry
+#   docker run -p 8080:8080 lenz-registry
 # published/ holds what CI signed on main; until then the image serves no list.
 
 # 2.11.4, released 3 Jun 2026.

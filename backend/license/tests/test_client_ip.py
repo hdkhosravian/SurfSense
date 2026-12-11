@@ -1,7 +1,7 @@
 """The rate limits' caller is the address the proxy in front writes in its one header, so
 a header a caller sets cannot buy a bucket of its own.
 
-Driven through the job pack route with a job SurfSense does not sell: it answers 422
+Driven through the job pack route with a job Lenz Research does not sell: it answers 422
 once the limits pass, without asking Keygen, and 429 when the address bucket is empty.
 """
 

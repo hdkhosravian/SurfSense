@@ -6,14 +6,14 @@
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense : une IA privée, isolée du réseau, pour vos documents confidentiels" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research : une IA privée, isolée du réseau, pour vos documents confidentiels" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>Une IA privée, isolée du réseau, pour vos documents confidentiels.</b>
@@ -22,16 +22,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>Télécharger</b></a> ·
-    <a href="#ce-que-surfsense-fait-avec-chaque-format">Formats</a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>Télécharger</b></a> ·
+    <a href="#ce-que-lenz-fait-avec-chaque-format">Formats</a> ·
     <a href="#démarrage-rapide">Démarrage rapide</a> ·
     <a href="#comparaison">Comparaison</a> ·
     <a href="#plugins">Plugins</a> ·
-    <a href="https://www.surfsense.com/pricing">Tarifs</a> ·
+    <a href="https://www.lenzresearch.com/pricing">Tarifs</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     <a href="README.md">English</a> | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | Français | <a href="README.hi.md">हिन्दी</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
@@ -46,26 +46,26 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-SurfSense est une application de bureau gratuite et open source pour vos documents confidentiels. Un agent IA privé, dans l'esprit de NotebookLM, qui fait des recherches dans vos documents, les transforme et les modifie, sur votre machine. L'index reste sur votre disque, vous choisissez le modèle, local ou distant, et il n'y a pas de compte à créer.
+Lenz Research est une application de bureau gratuite et open source pour vos documents confidentiels. Un agent IA privé, dans l'esprit de NotebookLM, qui fait des recherches dans vos documents, les transforme et les modifie, sur votre machine. L'index reste sur votre disque, vous choisissez le modèle, local ou distant, et il n'y a pas de compte à créer.
 
 | Plateforme | Téléchargement |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > Avec Docker, vous l’hébergez vous-même sur un serveur et l’ouvrez depuis n’importe quel appareil de votre réseau. Relancez la même commande pour le mettre à jour.
 
 ## Démarrage rapide
 
-1. Installez SurfSense et effectuez la configuration initiale.
+1. Installez Lenz Research et effectuez la configuration initiale.
 2. Déposez vos fichiers ou dossiers dans vos sources.
 3. Demandez à l'agent de faire des recherches dans vos fichiers, d'en extraire du contenu ou de les modifier.
 
-## Ce que SurfSense fait avec chaque format
+## Ce que Lenz Research fait avec chaque format
 
 | Format | Rechercher (réponses sourcées) | Créer | Modifier (sur une copie) | Transformer |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ SurfSense est une application de bureau gratuite et open source pour vos documen
 
 <sub>¹ Avec la prise en charge d'Office (LibreOffice), que vous activez dans les Paramètres ; LibreOffice n'est jamais inclus dans l'installateur. ² Nécessite un modèle d'image, local ou distant ; aucun n'est choisi par défaut. ³ L'OCR lit les écritures latine, chinoise et japonaise.</sub>
 
-Les modifications, les conversions et les outils PDF créent toujours un nouveau fichier ; votre original n'est jamais modifié. C'est avec les formats PDF, Word et Excel que SurfSense en fait le plus aujourd'hui, et la prise en charge des autres formats continue de s'améliorer.
+Les modifications, les conversions et les outils PDF créent toujours un nouveau fichier ; votre original n'est jamais modifié. C'est avec les formats PDF, Word et Excel que Lenz Research en fait le plus aujourd'hui, et la prise en charge des autres formats continue de s'améliorer.
 
 ## Plugins
 
@@ -94,7 +94,7 @@ Connectez-les dans **Paramètres › Plugins** : des serveurs MCP issus du [regi
 
 ## Comparaison
 
-| | NotebookLM (désormais Gemini Notebook) | SurfSense |
+| | NotebookLM (désormais Gemini Notebook) | Lenz Research |
 |---|---|---|
 | Fonctionne hors ligne / isolé du réseau | Non | **Oui** |
 | Vos documents quittent votre machine | Oui | **Non**, sauf si vous choisissez un modèle distant |
@@ -104,10 +104,10 @@ Connectez-les dans **Paramètres › Plugins** : des serveurs MCP issus du [regi
 
 ## Communauté
 
-- [Discord](https://discord.gg/ejRNvftDp9) pour l'aide, [Issues](https://github.com/MODSetter/SurfSense/issues) pour les bugs, [Discussions](https://github.com/MODSetter/SurfSense/discussions) pour les idées.
-- **Contribuer :** les PR ciblent `dev` ; voir [CONTRIBUTING.md](CONTRIBUTING.md) et [`surfsense_local/`](./surfsense_local) pour la boucle de développement. Le fonctionnement de SurfSense est expliqué dans [`docs/`](docs/README.md).
+- [Discord](https://discord.gg/ejRNvftDp9) pour l'aide, [Issues](https://github.com/MODSetter/Lenz Research/issues) pour les bugs, [Discussions](https://github.com/MODSetter/Lenz Research/discussions) pour les idées.
+- **Contribuer :** les PR ciblent `dev` ; voir [CONTRIBUTING.md](CONTRIBUTING.md) et [`lenz_local/`](./lenz_local) pour la boucle de développement. Le fonctionnement de Lenz Research est expliqué dans [`docs/`](docs/README.md).
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="Contributeurs de SurfSense" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="Contributeurs de Lenz Research" /></a>
 
 ## Licence
 

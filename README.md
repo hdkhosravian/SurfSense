@@ -8,20 +8,20 @@
   caption on its own line. To replace one, drag an MP4 under 10 MB into any comment box in this
   repo, copy the user-attachments link and swap the URL.
   Every README.<locale>.md follows this file section for section and names the app's UI in
-  the words of surfsense_local/frontend/translations/<locale>.json (Arabic: the English in
+  the words of lenz_local/frontend/translations/<locale>.json (Arabic: the English in
   parentheses); change them together.
 -->
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense: air-gapped, private AI for confidential documents" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research: air-gapped, private AI for confidential documents" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>Air-gapped, private AI for confidential documents.</b>
@@ -30,16 +30,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>Download</b></a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>Download</b></a> ·
     <a href="#what-it-does-with-each-format">Formats</a> ·
     <a href="#quick-start">Quick start</a> ·
     <a href="#how-it-compares">Compare</a> ·
     <a href="#plugins">Plugins</a> ·
-    <a href="https://www.surfsense.com/pricing">Pricing</a> ·
+    <a href="https://www.lenzresearch.com/pricing">Pricing</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     English | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
@@ -54,22 +54,22 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-SurfSense is a free, open-source desktop app for confidential documents. A private, NotebookLM-style AI agent that researches, transforms and edits your documents, on your machine. The index stays on your disk, you pick the model, local or remote, and there is no account.
+Lenz Research is a free, open-source desktop app for confidential documents. A private, NotebookLM-style AI agent that researches, transforms and edits your documents, on your machine. The index stays on your disk, you pick the model, local or remote, and there is no account.
 
 | Platform | Download |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > Docker self-hosts it on a server you open from any device on your network. Run the same command again to update.
 
 ## Quick start
 
-1. Install SurfSense and do the initial onboarding setup.
+1. Install Lenz Research and do the initial onboarding setup.
 2. Drop your files or folders in your sources.
 3. Ask the agent to search or extract or edit your files.
 
@@ -102,7 +102,7 @@ Connect them in **Settings › Plugins**: MCP servers from the [plugin registry]
 
 ## How it compares
 
-| | NotebookLM (now Gemini Notebook) | SurfSense |
+| | NotebookLM (now Gemini Notebook) | Lenz Research |
 |---|---|---|
 | Runs offline / air-gapped | No | **Yes** |
 | Your documents leave your machine | Yes | **No**, unless you pick a remote model |
@@ -112,10 +112,10 @@ Connect them in **Settings › Plugins**: MCP servers from the [plugin registry]
 
 ## Community
 
-- [Discord](https://discord.gg/ejRNvftDp9) for help, [Issues](https://github.com/MODSetter/SurfSense/issues) for bugs, [Discussions](https://github.com/MODSetter/SurfSense/discussions) for ideas.
-- **Contributing:** PRs go against `dev`; see [CONTRIBUTING.md](CONTRIBUTING.md) and [`surfsense_local/`](./surfsense_local) for the dev loop. How it works is in [`docs/`](docs/README.md).
+- [Discord](https://discord.gg/ejRNvftDp9) for help, [Issues](https://github.com/MODSetter/Lenz Research/issues) for bugs, [Discussions](https://github.com/MODSetter/Lenz Research/discussions) for ideas.
+- **Contributing:** PRs go against `dev`; see [CONTRIBUTING.md](CONTRIBUTING.md) and [`lenz_local/`](./lenz_local) for the dev loop. How it works is in [`docs/`](docs/README.md).
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="SurfSense contributors" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="Lenz Research contributors" /></a>
 
 ## License
 

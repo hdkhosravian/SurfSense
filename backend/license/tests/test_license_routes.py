@@ -575,7 +575,7 @@ async def test_the_success_page_downloads_its_purchase_file(
     assert reply.status_code == 200
     assert reply.text == "CERT-lic-paid"
     assert (
-        reply.headers["content-disposition"] == 'attachment; filename="surfsense.lic"'
+        reply.headers["content-disposition"] == 'attachment; filename="lenz.lic"'
     )
 
 

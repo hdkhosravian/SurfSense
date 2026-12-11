@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-from surfsense_plugin_sdk import action, document
+from lenz_plugin_sdk import action, document
 from tabulate import tabulate
 
 from example.notes_added import next_note_number

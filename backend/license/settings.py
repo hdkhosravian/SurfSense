@@ -1,4 +1,4 @@
-"""The license portal's settings, under surfsense_backend's names and meanings, so a deployment copies its values."""
+"""The license portal's settings, under lenz_backend's names and meanings, so a deployment copies its values."""
 
 import os
 from collections.abc import Mapping
@@ -101,7 +101,7 @@ class LicenseSettings:
 
         # The site the license pages are on; CORS lets it, its www or bare twin, and localhost in.
         self.NEXT_FRONTEND_URL = env.get(
-            "NEXT_FRONTEND_URL", "https://www.surfsense.com"
+            "NEXT_FRONTEND_URL", "https://www.lenzresearch.com"
         ).strip()
         # Shared by every copy of the backend; unset, each copy limits on its own.
         self.REDIS_URL = env.get("REDIS_URL")

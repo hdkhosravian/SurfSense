@@ -6,14 +6,14 @@
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense: ذكاء اصطناعي خاص ومعزول عن الشبكة للمستندات السرية" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research: ذكاء اصطناعي خاص ومعزول عن الشبكة للمستندات السرية" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>ذكاء اصطناعي خاص ومعزول عن الشبكة للمستندات السرية.</b>
@@ -22,16 +22,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>تنزيل</b></a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>تنزيل</b></a> ·
     <a href="#ما-يفعله-بكل-صيغة">الصيغ</a> ·
     <a href="#بداية-سريعة">بداية سريعة</a> ·
     <a href="#كيف-يقارن-بغيره">المقارنة</a> ·
     <a href="#الإضافات">الإضافات</a> ·
-    <a href="https://www.surfsense.com/pricing">الأسعار</a> ·
+    <a href="https://www.lenzresearch.com/pricing">الأسعار</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     <a href="README.md">English</a> | العربية | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
@@ -46,22 +46,22 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-يُعد SurfSense تطبيق سطح مكتب مجانيًا ومفتوح المصدر للمستندات السرية. وهو وكيل ذكاء اصطناعي خاص، على طريقة NotebookLM، يبحث في المستندات ويحوّلها ويحرّرها على الجهاز نفسه. يبقى الفهرس على القرص، ويُختار النموذج بحسب الرغبة، محليًا كان أو بعيدًا، ولا حساب أصلًا.
+يُعد Lenz Research تطبيق سطح مكتب مجانيًا ومفتوح المصدر للمستندات السرية. وهو وكيل ذكاء اصطناعي خاص، على طريقة NotebookLM، يبحث في المستندات ويحوّلها ويحرّرها على الجهاز نفسه. يبقى الفهرس على القرص، ويُختار النموذج بحسب الرغبة، محليًا كان أو بعيدًا، ولا حساب أصلًا.
 
 | المنصة | التنزيل |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > مع Docker تستضيفه بنفسك على خادم وتفتحه من أي جهاز على شبكتك. شغّل الأمر نفسه مرة أخرى للتحديث.
 
 ## بداية سريعة
 
-1. تثبيت SurfSense وإتمام الإعداد الأولي (Start setting up).
+1. تثبيت Lenz Research وإتمام الإعداد الأولي (Start setting up).
 2. إفلات الملفات أو المجلدات في المصادر (Sources).
 3. تكليف الوكيل بالبحث في الملفات أو الاستخراج منها أو تحريرها.
 
@@ -94,7 +94,7 @@ https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
 ## كيف يقارن بغيره
 
-| | NotebookLM (أصبح الآن Gemini Notebook) | SurfSense |
+| | NotebookLM (أصبح الآن Gemini Notebook) | Lenz Research |
 |---|---|---|
 | يعمل بلا اتصال / معزولًا عن الشبكة | لا | **نعم** |
 | المستندات تغادر الجهاز | نعم | **لا**، ما لم يُختر نموذج بعيد |
@@ -104,10 +104,10 @@ https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
 ## المجتمع
 
-- المساعدة على [Discord](https://discord.gg/ejRNvftDp9)، والأعطال في [Issues](https://github.com/MODSetter/SurfSense/issues)، والأفكار في [Discussions](https://github.com/MODSetter/SurfSense/discussions).
-- **المساهمة:** تُفتح طلبات السحب على الفرع `dev`، وحلقة التطوير مشروحة في [CONTRIBUTING.md](CONTRIBUTING.md) و[`surfsense_local/`](./surfsense_local). أما طريقة عمل التطبيق ففي [`docs/`](docs/README.md).
+- المساعدة على [Discord](https://discord.gg/ejRNvftDp9)، والأعطال في [Issues](https://github.com/MODSetter/Lenz Research/issues)، والأفكار في [Discussions](https://github.com/MODSetter/Lenz Research/discussions).
+- **المساهمة:** تُفتح طلبات السحب على الفرع `dev`، وحلقة التطوير مشروحة في [CONTRIBUTING.md](CONTRIBUTING.md) و[`lenz_local/`](./lenz_local). أما طريقة عمل التطبيق ففي [`docs/`](docs/README.md).
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="المساهمون في SurfSense" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="المساهمون في Lenz Research" /></a>
 
 ## الرخصة
 

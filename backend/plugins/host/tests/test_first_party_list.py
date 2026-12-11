@@ -13,7 +13,7 @@ from host.mounted_plugins import RESERVED, plugin_id
 PLUGINS = Path(__file__).resolve().parents[2]
 FIRST_PARTY_LIST = (
     PLUGINS.parents[1]
-    / "surfsense_local/backend/modules/plugins/lists/first_party/plugins.json"
+    / "lenz_local/backend/modules/plugins/lists/first_party/plugins.json"
 )
 
 

@@ -1,6 +1,6 @@
 # Base UI in the desktop frontend
 
-`surfsense_local/frontend` builds its `components/ui/` on Base UI (shadcn
+`lenz_local/frontend` builds its `components/ui/` on Base UI (shadcn
 `base-nova`). `www` is still on Radix (`new-york`): none of this
 applies there.
 

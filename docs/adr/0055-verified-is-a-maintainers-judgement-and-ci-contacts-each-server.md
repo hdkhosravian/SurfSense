@@ -3,11 +3,11 @@
 - **Status:** Accepted
 - **Date:** 2026-10-14
 - **Supersedes:** [ADR 0053](0053-plugins-are-listed-in-a-registry-and-third-party-ones-start-off.md) in part: a verified entry proven by its `domain`
-- **Source:** maintainer decision, 14 Oct 2026 (no permalink); [#2249](https://github.com/MODSetter/SurfSense/pull/2249)
+- **Source:** maintainer decision, 14 Oct 2026 (no permalink); [#2249](https://github.com/MODSetter/Lenz Research/pull/2249)
 
 ## Context
 
-A `verified` registry entry had to name a `domain` its publisher proved they own, by a file, a DNS record or the MCP Registry, and the check required the server's hosts to sit on it. The check never fetched the proof: a maintainer did that by hand, so the rule only checked that the entry agreed with itself. DeepWiki was marked verified without a `domain`, the check failed, and the sign job stopped before 2.2.1's list was signed; with no proof published by its author, it became `community` ([#2249](https://github.com/MODSetter/SurfSense/pull/2249)). Meanwhile nothing checked what review actually needed: that the server answers MCP, lists the tools its entry names, and signs in on the hosts the user is asked about.
+A `verified` registry entry had to name a `domain` its publisher proved they own, by a file, a DNS record or the MCP Registry, and the check required the server's hosts to sit on it. The check never fetched the proof: a maintainer did that by hand, so the rule only checked that the entry agreed with itself. DeepWiki was marked verified without a `domain`, the check failed, and the sign job stopped before 2.2.1's list was signed; with no proof published by its author, it became `community` ([#2249](https://github.com/MODSetter/Lenz Research/pull/2249)). Meanwhile nothing checked what review actually needed: that the server answers MCP, lists the tools its entry names, and signs in on the hosts the user is asked about.
 
 ## Decision
 
@@ -19,7 +19,7 @@ A `verified` registry entry had to name a `domain` its publisher proved they own
 
 ## Consequences
 
-- The checkmark means SurfSense's maintainers vouch for who runs the server, not that a proof was published; maintainers can verify a well-known publisher that will never add a file or a record.
+- The checkmark means Lenz Research's maintainers vouch for who runs the server, not that a proof was published; maintainers can verify a well-known publisher that will never add a file or a record.
 - A broken listing is caught before merge, not when a maintainer or a user connects it.
 - CI holds no credentials, so a server behind a key or an account is checked for reachability and sign-in, not its tools; the maintainer still connects it.
 - A pull request's check depends on the third party's server being up at that moment; rerunning it is the fix.

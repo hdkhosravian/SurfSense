@@ -25,7 +25,7 @@ def _trial_open_with_mail(monkeypatch):
     monkeypatch.setattr(config, "LICENSE_TRIAL_ENABLED", True)
     monkeypatch.setattr(mail_config, "SMTP_ENABLED", True)
     monkeypatch.setattr(mail_config, "SMTP_HOST", "smtp.example.test")
-    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@surfsense.test")
+    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@lenz.test")
     monkeypatch.setattr(mail_config, "SMTP_SECURITY", "starttls")
     monkeypatch.setattr(config, "LICENSE_RATE_LIMIT_IP_PER_HOUR", 0)
     monkeypatch.setattr(config, "LICENSE_TRIAL_RATE_LIMIT_PER_HOUR", 0)

@@ -1,6 +1,6 @@
 name: Docker Tests
 
-# The Docker entry and ghcr.io/modsetter/surfsense (docs/architecture/docker.md),
+# The Docker entry and ghcr.io/modsetter/lenz (docs/architecture/docker.md),
 # tested without pushing an image; release-docker.yml publishes. dev pushes write
 # only the build cache. The shared core's own
 # tests are Desktop Tests'; here only what the entry and the image add.
@@ -48,43 +48,43 @@ jobs:
         with:
           filters: |
             headless:
-              - 'surfsense_local/headless/**'
-              - 'surfsense_local/sidecars/**'
+              - 'lenz_local/headless/**'
+              - 'lenz_local/sidecars/**'
               - '.github/workflows/docker-tests.yml'
             frontend:
-              - 'surfsense_local/frontend/**'
+              - 'lenz_local/frontend/**'
               - '.github/workflows/docker-tests.yml'
             image:
-              - 'docker/surfsense/**'
-              - 'surfsense_local/headless/**'
-              - 'surfsense_local/sidecars/**'
+              - 'docker/lenz/**'
+              - 'lenz_local/headless/**'
+              - 'lenz_local/sidecars/**'
               # The image stages llama.cpp, sd.cpp, audio.cpp and opencode with these.
-              - 'surfsense_local/runtimes/**'
-              - 'surfsense_local/backend/pyproject.toml'
-              - 'surfsense_local/backend/uv.lock'
+              - 'lenz_local/runtimes/**'
+              - 'lenz_local/backend/pyproject.toml'
+              - 'lenz_local/backend/uv.lock'
               # The bundled models' downloads, which the build runs.
-              - 'surfsense_local/backend/scripts/fetch_*.py'
-              - 'surfsense_local/frontend/package.json'
-              - 'surfsense_local/frontend/pnpm-lock.yaml'
-              - 'surfsense_local/frontend/pnpm-workspace.yaml'
-              - 'surfsense_local/frontend/vite.config.ts'
-              - 'surfsense_local/VERSION'
+              - 'lenz_local/backend/scripts/fetch_*.py'
+              - 'lenz_local/frontend/package.json'
+              - 'lenz_local/frontend/pnpm-lock.yaml'
+              - 'lenz_local/frontend/pnpm-workspace.yaml'
+              - 'lenz_local/frontend/vite.config.ts'
+              - 'lenz_local/VERSION'
               - 'backend/plugins/bundles/core/**'
               - '.github/workflows/docker-tests.yml'
             backend:
-              - 'docker/surfsense/Dockerfile'
-              - 'docker/surfsense/Dockerfile.dockerignore'
-              - 'surfsense_local/backend/pyproject.toml'
-              - 'surfsense_local/backend/uv.lock'
+              - 'docker/lenz/Dockerfile'
+              - 'docker/lenz/Dockerfile.dockerignore'
+              - 'lenz_local/backend/pyproject.toml'
+              - 'lenz_local/backend/uv.lock'
               # The bundled models' downloads, which the build runs.
-              - 'surfsense_local/backend/scripts/fetch_*.py'
+              - 'lenz_local/backend/scripts/fetch_*.py'
               - 'backend/plugins/bundles/core/manifest/**'
               - '.github/workflows/docker-tests.yml'
             installer:
               - 'docker/scripts/**'
               # The files the installers download.
-              - 'docker/surfsense/docker-compose.yml'
-              - 'docker/surfsense/.env.example'
+              - 'docker/lenz/docker-compose.yml'
+              - 'docker/lenz/.env.example'
               - '.github/workflows/docker-tests.yml'
 
   headless:
@@ -104,17 +104,17 @@ jobs:
       - name: Install dependencies
         uses: pnpm/setup@v3
         with:
-          working-directory: surfsense_local/headless
+          working-directory: lenz_local/headless
           runtime: node@24
           require-lockfile: true
           cache: true
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
       - name: Typecheck
-        working-directory: surfsense_local/headless
+        working-directory: lenz_local/headless
         run: pnpm typecheck
       # image.test.ts skips here: no image is named.
       - name: Run tests
-        working-directory: surfsense_local/headless
+        working-directory: lenz_local/headless
         run: pnpm test
 
   # The frontend's tests tagged docker, with the image build's settings and no Electron.
@@ -135,13 +135,13 @@ jobs:
       - name: Install dependencies
         uses: pnpm/setup@v3
         with:
-          working-directory: surfsense_local/frontend
+          working-directory: lenz_local/frontend
           runtime: node@24
           require-lockfile: true
           cache: true
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
       - name: Run tests
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: pnpm test:docker
 
   image:
@@ -162,13 +162,13 @@ jobs:
 
       - name: Check the compose file
         run: |
-          docker compose -f docker/surfsense/docker-compose.yml --env-file docker/surfsense/.env.example config -q
-          docker compose -f docker/surfsense/dev/compose.yml config -q
+          docker compose -f docker/lenz/docker-compose.yml --env-file docker/lenz/.env.example config -q
+          docker compose -f docker/lenz/dev/compose.yml config -q
 
       - uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        if: github.event_name == 'push' && github.repository == 'MODSetter/SurfSense'
+        if: github.event_name == 'push' && github.repository == 'MODSetter/Lenz Research'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -179,15 +179,15 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/surfsense/Dockerfile
+          file: docker/lenz/Dockerfile
           platforms: linux/amd64
           load: true
-          tags: surfsense:ci
+          tags: lenz:ci
           # On GHCR, which every branch, pull request and tag can read, and outside
           # the repository's 10 GB Actions cache. dev pushes and release tags write
           # it; pull requests only read it.
-          cache-from: type=registry,ref=ghcr.io/modsetter/surfsense:buildcache
-          cache-to: ${{ github.event_name == 'push' && github.repository == 'MODSetter/SurfSense' && 'type=registry,ref=ghcr.io/modsetter/surfsense:buildcache,mode=max' || '' }}
+          cache-from: type=registry,ref=ghcr.io/modsetter/lenz:buildcache
+          cache-to: ${{ github.event_name == 'push' && github.repository == 'MODSetter/Lenz Research' && 'type=registry,ref=ghcr.io/modsetter/lenz:buildcache,mode=max' || '' }}
 
       # Node 24 runs the TypeScript test as it is.
       - uses: actions/setup-node@v7
@@ -196,8 +196,8 @@ jobs:
 
       - name: Test the image
         env:
-          SURFSENSE_TEST_IMAGE: surfsense:ci
-        run: node --test surfsense_local/headless/image.test.ts
+          LENZ_TEST_IMAGE: lenz:ci
+        run: node --test lenz_local/headless/image.test.ts
 
   backend:
     name: Backend in the image
@@ -217,7 +217,7 @@ jobs:
       - uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        if: github.event_name == 'push' && github.repository == 'MODSetter/SurfSense'
+        if: github.event_name == 'push' && github.repository == 'MODSetter/Lenz Research'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -228,23 +228,23 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/surfsense/Dockerfile
+          file: docker/lenz/Dockerfile
           target: backend-tests
           platforms: linux/amd64
           load: true
-          tags: surfsense:backend-tests
+          tags: lenz:backend-tests
           cache-from: |
-            type=registry,ref=ghcr.io/modsetter/surfsense:buildcache
-            type=registry,ref=ghcr.io/modsetter/surfsense:buildcache-backend-tests
-          cache-to: ${{ github.event_name == 'push' && github.repository == 'MODSetter/SurfSense' && 'type=registry,ref=ghcr.io/modsetter/surfsense:buildcache-backend-tests,mode=max' || '' }}
+            type=registry,ref=ghcr.io/modsetter/lenz:buildcache
+            type=registry,ref=ghcr.io/modsetter/lenz:buildcache-backend-tests
+          cache-to: ${{ github.event_name == 'push' && github.repository == 'MODSetter/Lenz Research' && 'type=registry,ref=ghcr.io/modsetter/lenz:buildcache-backend-tests,mode=max' || '' }}
 
       # The stage runs pytest -m image; the image leaves tests/ out, so it is mounted in.
       - name: Run the image-marked tests
         run: |
           docker run --rm \
-            -v "$PWD/surfsense_local/backend/tests:/app/surfsense_local/backend/tests:ro" \
+            -v "$PWD/lenz_local/backend/tests:/app/lenz_local/backend/tests:ro" \
             -v "$PWD/docs/contracts:/app/docs/contracts:ro" \
-            surfsense:backend-tests
+            lenz:backend-tests
 
   # The one-line installers against a stand-in docker; ubuntu-latest carries
   # shellcheck and pwsh, so both scripts run.

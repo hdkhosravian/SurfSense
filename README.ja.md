@@ -6,14 +6,14 @@
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense。ネットワークから切り離して使える、機密文書のためのプライベート AI" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research。ネットワークから切り離して使える、機密文書のためのプライベート AI" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>ネットワークから切り離して使える、機密文書のためのプライベート AI。</b>
@@ -22,16 +22,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>ダウンロード</b></a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>ダウンロード</b></a> ·
     <a href="#形式ごとにできること">形式</a> ·
     <a href="#クイックスタート">クイックスタート</a> ·
-    <a href="#surfsenseの比較">比較</a> ·
+    <a href="#lenzの比較">比較</a> ·
     <a href="#プラグイン">プラグイン</a> ·
-    <a href="https://www.surfsense.com/pricing">料金</a> ·
+    <a href="https://www.lenzresearch.com/pricing">料金</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     <a href="README.md">English</a> | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | 日本語 | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
@@ -46,22 +46,22 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-SurfSense は、機密文書のための、無料のオープンソース・デスクトップアプリです。NotebookLM のようなプライベートな AI エージェントが、手元の文書を自分のマシン上で調査し、変換し、編集します。索引は自分のディスクに残り、モデルはローカルでもリモートでも自分で選べます。アカウントも要りません。
+Lenz Research は、機密文書のための、無料のオープンソース・デスクトップアプリです。NotebookLM のようなプライベートな AI エージェントが、手元の文書を自分のマシン上で調査し、変換し、編集します。索引は自分のディスクに残り、モデルはローカルでもリモートでも自分で選べます。アカウントも要りません。
 
 | プラットフォーム | ダウンロード |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > Docker でサーバーにセルフホストし、ネットワーク上のどのデバイスからでも開けます。更新するには、同じコマンドをもう一度実行してください。
 
 ## クイックスタート
 
-1. SurfSense をインストールし、最初のセットアップを済ませます。
+1. Lenz Research をインストールし、最初のセットアップを済ませます。
 2. ファイルやフォルダーをソースにドロップします。
 3. ファイルの検索、抽出、編集をエージェントに頼みます。
 
@@ -92,9 +92,9 @@ SurfSense は、機密文書のための、無料のオープンソース・デ�
 
 **標準搭載・無料：** エージェントも、ソースにある**ウェブから追加**も、設定 › ネットワーク で追加した SearXNG サーバーを通じてウェブを検索し、自分のインターネット接続でページと YouTube の文字起こしを読み取ります。プラグインもライセンスも不要です。
 
-## SurfSenseの比較
+## Lenz Researchの比較
 
-| | NotebookLM（現 Gemini Notebook） | SurfSense |
+| | NotebookLM（現 Gemini Notebook） | Lenz Research |
 |---|---|---|
 | オフライン / ネットワーク分離で動く | いいえ | **はい** |
 | 文書が自分のマシンの外に出る | 出る | **出ない**（リモートモデルを選んだ場合を除く） |
@@ -104,10 +104,10 @@ SurfSense は、機密文書のための、無料のオープンソース・デ�
 
 ## コミュニティ
 
-- 困ったときは [Discord](https://discord.gg/ejRNvftDp9)、不具合は [Issues](https://github.com/MODSetter/SurfSense/issues)、アイデアは [Discussions](https://github.com/MODSetter/SurfSense/discussions) へ。
-- **開発への参加：** PR は `dev` に向けて出してください。開発の流れは [CONTRIBUTING.md](CONTRIBUTING.md) と [`surfsense_local/`](./surfsense_local) にあります。仕組みの説明は [`docs/`](docs/README.md) にあります。
+- 困ったときは [Discord](https://discord.gg/ejRNvftDp9)、不具合は [Issues](https://github.com/MODSetter/Lenz Research/issues)、アイデアは [Discussions](https://github.com/MODSetter/Lenz Research/discussions) へ。
+- **開発への参加：** PR は `dev` に向けて出してください。開発の流れは [CONTRIBUTING.md](CONTRIBUTING.md) と [`lenz_local/`](./lenz_local) にあります。仕組みの説明は [`docs/`](docs/README.md) にあります。
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="SurfSense のコントリビューター" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="Lenz Research のコントリビューター" /></a>
 
 ## ライセンス
 

@@ -772,7 +772,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       <span className="font-semibold text-foreground/85 truncate">
                         {isUser
                           ? "پرسش پژوهشگر"
-                          : msg.engineLabel ?? "دستیار پژوهش سرف‌سنس"}
+                          : msg.engineLabel ?? "دستیار پژوهش لنز"}
                       </span>
                       <div className="flex items-center gap-2 shrink-0">
                         {!isUser && (

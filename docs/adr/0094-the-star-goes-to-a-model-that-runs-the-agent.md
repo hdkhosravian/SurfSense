@@ -3,13 +3,13 @@
 - **Status:** Accepted
 - **Date:** 2026-11-22
 - **Revises:** the recommendation rule in [ADR 0026](0026-curated-order-is-list-position.md). Position stays the only preference, and nothing is scored.
-- **Source:** the weak-hardware tests of 21 and 22 Nov 2026: 30 local models through the live agent suite's screening cases on llama.cpp `b11050`, with an RTX 3080 held to an 8 GB or 6 GB card's budget. Spark-X2.6-4B's results are the committed input [`local-screen-v1.json`](../../surfsense_local/backend/scripts/capability_list/local/local-screen-v1.json), Nemotron 3.5 Bolt E4B's [`local-screen-v2.json`](../../surfsense_local/backend/scripts/capability_list/local/local-screen-v2.json). The order of the two is the maintainer's call of 23 Nov 2026, after using the app with both (#2451, #2454 and #2455 together): "Spark failed on a lot of studio tasks. Nemotron was more reliable so I think we should move nemotron above spark in star rating for now."
+- **Source:** the weak-hardware tests of 21 and 22 Nov 2026: 30 local models through the live agent suite's screening cases on llama.cpp `b11050`, with an RTX 3080 held to an 8 GB or 6 GB card's budget. Spark-X2.6-4B's results are the committed input [`local-screen-v1.json`](../../lenz_local/backend/scripts/capability_list/local/local-screen-v1.json), Nemotron 3.5 Bolt E4B's [`local-screen-v2.json`](../../lenz_local/backend/scripts/capability_list/local/local-screen-v2.json). The order of the two is the maintainer's call of 23 Nov 2026, after using the app with both (#2451, #2454 and #2455 together): "Spark failed on a lot of studio tasks. Nemotron was more reliable so I think we should move nemotron above spark in star rating for now."
 
 ## Context
 
 The star went to the first curated model, in manifest order, with a build that runs well on the machine. Two things went wrong with it.
 
-- **It did not ask whether the agent runs.** Agentic chats need a model that carries the agent and a 32,768-token window ([`agent_gate.py`](../../surfsense_local/backend/modules/llm/capability/agent_gate.py)). Of 30 local models screened on an 8 GB card's memory, only Spark-X2.6-4B passed every case; Qwen3 32B, 14B and 8B, the stars on 12 to 24 GB machines, never passed one. A model can also fit while the load plan gives it only 8K or 16K.
+- **It did not ask whether the agent runs.** Agentic chats need a model that carries the agent and a 32,768-token window ([`agent_gate.py`](../../lenz_local/backend/modules/llm/capability/agent_gate.py)). Of 30 local models screened on an 8 GB card's memory, only Spark-X2.6-4B passed every case; Qwen3 32B, 14B and 8B, the stars on 12 to 24 GB machines, never passed one. A model can also fit while the load plan gives it only 8K or 16K.
 - **Without a graphics card, every build that fits is full speed.** So a 32 GB laptop with no card was offered Qwen3.8 27B. Reading the prompt comes first there: even 1.7B and 2B models waited 86 s or more for the first word of the agent's opening request on a Ryzen 7 5800X.
 
 ## Decision

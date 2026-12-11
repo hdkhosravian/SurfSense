@@ -37,7 +37,7 @@ _active_provider: ProxyProvider | None = None
 def get_active_provider() -> ProxyProvider:
     """The configured provider, cached for the process.
 
-    An unknown name is an error rather than a fallback: SurfSense hosts these
+    An unknown name is an error rather than a fallback: Lenz Research hosts these
     scrapers itself, and a typo must not quietly scrape without a proxy.
     """
     global _active_provider

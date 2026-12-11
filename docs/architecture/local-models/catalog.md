@@ -11,7 +11,7 @@ Hugging Face, which needs the network and is absent when egress is off. Every bu
 Only curated models are ever recommended, as a model or as a build. Installs key
 on an opaque id the server mints, so the renderer can never name a download.
 
-**Code:** [`surfsense_local/backend/modules/llm/catalog/local/`](../../../surfsense_local/backend/modules/llm/catalog/local/), [`engines/llamacpp/elsewhere/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/), [`surfsense_local/backend/modules/llm/providers/llamacpp/download.py`](../../../surfsense_local/backend/modules/llm/providers/llamacpp/download.py), [`surfsense_local/backend/scripts/refresh_local_manifest.py`](../../../surfsense_local/backend/scripts/refresh_local_manifest.py), [`surfsense_local/backend/scripts/local_manifest/`](../../../surfsense_local/backend/scripts/local_manifest/), [`surfsense_local/frontend/src/features/models/local/`](../../../surfsense_local/frontend/src/features/models/local/)
+**Code:** [`lenz_local/backend/modules/llm/catalog/local/`](../../../lenz_local/backend/modules/llm/catalog/local/), [`engines/llamacpp/elsewhere/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/), [`lenz_local/backend/modules/llm/providers/llamacpp/download.py`](../../../lenz_local/backend/modules/llm/providers/llamacpp/download.py), [`lenz_local/backend/scripts/refresh_local_manifest.py`](../../../lenz_local/backend/scripts/refresh_local_manifest.py), [`lenz_local/backend/scripts/local_manifest/`](../../../lenz_local/backend/scripts/local_manifest/), [`lenz_local/frontend/src/features/models/local/`](../../../lenz_local/frontend/src/features/models/local/)
 **Decisions:** [ADR 0014](../../adr/0014-two-tier-model-catalog.md), [ADR 0017](../../adr/0017-egress-off-by-default.md), [ADR 0026](../../adr/0026-curated-order-is-list-position.md), [ADR 0027](../../adr/0027-egress-consent-per-host.md), [ADR 0093](../../adr/0093-a-gguf-another-app-downloaded-is-used-where-it-lies.md)
 
 ## Four origins, one row
@@ -25,7 +25,7 @@ on an opaque id the server mints, so the renderer can never name a download.
 | Default and recommended build | yes | no | no | no |
 | Can be starred | yes | no | no | no |
 
-Every row is a `LocalRow` ([`rows.py`](../../../surfsense_local/backend/modules/llm/catalog/local/rows.py)), its `origin` one of `curated`, `downloaded`, `elsewhere` or `search`:
+Every row is a `LocalRow` ([`rows.py`](../../../lenz_local/backend/modules/llm/catalog/local/rows.py)), its `origin` one of `curated`, `downloaded`, `elsewhere` or `search`:
 its types (for an image model, the `tasks` its entry names: `generate` is `image_gen`, `edit` is `image_edit`), to which the route adds `selectable_for` ([`selection.md`](selection.md)), its support
 (`context`, `reads_images`, `tools`, `reasoning`), whether the bundled runtime can
 run it and why not, the `engine` that offered it, its builds, the build it leads
@@ -44,7 +44,7 @@ of them.
 `GET /llm/catalog/local` returns llama.cpp's rows, then sd.cpp's, audio.cpp's and onnxruntime's.
 sd.cpp's are the six curated image models and two video models, only when Electron handed the API an
 images folder, which it does only when it staged sd-server, in dev or packaged
-([`sidecars/boot.ts`](../../../surfsense_local/sidecars/boot.ts); [packaging](../packaging.md)).
+([`sidecars/boot.ts`](../../../lenz_local/sidecars/boot.ts); [packaging](../packaging.md)).
 audio.cpp's are the three curated voice models and the two speech recognisers,
 Nemotron 3.5 ASR Streaming 0.6B and Canary 180M Flash, only when Electron handed the API an audio
 folder, which it does only when it staged audio.cpp's server.
@@ -57,7 +57,7 @@ selected for nothing ([selection](selection.md)).
 ## One slice per engine
 
 Only what every engine shares lives at `catalog/local/`. Each engine is a slice
-under [`engines/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/), with its sub-parts grouped into folders:
+under [`engines/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/), with its sub-parts grouped into folders:
 
 ```text
 catalog/local/
@@ -78,7 +78,7 @@ catalog/local/
   service.py  router.py  schemas.py  dependencies.py  search_cache.py
 ```
 
-[`engine.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/engine.py) is the one seam the service and the routes
+[`engine.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/engine.py) is the one seam the service and the routes
 speak to. Each engine answers where its files land (`folder`) and where each
 file of a build lands in it (`landing`), its rows, whether it `holds` an installed model, the `check` before a download, the steps
 `after_install` (llama.cpp rewrites the preset, waits for the router and warms
@@ -96,7 +96,7 @@ The selection an install fills is the row's first slot, or the type the request
 names, under the engine's `provider`; audio.cpp fills `audio_gen` with a voice
 model and `speech_to_text` with a recogniser.
 
-| | [`engines/llamacpp/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/) | [`engines/sdcpp/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/sdcpp/) | [`engines/audiocpp/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/audiocpp/) | [`engines/onnxruntime/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/onnxruntime/) |
+| | [`engines/llamacpp/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/) | [`engines/sdcpp/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/sdcpp/) | [`engines/audiocpp/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/audiocpp/) | [`engines/onnxruntime/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/onnxruntime/) |
 |---|---|---|---|---|
 | Evidence | GGUF metadata keys | tensor names, as sd.cpp dispatches on them (`evidence.py`) | the family key, read from the header's front (`evidence.py`) | the repo config's `model_type`, and its pipeline tag |
 | Manifest fields | `context` (required), `shape`, `template`, `sampling` | `image` defaults, or `video` ones for a video model: one of them (required) | `audio` for a voice model: voices, languages, sample rate, measured memory; or `transcription` for a recogniser: languages, locales, request options, window, measured memory (one of them, required) | `embedding`: width, pooling, normalisation, prefixes, `max_tokens`, `semantic_weight`, `batch`, and `parity` for a converted build (required) |
@@ -191,7 +191,7 @@ preferred first, and nothing in it is a score.
   no `family_codes` locale for a family that takes locales, since pinning it
   would send the bare code, and a locale or request
   option the family does not take at the pinned server: `RECOGNISER_FAMILIES`
-  in [`manifest_fields.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/audiocpp/manifest_fields.py)
+  in [`manifest_fields.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/audiocpp/manifest_fields.py)
   copies each family's locales from its model spec and its options from its
   `loader.cpp`, audio.cpp v0.8.2's.
 - **`aliases` fold a download into its curated row.** A downloaded file shows as
@@ -283,13 +283,13 @@ entries: `local_manifest/llamacpp/`, `local_manifest/sdcpp/`,
   0.98 minimum cosine. A file kept in git rather than LFS lists no sha256, so the
   refresh downloads and hashes it when it is small; a tokenizer is.
 - **It pins every chat build in the quantization preference order**
-  ([`builds/choice/preference.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/builds/choice/preference.py)),
+  ([`builds/choice/preference.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/builds/choice/preference.py)),
   and nothing outside it: no imatrix files, drafters, big endian builds, or
   quantizations such as `TQ1_0` that the order does not rank.
 - **It refuses a model whose licence does not allow commercial use** with no
   revenue cap, registration, membership or excluded territory, before it reads
   anything: every entry's licence tag must be on the reviewed allowlist in
-  [`local_manifest/licence.py`](../../../surfsense_local/backend/scripts/local_manifest/licence.py).
+  [`local_manifest/licence.py`](../../../lenz_local/backend/scripts/local_manifest/licence.py).
   An OpenRAIL or Gemma licence passes, since its use restrictions pass on to the
   user rather than limit commercial use. A custom licence, tagged `other` on
   Hugging Face, is listed by its card's `license_name`, with the clause that
@@ -306,14 +306,14 @@ entries: `local_manifest/llamacpp/`, `local_manifest/sdcpp/`,
   audio.cpp's names the three default voice builds and Nemotron's `Q8_0`.
 
 The script's assembly is tested over recorded input, with no network
-([`test_local_manifest.py`](../../../surfsense_local/backend/tests/unit/scripts/test_local_manifest.py),
-[`test_local_manifest_sdcpp.py`](../../../surfsense_local/backend/tests/unit/scripts/test_local_manifest_sdcpp.py),
-[`test_local_manifest_audiocpp.py`](../../../surfsense_local/backend/tests/unit/scripts/test_local_manifest_audiocpp.py),
-[`test_local_manifest_onnxruntime.py`](../../../surfsense_local/backend/tests/unit/scripts/test_local_manifest_onnxruntime.py)).
+([`test_local_manifest.py`](../../../lenz_local/backend/tests/unit/scripts/test_local_manifest.py),
+[`test_local_manifest_sdcpp.py`](../../../lenz_local/backend/tests/unit/scripts/test_local_manifest_sdcpp.py),
+[`test_local_manifest_audiocpp.py`](../../../lenz_local/backend/tests/unit/scripts/test_local_manifest_audiocpp.py),
+[`test_local_manifest_onnxruntime.py`](../../../lenz_local/backend/tests/unit/scripts/test_local_manifest_onnxruntime.py)).
 
 ## Which files make a build
 
-llama.cpp's [`builds/in_repo.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/builds/in_repo.py)
+llama.cpp's [`builds/in_repo.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/builds/in_repo.py)
 turns a listing into builds, for the refresh script and for search alike, so a
 curated repo and a searched one never disagree about which file is the model and
 which is its projector:
@@ -328,7 +328,7 @@ which is its projector:
 
 ## Which build a row shows
 
-For each curated chat model, in llama.cpp's [`builds/choice/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/builds/choice/):
+For each curated chat model, in llama.cpp's [`builds/choice/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/builds/choice/):
 
 1. **The default**, blind to hardware: the build the entry names as
    `default_quantization`, else the first build in the preference order:
@@ -344,7 +344,7 @@ For each curated chat model, in llama.cpp's [`builds/choice/`](../../../surfsens
    window comes first: a 6 GB card gets a smaller build at the agent's window
    before the default at a window too short for it.
 
-[`lead_build.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/rows/lead_build.py)
+[`lead_build.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/rows/lead_build.py)
 then names the build each row leads with, which is what its Download fetches, and
 why: `in_use`, then `installed`, then `recommended`, then `fits_slower` (the
 largest four bit or better build that installs), then `nothing_fits` (the default,
@@ -352,7 +352,7 @@ when no build of four bits or more installs, to say how big the model is). A
 searched row leads with nothing; it lists every build.
 
 An image row, in sd.cpp's
-[`lead_build.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/sdcpp/rows/lead_build.py),
+[`lead_build.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/sdcpp/rows/lead_build.py),
 leads with the build in use, then an installed one, then its default (`default`,
 the first the entry pins). With no fit there is nothing to recommend or to fall
 back from. A build is installed while every one of its files is on disk: when
@@ -395,7 +395,7 @@ recommended one. A light spill is described quietly in the reason line instead.
 
 ## What a model is, and whether it can run here
 
-[`classifier.py`](../../../surfsense_local/backend/modules/llm/catalog/local/classifier.py)
+[`classifier.py`](../../../lenz_local/backend/modules/llm/catalog/local/classifier.py)
 turns an architecture and a pipeline tag into a type. It names what is not a chat
 model and calls everything else `TEXT_GEN`, because llama.cpp gains
 architectures faster than any list is updated: embedders, rerankers, speech
@@ -407,7 +407,7 @@ diffusion architectures are `IMAGE_GEN`, video `VIDEO_GEN`, text to speech
 `SPEECH_TO_TEXT`, with the speech recognisers' sentence and code; other
 recognisers stay typeless until one is curated. Every audio.cpp file declares `general.architecture = audiocpp`,
 speech recognisers included, so that name alone has its own typeless group,
-"This model runs on audio.cpp. SurfSense runs only the voices in its list.", even
+"This model runs on audio.cpp. Lenz Research runs only the voices in its list.", even
 beside a text-to-speech tag. The tag only refuses or refines, never admits, and the tags that
 mean chat are never keys. An unreadable header fails open to `TEXT_GEN`, marked
 approximate. Each group keeps its own sentence, which becomes a row's reason for
@@ -419,8 +419,8 @@ Each group also has a code, a `NotRunnableCode`, which the row carries as
 `not_runnable_code` beside `not_runnable_reason`. The renderer shows its own
 line for a code it knows, in the interface language, and the English sentence
 otherwise
-([`not-runnable-text.ts`](../../../surfsense_local/frontend/src/features/models/local/chat/not-runnable-text.ts), [localization](../localization.md#backend-text)).
-A row that no group refuses says "SurfSense cannot run this model." under the
+([`not-runnable-text.ts`](../../../lenz_local/frontend/src/features/models/local/chat/not-runnable-text.ts), [localization](../localization.md#backend-text)).
+A row that no group refuses says "Lenz Research cannot run this model." under the
 code `unsupported`. A Hugging Face embedder repo that fails its check words the
 refusal itself and carries that check's own code, a `NotAnEmbedderCode`, never
 the embedding group's ([embedding](../embedding.md#hugging-face)).
@@ -428,7 +428,7 @@ the embedding group's ([embedding](../embedding.md#hugging-face)).
 A diffusion GGUF from sd.cpp's converter carries no metadata at all, not even
 `general.architecture`, so the sd.cpp slice reads its architecture from tensor
 names, as sd.cpp does
-([`engines/sdcpp/evidence.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/sdcpp/evidence.py)):
+([`engines/sdcpp/evidence.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/sdcpp/evidence.py)):
 a second text encoder (`conditioner.embedders.1.`, or `cond_stage_model.1.` from the converter SDXL Turbo's file came from) is `sdxl`, an SD 1 text
 encoder (`cond_stage_model.transformer.text_model.`) is `sd1`. The newer
 families are named by the one tensor sd.cpp's `get_sd_version` dispatches each
@@ -447,12 +447,12 @@ An audio.cpp GGUF's family is `audiocpp.model_spec.family`, and its header
 embeds the model's voices and vocabulary, tens of megabytes past what the shared
 header reader widens to. The audio.cpp slice walks the keys in order and stops at
 the family, the seventh key in every curated file
-([`engines/audiocpp/evidence.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/audiocpp/evidence.py)).
+([`engines/audiocpp/evidence.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/audiocpp/evidence.py)).
 The refresh script writes it into each audio entry's evidence.
 
 ## Vision
 
-[`support.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/support.py)
+[`support.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/support.py)
 reads image support from GGUF keys under llama.cpp's own names: a projector
 (`general.type` is `mmproj`, or the older `clip` architecture) with
 `clip.has_vision_encoder`, whose `clip.vision.projection_dim` matches the model's
@@ -466,7 +466,7 @@ says **Vision**, once per row.
 
 - **Pairing is recorded, never guessed.** An install writes `installs.json` in
   the models folder
-  ([`installs.py`](../../../surfsense_local/backend/modules/llm/catalog/local/installs.py)),
+  ([`installs.py`](../../../lenz_local/backend/modules/llm/catalog/local/installs.py)),
   naming each model's weights and projector, and saves the projector as
   `mmproj-<model>.gguf` so two vision models never share or overwrite one. A file
   copied in by hand pairs under that name too. A projector merely sitting beside
@@ -504,7 +504,7 @@ answer for 300 s.
 the file tree, fetched together. Every build is listed smallest first with its
 exact size and an estimated fit, whose badge is marked `~`, which over-charges
 on purpose (the weights plus 15% and a gibibyte, in
-[`pricing.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/pricing.py))
+[`pricing.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/pricing.py))
 so it never calls a spill resident. Each build says that this is an estimate
 and that the exact check runs before download. The type comes from the repo's tag and
 Hugging Face's parsed architecture, ignored when it names a projector, and is
@@ -517,13 +517,13 @@ to fetch them: the screen explains that limitation and the server issues no
 install ids.
 
 **Installing a searched build reads it exactly.**
-[`exact_check.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/search/exact_check.py)
+[`exact_check.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/search/exact_check.py)
 reads the weights' header and the projector's, and drops a projector that does
 not see or belongs to another model. llama.cpp's engine then refuses a file that
 is not a model, a type the runtime cannot run, or a build too big for the
 machine, with the sentence a person reads. A header parses in about 50 ms, because a vocabulary is
 counted rather than decoded
-([`header_prefix.py`](../../../surfsense_local/backend/modules/llm/gguf/header_prefix.py)).
+([`header_prefix.py`](../../../lenz_local/backend/modules/llm/gguf/header_prefix.py)).
 
 ## Models other apps downloaded
 
@@ -531,9 +531,9 @@ A person who already runs local models has them in another app's folder. The
 API finds them there, labels each from its own header, and offers the ones the
 bundled llama.cpp can chat with; Use loads the file where it lies, so nothing is
 downloaded, copied or moved ([ADR 0093](../../adr/0093-a-gguf-another-app-downloaded-is-used-where-it-lies.md)).
-The slice is llama.cpp's [`engines/llamacpp/elsewhere/`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/).
+The slice is llama.cpp's [`engines/llamacpp/elsewhere/`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/).
 
-**Where it looks** ([`places.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/places.py)): each app's own default,
+**Where it looks** ([`places.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/places.py)): each app's own default,
 moved only where the app lets a person move it.
 
 | App | Folder | Read as |
@@ -556,7 +556,7 @@ out are kept. A place that does not exist, or
 that the system refuses (another user's folder, a confined snap's dot folders),
 finds nothing.
 
-**Ollama's store** ([`ollama.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/ollama.py)): `manifests/<host>/<namespace>/<model>/<tag>`
+**Ollama's store** ([`ollama.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/ollama.py)): `manifests/<host>/<namespace>/<model>/<tag>`
 is a small JSON document whose `application/vnd.ollama.image.model` layer is the
 GGUF, kept in `blobs/` as `sha256-<hex>` with no extension, and whose
 `...image.projector` layer is the vision projector Ollama pairs with it. A model
@@ -564,14 +564,14 @@ is named as `ollama list` names it: `qwen3:8b`, `ana/mymodel:latest`,
 `hf.co/unsloth/Qwen3-8B-GGUF:Q4_K_M`. Two tags of one blob are one model, named
 by the tag that is not `latest`.
 
-**The hub cache** ([`hub_cache.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/hub_cache.py)): only the commit `refs/main` names is
+**The hub cache** ([`hub_cache.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/hub_cache.py)): only the commit `refs/main` names is
 offered, or, with no ref, every snapshot, newest first, each file once. A
 snapshot's file is a symlink into the repo's `blobs/` where the system allows
 one and a copy where it does not (Windows without developer mode); either way
 it is offered by its snapshot path.
 
-**What is offered** ([`runs_here.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/runs_here.py)), on the header's evidence alone, because
-these files were not chosen for SurfSense and those apps run formats this
+**What is offered** ([`runs_here.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/runs_here.py)), on the header's evidence alone, because
+these files were not chosen for Lenz Research and those apps run formats this
 runtime does not:
 
 - the header says it is a model: not a projector, adapter, imatrix or a later
@@ -598,11 +598,11 @@ What fails one of these is counted, with its name, its app and an
 that will not parse or is a companion is passed over without a word, and so is
 one whose header holds a value of a type nothing here expected (a part number
 that is a word, a file type that is a list): `judge()` never raises, so one
-such file costs itself, never the rest of the look. SurfSense's
+such file costs itself, never the rest of the look. Lenz Research's
 own models folder is never offered back, and a file reached from two places is
 one model, found by the first.
 
-**Its label** ([`labels.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/labels.py)) is the name a person recognises: an Ollama tag,
+**Its label** ([`labels.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/labels.py)) is the name a person recognises: an Ollama tag,
 else the file's own name less its build and split (`Qwen3.5-4B-UD-Q4_K_XL.gguf`
 is Qwen3.5-4B), as LM Studio and Hugging Face show it. A hash or Jan's
 `model.gguf` says nothing, so those take the header's `general.name`, then the
@@ -621,10 +621,10 @@ take it, once its header sees images and both headers state the same width.
 
 **Using one** is an install job ([below](#install-jobs)) that records the file
 in `elsewhere.json` in the models folder
-([`record.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/record.py)):
+([`record.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/record.py)):
 the runtime's name for it, its path, every part, its projector, its app and its
 name. The record is kept apart from `installs.json`, since every file that one
-names is SurfSense's to delete and none this one names ever is. Every change
+names is Lenz Research's to delete and none this one names ever is. Every change
 reads it, changes it and writes it back under one lock, because the routes run
 in threads beside the install job, and each write goes through a temporary file
 of its own. The runtime's
@@ -634,7 +634,7 @@ name starts with whose file it is (`ollama-qwen3-8b`, `lmstudio-Qwen3-8B-Q4_K_M`
 Ollama tag settles it, and takes `-2` before it would meet another record or a
 file in the models folder. The same file used again keeps its name. From then on
 the model is one of the folder's: `installed()` reads each recorded file again
-from its header ([`in_place.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/in_place.py)), the preset names it where it
+from its header ([`in_place.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/llamacpp/elsewhere/in_place.py)), the preset names it where it
 lies, and its row, `origin: "elsewhere"` with `found_in` (the app, the path, its
 source, the architecture, parameters and quantization), is listed under This
 computer. A curated row never claims it, even by file name, so removing it can
@@ -653,14 +653,14 @@ the person's own act. Each header is read once per process for a path, size and
 modification time, so asking again is a folder listing: on this machine's real
 folders a first look took 0.4 s and the next 11 ms. The Docker image reads
 nothing outside its folders (`this_computer()` in
-[`dependencies.py`](../../../surfsense_local/backend/modules/llm/catalog/local/dependencies.py)
+[`dependencies.py`](../../../lenz_local/backend/modules/llm/catalog/local/dependencies.py)
 answers None there): its browser cannot name a path on the server, and the
 container holds no other app's folder. The admin policy does not govern this:
 it governs what leaves the computer, and this sends nothing.
 
 **A file somewhere else** is picked with the system's own dialog: Electron's
 `models:pick` opens it for a `.gguf` file or a folder and hands back only the
-path chosen ([`model-pick-ipc.ts`](../../../surfsense_local/electron/src/main/model-pick/model-pick-ipc.ts)). A file is judged as the scan
+path chosen ([`model-pick-ipc.ts`](../../../lenz_local/electron/src/main/model-pick/model-pick-ipc.ts)). A file is judged as the scan
 judges one, with the projectors beside it, and comes back as a row to use; a
 folder is added to the record and read from then on. Either refuses with the
 reason's code: one the scan would skip, `not_found`, or `in_models_folder`. A
@@ -690,7 +690,7 @@ can fill (the row's `selectable_for`; a searched build fills `text_gen`),
 `select`, `model_type`, and its latest `event`, one of the frames below. It ends
 on `complete`, `error` or `cancelled`, and a finished job stays listed for 60 s,
 so a screen that reconnects still learns how it ended
-([`install_jobs/`](../../../surfsense_local/backend/modules/llm/catalog/local/install_jobs/)).
+([`install_jobs/`](../../../lenz_local/backend/modules/llm/catalog/local/install_jobs/)).
 
 `GET /llm/installs/events` is NDJSON, `{"jobs": [...]}` per line: the whole list
 at once, again on every change, and every 15 s even when nothing changed. Each
@@ -698,7 +698,7 @@ frame is complete, so a screen that missed one needs nothing replayed.
 `DELETE /llm/installs/{id}` cancels a running or waiting job.
 
 The renderer holds one copy: a query only that feed writes, opened once for the
-app ([`installs/`](../../../surfsense_local/frontend/src/features/models/local/installs/)).
+app ([`installs/`](../../../lenz_local/frontend/src/features/models/local/installs/)).
 It toasts the end of a job it saw running, and refreshes the model queries when
 one completes, whether or not Settings is open.
 
@@ -717,7 +717,7 @@ preparing    "Loading the model", progress     the router loading it, repeated; 
 selecting    "Selecting model"                 only when select is true
 complete     "Model is ready"
              or "Downloaded. It becomes available once the runtime restarts."
-error        "This model is no longer available where SurfSense expects it."
+error        "This model is no longer available where Lenz Research expects it."
                                                a pinned file answers 401 (its repo was deleted, gated or made private), or 403 or 404 (the file or revision is gone)
 error        "The downloaded file did not match the expected one. Retry the download."
                                                a file's sha256 is not the one it was pinned to
@@ -726,10 +726,10 @@ cancelled    "Installation cancelled"          DELETE reached it, running or wai
 ```
 
 Each frame also carries a `code` naming what its `message` says, from `InstallCode`
-([`install/codes.py`](../../../surfsense_local/backend/modules/llm/catalog/local/install/codes.py)):
+([`install/codes.py`](../../../lenz_local/backend/modules/llm/catalog/local/install/codes.py)):
 the renderer shows its own line for a code it knows, in the interface language,
 and the frame's English `message` for one it does not
-([`install-text.ts`](../../../surfsense_local/frontend/src/features/models/local/installs/install-text.ts), [localization](../localization.md#backend-text)).
+([`install-text.ts`](../../../lenz_local/frontend/src/features/models/local/installs/install-text.ts), [localization](../localization.md#backend-text)).
 A refusal for disk space is `not_enough_disk` with `needed_bytes` and
 `free_bytes` raw, so each language formats the sizes itself. While the drive of
 a [moved models folder](../storage-location.md) is away, every install is refused
@@ -781,8 +781,8 @@ carries the staged eSpeak-ng as `session_options`
 (`kitten_tts.espeak_library_path` and `kitten_tts.espeak_data_path`): audio.cpp's
 Kitten reads eSpeak only from there, not from the server's environment as Kokoro
 does, and without it looks for a system eSpeak most computers lack. Electron
-hands the API those paths as `SURFSENSE_LOCAL_AUDIO_ESPEAK_LIBRARY` and
-`SURFSENSE_LOCAL_AUDIO_ESPEAK_DATA`, the same ones it gives the server.
+hands the API those paths as `LENZ_LOCAL_AUDIO_ESPEAK_LIBRARY` and
+`LENZ_LOCAL_AUDIO_ESPEAK_DATA`, the same ones it gives the server.
 
 A recogniser lands in the same folder and is named in `transcription.json`
 instead, which Electron starts the second, speech recognition server from
@@ -795,7 +795,7 @@ written only when its bytes change, so an API start, a voice install or a
 delete never restarts that server and cuts off a transcription; it is gone when
 no recogniser is installed. A recogniser's install leaves `server.json` alone,
 which a podcast may be voicing from
-([`transcription_config.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/audiocpp/audio_folder/transcription_config.py)).
+([`transcription_config.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/audiocpp/audio_folder/transcription_config.py)).
 With `select`, a voice model becomes the `audio_gen` selection and a recogniser
 the `speech_to_text` one.
 
@@ -835,14 +835,14 @@ only some files of a build is finished by repeating it.
 **Image models the hard-coded list downloaded** were saved as `sd15-q4_0.gguf`,
 `sdxl-base-q4_0.gguf` and `sdxl-turbo-q4_0.gguf`, each verified against the
 sha256 the manifest now pins. At startup `warm()` records each one as its curated
-build ([`engines/sdcpp/legacy.py`](../../../surfsense_local/backend/modules/llm/catalog/local/engines/sdcpp/images_folder/legacy.py)),
+build ([`engines/sdcpp/legacy.py`](../../../lenz_local/backend/modules/llm/catalog/local/engines/sdcpp/images_folder/legacy.py)),
 in place rather than renamed, since sd-server may hold it open, and revision
 `0015` renames the selection that named it to the build's id.
 
 ## HTTP routes
 
-All under `/llm`, in [`local/router.py`](../../../surfsense_local/backend/modules/llm/catalog/local/router.py);
-installs are in [`local/install_jobs/router.py`](../../../surfsense_local/backend/modules/llm/catalog/local/install_jobs/router.py);
+All under `/llm`, in [`local/router.py`](../../../lenz_local/backend/modules/llm/catalog/local/router.py);
+installs are in [`local/install_jobs/router.py`](../../../lenz_local/backend/modules/llm/catalog/local/install_jobs/router.py);
 delete is in `modules/llm/router.py` beside the selection routes.
 
 | Route | Returns | Network |
@@ -900,7 +900,7 @@ The chat catalog, from the top:
 
 - **A hardware line**, on first paint, with no scan and no button.
 - **Already on this computer**: the models other apps downloaded
-  ([`elsewhere/`](../../../surfsense_local/frontend/src/features/models/local/elsewhere/)), with
+  ([`elsewhere/`](../../../lenz_local/frontend/src/features/models/local/elsewhere/)), with
   the switch for looking in other apps' folders and the added folders, each with
   a button that stops reading it. Each row names the model, the app whose folder
   it is in, its build, size, parameters and window, its fit badge and **Vision**,
@@ -914,9 +914,9 @@ The chat catalog, from the top:
   above the rows, never per row. Download stays offered, because an install
   still downloads while the runtime is down and ends with an honest message
   ([`runtime.md`](runtime.md#failure-behavior)); the notice says so and that a
-  restart of SurfSense starts the runtime. The audio page reads no server
+  restart of Lenz Research starts the runtime. The audio page reads no server
   state; the image page asks for sd-server's, as its section below says.
-- **Tested by SurfSense**: the curated rows, grouped by family. Each shows the
+- **Tested by Lenz Research**: the curated rows, grouped by family. Each shows the
   star when it is the one for this computer, its name, a badge only when it warns,
   **Vision** when it reads images, the build it leads with and its size, and one
   action. "N other builds" opens the rest, each with its badge, size and action.
@@ -985,7 +985,7 @@ Rules the screen holds:
   Under the model in use, **Spoken language** reads and writes
   `/llm/selection/speech_to_text/language`: "Detect automatically", only when
   the model detects the language, then each language it lists.
-- The speech set-up popover ([`speech-setup/`](../../../surfsense_local/frontend/src/features/speech-setup/)),
+- The speech set-up popover ([`speech-setup/`](../../../lenz_local/frontend/src/features/speech-setup/)),
   where speech is needed, for the mic and a recording waiting for a model,
   only asks and hands off: **Set up…** opens this section, which alone offers
   the models, their downloads and their progress. With a speech download under
@@ -998,7 +998,7 @@ Rules the screen holds:
 ## How it is tested
 
 Unit tests in
-[`surfsense_local/backend/tests/unit/llm/catalog/local/`](../../../surfsense_local/backend/tests/unit/llm/catalog/local/)
+[`lenz_local/backend/tests/unit/llm/catalog/local/`](../../../lenz_local/backend/tests/unit/llm/catalog/local/)
 cover the models other apps downloaded (`engines/llamacpp/elsewhere/`: every
 place per system, each app's layout over folders built the way it writes them,
 the header checks and labels, the record, and a model used in place in the
@@ -1009,7 +1009,7 @@ the service's installs, install jobs (`test_install_jobs.py`), the audio.cpp sli
 engine's refresh assembly; the routes, audio's `server.json` and
 `transcription.json` included (`test_audio_catalog_routes.py`,
 `test_speech_catalog_routes.py`), are covered in
-[`surfsense_local/backend/tests/integration/llm/`](../../../surfsense_local/backend/tests/integration/llm/), the models other apps downloaded in `test_elsewhere_routes.py`, the feed over a real socket in `test_install_feed.py`,
+[`lenz_local/backend/tests/integration/llm/`](../../../lenz_local/backend/tests/integration/llm/), the models other apps downloaded in `test_elsewhere_routes.py`, the feed over a real socket in `test_install_feed.py`,
 and the screen in `elsewhere-section.test.tsx`, `download-chat-models.test.tsx`, `install-view.test.tsx`, `install-text.test.ts`, the settings sections' `chat-models-settings.test.tsx`, `image-models-settings.test.tsx`, `audio-models-settings.test.tsx` and `speech-models-settings.test.tsx`, and the speech set-up in `speech-setup-popover.test.tsx`.
 
 ## Known gaps

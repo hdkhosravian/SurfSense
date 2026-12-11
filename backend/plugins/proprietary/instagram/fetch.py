@@ -216,7 +216,7 @@ def _login_wall_error(
         until, seen = _login_walls[key]
         retry_at = datetime.now(UTC) + timedelta(seconds=until - now)
         text += (
-            f"; seen at {seen:%H:%M} UTC, SurfSense asks again after "
+            f"; seen at {seen:%H:%M} UTC, Lenz Research asks again after "
             f"{retry_at:%H:%M} UTC"
         )
     return InstagramLoginRequiredError(text)

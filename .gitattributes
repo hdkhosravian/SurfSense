@@ -27,5 +27,5 @@ Makefile text eol=lf
 *.ttf binary
 *.eot binary
 
-# Served byte for byte at plugins.surfsense.com and api.surfsense.com; never convert.
+# Served byte for byte at plugins.lenzresearch.com and api.lenzresearch.com; never convert.
 www/static-hosts/public/** -text

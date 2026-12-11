@@ -12,7 +12,7 @@ import httpx2
 from mcp.client.auth.utils import should_use_client_metadata_url
 
 from registry_check.live.oauth_findings import (
-    SURFSENSE_CLIENT,
+    LENZ_CLIENT,
     discovered,
     sign_in_endpoints,
 )
@@ -53,7 +53,7 @@ async def report_server(url: str) -> ServerReport:
     ):
         return _refused(
             host,
-            "answers only the older HTTP+SSE transport, which SurfSense does not "
+            "answers only the older HTTP+SSE transport, which Lenz Research does not "
             "speak. Give its Streamable HTTP address, which often ends in /mcp",
         )
     match reached:
@@ -100,9 +100,9 @@ async def _signing_in(url: str, host: str) -> ServerReport:
     auth: dict[str, Any] = {"type": "oauth"}
     if not (
         metadata.registration_endpoint
-        or should_use_client_metadata_url(metadata, SURFSENSE_CLIENT)
+        or should_use_client_metadata_url(metadata, LENZ_CLIENT)
     ):
-        # Neither way for SurfSense to register: each user brings their own app.
+        # Neither way for Lenz Research to register: each user brings their own app.
         auth["user_client"] = True
     return ServerReport(auth, hosts, None)
 
@@ -118,7 +118,7 @@ async def _sse_address(url: str, host: str) -> ServerReport:
     parts = urlsplit(url)
     path = parts.path.rstrip("/")[: -len("/sse")] + "/mcp"
     beside = urlunsplit(parts._replace(path=path))
-    problem = "is an address on the older HTTP+SSE transport, which SurfSense does not speak. "
+    problem = "is an address on the older HTTP+SSE transport, which Lenz Research does not speak. "
     if isinstance(await contact(beside), Listed | SignInAsked):
         return _refused(
             host, f"{problem}Its server answers MCP at {beside}: submit that address"

@@ -52,7 +52,7 @@ async def test_with_the_switch_off_the_trial_is_todays(
     assert record["policy"] == "policy-trial"
     assert "jobs" not in record["attributes"]["metadata"]
     (mail,) = sent
-    assert mail.subject == "Your SurfSense 14-day trial license"
+    assert mail.subject == "Your Lenz Research 14-day trial license"
 
 
 async def test_with_the_switch_on_the_trial_is_businesss(
@@ -69,7 +69,7 @@ async def test_with_the_switch_on_the_trial_is_businesss(
     assert record["attributes"]["metadata"]["plan"] == "trial"
     assert record["attributes"]["metadata"]["jobs"] == jobs_metadata()
     (mail,) = sent
-    assert mail.subject == "Your SurfSense Business 14-day trial license"
+    assert mail.subject == "Your Lenz Research Business 14-day trial license"
     assert "security questionnaire" in mail.text_body
     assert "only plugins and priority support stop" not in mail.text_body
 

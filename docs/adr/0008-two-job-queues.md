@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-15
-- **Source:** commit [28ae63dde](https://github.com/MODSetter/SurfSense/commit/28ae63ddeeedacf381ee13ad5242266c10a71ce2), [Umbrella plan L91](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00-umbrella-plan.md#L91), [Data model L13](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00c-data-model.md#L13), [Data model L289](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00c-data-model.md#L289), [Pivot plan L230](https://github.com/MODSetter/SurfSense/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L230)
+- **Source:** commit [28ae63dde](https://github.com/MODSetter/Lenz Research/commit/28ae63ddeeedacf381ee13ad5242266c10a71ce2), [Umbrella plan L91](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00-umbrella-plan.md#L91), [Data model L13](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00c-data-model.md#L13), [Data model L289](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00c-data-model.md#L289), [Pivot plan L230](https://github.com/MODSetter/Lenz Research/blob/431914fae066e0c42a38b1fdbbab64e8f92d3d00/plans/community-local/00d-pivot-plan.md#L230)
 
 ## Context
 
@@ -10,9 +10,9 @@ Background work comes in two kinds. Ingest jobs parse, chunk and embed, and they
 
 ## Decision
 
-- Two `SqliteHuey` queues, `ingest` and `studio`, share one `huey.db` ([`shared/queue.py`](../../surfsense_local/backend/shared/queue.py)). The queue file is separate from `surfsense.db`, so Huey's constant polling does not hold the database's write lock.
-- `ingest` is drained by one thread and `studio` by four (`STUDIO_WORKERS` in [`worker/consumer.py`](../../surfsense_local/backend/worker/consumer.py)).
-- Electron runs each consumer as its own sidecar, `worker-ingest` and `worker-studio`, from the same worker binary with the queue name as its argument ([`sidecars/python.ts`](../../surfsense_local/sidecars/python.ts)).
+- Two `SqliteHuey` queues, `ingest` and `studio`, share one `huey.db` ([`shared/queue.py`](../../lenz_local/backend/shared/queue.py)). The queue file is separate from `lenz.db`, so Huey's constant polling does not hold the database's write lock.
+- `ingest` is drained by one thread and `studio` by four (`STUDIO_WORKERS` in [`worker/consumer.py`](../../lenz_local/backend/worker/consumer.py)).
+- Electron runs each consumer as its own sidecar, `worker-ingest` and `worker-studio`, from the same worker binary with the queue name as its argument ([`sidecars/python.ts`](../../lenz_local/sidecars/python.ts)).
 - Huey holds queue mechanics only. What the user sees is the row's own state, such as `documents.status`.
 
 ## Consequences

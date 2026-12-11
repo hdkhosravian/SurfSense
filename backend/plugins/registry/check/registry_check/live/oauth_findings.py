@@ -1,4 +1,4 @@
-"""Whether SurfSense can sign in to an OAuth server, found the way the app finds it."""
+"""Whether Lenz Research can sign in to an OAuth server, found the way the app finds it."""
 
 from typing import Any
 from urllib.parse import urlsplit
@@ -20,7 +20,7 @@ from registry_check.live.findings import Findings
 from registry_check.live.web import web_client
 
 # The packaged app's client metadata document, which a server may accept instead of DCR.
-SURFSENSE_CLIENT = "https://plugins.surfsense.com/oauth/client.json"
+LENZ_CLIENT = "https://plugins.lenzresearch.com/oauth/client.json"
 _INITIALIZE = {
     "jsonrpc": "2.0",
     "id": 0,
@@ -28,7 +28,7 @@ _INITIALIZE = {
     "params": {
         "protocolVersion": "2025-06-18",
         "capabilities": {},
-        "clientInfo": {"name": "SurfSense", "version": "0"},
+        "clientInfo": {"name": "Lenz Research", "version": "0"},
     },
 }
 _ACCEPT = {"accept": "application/json, text/event-stream"}
@@ -62,7 +62,7 @@ async def oauth_findings(entry: dict[str, Any]) -> Findings:
     if not (
         registered
         or metadata.registration_endpoint
-        or should_use_client_metadata_url(metadata, SURFSENSE_CLIENT)
+        or should_use_client_metadata_url(metadata, LENZ_CLIENT)
     ):
         found.problems.append(
             "auth: the authorization server takes neither a client metadata document "

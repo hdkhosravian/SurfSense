@@ -1,4 +1,4 @@
-"""SurfSense's Amazon plugin: public products, search results, offers and sellers, behind the license."""
+"""Lenz Research's Amazon plugin: public products, search results, offers and sellers, behind the license."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager

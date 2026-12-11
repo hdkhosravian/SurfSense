@@ -1,4 +1,4 @@
-"""The one SurfSense backend: `/health`, the license portal and every plugin, in one FastAPI app."""
+"""The one Lenz Research backend: `/health`, the license portal and every plugin, in one FastAPI app."""
 
 from fastapi import APIRouter, FastAPI
 from fastapi.exception_handlers import request_validation_exception_handler

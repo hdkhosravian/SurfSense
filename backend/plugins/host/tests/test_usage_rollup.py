@@ -58,7 +58,7 @@ def without_id(event: dict) -> dict:
 def personless(name: str, properties: dict) -> dict:
     return {
         "event": name,
-        "distinct_id": "surfsense-plugin-host",
+        "distinct_id": "lenz-plugin-host",
         "timestamp": f"{YESTERDAY}T12:00:00Z",
         "properties": {
             "day": YESTERDAY,

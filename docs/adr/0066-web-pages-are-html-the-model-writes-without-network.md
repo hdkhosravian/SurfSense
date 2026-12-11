@@ -14,12 +14,12 @@ A page is built from the user's sources, which can carry instructions aimed at t
 ## Decision
 
 - A web page may be HTML the model writes: any markup, CSS, script and inline SVG. The agent's pages are, at most 5 MB. Studio's are when `writes_script()` says the model writes the file, as for Word and PDF, at most 300 KB; below that, Studio keeps the template.
-- SurfSense stores a page as written, plus one CSP `<meta>`, and runs it only in a sandboxed frame.
+- Lenz Research stores a page as written, plus one CSP `<meta>`, and runs it only in a sandboxed frame.
 - A page has no network. Its CSP allows only inline script and style and `data:` or `blob:` images, fonts and media; the viewer's frame drops `allow-popups`; Electron refuses any navigation of a frame inside the app's window but to `about:srcdoc` or `about:blank`. No CDN and no font host is allowed, since a request's URL can carry data. This holds every html artifact, the template's included.
 - One design guide is read by both paths, the agent's skill and Studio's prompt.
-- Pages are light only, in a palette the model chooses, with text and marks in contrast with what they sit on. Every other Studio document is light, and a frame's `prefers-color-scheme` follows the operating system, not SurfSense's theme, so a page with a dark scheme went dark inside a light app.
+- Pages are light only, in a palette the model chooses, with text and marks in contrast with what they sit on. Every other Studio document is light, and a frame's `prefers-color-scheme` follows the operating system, not Lenz Research's theme, so a page with a dark scheme went dark inside a light app.
 - Pages draw with SVG and CSS only: no WebGL, 3D canvas or shader, which make a page heavy and laggy for what an SVG figure shows.
-- The agent's skill is Markdown only, and nothing is written into a page but the policy. Figures come from a short helper the agent copies into the page and three complete example pages to start from. A script SurfSense inlined at save was tried first and dropped: the agent read its code anyway, and models follow examples best.
+- The agent's skill is Markdown only, and nothing is written into a page but the policy. Figures come from a short helper the agent copies into the page and three complete example pages to start from. A script Lenz Research inlined at save was tried first and dropped: the agent read its code anyway, and models follow examples best.
 - Whether the template stays for models below the bar is decided by measuring the ladder's models on the HTML prompt.
 
 ## Consequences

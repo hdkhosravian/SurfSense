@@ -1,4 +1,4 @@
-"""SurfSense's TikTok plugin: public videos, profiles, comments and accounts, behind the license."""
+"""Lenz Research's TikTok plugin: public videos, profiles, comments and accounts, behind the license."""
 
 import asyncio
 import logging

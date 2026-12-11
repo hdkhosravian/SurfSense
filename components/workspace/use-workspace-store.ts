@@ -52,7 +52,7 @@ import type {
   WorkspaceRecord,
 } from "@/lib/types";
 
-const STORAGE_KEY = "surfsense-persian-atelier-state-v2";
+const STORAGE_KEY = "lenz-research-state-v1";
 
 function guessFormat(filename: string): DocumentFormat {
   const lower = filename.toLowerCase();
@@ -136,7 +136,7 @@ export function useWorkspaceStore() {
   // Hydrate persisted state safely + load server system status
   useEffect(() => {
     try {
-      const savedTheme = window.localStorage.getItem("surfsense-theme");
+      const savedTheme = window.localStorage.getItem("lenz-theme");
       if (savedTheme === "dark") {
         setDarkMode(true);
         document.documentElement.classList.add("dark");
@@ -261,7 +261,7 @@ export function useWorkspaceStore() {
       const next = !prev;
       document.documentElement.classList.toggle("dark", next);
       try {
-        window.localStorage.setItem("surfsense-theme", next ? "dark" : "light");
+        window.localStorage.setItem("lenz-theme", next ? "dark" : "light");
       } catch {
         // Ignore
       }

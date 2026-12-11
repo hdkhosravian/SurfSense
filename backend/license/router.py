@@ -50,7 +50,7 @@ def _license_file(certificate: str) -> Response:
     return Response(
         content=certificate,
         media_type="text/plain",
-        headers={"Content-Disposition": 'attachment; filename="surfsense.lic"'},
+        headers={"Content-Disposition": 'attachment; filename="lenz.lic"'},
     )
 
 

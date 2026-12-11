@@ -6,7 +6,7 @@ import pytest
 
 IMPORTS_TINYLIB = """
 import tinylib
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -26,10 +26,10 @@ def _pin(plugin, wheel, name: str, version: str) -> None:
 def _tinylib(plugin, wheels, tag: str = "py3-none-any") -> None:
     """The plugin, depending on a one-module library built for these platforms."""
     wheel = wheels.make(
-        "surfsense-test-tinylib", "1.0", {"tinylib.py": 'NAME = "tinylib"\n'}, tag=tag
+        "lenz-test-tinylib", "1.0", {"tinylib.py": 'NAME = "tinylib"\n'}, tag=tag
     )
     plugin.write(IMPORTS_TINYLIB)
-    _pin(plugin, wheel, "surfsense-test-tinylib", "1.0")
+    _pin(plugin, wheel, "lenz-test-tinylib", "1.0")
 
 
 def _invoke(cli, plugin, wheels, real_app=None):
@@ -106,6 +106,6 @@ def test_a_dependency_with_no_wheel_for_this_machine_is_refused(
     finished = _invoke(cli, plugin, wheels)
 
     assert finished.returncode == 1
-    assert "surfsense-test-tinylib" in finished.stderr
+    assert "lenz-test-tinylib" in finished.stderr
     assert f"for {_this_platform()}" in finished.stderr
     assert finished.stdout == ""

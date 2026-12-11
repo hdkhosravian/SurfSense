@@ -787,7 +787,7 @@ export function synthesizeArtifactFromDocs(
       summary: "خروجی سند اداری آماده بارگیری (DOCX) با سرفصل‌بندی استاندارد",
       documentOutput: {
         fileFormat: "docx",
-        fileName: "گزارش-جمع‌بندی-سرف‌سنس.docx",
+        fileName: "گزارش-جمع‌بندی-لنز.docx",
         version: "نسخه ۱.۰ · بدون دست‌کاری منابع",
         outline: usableDocs.slice(0, 4).map((d) => formatFilenameParts(d.title).base),
         previewText: usableDocs

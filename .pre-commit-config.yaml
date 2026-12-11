@@ -1,4 +1,4 @@
-# Pre-commit configuration for SurfSense
+# Pre-commit configuration for Lenz Research
 # See https://pre-commit.com for more information
 
 repos:
@@ -40,11 +40,11 @@ repos:
             .*alembic/versions/.*\.py|
             .*\.mdx$|
             .*/messages/.*\.json$|
-            surfsense_local/backend/modules/llm/catalog/(local|remote)/manifest/models\.json|
+            lenz_local/backend/modules/llm/catalog/(local|remote)/manifest/models\.json|
             backend/plugins/registry/published/plugins\.json|
             www/scripts/guides/demo-documents/manifest\.json|
-            surfsense_local/backend/scripts/capability_list/sweep/.*\.(json|jsonl)|
-            surfsense_local/backend/modules/jobs/packs/bundled/.*
+            lenz_local/backend/scripts/capability_list/sweep/.*\.(json|jsonl)|
+            lenz_local/backend/modules/jobs/packs/bundled/.*
           )$
 
   # Aliased so desktop-tests.yml runs it alone: `pre-commit run bandit-desktop`.
@@ -53,10 +53,10 @@ repos:
     hooks:
       - id: bandit
         alias: bandit-desktop
-        name: bandit (surfsense_local/backend)
-        files: ^surfsense_local/backend/
+        name: bandit (lenz_local/backend)
+        files: ^lenz_local/backend/
         args: ['-f', 'json', '--severity-level', 'high', '--confidence-level', 'high']
-        exclude: ^surfsense_local/backend/(tests/|alembic/)
+        exclude: ^lenz_local/backend/(tests/|alembic/)
 
   # Biome hooks for TypeScript/JavaScript projects
   - repo: local
@@ -100,38 +100,38 @@ repos:
   # The desktop app's translation catalogs. formatjs-extract regenerates
   # en.json from the code, so a stale en.json fails the commit as a modified
   # file. formatjs-verify: every key translated, no extra keys, the same
-  # placeholders and tags. check-translations adds the SurfSense rules. The
+  # placeholders and tags. check-translations adds the Lenz Research rules. The
   # first two run the app's own scripts, so @formatjs/cli's version lives only
-  # in surfsense_local/frontend/package.json.
+  # in lenz_local/frontend/package.json.
   - repo: local
     hooks:
       # The desktop frontend's lint, on the files a commit changes: CI runs it
       # before the tests, so a lint error there means no tests ran at all.
       - id: eslint-desktop-frontend
         name: eslint-desktop-frontend
-        entry: bash -c 'cd surfsense_local/frontend && pnpm exec eslint "${@#surfsense_local/frontend/}"' --
+        entry: bash -c 'cd lenz_local/frontend && pnpm exec eslint "${@#lenz_local/frontend/}"' --
         language: system
-        files: ^surfsense_local/frontend/src/.*\.(ts|tsx)$
+        files: ^lenz_local/frontend/src/.*\.(ts|tsx)$
         stages: [pre-commit]
       - id: formatjs-extract
         name: formatjs-extract
-        entry: pnpm --dir surfsense_local/frontend translations:extract
+        entry: pnpm --dir lenz_local/frontend translations:extract
         language: system
-        files: ^surfsense_local/frontend/(src/|translations/en\.json)
+        files: ^lenz_local/frontend/(src/|translations/en\.json)
         pass_filenames: false
         stages: [pre-commit]
       - id: formatjs-verify
         name: formatjs-verify
-        entry: pnpm --dir surfsense_local/frontend translations:verify
+        entry: pnpm --dir lenz_local/frontend translations:verify
         language: system
-        files: ^surfsense_local/frontend/translations/
+        files: ^lenz_local/frontend/translations/
         pass_filenames: false
         stages: [pre-commit]
       - id: check-translations
         name: check-translations
         entry: node scripts/check_translations.mjs
         language: system
-        files: ^surfsense_local/frontend/(translations/|src/features/)
+        files: ^lenz_local/frontend/(translations/|src/features/)
         pass_filenames: false
         stages: [pre-commit]
 

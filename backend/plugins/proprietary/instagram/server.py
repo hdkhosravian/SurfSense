@@ -1,4 +1,4 @@
-"""SurfSense's Instagram plugin: public posts, reels and profiles, behind the license."""
+"""Lenz Research's Instagram plugin: public posts, reels and profiles, behind the license."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -34,7 +34,7 @@ SEARCH_TYPE_DESCRIPTION = (
 
 # Said with a login-wall refusal: what an anonymous caller can still get.
 STILL_WORKS = (
-    "Instagram asked for a login here, and SurfSense reads Instagram "
+    "Instagram asked for a login here, and Lenz Research reads Instagram "
     "anonymously, so retrying will not help. Single post and reel URLs "
     "(instagram.com/p/<code>/ or instagram.com/reel/<code>/) still work: pass "
     "those to scrape in urls."
@@ -183,7 +183,7 @@ def server() -> MCPServer:
         except InstagramAccessBlockedError as error:
             # Anonymous only: a hard block cannot be retried with credentials.
             raise ToolError(
-                "Instagram requires a login for this request and SurfSense scrapes "
+                "Instagram requires a login for this request and Lenz Research scrapes "
                 f"anonymously. Details: {error}"
             ) from error
         return tool_result(

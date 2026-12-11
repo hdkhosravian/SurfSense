@@ -3,7 +3,7 @@ import pytest
 pytestmark = pytest.mark.app
 
 PRINTS_ITS_TOKEN = """
-from surfsense_plugin_sdk import action, secret
+from lenz_plugin_sdk import action, secret
 
 
 @action("echo")
@@ -40,7 +40,7 @@ def test_a_secret_comes_from_the_authors_own_environment(cli, plugin, real_app) 
     _declaring_a_token(plugin)
 
     finished = _invoke(
-        cli, plugin, real_app, environment={"SURFSENSE_PLUGIN_SECRET_TOKEN": "s3cret"}
+        cli, plugin, real_app, environment={"LENZ_PLUGIN_SECRET_TOKEN": "s3cret"}
     )
 
     assert finished.returncode == 0, finished.stderr

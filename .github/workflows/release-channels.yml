@@ -5,7 +5,7 @@ name: Release Channels
 # (BrewTestBot) and Scoop (Excavator) find the release on their own.
 #
 # `release: published` fires only because the maintainer undrafts with their own
-# gh credentials (surfsense_local/RELEASE.md step 9); an undraft made with
+# gh credentials (lenz_local/RELEASE.md step 9); an undraft made with
 # GITHUB_TOKEN starts no workflow. Re-run by hand with the tag.
 
 on:
@@ -51,7 +51,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-  # Updates SurfSense.SurfSense only: its first version is submitted by hand.
+  # Updates Lenz Research.Lenz Research only: its first version is submitted by hand.
   winget:
     needs: resolve
     if: needs.resolve.outputs.tag != ''
@@ -76,8 +76,8 @@ jobs:
         if: steps.secret.outputs.present == 'true'
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
-          identifier: SurfSense.SurfSense
-          installers-regex: 'SurfSense-Setup\.exe$'
+          identifier: Lenz Research.Lenz Research
+          installers-regex: 'LenzResearch-Setup\.exe$'
           release-tag: ${{ needs.resolve.outputs.tag }}
           fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}
           token: ${{ secrets.WINGET_TOKEN }}
@@ -120,15 +120,15 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
-          node surfsense_local/packaging/channels/render.mjs aur \
+          node lenz_local/packaging/channels/render.mjs aur \
             --version "$VERSION" --out aur-package --assets "$RUNNER_TEMP/release.json"
           cat aur-package/PKGBUILD
 
-      - name: Push surfsense-bin to the AUR
+      - name: Push lenz-bin to the AUR
         if: steps.secret.outputs.present == 'true'
         uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050 # v4.2.0
         with:
-          pkgname: surfsense-bin
+          pkgname: lenz-bin
           pkgbuild: aur-package/PKGBUILD
           commit_username: github-actions[bot]
           commit_email: 41898282+github-actions[bot]@users.noreply.github.com
@@ -168,11 +168,11 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 60); do
-            STATUS=$(snapcraft status surfsense-local --track latest)
+            STATUS=$(snapcraft status lenz-local --track latest)
             # The Version column after `candidate`; ↑ when it only follows stable.
             CANDIDATE=$(awk '{ for (i = 1; i < NF; i++) if ($i == "candidate") { print $(i + 1); exit } }' <<<"$STATUS")
             if [ "$CANDIDATE" = "$VERSION" ]; then
-              snapcraft promote surfsense-local --from-channel candidate --to-channel stable --yes
+              snapcraft promote lenz-local --from-channel candidate --to-channel stable --yes
               exit 0
             fi
             echo "candidate holds ${CANDIDATE:-nothing}; waiting for $VERSION ($attempt/60)"

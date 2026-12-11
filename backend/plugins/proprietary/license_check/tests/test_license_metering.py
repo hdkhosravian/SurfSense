@@ -113,7 +113,7 @@ async def test_neither_the_key_nor_the_thread_s_token_nor_the_arguments_are_kept
     )
     keygen.codes[key] = "VALID"
     meter = meter_in(tmp_path)
-    headers = {"authorization": f"License {key}", "x-surfsense-calls": thread}
+    headers = {"authorization": f"License {key}", "x-lenz-calls": thread}
     with serving(host_app(SAMPLES, meter=meter)) as base:
         scraped = await call(f"{base}/paid/mcp", "scrape", {"url": asked}, headers)
 

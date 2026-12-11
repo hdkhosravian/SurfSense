@@ -1,6 +1,6 @@
 name: Desktop Tests
 
-# surfsense_local, the desktop app. code-quality.yml holds the checks that
+# lenz_local, the desktop app. code-quality.yml holds the checks that
 # belong to no product.
 
 on:
@@ -42,7 +42,7 @@ jobs:
         with:
           filters: |
             backend:
-              - 'surfsense_local/backend/**'
+              - 'lenz_local/backend/**'
               # The backend starts plugins on this SDK, and its tests run real ones.
               - 'backend/plugins/bundles/core/sdk/**'
               # The backend reads installed manifests with these rules.
@@ -51,16 +51,16 @@ jobs:
               - '.pre-commit-config.yaml'
               - '.github/workflows/desktop-tests.yml'
             frontend:
-              - 'surfsense_local/frontend/**'
+              - 'lenz_local/frontend/**'
               - 'scripts/check_translations.mjs'
               - '.github/workflows/desktop-tests.yml'
             electron:
-              - 'surfsense_local/electron/**'
-              - 'surfsense_local/sidecars/**'
-              - 'surfsense_local/runtimes/**'
-              - 'surfsense_local/scripts/**'
-              - 'surfsense_local/packaging/**'
-              - 'surfsense_local/VERSION'
+              - 'lenz_local/electron/**'
+              - 'lenz_local/sidecars/**'
+              - 'lenz_local/runtimes/**'
+              - 'lenz_local/scripts/**'
+              - 'lenz_local/packaging/**'
+              - 'lenz_local/VERSION'
               - '.github/workflows/desktop-tests.yml'
 
   backend:
@@ -84,7 +84,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      # Matches surfsense_local/backend/.python-version.
+      # Matches lenz_local/backend/.python-version.
       - name: Setup uv
         uses: astral-sh/setup-uv@v10.2.0
         with:
@@ -95,11 +95,11 @@ jobs:
           python-version: '3.12'
 
       - name: Install dependencies
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv sync
 
       - name: Lint
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv run ruff check .
 
       # The hook in .pre-commit-config.yaml, so the rule lives in one place.
@@ -109,12 +109,12 @@ jobs:
       # One worker per core (pytest-xdist); tests that must not run side by side
       # share an xdist_group. --durations lists the slowest, so creep shows.
       - name: Run unit tests
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         run: uv run pytest -m unit -n auto --dist loadgroup --durations=20
 
       # Tests that need the real embedding model skip without it.
       - name: Run integration tests
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
         # Serial until the tests that clash in parallel share an xdist_group.
         run: uv run pytest -m integration --durations=20
 
@@ -135,7 +135,7 @@ jobs:
       - name: Install dependencies
         uses: pnpm/setup@v3
         with:
-          working-directory: surfsense_local/frontend
+          working-directory: lenz_local/frontend
           runtime: node@24
           require-lockfile: true
           cache: true
@@ -143,13 +143,13 @@ jobs:
 
       # Before typecheck, which regenerates en.json and would hide a stale one.
       - name: Check en.json matches the code
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: |
           pnpm translations:extract
           git diff --exit-code -- translations/en.json
 
       - name: Check every language has every message
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: pnpm translations:verify
 
       - name: Check translation ids and layout
@@ -157,15 +157,15 @@ jobs:
 
       # Each script regenerates en.json and compiles the catalogs first.
       - name: Typecheck
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: pnpm typecheck
 
       - name: Lint
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: pnpm lint
 
       - name: Run tests
-        working-directory: surfsense_local/frontend
+        working-directory: lenz_local/frontend
         run: pnpm test
 
   electron:
@@ -189,18 +189,18 @@ jobs:
       - name: Install dependencies
         uses: pnpm/setup@v3
         with:
-          working-directory: surfsense_local/electron
+          working-directory: lenz_local/electron
           runtime: node@24
           require-lockfile: true
           cache: true
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
 
       - name: Typecheck
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: pnpm typecheck
 
       - name: Run tests
-        working-directory: surfsense_local/electron
+        working-directory: lenz_local/electron
         run: pnpm test
 
   # A job skipped because its files did not change passes; a failed or

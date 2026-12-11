@@ -140,7 +140,7 @@ keeping with the best interests of our community.
 
 This Code of Conduct applies within all community spaces, and also applies
 when an individual is officially representing the community in public or other
-spaces. For SurfSense that includes GitHub (issues, PRs, discussions),
+spaces. For Lenz Research that includes GitHub (issues, PRs, discussions),
 Discord, and official email or social accounts. Examples of representing our
 community include using an official email address, posting via an official
 social media account, or acting as an appointed representative at an online or

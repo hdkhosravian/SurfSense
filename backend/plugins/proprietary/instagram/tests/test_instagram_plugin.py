@@ -149,7 +149,7 @@ async def test_a_profile_line_carries_its_counts_and_latest_posts(
         instagram,
         "details",
         {"urls": ["natgeo"]},
-        {**LICENSE, "x-surfsense-text-only": "1"},
+        {**LICENSE, "x-lenz-text-only": "1"},
     )
 
     assert result.structured_content is None

@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
 const REPO = resolve(import.meta.dirname, "../..")
-const LEGACY_COMPOSE = "name: surfsense\nservices:\n  backend:\n    image: ghcr.io/modsetter/surfsense-backend:latest\n"
+const LEGACY_COMPOSE = "name: lenz\nservices:\n  backend:\n    image: ghcr.io/modsetter/lenz-backend:latest\n"
 
 // Answers what the installers ask, from files in its folder, and logs every call.
 const FAKE_DOCKER = `#!/usr/bin/env bash
@@ -24,11 +24,11 @@ case "$*" in
   ps\\ -aq\\ *) flag found && echo c0ffee; exit 0 ;;
   ps\\ *) cat "$here/found" 2>/dev/null; exit 0 ;;
   "inspect c0ffee") printf '[{"Config":{"Labels":{"com.docker.compose.project.working_dir":"%s"}}}]' "$(cat "$here/found")" ;;
-  "compose config --images") echo ghcr.io/modsetter/surfsense:latest ;;
+  "compose config --images") echo ghcr.io/modsetter/lenz:latest ;;
   image\\ inspect\\ *) flag image-id && cat "$here/image-id" || exit 1 ;;
   "compose pull") flag pull-fails && exit 1; flag next-id && cp "$here/next-id" "$here/image-id"; exit 0 ;;
   compose\\ up\\ *) flag up-fails && exit 1; exit 0 ;;
-  "compose exec -T surfsense cat /app/VERSION") echo 2.4.0 ;;
+  "compose exec -T lenz cat /app/VERSION") echo 2.4.0 ;;
   compose\\ logs\\ *) echo "the container's last lines" ;;
   image\\ rm\\ *) exit 0 ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
@@ -51,15 +51,15 @@ function calls(): string[] {
 }
 
 beforeEach(() => {
-  work = mkdtempSync(join(tmpdir(), "surfsense-install-"))
+  work = mkdtempSync(join(tmpdir(), "lenz-install-"))
   bin = join(work, "bin")
   source = join(work, "source")
   mkdirSync(bin)
   writeFileSync(join(bin, "docker"), FAKE_DOCKER)
   chmodSync(join(bin, "docker"), 0o755)
-  mkdirSync(join(source, "docker/surfsense"), { recursive: true })
+  mkdirSync(join(source, "docker/lenz"), { recursive: true })
   for (const file of ["docker-compose.yml", ".env.example"]) {
-    cpSync(join(REPO, "docker/surfsense", file), join(source, "docker/surfsense", file))
+    cpSync(join(REPO, "docker/lenz", file), join(source, "docker/lenz", file))
   }
   mkdirSync(join(work, "cwd"))
 })
@@ -92,7 +92,7 @@ function runIn(command: string, args: string[], cwd: string, path: string): Run 
   const result = spawnSync(command, args, {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, PATH: path, SURFSENSE_INSTALL_SOURCE: pathToFileURL(source).href },
+    env: { ...process.env, PATH: path, LENZ_INSTALL_SOURCE: pathToFileURL(source).href },
   })
   return { status: result.status, out: result.stdout + result.stderr }
 }
@@ -100,35 +100,35 @@ function runIn(command: string, args: string[], cwd: string, path: string): Run 
 for (const installer of INSTALLERS) {
   describe(installer.name, { skip: !installer.available && "pwsh is not installed" }, () => {
     const run = (cwd = join(work, "cwd")): Run => installer.run(cwd, `${bin}${delimiter}${process.env.PATH}`)
-    const install = (): string => join(work, "cwd", "surfsense")
+    const install = (): string => join(work, "cwd", "lenz")
 
-    test("a first run installs into ./surfsense, starts it and says a password comes next", () => {
+    test("a first run installs into ./lenz, starts it and says a password comes next", () => {
       const { status, out } = run()
       assert.equal(status, 0, out)
-      assert.equal(readFileSync(join(install(), ".env"), "utf8"), readFileSync(join(source, "docker/surfsense/.env.example"), "utf8"))
+      assert.equal(readFileSync(join(install(), ".env"), "utf8"), readFileSync(join(source, "docker/lenz/.env.example"), "utf8"))
       assert.ok(existsSync(join(install(), "docker-compose.yml")))
       assert.ok(calls().some((call) => call.endsWith(":: compose pull")))
       assert.ok(calls().some((call) => call.includes("compose up -d --wait")))
-      assert.match(out, /SurfSense 2\.4\.0 is running/)
+      assert.match(out, /Lenz Research 2\.4\.0 is running/)
       assert.match(out, /localhost:4929/)
       assert.match(out, /first visit asks you to create a password/)
     })
 
     test("a second run keeps .env, replaces the compose file and removes the image it replaced", () => {
       run()
-      writeFileSync(join(install(), ".env"), "SURFSENSE_PORT=5000\n")
-      writeFileSync(join(install(), "docker-compose.yml"), "name: surfsense\nservices:\n  surfsense:\n    image: old\n")
+      writeFileSync(join(install(), ".env"), "LENZ_PORT=5000\n")
+      writeFileSync(join(install(), "docker-compose.yml"), "name: lenz\nservices:\n  lenz:\n    image: old\n")
       set("image-id", "sha256:old")
       set("next-id", "sha256:new")
       const { status, out } = run()
       assert.equal(status, 0, out)
-      assert.equal(readFileSync(join(install(), ".env"), "utf8"), "SURFSENSE_PORT=5000\n")
+      assert.equal(readFileSync(join(install(), ".env"), "utf8"), "LENZ_PORT=5000\n")
       assert.equal(
         readFileSync(join(install(), "docker-compose.yml"), "utf8"),
-        readFileSync(join(source, "docker/surfsense/docker-compose.yml"), "utf8"),
+        readFileSync(join(source, "docker/lenz/docker-compose.yml"), "utf8"),
       )
       assert.ok(calls().some((call) => call.endsWith(":: image rm sha256:old")))
-      assert.match(out, /SurfSense updated to 2\.4\.0/)
+      assert.match(out, /Lenz Research updated to 2\.4\.0/)
       assert.match(out, /localhost:5000/)
       assert.doesNotMatch(out, /create a password/)
     })
@@ -144,7 +144,7 @@ for (const installer of INSTALLERS) {
 
     test("reads .env as Compose does: inline comments, quotes and Windows line ends", () => {
       run()
-      writeFileSync(join(install(), ".env"), 'SURFSENSE_PORT=5000 # mine\r\nSURFSENSE_VERSION="latest"\r\n')
+      writeFileSync(join(install(), ".env"), 'LENZ_PORT=5000 # mine\r\nLENZ_VERSION="latest"\r\n')
       const { out } = run()
       assert.match(out, /http:\/\/localhost:5000\s/)
       assert.doesNotMatch(out, /# mine|\r|Pinned/)
@@ -152,7 +152,7 @@ for (const installer of INSTALLERS) {
 
     test("a pinned version says how to update past it", () => {
       run()
-      writeFileSync(join(install(), ".env"), "SURFSENSE_VERSION=2.3.0\n")
+      writeFileSync(join(install(), ".env"), "LENZ_VERSION=2.3.0\n")
       const { out } = run()
       assert.match(out, /Pinned to 2\.3\.0/)
     })
@@ -164,14 +164,14 @@ for (const installer of INSTALLERS) {
       mkdirSync(elsewhere)
       const { status, out } = run(elsewhere)
       assert.equal(status, 0, out)
-      assert.ok(!existsSync(join(elsewhere, "surfsense")))
+      assert.ok(!existsSync(join(elsewhere, "lenz")))
       assert.match(out, /already up to date|updated/)
     })
 
-    test("a ./surfsense holding something else is left alone", () => {
+    test("a ./lenz holding something else is left alone", () => {
       mkdirSync(install())
       writeFileSync(join(install(), "docker-compose.yml"), LEGACY_COMPOSE)
-      writeFileSync(join(install(), ".env"), "SURFSENSE_VARIANT=cuda\n")
+      writeFileSync(join(install(), ".env"), "LENZ_VARIANT=cuda\n")
       const { status, out } = run()
       assert.notEqual(status, 0)
       assert.match(out, /already holds something else/)
@@ -208,7 +208,7 @@ for (const installer of INSTALLERS) {
       const { status, out } = run()
       assert.notEqual(status, 0)
       assert.match(out, /the container's last lines/)
-      assert.match(out, /SurfSense didn't start/)
+      assert.match(out, /Lenz Research didn't start/)
     })
   })
 }

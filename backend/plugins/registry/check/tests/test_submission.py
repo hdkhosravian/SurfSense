@@ -165,7 +165,7 @@ def test_a_sign_in_taking_only_registered_apps_lists_it_for_users_own(tmp_path):
 
 
 def test_a_submitted_entry_names_no_transport(tmp_path):
-    """Streamable HTTP is the only one SurfSense speaks, so there is none to name."""
+    """Streamable HTTP is the only one Lenz Research speaks, so there is none to name."""
     found = check(tmp_path, issue_body())
     assert found.problems == []
     assert "transport" not in found.entry

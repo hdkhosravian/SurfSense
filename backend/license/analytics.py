@@ -18,7 +18,7 @@ _client: Any | None = None
 _init_attempted = False
 _lock = threading.Lock()
 
-# The source surfsense_backend stamped, so the funnel's PostHog queries keep matching.
+# The source lenz_backend stamped, so the funnel's PostHog queries keep matching.
 _SOURCE = "backend"
 
 

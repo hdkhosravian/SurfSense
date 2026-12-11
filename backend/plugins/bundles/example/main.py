@@ -1,4 +1,4 @@
-"""Where SurfSense starts the word counter.
+"""Where Lenz Research starts the word counter.
 
 Importing a module registers the actions it marks with @action.
 """

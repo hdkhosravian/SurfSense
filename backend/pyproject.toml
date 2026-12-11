@@ -1,7 +1,7 @@
 [project]
-name = "surfsense-backend"
+name = "lenz-backend"
 version = "0.1.1"
-description = "The one SurfSense backend: the license portal and every SurfSense plugin, each at /<id>/mcp."
+description = "The one Lenz Research backend: the license portal and every Lenz Research plugin, each at /<id>/mcp."
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 # Every module's dependencies, every plugin's included: the backend is one project and one image.
@@ -28,7 +28,7 @@ dependencies = [
     "trafilatura>=2.0.0",
     "markdownify>=0.14.1",
     "validators>=0.34.0",
-    # The license portal's: the versions surfsense_backend ran it on, so the move changes no behaviour.
+    # The license portal's: the versions lenz_backend ran it on, so the move changes no behaviour.
     # The backend's app; the license routes were written for it.
     "fastapi>=0.161.1",
     "stripe>=15.0.0,<16",

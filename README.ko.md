@@ -6,14 +6,14 @@
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense, 네트워크와 분리해 쓰는 기밀 문서용 프라이빗 AI" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research, 네트워크와 분리해 쓰는 기밀 문서용 프라이빗 AI" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>네트워크와 분리해 쓰는 기밀 문서용 프라이빗 AI.</b>
@@ -22,16 +22,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>다운로드</b></a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>다운로드</b></a> ·
     <a href="#형식별로-하는-일">형식</a> ·
     <a href="#빠른-시작">빠른 시작</a> ·
     <a href="#비교">비교</a> ·
     <a href="#플러그인">플러그인</a> ·
-    <a href="https://www.surfsense.com/pricing">요금</a> ·
+    <a href="https://www.lenzresearch.com/pricing">요금</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     <a href="README.md">English</a> | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.ja.md">日本語</a> | 한국어 | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
@@ -46,22 +46,22 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-SurfSense는 기밀 문서를 위한 무료 오픈소스 데스크톱 앱입니다. NotebookLM 스타일의 프라이빗 AI 에이전트로, 내 컴퓨터에서 문서를 조사하고, 변환하고, 편집합니다. 색인은 내 디스크에 남고, 모델은 로컬이든 원격이든 내가 고르며, 만들 계정도 없습니다.
+Lenz Research는 기밀 문서를 위한 무료 오픈소스 데스크톱 앱입니다. NotebookLM 스타일의 프라이빗 AI 에이전트로, 내 컴퓨터에서 문서를 조사하고, 변환하고, 편집합니다. 색인은 내 디스크에 남고, 모델은 로컬이든 원격이든 내가 고르며, 만들 계정도 없습니다.
 
 | 플랫폼 | 다운로드 |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > Docker로 서버에 직접 호스팅하고, 네트워크의 어느 기기에서든 열 수 있습니다. 업데이트하려면 같은 명령을 다시 실행하세요.
 
 ## 빠른 시작
 
-1. SurfSense를 설치하고 초기 설정을 마칩니다.
+1. Lenz Research를 설치하고 초기 설정을 마칩니다.
 2. 파일이나 폴더를 소스에 끌어다 놓습니다.
 3. 에이전트에게 파일 검색, 내용 추출, 편집을 요청합니다.
 
@@ -95,7 +95,7 @@ SurfSense는 기밀 문서를 위한 무료 오픈소스 데스크톱 앱입니�
 
 ## 비교
 
-| | NotebookLM (현재 Gemini Notebook) | SurfSense |
+| | NotebookLM (현재 Gemini Notebook) | Lenz Research |
 |---|---|---|
 | 오프라인 / 네트워크 분리 환경에서 동작 | 아니요 | **예** |
 | 문서가 내 컴퓨터를 떠남 | 예 | **아니요**, 원격 모델을 고르지 않는 한 |
@@ -105,10 +105,10 @@ SurfSense는 기밀 문서를 위한 무료 오픈소스 데스크톱 앱입니�
 
 ## 커뮤니티
 
-- 도움은 [Discord](https://discord.gg/ejRNvftDp9), 버그는 [Issues](https://github.com/MODSetter/SurfSense/issues), 아이디어는 [Discussions](https://github.com/MODSetter/SurfSense/discussions).
-- **기여:** PR은 `dev` 브랜치를 대상으로 엽니다. 개발 루프는 [CONTRIBUTING.md](CONTRIBUTING.md)와 [`surfsense_local/`](./surfsense_local)에서 확인하세요. 동작 방식은 [`docs/`](docs/README.md)에 있습니다.
+- 도움은 [Discord](https://discord.gg/ejRNvftDp9), 버그는 [Issues](https://github.com/MODSetter/Lenz Research/issues), 아이디어는 [Discussions](https://github.com/MODSetter/Lenz Research/discussions).
+- **기여:** PR은 `dev` 브랜치를 대상으로 엽니다. 개발 루프는 [CONTRIBUTING.md](CONTRIBUTING.md)와 [`lenz_local/`](./lenz_local)에서 확인하세요. 동작 방식은 [`docs/`](docs/README.md)에 있습니다.
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="SurfSense 기여자" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="Lenz Research 기여자" /></a>
 
 ## 라이선스
 

@@ -10,7 +10,7 @@ over-estimate costs a pessimistic badge on a model that installs anyway; an
 under-estimate ships a confident badge about a model that spills, which is the
 failure the estimator exists to prevent.
 
-**Code:** [`surfsense_local/backend/modules/llm/gguf/`](../../../surfsense_local/backend/modules/llm/gguf/), [`surfsense_local/backend/modules/llm/hardware/`](../../../surfsense_local/backend/modules/llm/hardware/), [`surfsense_local/backend/modules/llm/fit/`](../../../surfsense_local/backend/modules/llm/fit/), [`surfsense_local/backend/modules/chat/budget.py`](../../../surfsense_local/backend/modules/chat/budget.py)
+**Code:** [`lenz_local/backend/modules/llm/gguf/`](../../../lenz_local/backend/modules/llm/gguf/), [`lenz_local/backend/modules/llm/hardware/`](../../../lenz_local/backend/modules/llm/hardware/), [`lenz_local/backend/modules/llm/fit/`](../../../lenz_local/backend/modules/llm/fit/), [`lenz_local/backend/modules/chat/budget.py`](../../../lenz_local/backend/modules/chat/budget.py)
 **Decisions:** [ADR 0013](../../adr/0013-fit-from-the-allocator.md), [ADR 0012](../../adr/0012-vulkan-only-gpu-backend.md)
 
 The catalog that shows these verdicts is [`catalog.md`](catalog.md); the preset
@@ -195,7 +195,7 @@ actually claim, `ullAvailPhys` from `GlobalMemoryStatusEx` on Windows, and
 matters because host memory is what separates `PARTIAL` from `TOO_BIG` on a
 discrete card.
 Each reader and its fallbacks are tested against sample `/proc/meminfo` and
-`vm_stat` output and a stand-in `GlobalMemoryStatusEx` ([`test_system_memory.py`](../../../surfsense_local/backend/tests/unit/llm/hardware/test_system_memory.py)).
+`vm_stat` output and a stand-in `GlobalMemoryStatusEx` ([`test_system_memory.py`](../../../lenz_local/backend/tests/unit/llm/hardware/test_system_memory.py)).
 
 ### Unified memory is one pool
 
@@ -533,7 +533,7 @@ runtime's name. Beside the two English sentences it carries the tier as `code`
 nothing) and the budget's `uma`. The renderer picks the style from the level and
 words the badge in the interface language from `code` and `uma`, formatting a
 refusal's two sizes from the fit's `need_bytes` and `budget_bytes`
-([`fit-text.ts`](../../../surfsense_local/frontend/src/features/models/local/chat/fit-text.ts), [localization](../localization.md#backend-text));
+([`fit-text.ts`](../../../lenz_local/frontend/src/features/models/local/chat/fit-text.ts), [localization](../localization.md#backend-text));
 for a code it does not know it shows the backend's sentences verbatim. On a
 discrete GPU, in English:
 
@@ -730,7 +730,7 @@ Vulkan alone is in [`../../proposals/cuda-backend.md`](../../proposals/cuda-back
 ## How it is tested
 
 Unit tests under
-[`surfsense_local/backend/tests/unit/llm/`](../../../surfsense_local/backend/tests/unit/llm/)
+[`lenz_local/backend/tests/unit/llm/`](../../../lenz_local/backend/tests/unit/llm/)
 in `fit/`, `gguf/` and `hardware/`, with `fit/test_properties.py` sweeping shapes,
 windows, precisions and budget shapes; `catalog/local/test_catalog.py`
 holds the badge to the load, and `tests/unit/chat/test_budget.py` the chat budget.

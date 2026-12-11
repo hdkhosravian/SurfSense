@@ -26,7 +26,7 @@ import redis.asyncio as redis
 logger = logging.getLogger(__name__)
 
 _LOG = "[google_search][poolstore]"
-_PREFIX = "surfsense:google-search:warm:"
+_PREFIX = "lenz:google-search:warm:"
 # Google's GOOGLE_ABUSE_EXEMPTION outlives this comfortably; a conservative TTL
 # just means the fleet re-solves an idle IP occasionally (cheap) and never
 # serves a long-dead exemption. Env-tunable.

@@ -6,7 +6,7 @@ pytestmark = pytest.mark.app
 def test_invoke_runs_the_action_once_against_the_app(
     cli, plugin_that_adds_a_note, real_app
 ) -> None:
-    """The author's plugin writes into their SurfSense, as it will once installed."""
+    """The author's plugin writes into their Lenz Research, as it will once installed."""
     workspace = real_app.new_workspace()
 
     finished = cli(
@@ -34,7 +34,7 @@ def test_invoke_exits_with_the_plugins_own_code(cli, plugin, real_app) -> None:
         """
 import sys
 
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -66,7 +66,7 @@ def test_a_plugin_cannot_import_what_the_cli_has_installed(
         """
 import importlib.util
 
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")

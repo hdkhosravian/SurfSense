@@ -17,7 +17,7 @@ def _invoke(cli, plugin, *extra: str, environment=None):
 
 
 @pytest.mark.app
-@pytest.mark.parametrize("folder", [".surfsense-dev", ".surfsense"])
+@pytest.mark.parametrize("folder", [".lenz-dev", ".lenz"])
 def test_invoke_finds_the_app_by_the_file_it_writes(
     cli, plugin_that_adds_a_note, real_app, home, folder: str
 ) -> None:
@@ -44,7 +44,7 @@ def test_invoke_finds_the_app_named_in_the_environment(
         plugin_that_adds_a_note,
         "--workspace",
         str(workspace),
-        environment={"SURFSENSE_PLUGIN_API_URL": real_app.url},
+        environment={"LENZ_PLUGIN_API_URL": real_app.url},
     )
 
     assert finished.returncode == 0, finished.stderr
@@ -55,11 +55,11 @@ def test_invoke_finds_the_app_named_in_the_environment(
 def test_with_no_app_running_invoke_says_how_to_reach_one(
     cli, plugin_that_adds_a_note
 ) -> None:
-    """The fix is to start SurfSense or name it, not to read a connection error."""
+    """The fix is to start Lenz Research or name it, not to read a connection error."""
     finished = _invoke(cli, plugin_that_adds_a_note)
 
     assert finished.returncode == 1
-    assert "SurfSense is not running" in finished.stderr
+    assert "Lenz Research is not running" in finished.stderr
     assert "--api-url" in finished.stderr
     assert finished.stdout == ""
 
@@ -72,11 +72,11 @@ def test_an_app_that_no_longer_answers_is_not_running(
     with socket.socket() as unused:
         unused.bind(("127.0.0.1", 0))
         closed_port = unused.getsockname()[1]
-    (home / ".surfsense-dev").mkdir()
-    (home / ".surfsense-dev" / "api-url").write_text(f"http://127.0.0.1:{closed_port}")
+    (home / ".lenz-dev").mkdir()
+    (home / ".lenz-dev" / "api-url").write_text(f"http://127.0.0.1:{closed_port}")
 
     finished = _invoke(cli, plugin_that_adds_a_note)
 
     assert finished.returncode == 1
-    assert "SurfSense is not running" in finished.stderr
+    assert "Lenz Research is not running" in finished.stderr
     assert finished.stdout == ""

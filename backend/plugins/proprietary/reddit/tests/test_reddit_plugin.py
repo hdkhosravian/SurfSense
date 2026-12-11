@@ -126,7 +126,7 @@ async def test_a_text_only_client_gets_no_structured_copy(
         reddit,
         "scrape",
         {"search_queries": ["asyncio"], "max_items": 1, "skip_comments": True},
-        {**LICENSE, "x-surfsense-text-only": "1"},
+        {**LICENSE, "x-lenz-text-only": "1"},
     )
 
     assert not result.is_error

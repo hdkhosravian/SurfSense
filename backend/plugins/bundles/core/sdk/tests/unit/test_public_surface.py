@@ -5,12 +5,12 @@ from typing import Any, TypeAliasType, TypeVar, get_args, get_type_hints
 
 import pytest
 
-import surfsense_plugin_sdk
-from surfsense_plugin_sdk.http import Response
+import lenz_plugin_sdk
+from lenz_plugin_sdk.http import Response
 
 pytestmark = pytest.mark.unit
 
-SDK = surfsense_plugin_sdk.__name__
+SDK = lenz_plugin_sdk.__name__
 
 
 def _mentions_any(annotation: object) -> bool:
@@ -51,7 +51,7 @@ def test_the_only_any_a_plugin_meets_is_a_sources_json() -> None:
     """Everything else is exact, so type-checking a plugin against the SDK means something."""
     typed_any = {
         thing
-        for thing in _typed_things(surfsense_plugin_sdk)
+        for thing in _typed_things(lenz_plugin_sdk)
         if any(_mentions_any(hint) for hint in get_type_hints(thing).values())
     }
 

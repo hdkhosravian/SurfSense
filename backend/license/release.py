@@ -1,7 +1,7 @@
 """The desktop release licence mail links to, through the site's download redirect.
 
 Kept in lockstep with ``www/features/downloads/app-release.ts``: both name the same
-tag, and ``surfsense_local/scripts/bump-version.sh`` writes both. Each link
+tag, and ``lenz_local/scripts/bump-version.sh`` writes both. Each link
 carries ``v=<tag>``, so a mail already sent keeps naming the build it was sent
 for, and ``src=email``, so the redirect counts which downloads mail produced.
 """
@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 APP_RELEASE_VERSION = "2.4.0"
 APP_RELEASE_TAG = f"v{APP_RELEASE_VERSION}"
 
-_DOWNLOADS_URL = "https://www.surfsense.com/downloads"
+_DOWNLOADS_URL = "https://www.lenzresearch.com/downloads"
 
 
 @dataclass(frozen=True, slots=True)

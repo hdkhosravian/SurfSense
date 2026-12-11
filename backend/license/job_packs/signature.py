@@ -1,4 +1,4 @@
-"""Who made a pack: its manifest signed with SurfSense's Ed25519 pack keys, one signature a line.
+"""Who made a pack: its manifest signed with Lenz Research's Ed25519 pack keys, one signature a line.
 
 The app accepts a pack when any line verifies; the server serves it only when every
 line does, so nothing it serves is refused by an app that trusts any of its keys.
@@ -22,7 +22,7 @@ PACK_PUBLIC_KEYS_HEX = (
 )
 
 # Signed before the manifest, so a signature made for anything else never passes for a pack's.
-DOMAIN = b"surfsense-job-pack/1\n"
+DOMAIN = b"lenz-job-pack/1\n"
 # Room for a rotation's old and new keys, and more, without an unbounded file.
 _MAX_LINES = 8
 _SIGNATURE_BYTES = 64

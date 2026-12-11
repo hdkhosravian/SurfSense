@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for telling us. A maintainer looks at every report, and a third-party plugin that breaks the rules can be removed from the list for everyone.
 
-        **A security problem, such as a plugin taking data it should not?** Please report it privately through a [security advisory](https://github.com/MODSetter/SurfSense/security/advisories/new), not here.
+        **A security problem, such as a plugin taking data it should not?** Please report it privately through a [security advisory](https://github.com/MODSetter/Lenz Research/security/advisories/new), not here.
   - type: input
     id: plugin
     attributes:
@@ -41,7 +41,7 @@ body:
     id: when
     attributes:
       label: When?
-      description: Roughly when it happened, and your SurfSense version if you know it.
+      description: Roughly when it happened, and your Lenz Research version if you know it.
   - type: textarea
     id: logs
     attributes:

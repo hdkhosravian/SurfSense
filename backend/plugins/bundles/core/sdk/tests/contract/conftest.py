@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-BACKEND_DIR = Path(__file__).resolve().parents[7] / "surfsense_local" / "backend"
+BACKEND_DIR = Path(__file__).resolve().parents[7] / "lenz_local" / "backend"
 
 # The app as a user has it once onboarding is done: plugins run only after it,
 # so the embedder is fixed (bge-small, the default) before the API starts.
@@ -59,10 +59,10 @@ class RealApp:
     def context(self, workspace_id: int) -> dict[str, str]:
         """The environment the app's runner gives a plugin run in that workspace."""
         return {
-            "SURFSENSE_PLUGIN_API_URL": self.url,
-            "SURFSENSE_PLUGIN_WORKSPACE_ID": str(workspace_id),
-            "SURFSENSE_PLUGIN_RUN_ID": "41",
-            "SURFSENSE_PLUGIN_ID": "example",
+            "LENZ_PLUGIN_API_URL": self.url,
+            "LENZ_PLUGIN_WORKSPACE_ID": str(workspace_id),
+            "LENZ_PLUGIN_RUN_ID": "41",
+            "LENZ_PLUGIN_ID": "example",
         }
 
 
@@ -96,10 +96,10 @@ def real_app(tmp_path_factory: pytest.TempPathFactory) -> Iterator[RealApp]:
     log = tmp_path_factory.mktemp("app") / "app.log"
     # The SDK's own virtual environment is not the backend's.
     environment = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"} | {
-        "SURFSENSE_LOCAL_DATA_DIR": str(tmp_path_factory.mktemp("app-data")),
-        "SURFSENSE_LOCAL_SECRET": "contract-tests",
-        "SURFSENSE_LOCAL_HOST": "127.0.0.1",
-        "SURFSENSE_LOCAL_PORT": str(port),
+        "LENZ_LOCAL_DATA_DIR": str(tmp_path_factory.mktemp("app-data")),
+        "LENZ_LOCAL_SECRET": "contract-tests",
+        "LENZ_LOCAL_HOST": "127.0.0.1",
+        "LENZ_LOCAL_PORT": str(port),
     }
     with log.open("w") as output:
         app = subprocess.Popen(

@@ -1,11 +1,11 @@
 ---
 name: translate
-description: Adding, changing or translating interface strings in the SurfSense desktop app (surfsense_local). Use when adding a message to the code, moving hard-coded UI text into messages, translating into every language in LOCALES, or adding a language. Owns the key shape, the tone per language and the glossary.
+description: Adding, changing or translating interface strings in the Lenz Research desktop app (lenz_local). Use when adding a message to the code, moving hard-coded UI text into messages, translating into every language in LOCALES, or adding a language. Owns the key shape, the tone per language and the glossary.
 ---
 
 # Translate
 
-The desktop app's interface text lives in `surfsense_local/frontend/translations/`, one ICU MessageFormat file per language. English is the source; every other language in `LOCALES` is translated from it. How it works: [`docs/architecture/localization.md`](../../../docs/architecture/localization.md).
+The desktop app's interface text lives in `lenz_local/frontend/translations/`, one ICU MessageFormat file per language. English is the source; every other language in `LOCALES` is translated from it. How it works: [`docs/architecture/localization.md`](../../../docs/architecture/localization.md).
 
 | File | Holds |
 |---|---|
@@ -27,14 +27,14 @@ Only fixed text in the app's code is translated. Never user content, model outpu
 - A count or position is `{count, number}`, never a plain `{count}`, which prints raw digits. Ids and HTTP status codes stay plain: they are not amounts.
 - A date goes in as a `Date`, formatted in the message: `{date, date, ::yyyyMMMd}`.
 - Named placeholders only: `{name}`, `{count}`. Plurals are ICU: `{count, plural, one {# document} other {# documents}}`; FormatJS prints `#` with the language's digit grouping. Never `(s)`.
-- Write the English in the call, as FormatJS recommends: `intl.formatMessage({ id: "sources_list_empty", defaultMessage: "No sources yet" })`, or `intl.formatMessage({ id, defaultMessage }, { name })` with values. The id is literal and explicit. Import `intl` from `@/i18n/intl`. Then run `pnpm translations` in `surfsense_local/frontend` (or only `pnpm translations:extract`), which regenerates `en.json`; commit it with the code.
+- Write the English in the call, as FormatJS recommends: `intl.formatMessage({ id: "sources_list_empty", defaultMessage: "No sources yet" })`, or `intl.formatMessage({ id, defaultMessage }, { name })` with values. The id is literal and explicit. Import `intl` from `@/i18n/intl`. Then run `pnpm translations` in `lenz_local/frontend` (or only `pnpm translations:extract`), which regenerates `en.json`; commit it with the code.
 - A styled part of a sentence (a bold name, an accent) is an ICU tag, FormatJS's native rich text: `"Using <b>{name}</b> via {source}"`, rendered with `intl.formatMessage({ id, defaultMessage }, { b: (chunks) => <span …>{chunks}</span> })`. An element can also be a value: `{ time: <RelativeTime … /> }`.
 - Outside a message, numbers, dates, relative times, lists and language names go through `intl.formatNumber`, `formatDate`, `formatRelativeTime`, `formatList`, `formatDisplayName`, never a bare `Intl.*`, `toLocale*` or a raw `{count}` in JSX.
 
 New UI text, step by step:
 
 1. Write each piece of fixed text as `intl.formatMessage({ id, defaultMessage })`, following the rules above.
-2. Run `pnpm translations` in `surfsense_local/frontend` to regenerate `en.json`.
+2. Run `pnpm translations` in `lenz_local/frontend` to regenerate `en.json`.
 3. Translate the new keys into every other language in `LOCALES` with the steps below.
 4. Run the checks, then commit the code, `en.json` and every translated file together.
 
@@ -43,7 +43,7 @@ New UI text, step by step:
 1. **Find the keys.** A key needs work in a language when it is missing there, or when its English changed since that language was last translated:
 
    ```bash
-   cd surfsense_local/frontend
+   cd lenz_local/frontend
    base=$(git log -1 --format=%H -- translations/ja.json)
    git diff "$base" -- translations/en.json
    ```
@@ -51,7 +51,7 @@ New UI text, step by step:
    Repeat for each language. Every added or changed line in that diff is a key to translate.
 2. **Read the context.** The component that calls it (`grep -rn '"<key>"' src`). Translate the meaning in that place, not the English words.
 3. **Translate.** Follow the tone below and [`glossary.md`](glossary.md). Keep every placeholder name, tag name and `select` branch exactly. Write the plural categories the language has, not the English ones: for example, Japanese only `other`, German `one` and `other`.
-4. **Check.** From `surfsense_local/frontend`: `pnpm translations:verify` (`formatjs verify` for missing and extra keys and matching placeholders), then `node scripts/check_translations.mjs` from the repo root. The `formatjs-verify` and `check-translations` pre-commit hooks run the same. Stop and fix on any failure; do not commit around it.
+4. **Check.** From `lenz_local/frontend`: `pnpm translations:verify` (`formatjs verify` for missing and extra keys and matching placeholders), then `node scripts/check_translations.mjs` from the repo root. The `formatjs-verify` and `check-translations` pre-commit hooks run the same. Stop and fix on any failure; do not commit around it.
 
 ## Adding a language
 
@@ -69,8 +69,8 @@ To check layout before any translation exists, pick **English (Pseudo-Accents)**
 ## Tone
 
 - **Japanese.** です/ます for sentences, the default in Microsoft's Japanese style guide. Plain form for short labels and buttons (`保存`, `削除`). 〜してください for instructions. Full-width punctuation (`。`, `、`), no space between Japanese and Latin text unless the product name needs it.
-- **Korean.** 합니다체 for sentences, the register Korean software ships in. ~하세요 for instructions (`다시 시도하세요`). Buttons and labels are nouns (`저장`, `삭제`). Standard 띄어쓰기; a particle attaches straight to a Latin name (`SurfSense를`) and is chosen by how the name is pronounced, but a placeholder that hides the ending takes `을(를)`.
-- **Simplified Chinese.** 你, never 您. Simplified characters and mainland terms (`设置`, `下载`, `文件`, `模型`). Bare verbs for buttons (`保存`, `删除`); 请 only where the English asks the user to act. Full-width punctuation (`，`, `。`, `“”`), a half-width space between Chinese and Latin or digits (`在 SurfSense 中`, `4 GB`), none next to full-width punctuation.
+- **Korean.** 합니다체 for sentences, the register Korean software ships in. ~하세요 for instructions (`다시 시도하세요`). Buttons and labels are nouns (`저장`, `삭제`). Standard 띄어쓰기; a particle attaches straight to a Latin name (`Lenz Research를`) and is chosen by how the name is pronounced, but a placeholder that hides the ending takes `을(를)`.
+- **Simplified Chinese.** 你, never 您. Simplified characters and mainland terms (`设置`, `下载`, `文件`, `模型`). Bare verbs for buttons (`保存`, `删除`); 请 only where the English asks the user to act. Full-width punctuation (`，`, `。`, `“”`), a half-width space between Chinese and Latin or digits (`在 Lenz Research 中`, `4 GB`), none next to full-width punctuation.
 - **Hindi.** *आप*, never *तुम*. Buttons and menu items are the polite imperative (`सहेजें`, `हटाएं`). Sentences end in `।`; labels and fragments do not. Everyday technical terms in Devanagari with their nuqta (`चैट`, `मॉडल`, `सेटिंग्स`, `फ़ाइल`), never a coined Sanskrit equivalent.
 - **German.** *du*, as macOS has used since Sierra. Never *Sie*, never mixed. Capitalize *du* only at the start of a sentence. Buttons are infinitives (`Speichern`, `Löschen`).
 - **Spanish.** *tú*, never *usted*, never *vos*. Neutral across Spain and Latin America: `video` not `vídeo`, `este equipo` not `ordenador` or `computadora`. Buttons are infinitives (`Guardar`, `Eliminar`). Open every question and exclamation (`¿`, `¡`), and quote with `«»`.

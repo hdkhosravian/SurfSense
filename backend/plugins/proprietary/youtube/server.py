@@ -1,4 +1,4 @@
-"""SurfSense's YouTube plugin: public videos, channels, playlists and comments, behind the license."""
+"""Lenz Research's YouTube plugin: public videos, channels, playlists and comments, behind the license."""
 
 import json
 from collections.abc import AsyncIterator, Callable, Iterator

@@ -119,7 +119,7 @@ def _served(
     app: ASGIApp = CancellableCalls(
         plugin.server.streamable_http_app(host="0.0.0.0", stateless_http=True), calls
     )
-    # A plugin without `access` is open to anyone. SurfSense offers no free plugin
+    # A plugin without `access` is open to anyone. Lenz Research offers no free plugin
     # yet; one will be limited per IP address here, as the plugins proposal says.
     if plugin.access is not None:
         app = RefusedUnlessAllowed(app, plugin.access)

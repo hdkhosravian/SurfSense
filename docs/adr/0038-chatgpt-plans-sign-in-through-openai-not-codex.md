@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; its request body, and the consequence that a plan model has no tools or structured output, superseded by [ADR 0050](0050-a-model-answers-on-its-own-route-with-its-connections-credential.md); its consequence that a Claude subscription is not offered superseded by [ADR 0057](0057-a-claude-plan-runs-through-the-users-own-claude-code.md)
 - **Date:** 2026-10-02
-- **Source:** [ChatGPT subscription proposal L22–34](https://github.com/MODSetter/SurfSense/blob/e9a1bd801fc9ac74a3c492fff40241701d6b9515/docs/proposals/chatgpt-subscription.md#L22-L34)
+- **Source:** [ChatGPT subscription proposal L22–34](https://github.com/MODSetter/Lenz Research/blob/e9a1bd801fc9ac74a3c492fff40241701d6b9515/docs/proposals/chatgpt-subscription.md#L22-L34)
 
 ## Context
 
@@ -10,11 +10,11 @@ A ChatGPT Plus or Pro subscriber pays for model usage that a key connection ([AD
 
 ## Decision
 
-- Sign in only through OpenAI's open-source flow: `client_id=dynamic_agent_client` on first sign-in, PKCE, a loopback redirect on `127.0.0.1` at any port, and the ID token verified against OpenAI's JWKS. The Codex CLI's client id and Codex's backend are not used: they present SurfSense as the Codex CLI on endpoints OpenAI never published for other apps, put users' accounts at the risk of OpenAI enforcing that, hide SurfSense from the per-app caps users set in ChatGPT, and can break with any Codex release.
+- Sign in only through OpenAI's open-source flow: `client_id=dynamic_agent_client` on first sign-in, PKCE, a loopback redirect on `127.0.0.1` at any port, and the ID token verified against OpenAI's JWKS. The Codex CLI's client id and Codex's backend are not used: they present Lenz Research as the Codex CLI on endpoints OpenAI never published for other apps, put users' accounts at the risk of OpenAI enforcing that, hide Lenz Research from the per-app caps users set in ChatGPT, and can break with any Codex release.
 - A plan is a `provider_connections` row with `auth_kind = 'chatgpt'`. `provider` stays `openai_compatible`, read as "remote connection", and revision `0023` adds `auth_kind`, `oauth_ciphertext` and `token_version` in place, because rebuilding the table cascades into every remote selection.
 - Tokens are one Fernet blob under the install secret ([ADR 0018](0018-keychain-envelope-encryption.md)), in SQLite, so the workers reach them. `NULL` is signed out.
 - A refresh holds SQLite's write lock across its HTTP call, so one process refreshes and the rest use its token: a rotated refresh token sent twice signs the account out.
-- What a connection can fill is one backend rule, keyed by `auth_kind` ([`serves.py`](../../surfsense_local/backend/modules/llm/connections/serves.py)): a plan fills `text_gen` only. Selection, resolution and the model tests enforce it, and every picker reads it as `serves`.
+- What a connection can fill is one backend rule, keyed by `auth_kind` ([`serves.py`](../../lenz_local/backend/modules/llm/connections/serves.py)): a plan fills `text_gen` only. Selection, resolution and the model tests enforce it, and every picker reads it as `serves`.
 - The request body is `{model, input, store: false, stream: true}`; a caller's token cap, reasoning switch and JSON schema are dropped.
 
 ## Consequences

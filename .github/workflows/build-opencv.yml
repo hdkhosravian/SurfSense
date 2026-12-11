@@ -1,5 +1,5 @@
 # Build opencv-python-headless with only the modules the app calls, from the
-# sdist uv.lock pins and the switches in surfsense_local/backend/scripts/opencv/,
+# sdist uv.lock pins and the switches in lenz_local/backend/scripts/opencv/,
 # check that every cv2 call the app and its parsers make answers byte for byte
 # as PyPI's wheel does, and hand the wheel to the desktop release as an
 # artifact. PyPI's wheel adds video, DNN and the other modules, FFmpeg (Homebrew's
@@ -11,8 +11,8 @@ on:
   workflow_call:
   pull_request:
     paths:
-      - surfsense_local/backend/scripts/opencv/**
-      - surfsense_local/backend/uv.lock
+      - lenz_local/backend/scripts/opencv/**
+      - lenz_local/backend/uv.lock
       - .github/workflows/build-opencv.yml
 
 permissions:
@@ -38,7 +38,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: surfsense_local/backend
+        working-directory: lenz_local/backend
     env:
       # As the release: uv's own Python, never one found on PATH.
       UV_PYTHON_PREFERENCE: only-managed
@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/opencv/dist
-          key: opencv-${{ runner.os }}-${{ steps.pin.outputs.sha256 }}-${{ hashFiles('surfsense_local/backend/scripts/opencv/pins.py', 'surfsense_local/backend/scripts/opencv/recipe.py', 'surfsense_local/backend/scripts/opencv/build_wheel.py', 'surfsense_local/backend/scripts/opencv/setup_patch.py') }}
+          key: opencv-${{ runner.os }}-${{ steps.pin.outputs.sha256 }}-${{ hashFiles('lenz_local/backend/scripts/opencv/pins.py', 'lenz_local/backend/scripts/opencv/recipe.py', 'lenz_local/backend/scripts/opencv/build_wheel.py', 'lenz_local/backend/scripts/opencv/setup_patch.py') }}
 
       - name: Install NASM
         # libjpeg-turbo's x86 SIMD needs it, and the recipe refuses to build without.
@@ -84,7 +84,7 @@ jobs:
         run: |
           docker run --rm -u root -v "$GITHUB_WORKSPACE:/io:ro" -v "$RUNNER_TEMP:/work" \
             "${{ steps.pin.outputs.linux_image }}" \
-            /opt/python/cp312-cp312/bin/python /io/surfsense_local/backend/scripts/opencv/build_wheel.py /work/opencv
+            /opt/python/cp312-cp312/bin/python /io/lenz_local/backend/scripts/opencv/build_wheel.py /work/opencv
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/opencv"
 
       # Cheap, so a cached wheel is checked again too: the cache key does not

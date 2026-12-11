@@ -51,7 +51,7 @@ def smtp_misconfigured(monkeypatch):
     """Mail switched on, but with no host: the mailer cannot be built."""
     monkeypatch.setattr(mail_config, "SMTP_ENABLED", True)
     monkeypatch.setattr(mail_config, "SMTP_HOST", "")
-    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@surfsense.test")
+    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@lenz.test")
     monkeypatch.setattr(mail_config, "SMTP_SECURITY", "starttls")
     monkeypatch.setattr(config, "LICENSE_TRIAL_ENABLED", True)
     monkeypatch.setattr(config, "LICENSE_RATE_LIMIT_IP_PER_HOUR", 0)

@@ -6,15 +6,15 @@
 
 ## Context
 
-The hosted user data was purged on 18 Oct 2026. `surfsense_backend` and `surfsense_web` still carried three things that outlived it: the license portal, the marketing site and the legacy self-host images. Self-hosters still run those images, and their one-line installer downloads from `main`.
+The hosted user data was purged on 18 Oct 2026. `lenz_backend` and `lenz_web` still carried three things that outlived it: the license portal, the marketing site and the legacy self-host images. Self-hosters still run those images, and their one-line installer downloads from `main`.
 
 ## Decision
 
 - **The legacy stack moves to a `legacy` branch** and is deleted from `dev` and `main`. A fix is a pull request into `legacy`; phasing it out needs no cleanup on `dev`, since the branch simply stops being used.
 - **What still ships leaves it first:** the license portal and the plugins into `backend/`, the marketing site into `www/`.
 - **Its tags are `legacy-v*`,** since tags are repo-wide, and the desktop and Docker releases start only on `v[1-9]*`.
-- **The legacy images keep their names;** the new stack publishes `ghcr.io/modsetter/surfsense`, so no tag is shared.
-- **The install paths on `main` pass to the new stack,** with no stub forwarding to `legacy`. The new installer installs only the new image and never looks for the legacy stack; it refuses only a `./surfsense` that is not its own.
+- **The legacy images keep their names;** the new stack publishes `ghcr.io/modsetter/lenz`, so no tag is shared.
+- **The install paths on `main` pass to the new stack,** with no stub forwarding to `legacy`. The new installer installs only the new image and never looks for the legacy stack; it refuses only a `./lenz` that is not its own.
 - Rejected: keeping the legacy trees on `dev` behind path filters, which leaves every later change working around them; forwarding stubs at the old install paths, which would keep sending new users to the legacy stack.
 
 ## Consequences

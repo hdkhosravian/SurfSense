@@ -1,4 +1,4 @@
-"""SurfSense's Walmart plugin: public products, listings and reviews, behind the license."""
+"""Lenz Research's Walmart plugin: public products, listings and reviews, behind the license."""
 
 import functools
 import itertools

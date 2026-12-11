@@ -3,7 +3,7 @@
 - **Status:** Accepted; amended by [ADR 0032](0032-one-tokenizer-for-index-and-question.md), term coverage being safe only where a term is a word, and by [ADR 0033](0033-every-candidate-is-scored-on-its-own-cosine.md), a candidate missing from the vector leg being unmeasured rather than scoring zero
 - **Date:** 2026-09-24
 - **Supersedes:** the ordering decision in [ADR 0006](0006-hybrid-retrieval.md), that the union is ordered by cosine similarity alone and needs neither a stopword list nor rank fusion
-- **Source:** [retrieval eval](../../surfsense_local/backend/scripts/run_retrieval_eval.py), [ADR 0006](0006-hybrid-retrieval.md)
+- **Source:** [retrieval eval](../../lenz_local/backend/scripts/run_retrieval_eval.py), [ADR 0006](0006-hybrid-retrieval.md)
 
 ## Context
 
@@ -23,6 +23,6 @@
 
 - An answering passage reaches the prompt for 98% of the eval's queries against 50%, at mean rank 1.1 against 3.7. Identifier lookups go from 75% to 100% and LIMIT-small from 38% to 100%.
 - A keyword match can now decide the order, which ADR 0006 ruled out. Term coverage is what makes that safe: a chunk matching one term of five is weak on an absolute scale, so no stopword list is needed to keep it down. Rank fusion, which discards strength, is what would need one — asked "a cat napping in sunlight", it returned a note matching only "a" and "in", because being in both legs beats topping one.
-- A query costs one further indexed FTS5 lookup per distinct term. The `ponytail:` in [`shared/search.py`](../../surfsense_local/backend/shared/search.py) names an `fts5vocab` table as the fix if queries ever get long.
+- A query costs one further indexed FTS5 lookup per distinct term. The `ponytail:` in [`shared/search.py`](../../lenz_local/backend/shared/search.py) names an `fts5vocab` table as the fix if queries ever get long.
 - Cross-lingual retrieval falls from 50% under rank fusion to 25%. Cosine alone scores 12%, so the embedder cannot cross languages and rank fusion was inflating a signal sitting outside the top 5. A multilingual embedder is the fix; the ranking is not.
 - Neither the index nor the stored vectors change, so this needs no migration and no re-embed.

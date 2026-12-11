@@ -95,7 +95,7 @@ def _checked(data: bytes, name: str) -> PublishedPack:
             )
         if SIGNATURE not in names:
             raise PackRefusedError(
-                "PACK_NOT_SIGNED", "The pack is not signed by SurfSense."
+                "PACK_NOT_SIGNED", "The pack is not signed by Lenz Research."
             )
         raw = _manifest_value(archive.read(MANIFEST))
         manifest = parse_manifest(raw)
@@ -225,8 +225,8 @@ def _check_signature(raw: bytes, manifest: object) -> None:
     if not signed_by_every_line(payload, signatures):
         raise PackRefusedError(
             "PACK_BAD_SIGNATURE",
-            "A line of job-pack.sig is not SurfSense's signature of this manifest: "
-            "the pack changed after it was signed, or SurfSense did not sign it.",
+            "A line of job-pack.sig is not Lenz Research's signature of this manifest: "
+            "the pack changed after it was signed, or Lenz Research did not sign it.",
         )
 
 

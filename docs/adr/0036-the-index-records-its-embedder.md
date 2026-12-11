@@ -7,7 +7,7 @@
 
 ## Context
 
-[ADR 0007](0007-bundled-embeddings.md) made one model, bge-small-en-v1.5, the embedder for every library, and declared its width in `SURFSENSE_LOCAL_EMBEDDING_DIMENSION`. Startup compared that setting with the width `chunk_vectors` was created at. Nothing recorded which model wrote the vectors, so a different model of the same width would have searched an index built by another one without anyone noticing, and the files were fetched from the repo's `main` branch, so a change upstream would have shipped a different vector space unannounced.
+[ADR 0007](0007-bundled-embeddings.md) made one model, bge-small-en-v1.5, the embedder for every library, and declared its width in `LENZ_LOCAL_EMBEDDING_DIMENSION`. Startup compared that setting with the width `chunk_vectors` was created at. Nothing recorded which model wrote the vectors, so a different model of the same width would have searched an index built by another one without anyone noticing, and the files were fetched from the repo's `main` branch, so a change upstream would have shipped a different vector space unannounced.
 
 The [proposal](../proposals/embedding-model-choice.md) lets a new install choose its embedder during onboarding. Changing it afterwards means re-embedding the whole library, which is [deferred](../proposals/embedding-model-change.md). Whatever is chosen, the index has to say what it was built with.
 
@@ -23,7 +23,7 @@ The [proposal](../proposals/embedding-model-choice.md) lets a new install choose
 
 ## Consequences
 
-- `SURFSENSE_LOCAL_EMBEDDING_DIMENSION` is gone. `0001` creates the first table at 384, bge-small's width, and locking rebuilds it at the chosen one.
+- `LENZ_LOCAL_EMBEDDING_DIMENSION` is gone. `0001` creates the first table at 384, bge-small's width, and locking rebuilds it at the chosen one.
 - A same-width replacement is now detected, because the row names the model, closing the gap ADR 0007 recorded.
 - Locking is the one place outside migrations that emits DDL, safe only because it runs on an empty table.
 - Workers wait until the API has migrated the database before taking a job. Electron starts them together, and a job queued before an update would otherwise run against the old schema.

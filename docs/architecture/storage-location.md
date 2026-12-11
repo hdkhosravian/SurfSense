@@ -2,20 +2,20 @@
 
 Settings › Storage moves the downloaded models, or all of a user's data, to another drive. The model step of onboarding offers the models half through a link beside the Hugging Face search, which opens on the current folder, and a download refused for disk space offers it too. The Docker image has no such setting: its folder is the volume it mounts.
 
-**Code:** [`surfsense_local/electron/src/main/storage/`](../../surfsense_local/electron/src/main/storage/), [`surfsense_local/frontend/src/features/storage/`](../../surfsense_local/frontend/src/features/storage/), [`surfsense_local/sidecars/model-folders.ts`](../../surfsense_local/sidecars/model-folders.ts)
+**Code:** [`lenz_local/electron/src/main/storage/`](../../lenz_local/electron/src/main/storage/), [`lenz_local/frontend/src/features/storage/`](../../lenz_local/frontend/src/features/storage/), [`lenz_local/sidecars/model-folders.ts`](../../lenz_local/sidecars/model-folders.ts)
 **Decisions:** [ADR 0085](../adr/0085-the-data-folder-moves-and-electrons-settings-stay.md)
 
 ```text
-  ~/.surfsense                 fixed: electron/, storage-location.json, api-url
-  <dataRoot>/                  moved or not: surfsense.db, data/, agent/, ...
+  ~/.lenz                 fixed: electron/, storage-location.json, api-url
+  <dataRoot>/                  moved or not: lenz.db, data/, agent/, ...
   <modelsRoot>/                moved or not: models/ audio/ images/ embeddings/
 ```
 
-`dataRoot` defaults to the fixed folder and `modelsRoot` to `dataRoot`, so models follow the data until they are moved on their own. Boot passes each folder through `BootContext`; the API and workers hear `SURFSENSE_LOCAL_DATA_DIR`, `SURFSENSE_LOCAL_EMBEDDING_MODELS_DIR` and `SURFSENSE_LOCAL_SHELL_SETTINGS_DIR`. A change needs a restart, because every sidecar takes its folders at launch.
+`dataRoot` defaults to the fixed folder and `modelsRoot` to `dataRoot`, so models follow the data until they are moved on their own. Boot passes each folder through `BootContext`; the API and workers hear `LENZ_LOCAL_DATA_DIR`, `LENZ_LOCAL_EMBEDDING_MODELS_DIR` and `LENZ_LOCAL_SHELL_SETTINGS_DIR`. A change needs a restart, because every sidecar takes its folders at launch.
 
 ## What stays behind
 
-`electron/` never moves: Chromium holds its files open, and `secret.bin` must not depend on a drive, since `loadSecret` mints a new secret when it cannot find one, and that orphans every stored API key; a file the keychain refuses is only set aside, as `secret.bin.unreadable` beside it. `api-url` stays because `surfsense-plugins` looks for it in the home folder. A backup of a moved install therefore spans two folders.
+`electron/` never moves: Chromium holds its files open, and `secret.bin` must not depend on a drive, since `loadSecret` mints a new secret when it cannot find one, and that orphans every stored API key; a file the keychain refuses is only set aside, as `secret.bin.unreadable` beside it. `api-url` stays because `lenz-plugins` looks for it in the home folder. A backup of a moved install therefore spans two folders.
 
 The bundled packs in the app's `resources/models` stay with the app.
 
@@ -23,7 +23,7 @@ The bundled packs in the app's `resources/models` stay with the app.
 
 The page names a kind and never a path. Main opens the picker and keeps the plan, so a compromised page cannot aim the mover at a folder of its own (`storage-ipc.ts`).
 
-`planMove` changes nothing and refuses a folder before any copying. SurfSense always works in its own subfolder, `SurfSense-Models` or `SurfSense-Data`, so nothing of the user's is in the way.
+`planMove` changes nothing and refuses a folder before any copying. Lenz Research always works in its own subfolder, `Lenz Research-Models` or `Lenz Research-Data`, so nothing of the user's is in the way.
 
 | Refusal | Why |
 |---|---|
@@ -60,16 +60,16 @@ Cancelling, or a failure, relaunches on the old folder. A closed window waits wh
 | `models/models.ini` | Deleted from the copy; the API writes it at startup |
 | `audio/server.json`, `audio/transcription.json` | Paths under the old folder rewritten, with forward slashes |
 | `opencode.db`, every text column | Rewritten. opencode runs every call about a session in the folder it stored, so without this each thread reads as legacy. Measured on opencode 2.1.2 |
-| `surfsense.db`, `claude_session_entries` only | Rewritten. A user's documents may quote any path, so no other table is touched |
+| `lenz.db`, `claude_session_entries` only | Rewritten. A user's documents may quote any path, so no other table is touched |
 
 Each folder is matched with its separator, so `/a/b` cannot match `/a/b-other`, under each spelling it is stored in: as written, with forward slashes, escaped inside JSON, and as Python's `\uXXXX`.
 
 ## A drive that is away
 
-A moved folder carries a marker, `.surfsense-storage`. `settleStorageBeforeBoot` runs before anything starts, because on Linux a disconnected drive leaves an empty mount point that accepts writes on the wrong disk, and an API on an empty folder makes a fresh database, which looks like the user's data is gone.
+A moved folder carries a marker, `.lenz-storage`. `settleStorageBeforeBoot` runs before anything starts, because on Linux a disconnected drive leaves an empty mount point that accepts writes on the wrong disk, and an API on an empty folder makes a fresh database, which looks like the user's data is gone.
 
-- **Data folder away:** Try again, Choose folder or Quit. SurfSense cannot start without it.
-- **Models folder away:** Try again, Continue without local models, or Quit. Continuing gives the runtimes an empty stand-in, `.models-unavailable`, and `SURFSENSE_LOCAL_MODEL_STORAGE_UNAVAILABLE` makes every download refuse with `model_storage_unavailable`, so nothing lands on the wrong drive. The section shows the drive as not connected, with Change disabled.
+- **Data folder away:** Try again, Choose folder or Quit. Lenz Research cannot start without it.
+- **Models folder away:** Try again, Continue without local models, or Quit. Continuing gives the runtimes an empty stand-in, `.models-unavailable`, and `LENZ_LOCAL_MODEL_STORAGE_UNAVAILABLE` makes every download refuse with `model_storage_unavailable`, so nothing lands on the wrong drive. The section shows the drive as not connected, with Change disabled.
 
 ## Platforms
 

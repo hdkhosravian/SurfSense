@@ -24,7 +24,7 @@ _BUILTIN_DISPOSABLE_DOMAINS = frozenset(disposable_email_domains.blocklist) | {
 def normalize_email(email: str) -> str:
     """The address we deliver to: trimmed and lowercased, otherwise untouched.
 
-    ``user+surfsense@gmail.com`` is a real, deliverable address the buyer may
+    ``user+lenz@gmail.com`` is a real, deliverable address the buyer may
     have chosen on purpose, so delivery must not fold it.
     """
     return email.strip().lower()

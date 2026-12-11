@@ -37,7 +37,7 @@ def test_invoke_says_how_a_failed_run_ended(cli, plugin, real_app) -> None:
         """
 import sys
 
-from surfsense_plugin_sdk import action
+from lenz_plugin_sdk import action
 
 
 @action("echo")
@@ -60,6 +60,6 @@ def test_a_workspace_the_app_does_not_have_is_refused_before_running(
     finished = _invoke(cli, plugin_that_adds_a_note, real_app, 999999)
 
     assert finished.returncode == 1
-    assert "SurfSense has no workspace 999999" in finished.stderr
+    assert "Lenz Research has no workspace 999999" in finished.stderr
     assert "CLI test" in finished.stderr
     assert finished.stdout == ""

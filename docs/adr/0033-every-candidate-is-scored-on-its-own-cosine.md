@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-09-24
 - **Amends:** [ADR 0031](0031-ranking-blends-absolute-leg-scores.md), whose "a candidate missing from a leg takes nothing from it" is right for the keyword leg and wrong for this one
-- **Source:** [retrieval eval](../../surfsense_local/backend/scripts/run_retrieval_eval.py), [ADR 0031](0031-ranking-blends-absolute-leg-scores.md)
+- **Source:** [retrieval eval](../../lenz_local/backend/scripts/run_retrieval_eval.py), [ADR 0031](0031-ranking-blends-absolute-leg-scores.md)
 
 ## Context
 

@@ -23,17 +23,17 @@ from mailer.settings import config as mail_config
 
 LicenseEmailKind = Literal["purchase", "resend", "trial", "renewal", "conversion"]
 
-LICENSE_FILENAME = "surfsense.lic"
+LICENSE_FILENAME = "lenz.lic"
 
 # The same steps below, with screenshots of each one. Plain text cannot show
 # where the gear is, so the mail carries both: the four lines for a reader who
 # wants no detour, and the page for one who is stuck on a step.
-ACTIVATION_GUIDE_URL = "https://www.surfsense.com/license/activate"
+ACTIVATION_GUIDE_URL = "https://www.lenzresearch.com/license/activate"
 
 # Business purchase, trial and conversion: the license is for jobs, so the steps go on to one.
 # It names the app's labels as they read: Allow, Sources, Jobs, Run, Security questionnaire.
 _FIRST_JOB_STEP = (
-    "5. Run your first job. When SurfSense asks to reach its license server, choose Allow, "
+    "5. Run your first job. When Lenz Research asks to reach its license server, choose Allow, "
     "and it downloads your jobs.\n"
     "   Then upload a questionnaire (.xlsx) and your policies to Sources, click Jobs in the "
     "left sidebar, and press Run beside Security questionnaire.\n"
@@ -85,9 +85,9 @@ def _install_steps(
     """
     links = "\n".join(f"   {link.label}: {link.url}" for link in installers)
     return (
-        f"1. Install SurfSense:\n{links}\n"
-        + "2. Save the attached surfsense.lic somewhere you can find it.\n"
-        + "3. Open SurfSense and go to Settings -> License.\n"
+        f"1. Install Lenz Research:\n{links}\n"
+        + "2. Save the attached lenz.lic somewhere you can find it.\n"
+        + "3. Open Lenz Research and go to Settings -> License.\n"
         + "4. Drop the file in, or paste its contents.\n"
         + (_FIRST_JOB_STEP if first_job else "")
         + f"\nStuck on a step? The same guide with screenshots: {ACTIVATION_GUIDE_URL}\n"
@@ -95,84 +95,84 @@ def _install_steps(
 
 
 _SUBJECTS: dict[LicenseEmailKind, str] = {
-    "purchase": "Your SurfSense license",
-    "resend": "Your SurfSense license (resent)",
-    "trial": "Your SurfSense {days}-day trial license",
-    "renewal": "Your SurfSense license has renewed",
+    "purchase": "Your Lenz Research license",
+    "resend": "Your Lenz Research license (resent)",
+    "trial": "Your Lenz Research {days}-day trial license",
+    "renewal": "Your Lenz Research license has renewed",
 }
 
 _INTROS: dict[LicenseEmailKind, str] = {
     "purchase": (
-        "Thanks for buying SurfSense. Your license file is attached.\n\n"
+        "Thanks for buying Lenz Research. Your license file is attached.\n\n"
         "The file is verified offline and works on every machine you install "
-        "SurfSense on. The app sends your license key to SurfSense's license "
+        "Lenz Research on. The app sends your license key to Lenz Research's license "
         "server only when you choose Check for renewal."
     ),
     "resend": (
-        "Here is the SurfSense license file registered to this address.\n\n"
+        "Here is the Lenz Research license file registered to this address.\n\n"
         "If you did not ask for this, you can ignore this email. Nothing about "
         "your license has changed."
     ),
     "trial": (
-        "Your {days}-day SurfSense trial license is attached.\n\n"
+        "Your {days}-day Lenz Research trial license is attached.\n\n"
         "When it expires the app keeps working and your data stays put -- only "
         "plugins and priority support stop."
     ),
     "renewal": (
-        "Your SurfSense license has renewed, and the renewed file is attached.\n\n"
-        "Import it in Settings -> License on each computer you use SurfSense on; "
+        "Your Lenz Research license has renewed, and the renewed file is attached.\n\n"
+        "Import it in Settings -> License on each computer you use Lenz Research on; "
         "it replaces the old file."
     ),
 }
 
 _BUSINESS_SUBJECTS: dict[LicenseEmailKind, str] = {
-    "purchase": "Your SurfSense Business license",
-    "resend": "Your SurfSense license (resent)",
-    "trial": "Your SurfSense Business {days}-day trial license",
-    "renewal": "Your SurfSense Business license has renewed",
-    "conversion": "Your SurfSense license is now Business Solo",
+    "purchase": "Your Lenz Research Business license",
+    "resend": "Your Lenz Research license (resent)",
+    "trial": "Your Lenz Research Business {days}-day trial license",
+    "renewal": "Your Lenz Research Business license has renewed",
+    "conversion": "Your Lenz Research license is now Business Solo",
 }
 
 _BUSINESS_INTROS: dict[LicenseEmailKind, str] = {
     "purchase": (
-        "Thanks for choosing SurfSense Business{for_firm}. Your license file is "
+        "Thanks for choosing Lenz Research Business{for_firm}. Your license file is "
         "attached.\n\n"
         "{covers}\n\n"
         "The license renews automatically every year on the same key until you "
-        "cancel. When it renews, we email you the renewed file, and SurfSense "
+        "cancel. When it renews, we email you the renewed file, and Lenz Research "
         "can fetch it by itself if you allow it to go online."
     ),
     "resend": (
-        "Here is the SurfSense license file registered to this address.\n\n"
+        "Here is the Lenz Research license file registered to this address.\n\n"
         "If you did not ask for this, you can ignore this email. Nothing about "
         "your license has changed."
     ),
     "trial": (
-        "Your {days}-day SurfSense Business trial license is attached. It "
+        "Your {days}-day Lenz Research Business trial license is attached. It "
         "unlocks the job plugins: the security questionnaire and the contract "
         "redline.\n\n"
-        "When it expires, SurfSense keeps working and everything you made stays "
+        "When it expires, Lenz Research keeps working and everything you made stays "
         "readable; only new job runs stop."
     ),
     "renewal": (
-        "Your SurfSense Business license{for_firm} has renewed, and the renewed "
+        "Your Lenz Research Business license{for_firm} has renewed, and the renewed "
         "file is attached.\n\n"
-        "SurfSense fetches the renewed file by itself on computers you allow to "
+        "Lenz Research fetches the renewed file by itself on computers you allow to "
         "go online. On a computer that stays offline, import this file in "
         "Settings -> License; it replaces the old one."
     ),
     # Sent once, when an Individual license already sold becomes Business Solo
     # (ADR 0080); its subscription is left as it was bought.
     "conversion": (
-        "Your SurfSense Individual license is now Business Solo, the Business "
+        "Your Lenz Research Individual license is now Business Solo, the Business "
         "license for one person, on the same key.\n\n"
         "The attached file replaces the old one: import it in Settings -> "
-        "License on each computer you use SurfSense on, or choose Check for "
+        "License on each computer you use Lenz Research on, or choose Check for "
         "renewal on the Jobs screen, which fetches it.\n\n"
-        "Business unlocks SurfSense's job plugins: the security questionnaire "
+        "Business unlocks Lenz Research's job plugins: the security questionnaire "
         "and the contract redline. The scraper plugins your Individual license "
         "included have retired; reading web pages, YouTube and web search are "
-        "now built into SurfSense, free.\n\n"
+        "now built into Lenz Research, free.\n\n"
         "{term}"
     ),
 }
@@ -193,7 +193,7 @@ def _term(business: BusinessCopy) -> str:
     if business.ends_on is not None:
         return (
             f"It ends on {_long_day(business.ends_on)} and does not renew. After "
-            "that, SurfSense keeps working and everything you made stays readable; "
+            "that, Lenz Research keeps working and everything you made stays readable; "
             "only new job runs stop."
         )
     raise ValueError("A conversion notice names the day the license renews or ends")
@@ -204,7 +204,7 @@ def _long_day(day: date) -> str:
 
 
 def _manage_line() -> str:
-    """How a firm changes its people or cancels, with no SurfSense account."""
+    """How a firm changes its people or cancels, with no Lenz Research account."""
     portal = config.STRIPE_CUSTOMER_PORTAL_URL
     if portal:
         return (
@@ -274,7 +274,7 @@ def build_license_email(
     attachments = tuple(
         Attachment(
             filename=(
-                LICENSE_FILENAME if len(certificates) == 1 else f"surfsense-{index}.lic"
+                LICENSE_FILENAME if len(certificates) == 1 else f"lenz-{index}.lic"
             ),
             content=certificate.encode("utf-8"),
         )

@@ -55,8 +55,8 @@ def test_credentials_are_hidden(text: str, shown: str) -> None:
             "GET https://www.google.com/*** failed",
         ),
         (
-            "https://plugins.surfsense.com/web-crawl/mcp answered 502",
-            "https://plugins.surfsense.com/*** answered 502",
+            "https://plugins.lenzresearch.com/web-crawl/mcp answered 502",
+            "https://plugins.lenzresearch.com/*** answered 502",
         ),
         (
             "warmed https://www.indeed.com/ first",

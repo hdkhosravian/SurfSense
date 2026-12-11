@@ -196,7 +196,7 @@ async def test_through_the_host_the_agent_reads_every_item() -> None:
             f"{base}/listing/mcp",
             "products",
             {"count": 1},
-            headers={"x-surfsense-text-only": "1"},
+            headers={"x-lenz-text-only": "1"},
         )
 
     assert text(result) == (

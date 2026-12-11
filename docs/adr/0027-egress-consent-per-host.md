@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-09-23
 - **Supersedes:** the two-destination decision in [ADR 0014](0014-two-tier-model-catalog.md), and the list of destinations in [ADR 0017](0017-egress-off-by-default.md)
-- **Source:** [egress service L11–19](https://github.com/MODSetter/SurfSense/blob/a55d309e84534bbc91656afc7faf494b3d22a39b/surfsense_local/backend/modules/egress/service.py#L11-L19), [egress copy L38–46](https://github.com/MODSetter/SurfSense/blob/a55d309e84534bbc91656afc7faf494b3d22a39b/surfsense_local/frontend/src/features/egress/api.ts#L38-L46), commit [74ae1352f](https://github.com/MODSetter/SurfSense/commit/74ae1352f30cb6488a174843a882995e50bdd281)
+- **Source:** [egress service L11–19](https://github.com/MODSetter/Lenz Research/blob/a55d309e84534bbc91656afc7faf494b3d22a39b/lenz_local/backend/modules/egress/service.py#L11-L19), [egress copy L38–46](https://github.com/MODSetter/Lenz Research/blob/a55d309e84534bbc91656afc7faf494b3d22a39b/lenz_local/frontend/src/features/egress/api.ts#L38-L46), commit [74ae1352f](https://github.com/MODSetter/Lenz Research/commit/74ae1352f30cb6488a174843a882995e50bdd281)
 
 ## Context
 
@@ -11,7 +11,7 @@ Hugging Face was three named destinations, `model_download`, `model_search` and 
 
 ## Decision
 
-- A destination is `host:<hostname>`, one row per host by construction: the key is the hostname, so a destination cannot exist twice under two names ([`modules/egress/service.py`](../../surfsense_local/backend/modules/egress/service.py)).
+- A destination is `host:<hostname>`, one row per host by construction: the key is the hostname, so a destination cannot exist twice under two names ([`modules/egress/service.py`](../../lenz_local/backend/modules/egress/service.py)).
 - `host:huggingface.co` is built in and covers search, repo reads, GGUF downloads and sd-server weights.
 - The dialog asks about the host and names every errand, search first as the widest: search sends typed text as it is typed, a download sends the chosen model's name, both send the IP address, and neither sends chats or documents.
 - Model search asks when its box is focused, before any request, rather than after a refusal.

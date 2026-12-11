@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-08-13
-- **Relates to:** [ADR 0001](https://github.com/MODSetter/SurfSense/blob/e57c96452c02591ec1adee4af449d5e516710547/docs/adr/0001-git-native-knowledge-base.md) (git is the source of truth, Postgres is derived) and [ADR 0002](https://github.com/MODSetter/SurfSense/blob/e57c96452c02591ec1adee4af449d5e516710547/docs/adr/0002-knowledge-core-ports-and-adapters.md) (one core, many adapters). This ADR decides where a *generated deliverable* lives inside that model.
-- **Specs:** [`plans/artifacts/artifacts-overhaul.md`](https://github.com/MODSetter/SurfSense/blob/e57c96452c02591ec1adee4af449d5e516710547/plans/artifacts/artifacts-overhaul.md), [`plans/git-native-kb/00c-shared-contract.md`](https://github.com/MODSetter/SurfSense/blob/e57c96452c02591ec1adee4af449d5e516710547/plans/git-native-kb/00c-shared-contract.md) C1/C5.
+- **Relates to:** [ADR 0001](https://github.com/MODSetter/Lenz Research/blob/e57c96452c02591ec1adee4af449d5e516710547/docs/adr/0001-git-native-knowledge-base.md) (git is the source of truth, Postgres is derived) and [ADR 0002](https://github.com/MODSetter/Lenz Research/blob/e57c96452c02591ec1adee4af449d5e516710547/docs/adr/0002-knowledge-core-ports-and-adapters.md) (one core, many adapters). This ADR decides where a *generated deliverable* lives inside that model.
+- **Specs:** [`plans/artifacts/artifacts-overhaul.md`](https://github.com/MODSetter/Lenz Research/blob/e57c96452c02591ec1adee4af449d5e516710547/plans/artifacts/artifacts-overhaul.md), [`plans/git-native-kb/00c-shared-contract.md`](https://github.com/MODSetter/Lenz Research/blob/e57c96452c02591ec1adee4af449d5e516710547/plans/git-native-kb/00c-shared-contract.md) C1/C5.
 - **Restored:** 2026-09-22. This record was written for the hosted stack and deleted with the hosted plans on 17 Sep 2026. The desktop app adopted the decision and its code cites ADR-0003, so it is back. The sections from Context through Obligations are the hosted original; only their links now point at the commit where their targets last existed. [In the desktop app](#in-the-desktop-app) says which parts apply here.
 
 ---
@@ -71,15 +71,15 @@ The desktop app took the shape of this decision, not the hosted machinery around
 
 What holds:
 
-- The searchable body is a `Document` with `document_type = ARTIFACT`. `Artifact` owns `format`, `generation`, provenance and a unique, cascading `document_id`, and no title, path, body or indexing state ([`modules/artifacts/models.py`](../../surfsense_local/backend/modules/artifacts/models.py)). `ArtifactFile` keeps one blob per role, `primary` or `preview`, under `data/workspaces/<id>/artifacts/<id>/`.
-- The body goes through the same chunking, embedding and index tables as any other document ([`worker/studio/shared/persist.py`](../../surfsense_local/backend/worker/studio/shared/persist.py)). The document is created without a `dedup_key`, so it is never deduplicated against another document.
-- Only a `NOTE`'s content can be edited; `PATCH /workspaces/{id}/documents/{doc}` refuses content for every other type ([`modules/documents/router.py`](../../surfsense_local/backend/modules/documents/router.py)). This is obligation 2.
-- `DELETE /artifacts/{id}` deletes the document, which cascades the sidecar, its file rows and its chunks, then removes the blob folder ([`modules/artifacts/router.py`](../../surfsense_local/backend/modules/artifacts/router.py)). This is obligation 5, on that route.
+- The searchable body is a `Document` with `document_type = ARTIFACT`. `Artifact` owns `format`, `generation`, provenance and a unique, cascading `document_id`, and no title, path, body or indexing state ([`modules/artifacts/models.py`](../../lenz_local/backend/modules/artifacts/models.py)). `ArtifactFile` keeps one blob per role, `primary` or `preview`, under `data/workspaces/<id>/artifacts/<id>/`.
+- The body goes through the same chunking, embedding and index tables as any other document ([`worker/studio/shared/persist.py`](../../lenz_local/backend/worker/studio/shared/persist.py)). The document is created without a `dedup_key`, so it is never deduplicated against another document.
+- Only a `NOTE`'s content can be edited; `PATCH /workspaces/{id}/documents/{doc}` refuses content for every other type ([`modules/documents/router.py`](../../lenz_local/backend/modules/documents/router.py)). This is obligation 2.
+- `DELETE /artifacts/{id}` deletes the document, which cascades the sidecar, its file rows and its chunks, then removes the blob folder ([`modules/artifacts/router.py`](../../lenz_local/backend/modules/artifacts/router.py)). This is obligation 5, on that route.
 
 What does not apply:
 
 - Obligations 1 and 4 concern the git-backed knowledge store and its convergence, which the desktop app does not have.
-- `document_type` is stored as text behind a CHECK constraint (`text_enum` in [`shared/db.py`](../../surfsense_local/backend/shared/db.py)), so the note about a permanent PostgreSQL enum value does not apply.
+- `document_type` is stored as text behind a CHECK constraint (`text_enum` in [`shared/db.py`](../../lenz_local/backend/shared/db.py)), so the note about a permanent PostgreSQL enum value does not apply.
 - Verification receipts and sandbox inputs: no generation in the desktop app runs in a sandbox ([ADR 0010](0010-studio-builders-not-sandboxes.md)); the only sandbox is the iframe the HTML viewer displays a result in.
 - There is no manifest route. The Studio viewer reads the artifact and its files.
 

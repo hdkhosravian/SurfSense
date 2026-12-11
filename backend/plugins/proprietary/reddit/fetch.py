@@ -184,7 +184,7 @@ class _ClosedLatch:
         if not self.until:
             return text + "."
         retry_at = datetime.now(UTC) + timedelta(seconds=self.until - now)
-        return text + f"; SurfSense checks again after {retry_at:%H:%M} UTC."
+        return text + f"; Lenz Research checks again after {retry_at:%H:%M} UTC."
 
 
 _closed = _ClosedLatch()

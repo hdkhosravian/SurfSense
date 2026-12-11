@@ -142,7 +142,7 @@ def test_an_oauth_server_naming_no_authorization_server_fails(tmp_path, capsys):
     )
 
 
-def test_an_oauth_server_surfsense_cannot_register_with_fails(tmp_path, capsys):
+def test_an_oauth_server_lenz_cannot_register_with_fails(tmp_path, capsys):
     with (
         serving(authorization_server(registration=False)) as issuer,
         serving(oauth_server(issuer)) as url,
@@ -157,7 +157,7 @@ def test_a_client_registered_in_advance_needs_no_registration(tmp_path):
         serving(authorization_server(registration=False)) as issuer,
         serving(oauth_server(issuer)) as url,
     ):
-        plugin = entry(f"{url}/mcp", auth={"type": "oauth", "client_id": "surfsense"})
+        plugin = entry(f"{url}/mcp", auth={"type": "oauth", "client_id": "lenz"})
         assert live(tmp_path, [plugin]) == 0
 
 
@@ -198,7 +198,7 @@ def test_a_key_server_refusing_with_another_code_only_warns(tmp_path, capsys):
 
 
 def test_a_server_on_the_older_sse_transport_alone_fails(tmp_path, capsys):
-    """Neither of SurfSense's engines speaks SSE, so its users could never call it."""
+    """Neither of Lenz Research's engines speaks SSE, so its users could never call it."""
     with serving(docs_sse_server()) as url:
         assert live(tmp_path, [entry(f"{url}/sse")]) == 1
     assert "does not answer MCP over Streamable HTTP" in capsys.readouterr().err

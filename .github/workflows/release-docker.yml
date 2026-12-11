@@ -1,6 +1,6 @@
 name: Release Docker
 
-# ghcr.io/modsetter/surfsense releases with the desktop app (release-local.yml):
+# ghcr.io/modsetter/lenz releases with the desktop app (release-local.yml):
 # a vX.Y.Z tag pushes X.Y.Z; publishing that release moves latest and X.Y.
 
 on:
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/modsetter/surfsense
+  IMAGE: ghcr.io/modsetter/lenz
 
 jobs:
   image:
@@ -36,7 +36,7 @@ jobs:
           # The token stays out of .git/config, where the code under test could read it.
           persist-credentials: false
 
-      # A tag names the version; it must be the one surfsense_local/VERSION holds.
+      # A tag names the version; it must be the one lenz_local/VERSION holds.
       - name: Resolve the version
         id: version
         run: |
@@ -44,14 +44,14 @@ jobs:
           version=""
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             version="${GITHUB_REF#refs/tags/v}"
-            tracked="$(tr -d '[:space:]' < surfsense_local/VERSION)"
+            tracked="$(tr -d '[:space:]' < lenz_local/VERSION)"
             if [ "$version" != "$tracked" ]; then
-              echo "::error::Tag v$version does not match surfsense_local/VERSION ($tracked)."
+              echo "::error::Tag v$version does not match lenz_local/VERSION ($tracked)."
               exit 1
             fi
           fi
           # Only the main repository publishes.
-          if [ "$GITHUB_REPOSITORY" != "MODSetter/SurfSense" ]; then version=""; fi
+          if [ "$GITHUB_REPOSITORY" != "MODSetter/Lenz Research" ]; then version=""; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
@@ -69,13 +69,13 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: docker/surfsense/Dockerfile
+          file: docker/lenz/Dockerfile
           platforms: linux/amd64
           load: true
-          tags: surfsense:release
-          cache-from: type=registry,ref=ghcr.io/modsetter/surfsense:buildcache
+          tags: lenz:release
+          cache-from: type=registry,ref=ghcr.io/modsetter/lenz:buildcache
           # A release's layers start the next release's build warm.
-          cache-to: ${{ steps.version.outputs.version != '' && 'type=registry,ref=ghcr.io/modsetter/surfsense:buildcache,mode=max' || '' }}
+          cache-to: ${{ steps.version.outputs.version != '' && 'type=registry,ref=ghcr.io/modsetter/lenz:buildcache,mode=max' || '' }}
 
       # Node 24 runs the TypeScript test as it is.
       - uses: actions/setup-node@v7
@@ -84,8 +84,8 @@ jobs:
 
       - name: Test the image
         env:
-          SURFSENSE_TEST_IMAGE: surfsense:release
-        run: node --test surfsense_local/headless/image.test.ts
+          LENZ_TEST_IMAGE: lenz:release
+        run: node --test lenz_local/headless/image.test.ts
 
       # The image the tests passed, not a rebuild.
       - name: Push
@@ -94,7 +94,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          docker tag surfsense:release "$IMAGE:$VERSION"
+          docker tag lenz:release "$IMAGE:$VERSION"
           docker push "$IMAGE:$VERSION"
 
   # Publishing the desktop release moves latest to the image its tag pushed.
@@ -104,7 +104,7 @@ jobs:
     timeout-minutes: 15
     if: >-
       github.event_name == 'release' && !github.event.release.prerelease &&
-      github.repository == 'MODSetter/SurfSense' &&
+      github.repository == 'MODSetter/Lenz Research' &&
       startsWith(github.event.release.tag_name, 'v') &&
       !contains(github.event.release.tag_name, '-')
     permissions:

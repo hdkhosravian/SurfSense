@@ -2,8 +2,8 @@ import pytest
 
 pytestmark = pytest.mark.unit
 
-TINYLIB = "surfsense-test-tinylib"
-OTHERLIB = "surfsense-test-otherlib"
+TINYLIB = "lenz-test-tinylib"
+OTHERLIB = "lenz-test-otherlib"
 
 
 def _library(wheels, name: str, version: str = "1.0") -> None:
@@ -21,7 +21,7 @@ def _files(plugin) -> tuple[str, str]:
 @pytest.fixture
 def written(plugin):
     """The example plugin, with no dependencies yet."""
-    plugin.write("from surfsense_plugin_sdk import action\n")
+    plugin.write("from lenz_plugin_sdk import action\n")
     return plugin
 
 
@@ -106,12 +106,12 @@ def test_adding_a_library_that_cannot_be_found_changes_nothing(
     finished = cli(
         "add",
         str(written.folder),
-        "surfsense-test-missing",
+        "lenz-test-missing",
         environment=wheels.environment,
     )
 
     assert finished.returncode == 1
-    assert "surfsense-test-missing" in finished.stderr
+    assert "lenz-test-missing" in finished.stderr
     assert _files(written) == ("", "")
 
 
@@ -138,7 +138,7 @@ def test_the_pinned_file_says_which_command_made_it(cli, written, wheels) -> Non
     cli("add", str(written.folder), TINYLIB, environment=wheels.environment)
 
     _, pinned = _files(written)
-    assert "surfsense-plugins pin-dependencies example" in pinned
+    assert "lenz-plugins pin-dependencies example" in pinned
 
 
 def test_a_removal_that_cannot_be_pinned_changes_nothing(cli, written, wheels) -> None:
@@ -147,7 +147,7 @@ def test_a_removal_that_cannot_be_pinned_changes_nothing(cli, written, wheels) -
     _library(wheels, OTHERLIB)
     cli("add", str(written.folder), TINYLIB, OTHERLIB, environment=wheels.environment)
     before = _files(written)
-    for wheel in wheels.folder.glob("surfsense_test_otherlib-*.whl"):
+    for wheel in wheels.folder.glob("lenz_test_otherlib-*.whl"):
         wheel.unlink()
 
     finished = cli(

@@ -1,6 +1,6 @@
 name: Website
 
-# www, the site at www.surfsense.com. Filtered by paths at the workflow
+# www, the site at www.lenzresearch.com. Filtered by paths at the workflow
 # level, so it is not a required check.
 
 on:

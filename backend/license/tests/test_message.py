@@ -15,9 +15,9 @@ pytestmark = pytest.mark.unit
 def test_single_license_is_attached_under_the_canonical_name():
     message = build_license_email("purchase", to="a@b.test", certificates=("CERT",))
 
-    assert message.attachments[0].filename == "surfsense.lic"
+    assert message.attachments[0].filename == "lenz.lic"
     assert message.attachments[0].content == b"CERT"
-    assert message.subject == "Your SurfSense license"
+    assert message.subject == "Your Lenz Research license"
 
 
 def test_multiple_licenses_are_numbered_and_announced():
@@ -25,8 +25,8 @@ def test_multiple_licenses_are_numbered_and_announced():
     message = build_license_email("resend", to="a@b.test", certificates=("ONE", "TWO"))
 
     assert [a.filename for a in message.attachments] == [
-        "surfsense-1.lic",
-        "surfsense-2.lic",
+        "lenz-1.lic",
+        "lenz-2.lic",
     ]
     assert "2 licenses" in message.text_body
     assert "(2 files)" in message.subject
@@ -48,24 +48,24 @@ def test_license_mail_carries_its_own_sender(monkeypatch):
     from license.settings import config
     from mailer.settings import config as mail_config
 
-    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@surfsense.test")
-    monkeypatch.setattr(config, "SMTP_LICENSE_FROM", "licenses@surfsense.test")
+    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@lenz.test")
+    monkeypatch.setattr(config, "SMTP_LICENSE_FROM", "licenses@lenz.test")
 
     message = build_license_email("purchase", to="a@b.test", certificates=("CERT",))
 
-    assert message.sender == "licenses@surfsense.test"
+    assert message.sender == "licenses@lenz.test"
 
 
 def test_license_mail_falls_back_to_the_deployment_sender(monkeypatch):
     from license.settings import config
     from mailer.settings import config as mail_config
 
-    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@surfsense.test")
+    monkeypatch.setattr(mail_config, "SMTP_FROM", "noreply@lenz.test")
     monkeypatch.setattr(config, "SMTP_LICENSE_FROM", "")
 
     message = build_license_email("purchase", to="a@b.test", certificates=("CERT",))
 
-    assert message.sender == "noreply@surfsense.test"
+    assert message.sender == "noreply@lenz.test"
 
 
 def test_trial_mail_carries_the_pinned_installers_and_the_configured_length(
@@ -81,7 +81,7 @@ def test_trial_mail_carries_the_pinned_installers_and_the_configured_length(
 
     assert f"v={APP_RELEASE_TAG}" in message.text_body
     assert "/releases/latest" not in message.text_body
-    assert message.subject == "Your SurfSense 14-day trial license"
+    assert message.subject == "Your Lenz Research 14-day trial license"
     assert "14-day" in message.text_body
 
 
@@ -157,8 +157,8 @@ def test_the_business_purchase_names_the_firm_the_people_and_the_portal(monkeypa
         business=business(firm="Acme LLP", people=4, paid=True),
     )
 
-    assert message.subject == "Your SurfSense Business license"
-    assert "SurfSense Business for Acme LLP" in message.text_body
+    assert message.subject == "Your Lenz Research Business license"
+    assert "Lenz Research Business for Acme LLP" in message.text_body
     assert "It covers 4 people" in message.text_body
     assert "renews automatically every year" in message.text_body
     assert "https://portal.test/p" in message.text_body
@@ -195,7 +195,7 @@ def test_the_business_trial_says_what_stops_and_names_no_portal(monkeypatch):
         "trial", to="a@b.test", certificates=("CERT",), business=business()
     )
 
-    assert message.subject == "Your SurfSense Business 14-day trial license"
+    assert message.subject == "Your Lenz Research Business 14-day trial license"
     assert "only new job runs stop" in message.text_body
     assert "https://portal.test/p" not in message.text_body
 
@@ -212,7 +212,7 @@ def test_the_business_trial_and_the_conversion_notice_name_every_job(kind):
     ).text_body
 
     # The intro, not the first-job step, which names only the questionnaire.
-    intro = body.split("1. Install SurfSense", 1)[0].lower()
+    intro = body.split("1. Install Lenz Research", 1)[0].lower()
     for name in JOBS.values():
         assert name.lower() in intro
 
@@ -293,9 +293,9 @@ def test_the_individual_purchase_mail_says_when_the_key_leaves():
     message = build_license_email("purchase", to="a@b.test", certificates=("CERT",))
 
     assert message.text_body.startswith(
-        "Thanks for buying SurfSense. Your license file is attached.\n\n"
+        "Thanks for buying Lenz Research. Your license file is attached.\n\n"
         "The file is verified offline and works on every machine you install "
-        "SurfSense on. The app sends your license key to SurfSense's license server "
+        "Lenz Research on. The app sends your license key to Lenz Research's license server "
         "only when you choose Check for renewal.\n\n"
     )
     for promise in INDIVIDUAL_PROMISES:
@@ -307,7 +307,7 @@ def test_an_individual_renewal_asks_for_the_file_to_be_imported():
     """The app does not fetch it yet, so the mail is how the renewal arrives."""
     message = build_license_email("renewal", to="a@b.test", certificates=("CERT",))
 
-    assert message.subject == "Your SurfSense license has renewed"
+    assert message.subject == "Your Lenz Research license has renewed"
     assert "replaces the old file" in message.text_body
     assert "Business" not in message.text_body
 
@@ -335,20 +335,20 @@ def test_the_conversion_notice_says_what_changed_and_what_stays(monkeypatch):
 
     message = converted()
 
-    assert message.subject == "Your SurfSense license is now Business Solo"
-    assert message.attachments[0].filename == "surfsense.lic"
+    assert message.subject == "Your Lenz Research license is now Business Solo"
+    assert message.attachments[0].filename == "lenz.lic"
     assert message.attachments[0].content == b"CERT"
     body = message.text_body
     for words in (
-        "Your SurfSense Individual license is now Business Solo, the Business "
+        "Your Lenz Research Individual license is now Business Solo, the Business "
         "license for one person, on the same key.",
         "The attached file replaces the old one: import it in Settings -> License "
-        "on each computer you use SurfSense on, or choose Check for renewal on the "
+        "on each computer you use Lenz Research on, or choose Check for renewal on the "
         "Jobs screen, which fetches it.",
-        "Business unlocks SurfSense's job plugins: the security questionnaire and "
+        "Business unlocks Lenz Research's job plugins: the security questionnaire and "
         "the contract redline.",
         "The scraper plugins your Individual license included have retired; reading "
-        "web pages, YouTube and web search are now built into SurfSense, free.",
+        "web pages, YouTube and web search are now built into Lenz Research, free.",
         # Its buyer may never have read that it renews: the notice names the day.
         "Your purchase is a yearly subscription: it renews automatically on 26 "
         "October 2027, and every year after, at the price you paid, on the same key, "
@@ -357,7 +357,7 @@ def test_the_conversion_notice_says_what_changed_and_what_stays(monkeypatch):
     ):
         assert words in body
     # The steps to import it follow, as in every license mail.
-    assert body.index("until you cancel") < body.index("1. Install SurfSense")
+    assert body.index("until you cancel") < body.index("1. Install Lenz Research")
     assert ACTIVATION_GUIDE_URL in body
 
 
@@ -380,7 +380,7 @@ def test_a_conversion_notice_for_a_license_that_has_ended_says_when_and_nothing_
     body = converted(ends_on=date(2027, 11, 29)).text_body
 
     assert (
-        "It ends on 29 November 2027 and does not renew. After that, SurfSense keeps "
+        "It ends on 29 November 2027 and does not renew. After that, Lenz Research keeps "
         "working and everything you made stays readable; only new job runs stop."
     ) in body
     assert "renews automatically" not in body

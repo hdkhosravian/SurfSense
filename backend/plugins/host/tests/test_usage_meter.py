@@ -127,7 +127,7 @@ async def test_only_tool_calls_are_counted(tmp_path: Path) -> None:
 def test_a_stopped_call_is_counted_as_cancelled(tmp_path: Path) -> None:
     meter = meter_in(tmp_path)
     mark = tmp_path / "mark"
-    thread = {"authorization": "License k-1", "x-surfsense-calls": "t-1"}
+    thread = {"authorization": "License k-1", "x-lenz-calls": "t-1"}
     with serving(host_app(SAMPLES, meter=meter)) as base:
         sender = threading.Thread(
             target=raw_request,
@@ -150,7 +150,7 @@ async def test_what_a_call_carries_never_reaches_the_meter_s_file_or_rollup(
     """Its arguments, its key and its thread's token: only the tool's name is kept."""
     secrets = ["canary-query-4d1c", "canary-key-8be0", "canary-thread-0a7f"]
     query, key, thread = secrets
-    headers = {"authorization": f"License {key}", "x-surfsense-calls": thread}
+    headers = {"authorization": f"License {key}", "x-lenz-calls": thread}
     meter = meter_in(tmp_path)
     with serving(
         host_app(SAMPLES, meter=meter, usage_admin_token="admin-token")

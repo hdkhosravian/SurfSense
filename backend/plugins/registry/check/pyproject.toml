@@ -1,5 +1,5 @@
 [project]
-name = "surfsense-registry-check"
+name = "lenz-registry-check"
 version = "0.1.0"
 description = "Checks and signs the third-party plugin registry, backend/plugins/registry/plugins.json."
 requires-python = ">=3.12"

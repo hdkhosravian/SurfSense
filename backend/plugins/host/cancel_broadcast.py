@@ -12,7 +12,7 @@ from anyio.abc import TaskStatus
 logger = logging.getLogger(__name__)
 
 OnCancel = Callable[[str, str], None]
-CHANNEL = "surfsense:plugin-calls:cancel"
+CHANNEL = "lenz:plugin-calls:cancel"
 # How soon a copy tries Redis again after losing it.
 RETRY_SECONDS = 1.0
 CONNECT_TIMEOUT_SECONDS = 2.0

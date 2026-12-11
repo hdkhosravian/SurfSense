@@ -6,14 +6,14 @@
 
 <div align="center">
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/SurfSense?style=social)](https://github.com/MODSetter/SurfSense/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/SurfSense?sort=semver)](https://github.com/MODSetter/SurfSense/releases)
+[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
 
-  <a href="https://www.surfsense.com/"><img alt="SurfSense: गोपनीय दस्तावेज़ों के लिए एयर-गैप्ड, प्राइवेट AI" src="www/public/homepage/banner.png" /></a>
+  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research: गोपनीय दस्तावेज़ों के लिए एयर-गैप्ड, प्राइवेट AI" src="www/public/homepage/banner.png" /></a>
 
-  <h1>SurfSense</h1>
+  <h1>Lenz Research</h1>
 
   <p>
     <b>गोपनीय दस्तावेज़ों के लिए एयर-गैप्ड, प्राइवेट AI।</b>
@@ -22,16 +22,16 @@
   </p>
 
   <p>
-    <a href="https://www.surfsense.com/downloads"><b>डाउनलोड</b></a> ·
+    <a href="https://www.lenzresearch.com/downloads"><b>डाउनलोड</b></a> ·
     <a href="#हर-फ़ॉर्मैट-के-साथ-यह-क्या-करता-है">फ़ॉर्मैट</a> ·
     <a href="#झटपट-शुरुआत">झटपट शुरुआत</a> ·
     <a href="#दूसरों-से-तुलना">तुलना</a> ·
     <a href="#प्लगइन">प्लगइन</a> ·
-    <a href="https://www.surfsense.com/pricing">प्राइसिंग</a> ·
+    <a href="https://www.lenzresearch.com/pricing">प्राइसिंग</a> ·
     <a href="https://discord.gg/ejRNvftDp9">Discord</a>
   </p>
 
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/SurfSense | Trendshift" width="250" height="55" /></a>
+  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
 
   <p>
     <a href="README.md">English</a> | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | हिन्दी | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
@@ -46,22 +46,22 @@ https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
 
 https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
 
-SurfSense गोपनीय दस्तावेज़ों के लिए एक मुफ़्त, ओपन-सोर्स डेस्कटॉप ऐप है। यह एक प्राइवेट, NotebookLM जैसा AI एजेंट है, जो आपके दस्तावेज़ों पर रिसर्च करता है, उन्हें ट्रांसफ़ॉर्म और एडिट करता है, और यह सब आपकी अपनी मशीन पर। इंडेक्स आपकी डिस्क पर रहता है, मॉडल आप चुनते हैं, चाहे लोकल हो या रिमोट, और कोई अकाउंट नहीं है।
+Lenz Research गोपनीय दस्तावेज़ों के लिए एक मुफ़्त, ओपन-सोर्स डेस्कटॉप ऐप है। यह एक प्राइवेट, NotebookLM जैसा AI एजेंट है, जो आपके दस्तावेज़ों पर रिसर्च करता है, उन्हें ट्रांसफ़ॉर्म और एडिट करता है, और यह सब आपकी अपनी मशीन पर। इंडेक्स आपकी डिस्क पर रहता है, मॉडल आप चुनते हैं, चाहे लोकल हो या रिमोट, और कोई अकाउंट नहीं है।
 
 | प्लैटफ़ॉर्म | डाउनलोड |
 |---|---|
-| **Windows** x64 | [SurfSense-Setup.exe](https://www.surfsense.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [SurfSense-arm64.dmg](https://www.surfsense.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.surfsense.com/downloads/linux-appimage?src=readme) · [deb](https://www.surfsense.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/SurfSense/main/docker/scripts/install.ps1 \| iex` |
+| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
+| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
+| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
+| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
+| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
 
 > [!NOTE]
 > Docker के साथ आप इसे अपने सर्वर पर खुद होस्ट करते हैं और अपने नेटवर्क के किसी भी डिवाइस से खोलते हैं। अपडेट करने के लिए वही कमांड फिर से चलाएं।
 
 ## झटपट शुरुआत
 
-1. SurfSense इंस्टॉल करें और शुरुआती सेटअप पूरा करें।
+1. Lenz Research इंस्टॉल करें और शुरुआती सेटअप पूरा करें।
 2. अपनी फ़ाइलें या फ़ोल्डर अपने स्रोतों में छोड़ें।
 3. एजेंट से कहें कि वह आपकी फ़ाइलों में खोजे, उनसे जानकारी निकाले या उन्हें एडिट करे।
 
@@ -94,7 +94,7 @@ SurfSense गोपनीय दस्तावेज़ों के लिए 
 
 ## दूसरों से तुलना
 
-| | NotebookLM (अब Gemini Notebook) | SurfSense |
+| | NotebookLM (अब Gemini Notebook) | Lenz Research |
 |---|---|---|
 | ऑफ़लाइन / एयर-गैप्ड चलता है | नहीं | **हाँ** |
 | आपके दस्तावेज़ आपकी मशीन से बाहर जाते हैं | हाँ | **नहीं**, जब तक आप कोई रिमोट मॉडल न चुनें |
@@ -104,10 +104,10 @@ SurfSense गोपनीय दस्तावेज़ों के लिए 
 
 ## कम्युनिटी
 
-- मदद के लिए [Discord](https://discord.gg/ejRNvftDp9), बग के लिए [Issues](https://github.com/MODSetter/SurfSense/issues), और आइडिया के लिए [Discussions](https://github.com/MODSetter/SurfSense/discussions)।
-- **योगदान:** PR `dev` ब्रांच पर खोलें; डेवलपमेंट लूप के लिए [CONTRIBUTING.md](CONTRIBUTING.md) और [`surfsense_local/`](./surfsense_local) देखें। यह कैसे काम करता है, यह [`docs/`](docs/README.md) में बताया गया है।
+- मदद के लिए [Discord](https://discord.gg/ejRNvftDp9), बग के लिए [Issues](https://github.com/MODSetter/Lenz Research/issues), और आइडिया के लिए [Discussions](https://github.com/MODSetter/Lenz Research/discussions)।
+- **योगदान:** PR `dev` ब्रांच पर खोलें; डेवलपमेंट लूप के लिए [CONTRIBUTING.md](CONTRIBUTING.md) और [`lenz_local/`](./lenz_local) देखें। यह कैसे काम करता है, यह [`docs/`](docs/README.md) में बताया गया है।
 
-<a href="https://github.com/MODSetter/SurfSense/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/SurfSense" alt="SurfSense में योगदान देने वाले लोग" /></a>
+<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="Lenz Research में योगदान देने वाले लोग" /></a>
 
 ## लाइसेंस
 

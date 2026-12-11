@@ -1,7 +1,7 @@
 """`POST /license/job-pack`: the newest job pack a license may run, as its zip (contract 6).
 
 Checked in the contract's order, answering at the first check that fails: the
-request's rules, the rate limit, the job among those SurfSense sells, the
+request's rules, the rate limit, the job among those Lenz Research sells, the
 license's validation, its jobs, the store, its jobs against every job of the
 packs, the runners. The key is in the body and is never logged or echoed; the
 bytes come from memory, never a redirect, so the app reaches no other host.
@@ -32,7 +32,7 @@ async def job_pack(payload: JobPackRequest, request: Request) -> Response:
     """200 with the zip, 204 when the app's is current, else a refusal with a code."""
     await enforce_job_pack_rate_limit(request, key=payload.key)
     if payload.entitlement not in JOBS:
-        raise _refused(422, "unknown_job", "SurfSense has no job with that code.")
+        raise _refused(422, "unknown_job", "Lenz Research has no job with that code.")
     try:
         verdict = await license_verdict(payload.key)
     except Exception as error:
@@ -104,7 +104,7 @@ def _not_chosen(refusal: Refusal | None, entitlement: str) -> HTTPException:
         return _refused(
             409,
             "needs_newer_app",
-            "This job needs a newer version of SurfSense. Update the app, then try again.",
+            "This job needs a newer version of Lenz Research. Update the app, then try again.",
         )
     # Every license with the job is refused until a pack is published: worth an alarm.
     logger.error("No job pack with a job for %s is published", entitlement)

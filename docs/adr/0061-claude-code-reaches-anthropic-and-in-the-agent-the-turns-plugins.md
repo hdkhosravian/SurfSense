@@ -1,6 +1,6 @@
 # ADR 0061: Claude Code reaches Anthropic's two hosts, and in the agent also the hosts of the turn's ready plugins
 
-- **Status:** Accepted; an agent run reaching the plugins' hosts and holding their sign-in headers is superseded by [ADR 0064](0064-agent-runtimes-reach-plugins-through-surfsenses-gateway.md)
+- **Status:** Accepted; an agent run reaching the plugins' hosts and holding their sign-in headers is superseded by [ADR 0064](0064-agent-runtimes-reach-plugins-through-lenzs-gateway.md)
 - **Date:** 2026-10-16
 
 ## Context
@@ -9,7 +9,7 @@
 
 The agent gives Claude Code the thread's plugins. opencode connects to each plugin server itself, with its URL and sign-in header, through the plugin proxy, which passes only a ready plugin's hosts ([agent](../architecture/agent.md#network)). Measured on Claude Code 2.1.301: its MCP traffic to a remote plugin goes through `HTTPS_PROXY`, so a proxy limited to Anthropic refuses the plugin.
 
-The alternative was for SurfSense's tool endpoint to list and forward plugin tools, so Claude Code would reach only Anthropic. SurfSense has no code that forwards an MCP call; it would be a second MCP client beside opencode's, with its own sessions, timeouts and cancellation, to keep plugin tokens out of a process that opencode already gives them to.
+The alternative was for Lenz Research's tool endpoint to list and forward plugin tools, so Claude Code would reach only Anthropic. Lenz Research has no code that forwards an MCP call; it would be a second MCP client beside opencode's, with its own sessions, timeouts and cancellation, to keep plugin tokens out of a process that opencode already gives them to.
 
 ## Decision
 

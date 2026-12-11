@@ -6,7 +6,7 @@ from types import ModuleType
 
 import pytest
 
-import surfsense_plugin_sdk
+import lenz_plugin_sdk
 
 # With the unit tests, so a pull request that adds a verb fails the SDK's own
 # check until it adds the verb's contract test too.
@@ -17,11 +17,11 @@ CONTRACT_TESTS = Path(__file__).parent
 
 def _public_verbs() -> Iterator[str]:
     """Each function a plugin can call on the app, such as document.add."""
-    for name in surfsense_plugin_sdk.__all__:
-        module = getattr(surfsense_plugin_sdk, name)
+    for name in lenz_plugin_sdk.__all__:
+        module = getattr(lenz_plugin_sdk, name)
         if not (
             isinstance(module, ModuleType)
-            and module.__name__.startswith(f"{surfsense_plugin_sdk.__name__}.app.")
+            and module.__name__.startswith(f"{lenz_plugin_sdk.__name__}.app.")
         ):
             continue
         domain = module.__name__.rsplit(".", 1)[1]

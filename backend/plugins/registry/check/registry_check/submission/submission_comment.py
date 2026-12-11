@@ -27,7 +27,7 @@ def submission_comment(found: Submission) -> str:
         "",
         "A maintainer connects your plugin and reviews its tools, then adds the "
         f"`{ACCEPT_LABEL}` label. A pull request listing it follows on its own, and "
-        "your plugin reaches the app with SurfSense's next release.",
+        "your plugin reaches the app with Lenz Research's next release.",
     ]
     lines += _notes(found.warnings)
     lines += [

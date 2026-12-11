@@ -180,7 +180,7 @@ def test_an_unparseable_expiry_floor_degrades_to_plain_days(monkeypatch):
     ("raw", "expected"),
     [
         ("  Buyer@Example.COM ", "buyer@example.com"),
-        ("buyer+surfsense@example.com", "buyer+surfsense@example.com"),
+        ("buyer+lenz@example.com", "buyer+lenz@example.com"),
     ],
 )
 def test_delivery_uses_the_address_as_typed(raw, expected):
@@ -207,7 +207,7 @@ def test_disposable_domains_are_recognised(monkeypatch):
 
     assert is_disposable("a@mailinator.com") is True
     assert is_disposable("a@burner.test") is True
-    assert is_disposable("a@surfsense.net") is False
+    assert is_disposable("a@lenz.net") is False
 
 
 def test_the_disposable_email_domains_list_is_refused():

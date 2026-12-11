@@ -597,7 +597,7 @@ export const PrivacySettings = React.memo(function PrivacySettings({
                   <span>مسیر ذخیره‌سازی محلی و منابع</span>
                 </h2>
                 <p dir="ltr" className="rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-muted-foreground truncate">
-                  ~/SurfSense/data/sqlite-wal.db
+                  ~/LenzResearch/data/sqlite-wal.db
                 </p>
                 <div className="grid grid-cols-3 gap-2 text-xs persian-nums">
                   <div className="rounded-lg bg-background/70 border border-border p-2.5">

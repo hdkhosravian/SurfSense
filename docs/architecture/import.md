@@ -1,8 +1,8 @@
-# Import from SurfSense cloud
+# Import from Lenz Research cloud
 
 The desktop app imports the bundle the hosted service exports ([contract 3](../contracts/03-export-bundle.md)): every workspace, every ready document as markdown, the folder structure and the chat threads. The request validates the bundle and creates the workspaces; the documents then go through the ordinary upload path in the background and are indexed by the existing ingest task, so an imported document is an ordinary local document. Only markdown travels: original uploads and generated artifacts stay behind, and nothing touches the network.
 
-**Code:** [`surfsense_local/backend/modules/migration/`](../../surfsense_local/backend/modules/migration/), [`surfsense_local/frontend/src/features/migration/`](../../surfsense_local/frontend/src/features/migration/)
+**Code:** [`lenz_local/backend/modules/migration/`](../../lenz_local/backend/modules/migration/), [`lenz_local/frontend/src/features/migration/`](../../lenz_local/frontend/src/features/migration/)
 **Decisions:** [ADR 0022](../adr/0022-markdown-only-cloud-import.md)
 
 ## The request
@@ -11,7 +11,7 @@ The desktop app imports the bundle the hosted service exports ([contract 3](../c
 
 1. Streams the upload into `imports/` under the data directory through `stream_upload()`, the function document uploads use, so the 500 MB upload cap applies to the bundle too and a larger one is refused with 413.
 2. Reads the ZIP's directory, before extracting anything, and refuses more than 250,000 entries or more than 5 GiB unpacked with 413. These are import's own zip-bomb limits, sized far above any real account: the upload path's 10,000-entry archive limit is too small once OKF adds an `index.md` and a `log.md` per folder.
-3. Parses `manifest.json`. `format` must be exactly `surfsense-export/1`; a workspace's `chats` must be `workspaces/<id>/chats.json`; a document `path` must start with `workspaces/<id>/documents/`, end in `.md`, and contain no backslash and no `..` segment. A bad manifest, a missing one, or a file that is not a ZIP is refused with 422, and the staged file is deleted. The manifest decides which members get opened, so this is the trust boundary; nothing else in the ZIP is read, the OKF `index.md` and `log.md` files included.
+3. Parses `manifest.json`. `format` must be exactly `lenz-export/1`; a workspace's `chats` must be `workspaces/<id>/chats.json`; a document `path` must start with `workspaces/<id>/documents/`, end in `.md`, and contain no backslash and no `..` segment. A bad manifest, a missing one, or a file that is not a ZIP is refused with 422, and the staged file is deleted. The manifest decides which members get opened, so this is the trust boundary; nothing else in the ZIP is read, the OKF `index.md` and `log.md` files included.
 4. Finds or creates one local workspace per exported workspace, keyed by `cloud_id`, and commits them.
 
 ## The background job
@@ -54,7 +54,7 @@ reconcile the histories manually.
 
 ## Entry points
 
-- Settings › General › Import from SurfSense cloud. Its tooltip says workspaces, folders and chats come with it, documents come in as text and are indexed after import, and original files and generated artifacts stay in the cloud. Its link opens `https://surfsense.com/sunset` in the browser.
+- Settings › General › Import from Lenz Research cloud. Its tooltip says workspaces, folders and chats come with it, documents come in as text and are indexed after import, and original files and generated artifacts stay in the cloud. Its link opens `https://lenzresearch.com/sunset` in the browser.
 - The No workspaces screen. The API creates a workspace at startup whenever none exists, so this screen is rarely seen.
 
 After the 202 the dashboard reloads its workspaces and opens the first imported one. `tests/integration/migration/test_import.py` runs the route against the zipped [`export-sample/`](../contracts/export-sample/) fixture.

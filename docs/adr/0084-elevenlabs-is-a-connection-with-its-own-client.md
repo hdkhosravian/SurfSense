@@ -11,7 +11,7 @@
 ## Decision
 
 - ElevenLabs is a connection with `auth_kind = 'elevenlabs'`, like a ChatGPT or Claude plan: `provider` stays `openai_compatible`, which the table's check requires, and `auth_kind` says which API it speaks. It fills `audio_gen` alone.
-- It has its own client under [`providers/elevenlabs/`](../../surfsense_local/backend/modules/llm/providers/elevenlabs/), written on `httpx`. The official `elevenlabs` SDK is not used: 2,718 files in the frozen app for three calls, and it repeats a request on a 5xx by default, which can bill twice.
+- It has its own client under [`providers/elevenlabs/`](../../lenz_local/backend/modules/llm/providers/elevenlabs/), written on `httpx`. The official `elevenlabs` SDK is not used: 2,718 files in the frozen app for three calls, and it repeats a request on a 5xx by default, which can bill twice.
 - One line per request, through `POST /v1/text-to-speech/{voice_id}` as `wav_24000`, so a pause joins lines as on any other server. Only a 429 is repeated: it comes at once and bills nothing, and Free allows two v4 requests at a time while Studio runs four jobs.
 - `detail.message` is what is shown. The API's error shapes differ from its documentation: a missing permission is a 401, not a 403, and not every body has `code`.
 - Voice Library voices are hidden from a Free account, because its own list carries them and voicing one is refused with a 402. Without `user_read` the plan is unknown, so they stay, and the refusal explains itself.

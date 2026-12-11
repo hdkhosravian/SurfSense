@@ -16,7 +16,7 @@ def test_a_declared_host_is_reached_and_logged_without_its_path(plugin, source) 
     source.answer("GET", "/search?query=plugins&page=2", 200, {"hits": ["one", "two"]})
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -44,7 +44,7 @@ def test_a_status_code_is_returned_not_raised(plugin, source) -> None:
     _declaring_localhost(plugin)
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -66,7 +66,7 @@ def test_post_sends_its_json_body(plugin, source) -> None:
     source.answer("POST", "/graphql", 200, {"data": None})
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -88,7 +88,7 @@ def test_an_undeclared_host_is_refused_before_any_connection(plugin, source) -> 
     _declaring_localhost(plugin)
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -117,7 +117,7 @@ def test_a_redirect_to_an_undeclared_host_is_refused(plugin, source) -> None:
     )
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -137,7 +137,7 @@ def test_only_web_addresses_are_fetched(plugin) -> None:
     """A file: URL is not a request to a host, so http refuses it by what it is."""
     plugin.write(
         """
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -158,7 +158,7 @@ def test_a_header_is_found_however_it_is_written(plugin, source) -> None:
     source.answer("GET", "/", 200, {})
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -177,7 +177,7 @@ def echo(text: str) -> None:
 @pytest.mark.parametrize(
     ("headers", "user_agent"),
     [
-        ("{}", "SurfSense-Plugin/example"),
+        ("{}", "Lenz Research-Plugin/example"),
         ('{"User-Agent": "hn-bot/1.0"}', "hn-bot/1.0"),
     ],
 )
@@ -188,7 +188,7 @@ def test_a_request_names_the_plugin_unless_the_author_says_otherwise(
     _declaring_localhost(plugin)
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -205,7 +205,7 @@ def echo(text: str) -> None:
 
 
 FOLLOWS_A_REDIRECT_WITH_CREDENTIALS = """
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -263,7 +263,7 @@ def test_a_source_that_does_not_answer_is_named_in_the_log(plugin) -> None:
         closed_port = unused.getsockname()[1]
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")
@@ -287,7 +287,7 @@ def test_a_body_is_json_or_bytes_never_both(plugin, source) -> None:
     _declaring_localhost(plugin)
     plugin.write(
         f"""
-from surfsense_plugin_sdk import action, http
+from lenz_plugin_sdk import action, http
 
 
 @action("echo")

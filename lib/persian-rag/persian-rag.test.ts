@@ -174,7 +174,7 @@ describe("structure-chunker: zero-normalization, tables, headings, and split bou
     assert.ok(text.includes("6.9%"));
     assert.ok(text.includes("1.15 mg/dL"));
     assert.ok(text.includes("۷۰"));
-    assert.equal(PERSIAN_CHUNKING_POLICY_VERSION, "persian-v2-zero-norm");
+    assert.equal(PERSIAN_CHUNKING_POLICY_VERSION, "persian-v3-deep-zero-norm");
   });
 
   it("does NOT split ordinary Persian sentences starting with 'بخش' or 'ماده' as headings", () => {
@@ -1253,7 +1253,7 @@ describe("hybrid-retriever: zero-norm lexical, index isolation, rerankers, and n
     });
     assert.equal(emptyRes.citations.length, 0);
 
-    // Punctuation-only query falls back gracefully without crashing
+    // Punctuation-only query cleanly triggers the Abstention Gate without crashing or returning random noise
     const punctRes = await retrieveHybridPersian({
       query: "؟؟؟ !!! ...",
       queryPlan: buildFallbackQueryPlan("؟؟؟ !!! ...", undefined),
@@ -1262,7 +1262,8 @@ describe("hybrid-retriever: zero-norm lexical, index isolation, rerankers, and n
       airGapped: true,
       maxHits: 2,
     });
-    assert.equal(punctRes.citations.length, 2);
+    assert.equal(punctRes.abstained, true);
+    assert.equal(punctRes.citations.length, 0);
   });
 });
 
@@ -1346,13 +1347,13 @@ describe("config-sanitizer: bounds untrusted client configs and documents", () =
 // ─────────────────────────────────────────────────────────────────────────────
 describe("persian-eval: passes >= 80/100 target across fast, balanced, and max_precision", () => {
   for (const profile of ["fast", "balanced", "max_precision"] as const) {
-    it(`achieves >= 80/100 on all 6 Persian slices in '${profile}' profile`, async () => {
+    it(`achieves >= 80/100 on all 10 Persian slices in '${profile}' profile`, async () => {
       const report = await runPersianEvalSuite(
         { ...INITIAL_PERSIAN_RAG_CONFIG, profile },
         true
       );
       assert.equal(report.profile, profile);
-      assert.equal(report.slices.length, 6);
+      assert.equal(report.slices.length, 10);
       assert.equal(report.passedTarget80, true);
       assert.ok(
         report.overallScore >= 85,

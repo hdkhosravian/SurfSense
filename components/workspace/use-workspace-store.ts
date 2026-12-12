@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useFirebaseAuth } from "@/components/providers/firebase-provider";
 import {
   ApiClientError,
   type EmbedProbeApiResponse,
@@ -17,13 +18,23 @@ import {
   postSearchSearx,
   postTestConnection,
   postTransformDocuments,
+  postUploadBinaryFile,
   type SystemStatusResponse,
 } from "@/lib/api-client";
+import {
+  deleteDocumentFromFirestore,
+  deleteWorkspaceFromFirestore,
+  loadUserWorkspacesFromFirestore,
+  syncWorkspaceToFirestore,
+} from "@/lib/firebase/workspace-repository";
 import {
   createBuildingIndex,
   promoteIndexAtomically,
 } from "@/lib/persian-rag/index-lifecycle";
-import { chunkPersianDocument } from "@/lib/persian-rag/structure-chunker";
+import {
+  chunkPersianDocument,
+  PERSIAN_CHUNKING_POLICY_VERSION,
+} from "@/lib/persian-rag/structure-chunker";
 import {
   applyRedlineDecision,
   confirmAllQuestionnaireSuggestions,
@@ -99,7 +110,9 @@ function isValidWorkspaceRecord(item: unknown): item is WorkspaceRecord {
 }
 
 export function useWorkspaceStore() {
+  const { user, authReady } = useFirebaseAuth();
   const [darkMode, setDarkMode] = useState(false);
+  const [cloudSyncedUid, setCloudSyncedUid] = useState<string | null>(null);
   const [workspaces, setWorkspaces] =
     useState<WorkspaceRecord[]>(INITIAL_WORKSPACES);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
@@ -237,15 +250,33 @@ export function useWorkspaceStore() {
     };
   }, []);
 
-  // Debounced persistence to avoid synchronous main-thread JSON.stringify on rapid changes
+  // Debounced persistence to avoid synchronous main-thread JSON.stringify & 5MB quota overflow
   useEffect(() => {
     if (!hydrated) return;
     const timer = window.setTimeout(() => {
       try {
+        const compactWorkspaces = workspaces.map((ws) => ({
+          ...ws,
+          documents: ws.documents.map((d) => ({
+            ...d,
+            // Strip large float embedding vectors & cap table preview rows in localStorage mirror
+            // (full vectors & up to 25k table rows remain intact in React state and sharded Firestore)
+            chunks: d.chunks.map((c) => {
+              const copy = { ...c };
+              delete copy.embedding;
+              return copy;
+            }),
+            extractedTables: d.extractedTables?.map((t) => ({
+              ...t,
+              rows: t.rows.slice(0, 500),
+            })),
+            extractedFacts: d.extractedFacts?.slice(0, 400),
+          })),
+        }));
         window.localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({
-            workspaces,
+            workspaces: compactWorkspaces,
             activeWorkspaceId,
             airGapped,
             reduceMotion,
@@ -273,6 +304,44 @@ export function useWorkspaceStore() {
       workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0],
     [workspaces, activeWorkspaceId]
   );
+
+  // Hydrate workspaces from Firestore once authenticated user is ready
+  const uid = user?.uid ?? null;
+  useEffect(() => {
+    if (!authReady || !uid || cloudSyncedUid === uid) return;
+    let cancelled = false;
+    loadUserWorkspacesFromFirestore(uid)
+      .then((res) => {
+        if (cancelled) return;
+        setCloudSyncedUid(uid);
+        if (res.workspaces.length > 0) {
+          setWorkspaces(res.workspaces);
+          setActiveWorkspaceId(res.workspaces[0].id);
+          setActiveThreadId(res.workspaces[0].threads[0]?.id ?? "");
+          setSelectedVaultDocId(res.workspaces[0].documents[0]?.id ?? null);
+          if (res.ragConfig) {
+            setRagConfig(res.ragConfig);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCloudSyncedUid(uid);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, uid, cloudSyncedUid]);
+
+  // Debounced Firestore persistence for authenticated users (1.5s debounce for quota efficiency)
+  useEffect(() => {
+    if (!authReady || !uid || cloudSyncedUid !== uid || !hydrated) return;
+    const timer = window.setTimeout(() => {
+      void syncWorkspaceToFirestore(activeWorkspace, ragConfig).catch(() => {
+        // Structured error already logged via handleFirestoreError
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [authReady, uid, cloudSyncedUid, hydrated, activeWorkspace, ragConfig]);
 
   const activeWorkspaceIdRef = useRef(activeWorkspace.id);
   activeWorkspaceIdRef.current = activeWorkspace.id;
@@ -399,6 +468,9 @@ export function useWorkspaceStore() {
         setActiveThreadId(remaining[0].threads[0]?.id ?? "");
         setSelectedVaultDocId(remaining[0].documents[0]?.id ?? null);
       }
+      void deleteWorkspaceFromFirestore(wsId).catch(() => {
+        // Logged via handleFirestoreError
+      });
       toast.info("فضای کاری انتخاب‌شده حذف شد.");
     },
     [workspaces, activeWorkspaceId]
@@ -625,6 +697,11 @@ export function useWorkspaceStore() {
                       engineLabel: payload.engineLabel,
                       ragProfile: payload.ragProfile,
                       queryPlan: payload.queryPlan,
+                      abstained: payload.abstained,
+                      abstentionReason: payload.abstentionReason,
+                      mathComputations: payload.mathComputations,
+                      numericAudit: payload.numericAudit,
+                      multiHopTrace: payload.multiHopTrace,
                       mode: options.mode,
                       createdAt: nowTime,
                     },
@@ -726,7 +803,7 @@ export function useWorkspaceStore() {
         updatedAt: "هم‌اکنون",
         summary: content.slice(0, 140),
         parseStrategy: "text_layer",
-        chunkingPolicyVersion: "persian-v2-zero-norm",
+        chunkingPolicyVersion: PERSIAN_CHUNKING_POLICY_VERSION,
         chunks:
           structuredChunks.length > 0
             ? structuredChunks
@@ -792,7 +869,7 @@ export function useWorkspaceStore() {
                 updatedAt: editStamp,
                 sizeBytes: new Blob([content]).size,
                 summary: content.slice(0, 140),
-                chunkingPolicyVersion: "persian-v2-zero-norm",
+                chunkingPolicyVersion: PERSIAN_CHUNKING_POLICY_VERSION,
                 chunks:
                   structuredChunks.length > 0
                     ? structuredChunks
@@ -960,102 +1037,76 @@ export function useWorkspaceStore() {
       const fileArray = Array.from(files);
       fileArray.forEach((file) => {
         const format = guessFormat(file.name);
-        const isReadableText =
-          file.type.startsWith("text/") ||
-          /\.(txt|md|csv|json)$/i.test(file.name);
+        const placeholderId = `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-        if (isReadableText) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const text = String(reader.result ?? "").trim();
-            const docId = `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-            const structuredChunks = chunkPersianDocument(text, {
-              documentId: docId,
-              documentTitle: file.name,
-            });
-            const newDoc: SourceDocument = {
-              id: docId,
-              title: file.name,
-              format,
-              folderId: null,
-              status: "ready",
-              sizeBytes: file.size || text.length,
-              updatedAt: "هم‌اکنون",
-              parseStrategy: "text_layer",
-              chunkingPolicyVersion: "persian-v2-zero-norm",
-              summary:
-                text.slice(0, 150) ||
-                "فایل متنی بارگذاری‌شده و آماده استناد در مخزن محلی.",
-              chunks:
-                structuredChunks.length > 0
-                  ? structuredChunks
-                  : [
-                      {
-                        id: `ch-up-${Date.now()}`,
-                        position: 0,
-                        section: "محتوای استخراج‌شده فایل",
-                        pageLabel: "بخش ۱",
-                        text:
-                          text.slice(0, 1800) ||
-                          "محتوای فایل با موفقیت نمایه شد.",
-                      },
-                    ],
-            };
+        // Insert immediate indexing indicator while server parses binary Excel/CSV/DOCX/PDF/Image natively
+        const pendingDoc: SourceDocument = {
+          id: placeholderId,
+          title: file.name,
+          format,
+          folderId: null,
+          status: "indexing",
+          progressPercent: 35,
+          sizeBytes: file.size || 1024,
+          updatedAt: "در حال پارس و استخراج…",
+          chunkingPolicyVersion: PERSIAN_CHUNKING_POLICY_VERSION,
+          summary: `در حال پارس واقعی قالب ${format.toUpperCase()} و استخراج جداول و فکت‌های عددی…`,
+          chunks: [],
+        };
+
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          documents: [pendingDoc, ...ws.documents],
+        }));
+        setSelectedVaultDocId(placeholderId);
+
+        void postUploadBinaryFile({
+          file,
+          folderId: null,
+          ragConfig,
+          airGapped,
+        })
+          .then((res) => {
             updateActiveWorkspace((ws) => ({
               ...ws,
-              documents: [newDoc, ...ws.documents],
+              documents: ws.documents.map((d) =>
+                d.id === placeholderId
+                  ? { ...res.document, id: placeholderId }
+                  : d
+              ),
             }));
-            setSelectedVaultDocId(newDoc.id);
-
-            void postIngestDocument({
-              title: file.name,
-              format,
-              rawText: text,
-              ragConfig,
-              airGapped,
-            })
-              .then((res) => {
-                updateActiveWorkspace((ws) => ({
-                  ...ws,
-                  documents: ws.documents.map((d) =>
-                    d.id === docId ? { ...res.document, id: docId } : d
-                  ),
-                }));
-              })
-              .catch(() => {
-                // Keep structured local chunks
-              });
-          };
-          reader.readAsText(file);
-        } else {
-          const newDoc: SourceDocument = {
-            id: `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            title: file.name,
-            format,
-            folderId: null,
-            status: "ready",
-            sizeBytes: file.size || 256_000,
-            updatedAt: "هم‌اکنون",
-            summary: `سند بارگذاری‌شده با قالب ${format.toUpperCase()} که به‌صورت محلی پردازش و نمایه‌سازی شده است.`,
-            chunks: [
-              {
-                id: `ch-up-${Date.now()}`,
-                section: "چکیده استخراج‌شده توسط موتور Docling محلی",
-                pageLabel: "صفحه ۱",
-                text: `سند «${file.name}» با موفقیت وارد مخزن محرمانه شد و آماده پاسخ‌گویی مستند و تولید خروجی در کارگاه است.`,
-              },
-            ],
-          };
-          updateActiveWorkspace((ws) => ({
-            ...ws,
-            documents: [newDoc, ...ws.documents],
-          }));
-          setSelectedVaultDocId(newDoc.id);
-        }
+            const extraBits = [
+              res.tableCount ? `${toPersianDigits(res.tableCount)} جدول` : "",
+              res.factCount ? `${toPersianDigits(res.factCount)} فکت عددی` : "",
+              res.pageCount ? `${toPersianDigits(res.pageCount)} صفحه` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            toast.success(
+              `سند «${file.name}» با موفقیت پارس و نمایه شد${extraBits ? ` (${extraBits})` : ""}.`
+            );
+          })
+          .catch((err) => {
+            const msg =
+              err instanceof ApiClientError
+                ? err.message
+                : `خطا در پارس فایل «${file.name}».`;
+            updateActiveWorkspace((ws) => ({
+              ...ws,
+              documents: ws.documents.map((d) =>
+                d.id === placeholderId
+                  ? {
+                      ...d,
+                      status: "failed",
+                      errorReason: msg,
+                      updatedAt: "خطا در پردازش",
+                    }
+                  : d
+              ),
+            }));
+            toast.error(msg);
+          });
       });
-      toast.success(
-        `${toPersianDigits(fileArray.length)} فایل با موفقیت در کتابخانه محلی نمایه‌سازی شد.`
-      );
     },
     [airGapped, ragConfig, updateActiveWorkspace]
   );
@@ -1113,6 +1164,7 @@ export function useWorkspaceStore() {
   const deleteDocument = useCallback(
     (docId: string) => {
       const target = activeWorkspace.documents.find((d) => d.id === docId);
+      const wsId = activeWorkspace.id;
       updateActiveWorkspace((ws) => ({
         ...ws,
         documents: ws.documents.filter((d) => d.id !== docId),
@@ -1120,11 +1172,16 @@ export function useWorkspaceStore() {
       if (selectedVaultDocId === docId) {
         setSelectedVaultDocId(null);
       }
+      if (uid) {
+        void deleteDocumentFromFirestore(wsId, docId).catch(() => {
+          // Structured error logged in repository
+        });
+      }
       if (target) {
         toast.info(`سند «${target.title}» از کتابخانه حذف شد.`);
       }
     },
-    [activeWorkspace.documents, selectedVaultDocId, updateActiveWorkspace]
+    [activeWorkspace.documents, activeWorkspace.id, selectedVaultDocId, uid, updateActiveWorkspace]
   );
 
   // API-backed Studio Artifact generation

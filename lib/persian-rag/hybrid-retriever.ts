@@ -12,16 +12,17 @@ import {
   cosineSimilarity,
   embedTexts,
 } from "./embedder";
+import { toAsciiDigitsOnly } from "./fact-math-engine";
 import { getActiveEmbeddingIndex } from "./index-lifecycle";
 import { callConfiguredLlm, parseLooseJsonObject } from "./llm-client";
 
 /**
  * Zero-normalization Unicode tokenizer matching FTS5 `unicode61` + combining marks (`M*`).
  * Never mutates Persian characters (`ی/ي`, `ک/ك`, ZWNJ) or strips digits/dosages.
- * Only folds ASCII uppercase to lowercase for case-insensitive English medical/tech acronyms (FBS, HbA1c, MRI).
+ * Only folds ASCII uppercase to lowercase for case-insensitive English acronyms (FBS, HbA1c, MRI).
  */
 export function tokenizeUnicodeRaw(text: string): string[] {
-  const matches = text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const matches = text.match(/[\p{L}\p{M}\p{N}]+(?:[./][\p{N}]+)*/gu) ?? [];
   return matches.map((tok) => tok.replace(/[A-Z]+/g, (m) => m.toLowerCase()));
 }
 
@@ -49,27 +50,39 @@ interface CandidateChunk {
   semanticScore: number;
   fusedScore: number;
   rerankScore?: number;
+  expandedReference?: boolean;
 }
 
-/**
- * Computes multi-column BM25 + Term Coverage score (ADR 0031) over untouched raw text,
- * headingPath, and llmContext using both original query tokens and LLM lexicalVariants.
- */
+const PERSIAN_QUERY_STOPWORDS = new Set([
+  "در", "به", "از", "با", "که", "را", "این", "آن", "های", "است", "هست", "بود",
+  "برای", "یا", "اما", "اگر", "چند", "چیست", "کدام", "چگونه", "چرا", "شده", "شود",
+  "می", "هایش", "ها", "تا", "بر", "روی", "درباره", "مورد",
+  "the", "and", "for", "what", "how", "is", "are", "was", "were", "of", "in",
+  "to", "on", "by", "with", "from", "at", "as", "or", "be", "per", "all", "do",
+  "does", "did", "has", "have", "this", "that", "which", "who", "an", "a", "it",
+  "its", "into", "about",
+]);
+
+function isInformativeLexicalToken(token: string): boolean {
+  if (PERSIAN_QUERY_STOPWORDS.has(token)) return false;
+  return token.length >= 2 || /^[0-9۰-۹٠-٩]$/.test(token);
+}
+
 function scoreLexicalCandidates(
   docs: SourceDocument[],
   query: string,
   queryPlan: QueryPlanResult
-): Map<string, { lexicalScore: number; termCoverage: number }> {
+): Map<string, { lexicalScore: number; termCoverage: number; matchedContentTerms: number }> {
   const originalTokens = Array.from(
-    new Set(tokenizeUnicodeRaw(query).filter((t) => t.length >= 2))
+    new Set(tokenizeUnicodeRaw(query).filter(isInformativeLexicalToken))
   );
   const variantPhrases = queryPlan.lexicalVariants
     .map((v) => v.trim())
-    .filter((v) => v.length >= 2);
+    .filter((v) => v.length >= 2 || /^[0-9۰-۹٠-٩]$/.test(v));
   const variantTokens = Array.from(
     new Set(
       variantPhrases.flatMap((phrase) =>
-        tokenizeUnicodeRaw(phrase).filter((t) => t.length >= 2)
+        tokenizeUnicodeRaw(phrase).filter(isInformativeLexicalToken)
       )
     )
   );
@@ -112,7 +125,6 @@ function scoreLexicalCandidates(
   const avgLen =
     flatChunks.reduce((acc, c) => acc + c.totalLen, 0) / N || 1;
 
-  // Document frequency per term across multi-column fields
   const df = new Map<string, number>();
   for (const term of allTerms) {
     let count = 0;
@@ -129,7 +141,10 @@ function scoreLexicalCandidates(
     df.set(term, count);
   }
 
-  const rawScores = new Map<string, { bm25: number; coverage: number }>();
+  const rawScores = new Map<
+    string,
+    { bm25: number; coverage: number; matchedContentTerms: number }
+  >();
   let maxBm25 = 0;
 
   const k1 = 1.5;
@@ -139,6 +154,7 @@ function scoreLexicalCandidates(
     let bm25 = 0;
     let matchedOriginal = 0;
     let matchedVariant = 0;
+    let matchedContentTerms = 0;
 
     for (const term of allTerms) {
       const tfText = item.textTokens.filter((t) => t === term).length;
@@ -146,10 +162,10 @@ function scoreLexicalCandidates(
       const tfContext = item.contextTokens.filter((t) => t === term).length;
       const tfTitle = item.titleTokens.filter((t) => t === term).length;
 
-      // Multi-column weighted term frequency (no text normalization)
       const weightedTf =
         tfText * 1.0 + tfHeading * 1.45 + tfContext * 1.3 + tfTitle * 0.7;
       if (weightedTf > 0) {
+        matchedContentTerms += 1;
         const docFreq = df.get(term) ?? 0;
         const idf = Math.log(1 + (N - docFreq + 0.5) / (docFreq + 0.5));
         bm25 +=
@@ -162,7 +178,6 @@ function scoreLexicalCandidates(
       }
     }
 
-    // Bonus for exact phrase match on any LLM-generated lexical variant (multi-word Persian/English idioms)
     let phraseHits = 0;
     for (const phrase of variantPhrases) {
       if (phrase.includes(" ") || phrase.includes("\u200c") || phrase.includes("-")) {
@@ -182,29 +197,31 @@ function scoreLexicalCandidates(
     const coverage = Math.min(1, Math.max(origCov, varCov * 0.92) + phraseBoost);
 
     if (bm25 > maxBm25) maxBm25 = bm25;
-    rawScores.set(item.key, { bm25, coverage });
+    rawScores.set(item.key, { bm25, coverage, matchedContentTerms });
   }
 
-  const normalized = new Map<string, { lexicalScore: number; termCoverage: number }>();
+  const normalized = new Map<
+    string,
+    { lexicalScore: number; termCoverage: number; matchedContentTerms: number }
+  >();
   for (const [key, val] of rawScores.entries()) {
     const bm25Norm = maxBm25 > 0 ? val.bm25 / maxBm25 : 0;
-    // Blend Term Coverage (ADR 0031) with normalized multi-column BM25
+    // Anchor BM25 normalization with absolute floor so a single incidental token hit cannot score 0.45 alone
+    const absSignal = Math.min(1, val.bm25 / 3.2);
+    const scaledBm25 = bm25Norm * (0.4 + 0.6 * absSignal);
     const lexicalScore =
       val.bm25 > 0
-        ? Math.min(1, 0.55 * val.coverage + 0.45 * bm25Norm)
+        ? Math.min(1, 0.55 * val.coverage + 0.45 * scaledBm25)
         : 0;
     normalized.set(key, {
       lexicalScore: Number(lexicalScore.toFixed(4)),
       termCoverage: Number(val.coverage.toFixed(4)),
+      matchedContentTerms: val.matchedContentTerms,
     });
   }
   return normalized;
 }
 
-/**
- * External `/rerank` endpoint caller (TEI, vLLM, Jina, Cohere compatible) or
- * single-pass fast LLM Listwise Rerank returning compact ranked IDs.
- */
 export async function rerankCandidates(
   query: string,
   candidates: CandidateChunk[],
@@ -227,7 +244,6 @@ export async function rerankCandidates(
   const pool = candidates.slice(0, poolSize);
   const tail = candidates.slice(poolSize);
 
-  // Path A: External dedicated cross-encoder /rerank URL (e.g., BGE-Reranker-v2-m3 on TEI/vLLM)
   if (config.reranker.providerKind === "external_rerank") {
     const urlCheck = validateSafeHttpUrl(config.reranker.baseUrl, {
       allowPrivateHosts: true,
@@ -261,13 +277,20 @@ export async function rerankCandidates(
         });
 
         if (res.ok) {
-          const json = (await res.json()) as {
-            results?: Array<{ index: number; relevance_score?: number; score?: number }>;
-          };
-          if (Array.isArray(json.results) && json.results.length > 0) {
+          const json = (await res.json()) as
+            | Array<{ index: number; relevance_score?: number; score?: number }>
+            | {
+                results?: Array<{ index: number; relevance_score?: number; score?: number }>;
+              };
+          const rows = Array.isArray(json)
+            ? json
+            : Array.isArray(json.results)
+              ? json.results
+              : [];
+          if (rows.length > 0) {
             const rawScored = new Map<number, number>();
             let needsSigmoid = false;
-            for (const row of json.results) {
+            for (const row of rows) {
               if (
                 typeof row.index === "number" &&
                 row.index >= 0 &&
@@ -305,14 +328,13 @@ export async function rerankCandidates(
           }
         }
       } catch {
-        // Fall through to LLM listwise if external reranker is unreachable
+        // Fall through to LLM listwise
       } finally {
         clearTimeout(timer);
       }
     }
   }
 
-  // Path B: Fast Single-Pass LLM Listwise Rerank using unique composite keys so duplicate chunk.ids never collide
   if (config.utilityLlm.enabled && config.utilityLlm.providerKind !== "disabled") {
     const keyedPool = pool.map((c, i) => ({
       slotKey: `c${i + 1}`,
@@ -322,14 +344,16 @@ export async function rerankCandidates(
 
     const candidateLines = keyedPool.map(
       (entry, i) =>
-        `[${i + 1}] id="${entry.slotKey}" | سند: ${entry.cand.doc.title} | بخش: ${entry.cand.chunk.headingPath ?? entry.cand.chunk.section}\n${entry.cand.chunk.text.slice(0, 320)}`
+        `[${i + 1}] id="${entry.slotKey}" | سند: ${entry.cand.doc.title}${
+          entry.cand.doc.jalaliDate ? ` (${entry.cand.doc.jalaliDate})` : ""
+        } | بخش: ${entry.cand.chunk.headingPath ?? entry.cand.chunk.section}\n${entry.cand.chunk.text.slice(0, 320)}`
     );
 
     const systemPrompt = [
       "شما بازرتبه‌بندی‌کننده (Listwise Reranker) دقیق برای اسناد فارسی هستید.",
       "قطعات نامزد را بر اساس میزان پاسخ‌دهی مستقیم و دقیق به پرسش کاربر از بیشترین به کمترین مرتب کنید.",
+      "در صورت وجود الحاقیه یا اصلاحیه جدیدتر که ماده قبلی را تغییر داده، هر دو را در صدر نگه دارید.",
       'خروجی باید صرفاً یک شیء JSON با کلید "ranked_ids" شامل آرایه‌ای از id قطعات (مانند c1، c2) به ترتیب اولویت باشد.',
-      'مثال: {"ranked_ids": ["c2", "c1", "c3"]}',
     ].join("\n");
 
     const userPrompt = `پرسش کاربر: ${query}\n\nقطعات نامزد:\n${candidateLines.join("\n\n")}`;
@@ -392,6 +416,266 @@ export async function rerankCandidates(
   return { candidates, usedReranker: false };
 }
 
+/**
+ * Applies a Document Diversity Cap (MMR-style per-document cap) for multi-document comparative,
+ * analytical, and temporal queries so one long document cannot crowd out other critical sources.
+ */
+function selectWithDocumentDiversity(
+  candidates: CandidateChunk[],
+  topK: number,
+  enableDiversity: boolean,
+  uniqueDocCount: number
+): CandidateChunk[] {
+  if (!enableDiversity || uniqueDocCount < 2 || topK <= 2) {
+    return candidates.slice(0, topK);
+  }
+  const maxPerDoc = Math.max(2, Math.ceil(topK / 2));
+  const picked: CandidateChunk[] = [];
+  const overflow: CandidateChunk[] = [];
+  const docCounts = new Map<string, number>();
+
+  for (const cand of candidates) {
+    const count = docCounts.get(cand.doc.id) ?? 0;
+    if (count < maxPerDoc) {
+      picked.push(cand);
+      docCounts.set(cand.doc.id, count + 1);
+      if (picked.length >= topK) break;
+    } else {
+      overflow.push(cand);
+    }
+  }
+
+  // Backfill if fewer than topK unique-capped candidates exist
+  for (const cand of overflow) {
+    if (picked.length >= topK) break;
+    picked.push(cand);
+  }
+  return picked;
+}
+
+/**
+ * Automatically pulls in referenced clauses (`crossReferences`) and superseding amendment chunks
+ * so legal/financial cross-references ("طبق ماده ۷", "الحاقیه شماره ۱") are surfaced alongside the hit.
+ */
+function expandReferencesAndAmendments(
+  selected: CandidateChunk[],
+  readyDocs: SourceDocument[],
+  supersededMap: Map<string, SourceDocument>
+): CandidateChunk[] {
+  const existingKeys = new Set(selected.map((c) => `${c.doc.id}::${c.chunk.id}`));
+  const extras: CandidateChunk[] = [];
+  const maxExtras = 3;
+
+  // 1. Pull superseding amendment chunk if a retrieved document has been amended
+  for (const item of selected) {
+    if (extras.length >= maxExtras) break;
+    const supersedingDoc = supersededMap.get(item.doc.id);
+    if (!supersedingDoc) continue;
+    const sectionAscii = toAsciiDigitsOnly(item.chunk.section);
+    const matchingChunkIdx = supersedingDoc.chunks.findIndex((ch) => {
+      const chAscii = toAsciiDigitsOnly(`${ch.section} ${ch.headingPath ?? ""} ${ch.text.slice(0, 240)}`);
+      return (
+        (sectionAscii.length >= 4 && chAscii.includes(sectionAscii)) ||
+        (item.chunk.crossReferences ?? []).some((ref) =>
+          chAscii.includes(toAsciiDigitsOnly(ref))
+        )
+      );
+    });
+    const targetIdx = matchingChunkIdx >= 0 ? matchingChunkIdx : 0;
+    const targetChunk = supersedingDoc.chunks[targetIdx];
+    if (!targetChunk) continue;
+    const key = `${supersedingDoc.id}::${targetChunk.id}`;
+    if (!existingKeys.has(key)) {
+      existingKeys.add(key);
+      extras.push({
+        doc: supersedingDoc,
+        chunk: targetChunk,
+        chunkIdx: targetIdx,
+        lexicalScore: Math.max(0.45, item.lexicalScore * 0.9),
+        termCoverage: item.termCoverage,
+        rawCosine: item.rawCosine,
+        semanticScore: item.semanticScore,
+        fusedScore: Math.max(0.55, item.fusedScore * 0.95),
+        expandedReference: true,
+      });
+    }
+  }
+
+  // 2. Pull chunks matching explicit crossReferences (e.g., "ماده ۷", "تبصره ۲", "پیوست ۱")
+  for (const item of selected) {
+    if (extras.length >= maxExtras) break;
+    const refs = item.chunk.crossReferences ?? [];
+    for (const ref of refs) {
+      if (extras.length >= maxExtras) break;
+      const refAscii = toAsciiDigitsOnly(ref);
+      // Skip self-reference to the current chunk's own heading
+      if (toAsciiDigitsOnly(item.chunk.section).includes(refAscii)) continue;
+
+      // Search same doc first, then other ready docs
+      const searchOrder = [
+        item.doc,
+        ...readyDocs.filter((d) => d.id !== item.doc.id),
+      ];
+      let found = false;
+      for (const d of searchOrder) {
+        for (let idx = 0; idx < d.chunks.length; idx += 1) {
+          const ch = d.chunks[idx];
+          const key = `${d.id}::${ch.id}`;
+          if (existingKeys.has(key)) continue;
+          const headAscii = toAsciiDigitsOnly(
+            `${ch.section} ${ch.headingPath ?? ""}`
+          );
+          const escapedRef = refAscii.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const boundaryMatch = new RegExp(
+            `(?:^|[\\s:–—\\-()«»>])` +
+              escapedRef +
+              `(?![.\\d۰-۹٠-٩])(?=$|[\\s:–—\\-()«»،.>])`,
+            "i"
+          );
+          if (boundaryMatch.test(headAscii)) {
+            existingKeys.add(key);
+            extras.push({
+              doc: d,
+              chunk: ch,
+              chunkIdx: idx,
+              lexicalScore: Math.max(0.35, item.lexicalScore * 0.85),
+              termCoverage: item.termCoverage * 0.85,
+              rawCosine: item.rawCosine,
+              semanticScore: item.semanticScore,
+              fusedScore: Math.max(0.42, item.fusedScore * 0.88),
+              expandedReference: true,
+            });
+            found = true;
+            break;
+          }
+        }
+        if (found) break;
+      }
+    }
+  }
+
+  return [...selected, ...extras];
+}
+
+const AMENDMENT_TITLE_RE = /(?:الحاقیه|اصلاحیه|متمم|نسخه\s*اصلاحی|تجدیدنظر|amendment|addendum|revised)/i;
+const TITLE_STOPWORDS = new Set([
+  "الحاقیه", "اصلاحیه", "متمم", "شماره", "نسخه", "جدید", "اصلاحی", "دوم", "اول", "سوم",
+  "قرارداد", "سند", "فایل", "گزارش", "برای", "در", "به", "از", "با",
+  "amendment", "addendum", "contract", "agreement", "no", "to", "of", "the",
+  "version", "v1", "v2", "v3", "revised", "updated", "document", "report", "file",
+]);
+
+function extractAmendmentOrder(doc: SourceDocument): number {
+  const ascii = toAsciiDigitsOnly(doc.title);
+  const m = ascii.match(/(?:شماره|نسخه|amendment|addendum|v)\s*#?\s*(\d+)/i);
+  if (m) return Number(m[1]);
+  if (/سوم|third/i.test(ascii)) return 3;
+  if (/دوم|second/i.test(ascii)) return 2;
+  if (/اول|first/i.test(ascii)) return 1;
+  return 0;
+}
+
+function compareNewestFirst(a: SourceDocument, b: SourceDocument): number {
+  if (a.isoDate && b.isoDate && a.isoDate !== b.isoDate) {
+    return b.isoDate.localeCompare(a.isoDate);
+  }
+  const orderDiff = extractAmendmentOrder(b) - extractAmendmentOrder(a);
+  if (orderDiff !== 0) return orderDiff;
+  return 0;
+}
+
+/**
+ * Builds a map of oldDocumentId -> newestSupersedingDocument.
+ * Honors explicit `supersedesDocId`, auto-detects Persian & English amendments ordered newest-first,
+ * and resolves transitive chains (`A -> B -> C` maps both `A` and `B` to `C`).
+ */
+export function buildSupersedingDocumentMap(
+  docs: SourceDocument[]
+): Map<string, SourceDocument> {
+  const direct = new Map<string, SourceDocument>();
+
+  // 1. Explicit supersedesDocId links (prefer newest if multiple docs supersede the same target)
+  const explicitDocs = docs
+    .filter((d) => Boolean(d.supersedesDocId))
+    .sort(compareNewestFirst);
+  for (const doc of explicitDocs) {
+    if (doc.supersedesDocId && !direct.has(doc.supersedesDocId)) {
+      direct.set(doc.supersedesDocId, doc);
+    }
+  }
+
+  // 2. Implicit amendment links based on shared domain tokens & chronology (newest amendment wins)
+  const extractCoreTokens = (title: string) =>
+    tokenizeUnicodeRaw(toAsciiDigitsOnly(title)).filter(
+      (t) => t.length >= 2 && !TITLE_STOPWORDS.has(t) && !/^\d+$/.test(t)
+    );
+
+  const amendments = docs
+    .filter((d) => !d.supersedesDocId && AMENDMENT_TITLE_RE.test(d.title))
+    .sort(compareNewestFirst);
+
+  for (const amend of amendments) {
+    const amendTokens = extractCoreTokens(amend.title);
+    if (amendTokens.length === 0) continue;
+
+    let bestBase: SourceDocument | null = null;
+    let bestOverlap = 0;
+
+    for (const candidate of docs) {
+      if (candidate.id === amend.id) continue;
+      if (AMENDMENT_TITLE_RE.test(candidate.title)) continue;
+      if (amend.isoDate && candidate.isoDate && amend.isoDate < candidate.isoDate) {
+        continue;
+      }
+      const candTokens = extractCoreTokens(candidate.title);
+      const overlap = amendTokens.filter((t) => candTokens.includes(t)).length;
+      const ratio = overlap / Math.max(1, Math.min(amendTokens.length, candTokens.length));
+      if (overlap >= 1 && ratio >= 0.5 && overlap > bestOverlap) {
+        bestOverlap = overlap;
+        bestBase = candidate;
+      }
+    }
+
+    if (bestBase && !direct.has(bestBase.id)) {
+      direct.set(bestBase.id, amend);
+    }
+  }
+
+  // Also link older amendments of the same family to the newest amendment
+  for (let i = 0; i < amendments.length; i += 1) {
+    const newer = amendments[i];
+    const newerTokens = extractCoreTokens(newer.title);
+    if (newerTokens.length === 0) continue;
+    for (let j = i + 1; j < amendments.length; j += 1) {
+      const older = amendments[j];
+      if (direct.has(older.id)) continue;
+      if (newer.isoDate && older.isoDate && newer.isoDate < older.isoDate) continue;
+      const olderTokens = extractCoreTokens(older.title);
+      const overlap = newerTokens.filter((t) => olderTokens.includes(t)).length;
+      const ratio = overlap / Math.max(1, Math.min(newerTokens.length, olderTokens.length));
+      if (overlap >= 1 && ratio >= 0.6) {
+        direct.set(older.id, newer);
+      }
+    }
+  }
+
+  // 3. Resolve transitive chains (A -> B -> C => A -> C) with cycle protection
+  const resolved = new Map<string, SourceDocument>();
+  for (const [oldId, nextDoc] of direct.entries()) {
+    const visited = new Set<string>([oldId]);
+    let terminal = nextDoc;
+    while (direct.has(terminal.id) && !visited.has(terminal.id)) {
+      visited.add(terminal.id);
+      terminal = direct.get(terminal.id)!;
+    }
+    if (terminal.id !== oldId) {
+      resolved.set(oldId, terminal);
+    }
+  }
+
+  return resolved;
+}
+
 export interface HybridRetrievalResult {
   citations: CitationHit[];
   usedVectors: boolean;
@@ -399,15 +683,18 @@ export interface HybridRetrievalResult {
   rerankerLabel?: string;
   activeIndexId: string;
   candidateCount: number;
+  abstained: boolean;
+  abstentionReason?: string;
 }
 
 /**
- * Calibrated Persian Hybrid Retriever:
+ * Calibrated Deep Persian Hybrid Retriever:
  * 1. Multi-column Zero-Normalization Lexical Leg (BM25 + Term Coverage over text, headingPath, llmContext)
- * 2. Active-Index Vector Leg (uses stored chunk embeddings or computes on-demand when configured)
- * 3. Calibrated Asymmetric Absolute-Scale Fusion with dynamic intent weight + `cosineFloor`
- * 4. Optional Fast Reranker (External `/rerank` or single-pass LLM Listwise)
- * 5. Neighbor Window Expansion (`position ± 1`) for tables, medical blocks, and legal clauses
+ * 2. Active-Index Vector Leg with asymmetric cosineFloor calibration
+ * 3. Jalali temporal window boost when query specifies a date/period
+ * 4. Strict Abstention Gate (NEVER returns random chunks when corpus lacks relevant evidence)
+ * 5. Fast Reranker + Document Diversity Cap (MMR) for multi-document queries
+ * 6. Cross-Reference & Superseding Amendment Expansion + Neighbor Window (`position ± 1`)
  */
 export async function retrieveHybridPersian(params: {
   query: string;
@@ -436,10 +723,12 @@ export async function retrieveHybridPersian(params: {
       usedReranker: false,
       activeIndexId: activeIndex?.id ?? "none",
       candidateCount: 0,
+      abstained: true,
+      abstentionReason: "هیچ سند آماده و نمایه‌شده‌ای در دامنه انتخابی وجود ندارد.",
     };
   }
 
-  // Step 1: Multi-column zero-normalization lexical scoring
+  const supersededMap = buildSupersedingDocumentMap(readyDocs);
   const lexicalMap = scoreLexicalCandidates(readyDocs, query, queryPlan);
 
   const allCandidates: CandidateChunk[] = [];
@@ -448,6 +737,7 @@ export async function retrieveHybridPersian(params: {
       const lex = lexicalMap.get(`${doc.id}::${chunk.id}`) ?? {
         lexicalScore: 0,
         termCoverage: 0,
+        matchedContentTerms: 0,
       };
       allCandidates.push({
         doc,
@@ -462,12 +752,8 @@ export async function retrieveHybridPersian(params: {
     });
   }
 
-  // Step 2: Vector leg using active EmbeddingIndexRecord (pre-embedded or bounded on-demand)
   let usedVectors = false;
-  if (
-    activeIndex &&
-    activeIndex.runnerKind !== "local_lexical_fallback"
-  ) {
+  if (activeIndex && activeIndex.runnerKind !== "local_lexical_fallback") {
     const queryEmbedRes = await embedTexts([queryPlan.semanticQuery || query], activeIndex, {
       mode: "query",
       airGapped,
@@ -478,13 +764,12 @@ export async function retrieveHybridPersian(params: {
       const queryVec = queryEmbedRes.vectors[0];
       const targetDim = queryVec.length;
 
-      // Only reuse a stored vector when it belongs to the active embedding index (never mix spaces!)
+      // Strict vector space isolation: only trust stored embeddings tagged with activeIndex.id
       const hasMatchingStoredVector = (chunk: DocumentChunk) =>
         Array.isArray(chunk.embedding) &&
         chunk.embedding.length === targetDim &&
-        (!chunk.embeddingIndexId || chunk.embeddingIndexId === activeIndex.id);
+        chunk.embeddingIndexId === activeIndex.id;
 
-      // Embed missing or stale-index chunks on demand only if corpus is small (<= 48 chunks) and allowed
       const missingIndices: number[] = [];
       allCandidates.forEach((cand, idx) => {
         if (!hasMatchingStoredVector(cand.chunk)) {
@@ -496,13 +781,12 @@ export async function retrieveHybridPersian(params: {
       if (
         missingIndices.length > 0 &&
         (params.allowOnDemandEmbedding ?? true) &&
-        missingIndices.length <= 48
+        missingIndices.length <= 128
       ) {
         const inputs = missingIndices.map((idx) =>
           buildChunkEmbeddingInput(
             allCandidates[idx].chunk,
-            allCandidates[idx].doc.title,
-            activeIndex.documentPrefix
+            allCandidates[idx].doc.title
           )
         );
         const chunkEmbedRes = await embedTexts(inputs, activeIndex, {
@@ -518,7 +802,6 @@ export async function retrieveHybridPersian(params: {
         }
       }
 
-      // Compute true cosine similarity for all candidates with valid vectors (ADR 0033 asymmetric calibration)
       let scoredWithVec = 0;
       allCandidates.forEach((cand, idx) => {
         const vec = hasMatchingStoredVector(cand.chunk)
@@ -534,32 +817,46 @@ export async function retrieveHybridPersian(params: {
         }
       });
 
-      if (scoredWithVec > 0) {
+      // Partial-embedding bias guard: require >= 60% active-index vector coverage
+      // so half-embedded or >128-chunk unembedded corpora do not bury unembedded docs
+      const vectorCoverage =
+        allCandidates.length > 0 ? scoredWithVec / allCandidates.length : 0;
+      if (scoredWithVec > 0 && vectorCoverage >= 0.6) {
         usedVectors = true;
       }
     }
   }
 
-  // Step 3: Asymmetric calibrated fusion
   const w = Math.max(0.25, Math.min(0.85, queryPlan.dynamicSemanticWeight));
+  const range = queryPlan.dateRange;
+
   for (const cand of allCandidates) {
-    if (usedVectors) {
-      cand.fusedScore = Number(
-        (w * cand.semanticScore + (1 - w) * cand.lexicalScore).toFixed(4)
-      );
-    } else {
-      cand.fusedScore = cand.lexicalScore;
+    let base = usedVectors
+      ? w * cand.semanticScore + (1 - w) * cand.lexicalScore
+      : cand.lexicalScore;
+
+    // Soft temporal boost if query specifies a Jalali date range and candidate matches it
+    if (base > 0.05 && range && cand.doc.isoDate) {
+      const inRange =
+        (!range.startIso || cand.doc.isoDate >= range.startIso) &&
+        (!range.endIso || cand.doc.isoDate <= range.endIso);
+      if (inRange) {
+        base = Math.min(1, base * 1.15);
+      } else {
+        base *= 0.82;
+      }
     }
+
+    cand.fusedScore = Number(base.toFixed(4));
   }
 
-  // Union of top-25 lexical and top-25 semantic candidates
   const topLexical = [...allCandidates]
     .sort((a, b) => b.lexicalScore - a.lexicalScore)
-    .slice(0, 25);
+    .slice(0, 30);
   const topSemantic = usedVectors
     ? [...allCandidates]
         .sort((a, b) => b.semanticScore - a.semanticScore)
-        .slice(0, 25)
+        .slice(0, 30)
     : [];
 
   const unionMap = new Map<string, CandidateChunk>();
@@ -567,25 +864,54 @@ export async function retrieveHybridPersian(params: {
     unionMap.set(`${c.doc.id}::${c.chunk.id}`, c);
   }
 
-  let rankedPool = Array.from(unionMap.values())
-    .filter((c) => c.fusedScore > 0.01)
+  // Abstention Gate: strictly filter weak noise instead of returning random unrelated chunks
+  const minCandidateScore = usedVectors ? 0.14 : 0.16;
+  const rankedPool = Array.from(unionMap.values())
+    .filter(
+      (c) =>
+        c.fusedScore >= minCandidateScore ||
+        c.semanticScore >= 0.22 ||
+        (c.lexicalScore >= 0.18 && c.termCoverage >= 0.2)
+    )
     .sort((a, b) => b.fusedScore - a.fusedScore);
 
   if (rankedPool.length === 0) {
-    // Graceful fallback: return top document chunks so the workspace never returns an empty dead-end
-    rankedPool = allCandidates.slice(0, topK);
+    return {
+      citations: [],
+      usedVectors,
+      usedReranker: false,
+      activeIndexId: activeIndex?.id ?? "none",
+      candidateCount: 0,
+      abstained: true,
+      abstentionReason:
+        "در اسناد فعال این فضای کاری، شواهد معتبر و مرتبطی برای پاسخ به این پرسش یافت نشد. برای جلوگیری از حدس یا خطا، از تولید پاسخ بدون سند خودداری شد.",
+    };
   }
 
-  // Step 4: Fast Reranker on top candidate pool
   const reranked = await rerankCandidates(query, rankedPool, config, airGapped);
-  const selected = reranked.candidates.slice(0, topK);
 
-  // Step 5: Neighbor Window Expansion (`position ± 1`) without mutating raw `excerpt`
+  const enableDiversity =
+    readyDocs.length >= 2 && queryPlan.queryIntent !== "exact_lookup";
+
+  const diverseSelected = selectWithDocumentDiversity(
+    reranked.candidates,
+    topK,
+    enableDiversity,
+    readyDocs.length
+  );
+
+  // Reference Expansion + Superseding Amendment Injection
+  const withReferences = expandReferencesAndAmendments(
+    diverseSelected,
+    readyDocs,
+    supersededMap
+  );
+
   const expandWindow = config.enableNeighborExpansion
     ? Math.max(1, Math.min(2, config.neighborWindowSize || 1))
     : 0;
 
-  const citations: CitationHit[] = selected.map((item, idx) => {
+  const citations: CitationHit[] = withReferences.map((item, idx) => {
     const prevParts: string[] = [];
     const nextParts: string[] = [];
 
@@ -610,6 +936,7 @@ export async function retrieveHybridPersian(params: {
         ? nextParts.join("\n").slice(0, maxNeighborChars)
         : undefined;
     const finalScore = Math.max(0, Math.min(1, item.rerankScore ?? item.fusedScore));
+    const supersedingDoc = supersededMap.get(item.doc.id);
 
     return {
       index: idx + 1,
@@ -627,6 +954,11 @@ export async function retrieveHybridPersian(params: {
       contextBefore,
       contextAfter,
       expandedNeighbor: Boolean(contextBefore || contextAfter),
+      expandedReference: item.expandedReference,
+      jalaliDate: item.doc.jalaliDate,
+      isoDate: item.doc.isoDate,
+      supersedesDocId: item.doc.supersedesDocId,
+      supersededByTitle: supersedingDoc?.title,
       score: Math.max(1, Math.min(100, Math.round(finalScore * 100))),
       semanticScore: usedVectors ? Math.round(item.semanticScore * 100) : undefined,
       lexicalScore: Math.round(item.lexicalScore * 100),
@@ -644,5 +976,6 @@ export async function retrieveHybridPersian(params: {
     rerankerLabel: reranked.label,
     activeIndexId: activeIndex?.id ?? "none",
     candidateCount: rankedPool.length,
+    abstained: false,
   };
 }

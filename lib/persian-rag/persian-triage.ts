@@ -28,6 +28,15 @@ const REVERSED_PERSIAN_TOKENS = new Set([
   "تكرش", // شرکت
   "تکرش", // شرکت
   "ناریا", // ایران
+  "غلبم", // مبلغ
+  "خیرات", // تاریخ
+  "روتكاف", // فاکتور
+  "روتکاف", // فاکتور
+  "تخادرپ", // پرداخت
+  "سناژروا", // اورژانس
+  "هخسن", // نسخه
+  "یرامیب", // بیماری
+  "دوجوم", // موجود
 ]);
 
 /**
@@ -56,12 +65,22 @@ export function triagePersianDocument(
     };
   }
 
-  if (trimmed.length < 30 && format === "pdf") {
+  const nonEmptyLines = trimmed
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const looksLikeHeaderFooterOnlyScan =
+    format === "pdf" &&
+    nonEmptyLines.length <= 2 &&
+    trimmed.length < 75 &&
+    /(?:صفحه\s*[۰-۹0-9]+|\bpage\s*\d+)/i.test(trimmed);
+
+  if ((trimmed.length < 30 || looksLikeHeaderFooterOnlyScan) && format === "pdf") {
     return {
       passed: false,
       recommendedStrategy: "vlm_markdown",
       score: 10,
-      reasons: ["لایه متنی PDF خالی یا بسیار کم‌تراکم است (احتمال اسکن تصویری)."],
+      reasons: ["لایه متنی PDF خالی یا صرفاً شامل سرصفحه/پاصفحه است (احتمال اسکن تصویری)."],
       presentationFormsRatio: 0,
       replacementCharCount: 0,
       isolatedCharRatio: 0,
@@ -157,3 +176,84 @@ export function triagePersianDocument(
     hasMarkdownTable,
   };
 }
+
+export interface PageTriageItem {
+  pageNumber: number;
+  report: PersianTriageReport;
+  needsVlm: boolean;
+}
+
+export interface DocumentPagesTriageResult {
+  pages: PageTriageItem[];
+  cleanPageNumbers: number[];
+  vlmPageNumbers: number[];
+  overallReport: PersianTriageReport;
+}
+
+/**
+ * Evaluates a PDF page-by-page so clean digital pages stay on fast lossless text extraction
+ * while only scanned, image-heavy, or BiDi-corrupted pages route to Vision LLM.
+ */
+export function triagePersianPages(
+  pages: Array<{ pageNumber: number; text: string }>
+): DocumentPagesTriageResult {
+  if (pages.length === 0) {
+    const empty = triagePersianDocument("", "pdf");
+    return {
+      pages: [],
+      cleanPageNumbers: [],
+      vlmPageNumbers: [],
+      overallReport: empty,
+    };
+  }
+
+  const items: PageTriageItem[] = pages.map((page) => {
+    const report = triagePersianDocument(page.text, "pdf");
+    return {
+      pageNumber: page.pageNumber,
+      report,
+      needsVlm: !report.passed,
+    };
+  });
+
+  const cleanPageNumbers = items.filter((p) => !p.needsVlm).map((p) => p.pageNumber);
+  const vlmPageNumbers = items.filter((p) => p.needsVlm).map((p) => p.pageNumber);
+  const avgScore = Math.round(
+    items.reduce((acc, p) => acc + p.report.score, 0) / items.length
+  );
+  const maxPresRatio = Math.max(...items.map((p) => p.report.presentationFormsRatio));
+  const totalReplacements = items.reduce(
+    (acc, p) => acc + p.report.replacementCharCount,
+    0
+  );
+  const maxIsolated = Math.max(...items.map((p) => p.report.isolatedCharRatio));
+  const anyTable = items.some((p) => p.report.hasMarkdownTable);
+
+  const reasons: string[] = [];
+  if (vlmPageNumbers.length > 0) {
+    reasons.push(
+      `${vlmPageNumbers.length} صفحه از ${items.length} صفحه (صفحات ${vlmPageNumbers.slice(0, 8).join("، ")}) نیازمند پردازش تصویری VLM تشخیص داده شد.`
+    );
+  }
+  const uniquePageReasons = Array.from(
+    new Set(items.flatMap((p) => p.report.reasons))
+  ).slice(0, 4);
+  reasons.push(...uniquePageReasons);
+
+  return {
+    pages: items,
+    cleanPageNumbers,
+    vlmPageNumbers,
+    overallReport: {
+      passed: vlmPageNumbers.length === 0,
+      recommendedStrategy: vlmPageNumbers.length > 0 ? "vlm_markdown" : "text_layer",
+      score: avgScore,
+      reasons,
+      presentationFormsRatio: Number(maxPresRatio.toFixed(3)),
+      replacementCharCount: totalReplacements,
+      isolatedCharRatio: Number(maxIsolated.toFixed(3)),
+      hasMarkdownTable: anyTable,
+    },
+  };
+}
+

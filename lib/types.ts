@@ -26,14 +26,55 @@ export interface DocumentChunk {
   embedding?: number[];
   embeddingIndexId?: string;
   isTable?: boolean;
+  crossReferences?: string[];
 }
 
 export type ParseStrategy =
   | "text_layer"
   | "docx_native"
   | "vlm_markdown"
+  | "hybrid_pdf_vlm"
+  | "spreadsheet_native"
   | "docling"
   | "manual";
+
+export type DocumentCategory =
+  | "accounting"
+  | "legal"
+  | "medical"
+  | "corporate"
+  | "general";
+
+export interface ExtractedTable {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  sheetName?: string;
+  headers: string[];
+  rows: Record<string, string>[];
+  rowCount: number;
+  truncatedRows?: number;
+  currencyUnit?: string;
+  jalaliDate?: string;
+  isoDate?: string;
+}
+
+export interface ExtractedFact {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  chunkId?: string;
+  metric: string;
+  entity?: string;
+  numericValue: number;
+  rawValueText: string;
+  unit?: string;
+  currency?: string;
+  jalaliDate?: string;
+  isoDate?: string;
+  fiscalPeriod?: string;
+  confidence?: number;
+}
 
 export interface SourceDocument {
   id: string;
@@ -53,6 +94,13 @@ export interface SourceDocument {
   embeddingIndexId?: string;
   bidiWarning?: boolean;
   triageScore?: number;
+  jalaliDate?: string;
+  isoDate?: string;
+  fiscalPeriod?: string;
+  documentCategory?: DocumentCategory;
+  supersedesDocId?: string;
+  extractedTables?: ExtractedTable[];
+  extractedFacts?: ExtractedFact[];
   chunks: DocumentChunk[];
 }
 
@@ -89,6 +137,11 @@ export interface CitationHit {
   lexicalScore?: number;
   rerankScore?: number;
   expandedNeighbor?: boolean;
+  expandedReference?: boolean;
+  jalaliDate?: string;
+  isoDate?: string;
+  supersedesDocId?: string;
+  supersededByTitle?: string;
   startLine?: number;
   endLine?: number;
 }
@@ -107,7 +160,31 @@ export interface AgentStep {
 
 export type RagProfile = "fast" | "balanced" | "max_precision";
 
-export type QueryIntent = "exact_lookup" | "analytical" | "bilingual" | "general";
+export type QueryIntent =
+  | "exact_lookup"
+  | "analytical"
+  | "analytical_computation"
+  | "temporal_trend"
+  | "multi_hop"
+  | "bilingual"
+  | "general";
+
+export type MathComputationOperation =
+  | "sum"
+  | "avg"
+  | "count"
+  | "min"
+  | "max"
+  | "pct_change"
+  | "balance"
+  | "comparison";
+
+export interface QueryDateRange {
+  startJalali?: string;
+  endJalali?: string;
+  startIso?: string;
+  endIso?: string;
+}
 
 export interface QueryPlanResult {
   semanticQuery: string;
@@ -117,6 +194,54 @@ export interface QueryPlanResult {
   usedLlm: boolean;
   latencyMs: number;
   cacheHit?: boolean;
+  subQueries?: string[];
+  dateRange?: QueryDateRange;
+  needsMathTool?: boolean;
+  mathOperation?: MathComputationOperation;
+}
+
+export interface MathBreakdownEntry {
+  label: string;
+  value: number;
+  rawText?: string;
+  unit?: string;
+  currency?: string;
+  documentTitle: string;
+  jalaliDate?: string;
+}
+
+export interface MathComputationResult {
+  operation: MathComputationOperation;
+  metricLabel: string;
+  resultValue: number;
+  formattedValue: string;
+  unit?: string;
+  currency?: string;
+  matchedCount: number;
+  totalScanned: number;
+  formulaSummary: string;
+  currencyWarning?: string;
+  breakdown: MathBreakdownEntry[];
+}
+
+export interface NumericAuditIssue {
+  numberText: string;
+  contextSnippet: string;
+  reason: string;
+}
+
+export interface NumericAuditReport {
+  passed: boolean;
+  totalNumbersChecked: number;
+  groundedCount: number;
+  ungroundedIssues: NumericAuditIssue[];
+}
+
+export interface MultiHopTraceStep {
+  stepNumber: number;
+  label: string;
+  detail: string;
+  hitsCount?: number;
 }
 
 export interface ResearchMessage {
@@ -134,6 +259,11 @@ export interface ResearchMessage {
   engineLabel?: string;
   ragProfile?: RagProfile;
   queryPlan?: QueryPlanResult;
+  abstained?: boolean;
+  abstentionReason?: string;
+  mathComputations?: MathComputationResult[];
+  numericAudit?: NumericAuditReport;
+  multiHopTrace?: MultiHopTraceStep[];
 }
 
 export interface ResearchThread {
@@ -439,7 +569,11 @@ export type PersianEvalSliceId =
   | "bidi_triage"
   | "bilingual_tech"
   | "colloquial_zwnj"
-  | "multi_turn";
+  | "multi_turn"
+  | "distractor_needle"
+  | "exact_math"
+  | "abstention"
+  | "amendment_versioning";
 
 export interface PersianEvalSliceResult {
   id: PersianEvalSliceId;

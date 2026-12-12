@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { probeEmbeddingEndpoint } from "@/lib/persian-rag/embedder";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
+import { authorizeApiRequest } from "@/lib/server-security";
 import type { EmbeddingRunnerKind } from "@/lib/types";
 
 interface EmbedProbeBody {
@@ -16,6 +17,14 @@ interface EmbedProbeBody {
 
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
     const body = (await req.json()) as EmbedProbeBody;
     const runnerKind: EmbeddingRunnerKind =
       body.runnerKind === "openai_compatible" ||
@@ -34,7 +43,7 @@ export async function POST(req: NextRequest) {
     const sendDimensionsParam = body.sendDimensionsParam !== false;
     const queryPrefix = sanitizeBoundedText(body.queryPrefix, 240);
     const documentPrefix = sanitizeBoundedText(body.documentPrefix, 240);
-    const airGapped = Boolean(body.airGapped);
+    const airGapped = body.airGapped !== false;
 
     if (runnerKind === "openai_compatible" && !baseUrl) {
       return NextResponse.json(

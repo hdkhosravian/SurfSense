@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  inferFormatFromFileName,
+  parseBinaryDocument,
+} from "@/lib/persian-rag/binary-parser";
+import {
   sanitizeEmbeddingIndex,
   sanitizeRagConfig,
   sanitizeSourceDocuments,
 } from "@/lib/persian-rag/config-sanitizer";
 import { enrichChunksWithLlmContext } from "@/lib/persian-rag/contextual-enricher";
 import { buildChunkEmbeddingInput, embedTexts } from "@/lib/persian-rag/embedder";
+import {
+  extractFactsFromDocument,
+  extractTablesFromMarkdown,
+  extractTemporalInfo,
+  inferDocumentCategory,
+} from "@/lib/persian-rag/fact-math-engine";
 import {
   getActiveEmbeddingIndex,
   getVectorTableSpec,
@@ -18,7 +28,14 @@ import {
   PERSIAN_CHUNKING_POLICY_VERSION,
 } from "@/lib/persian-rag/structure-chunker";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import type { DocumentFormat, SourceDocument } from "@/lib/types";
+import { authorizeApiRequest } from "@/lib/server-security";
+import type {
+  DocumentFormat,
+  ExtractedTable,
+  PersianRagConfig,
+  PersianTriageReport,
+  SourceDocument,
+} from "@/lib/types";
 
 interface IngestRequestBody {
   action?: unknown;
@@ -27,6 +44,7 @@ interface IngestRequestBody {
   rawText?: unknown;
   imageDataUrl?: unknown;
   folderId?: unknown;
+  supersedesDocId?: unknown;
   ragConfig?: unknown;
   airGapped?: unknown;
   documents?: unknown;
@@ -47,11 +65,242 @@ const VALID_FORMATS: DocumentFormat[] = [
   "markdown",
 ];
 
+async function runUnifiedIngestPipeline(params: {
+  docId: string;
+  title: string;
+  format: DocumentFormat;
+  workingText: string;
+  sizeBytes: number;
+  folderId: string | null;
+  supersedesDocId?: string;
+  parseStrategy: SourceDocument["parseStrategy"];
+  triage: PersianTriageReport;
+  usedVlm: boolean;
+  preExtractedTables: ExtractedTable[];
+  ragConfig: PersianRagConfig;
+  airGapped: boolean;
+}) {
+  const {
+    docId,
+    title,
+    format,
+    workingText,
+    sizeBytes,
+    folderId,
+    supersedesDocId,
+    parseStrategy,
+    triage,
+    usedVlm,
+    preExtractedTables,
+    ragConfig,
+    airGapped,
+  } = params;
+
+  const activeIndex = getActiveEmbeddingIndex(ragConfig);
+  const temporal = extractTemporalInfo(`${title}\n${workingText.slice(0, 2500)}`);
+  const documentCategory = inferDocumentCategory(title, workingText);
+
+  const rawChunks = chunkPersianDocument(workingText, {
+    documentId: docId,
+    documentTitle: title,
+    maxTokens: Math.min(540, Math.floor((activeIndex?.maxTokens ?? 2048) * 0.45)),
+    overlapRatio: 0.12,
+  });
+
+  // Merge native binary tables (Excel/CSV/DOCX) with any Markdown tables inside prose/PDF/VLM
+  const tables: ExtractedTable[] =
+    preExtractedTables.length > 0
+      ? preExtractedTables.map((t) => ({
+          ...t,
+          jalaliDate: t.jalaliDate ?? temporal.jalaliDate,
+          isoDate: t.isoDate ?? temporal.isoDate,
+        }))
+      : extractTablesFromMarkdown(workingText, docId, title, temporal);
+
+  const extractedFacts = extractFactsFromDocument({
+    documentId: docId,
+    documentTitle: title,
+    chunks: rawChunks,
+    tables,
+    temporal,
+  });
+
+  const summary =
+    workingText.replace(/\s+/g, " ").trim().slice(0, 180) ||
+    "سند نمایه‌سازی‌شده با موتور ساختارمحور فارسی";
+
+  const enriched = await enrichChunksWithLlmContext({
+    documentTitle: title,
+    documentSummary: summary,
+    chunks: rawChunks,
+    utilityLlm: ragConfig.utilityLlm,
+    airGapped,
+    enabled: ragConfig.enableContextualChunking && ragConfig.profile !== "fast",
+  });
+
+  let finalChunks = enriched.chunks;
+  let embeddedCount = 0;
+
+  if (
+    activeIndex &&
+    activeIndex.runnerKind !== "local_lexical_fallback" &&
+    finalChunks.length > 0
+  ) {
+    const embedInputs = finalChunks.map((chunk) =>
+      buildChunkEmbeddingInput(chunk, title)
+    );
+    const embedRes = await embedTexts(embedInputs, activeIndex, {
+      mode: "document",
+      airGapped,
+      batchSize: 32,
+      timeoutMs: 14_000,
+    });
+    if (embedRes.ok && embedRes.vectors.length === finalChunks.length) {
+      finalChunks = finalChunks.map((c, idx) => ({
+        ...c,
+        embedding: embedRes.vectors[idx],
+        embeddingIndexId: activeIndex.id,
+      }));
+      embeddedCount = finalChunks.length;
+    }
+  }
+
+  const document: SourceDocument = {
+    id: docId,
+    title,
+    format,
+    folderId,
+    status: "ready",
+    sizeBytes: Math.max(512, sizeBytes),
+    updatedAt: "هم‌اکنون",
+    summary,
+    parseStrategy,
+    chunkingPolicyVersion: PERSIAN_CHUNKING_POLICY_VERSION,
+    embeddingIndexId: embeddedCount > 0 ? activeIndex?.id : undefined,
+    bidiWarning: !triage.passed && !usedVlm,
+    triageScore: triage.score,
+    jalaliDate: temporal.jalaliDate,
+    isoDate: temporal.isoDate,
+    fiscalPeriod: temporal.fiscalPeriod,
+    documentCategory,
+    supersedesDocId,
+    extractedTables: tables.length > 0 ? tables : undefined,
+    extractedFacts: extractedFacts.length > 0 ? extractedFacts : undefined,
+    chunks: finalChunks,
+  };
+
+  return {
+    document,
+    triage,
+    usedVlm,
+    enrichedCount: enriched.enrichedWithLlmCount,
+    embeddedCount,
+    tableCount: tables.length,
+    factCount: extractedFacts.length,
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
+    const contentType = req.headers.get("content-type") ?? "";
+
+    // Path 1: Multipart binary file upload (Excel, CSV, Word DOCX, PDF page-by-page, Image, Markdown)
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File)) {
+        return NextResponse.json(
+          { error: "فایلی برای بارگذاری و پارس دریافت نشد." },
+          { status: 400 }
+        );
+      }
+
+      if (file.size > API_LIMITS.maxUploadFileBytes) {
+        return NextResponse.json(
+          { error: "حجم فایل بیش از سقف مجاز ۲۰ مگابایت است." },
+          { status: 413 }
+        );
+      }
+
+      const rawConfigStr = formData.get("ragConfig");
+      let parsedRagConfig: unknown = undefined;
+      if (typeof rawConfigStr === "string") {
+        try {
+          parsedRagConfig = JSON.parse(rawConfigStr);
+        } catch {
+          parsedRagConfig = undefined;
+        }
+      }
+      const ragConfig = sanitizeRagConfig(parsedRagConfig);
+      const airGapped = formData.get("airGapped") !== "false";
+      const folderIdRaw = formData.get("folderId");
+      const folderId =
+        typeof folderIdRaw === "string" && folderIdRaw.trim()
+          ? sanitizeBoundedText(folderIdRaw, 128)
+          : null;
+      const supersedesRaw = formData.get("supersedesDocId");
+      const supersedesDocId =
+        typeof supersedesRaw === "string" && supersedesRaw.trim()
+          ? sanitizeBoundedText(supersedesRaw, 128)
+          : undefined;
+
+      const docId = `doc-bin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const title =
+        sanitizeBoundedText(
+          (formData.get("title") as string | null) || file.name,
+          API_LIMITS.maxTitleLength
+        ) || "سند بارگذاری‌شده";
+      const format = inferFormatFromFileName(file.name, file.type);
+      const arrayBuf = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+
+      const parsed = await parseBinaryDocument({
+        fileName: file.name,
+        mimeType: file.type,
+        format,
+        buffer,
+        documentId: docId,
+        documentTitle: title,
+        visionParseLlm: ragConfig.visionParseLlm,
+        airGapped,
+      });
+
+      const result = await runUnifiedIngestPipeline({
+        docId,
+        title,
+        format: parsed.format,
+        workingText: parsed.rawText,
+        sizeBytes: file.size || buffer.byteLength,
+        folderId,
+        supersedesDocId,
+        parseStrategy: parsed.parseStrategy,
+        triage: parsed.triage,
+        usedVlm: parsed.usedVlm,
+        preExtractedTables: parsed.tables,
+        ragConfig,
+        airGapped,
+      });
+
+      return NextResponse.json({
+        ...result,
+        pageCount: parsed.pageCount,
+        vlmPageNumbers: parsed.vlmPageNumbers,
+      });
+    }
+
+    // Path 2: JSON ingest_document or reembed_workspace
     const body = (await req.json()) as IngestRequestBody;
-    const action = body.action === "reembed_workspace" ? "reembed_workspace" : "ingest_document";
-    const airGapped = Boolean(body.airGapped);
+    const action =
+      body.action === "reembed_workspace" ? "reembed_workspace" : "ingest_document";
+    const airGapped = body.airGapped !== false;
 
     if (action === "reembed_workspace") {
       const docs = sanitizeSourceDocuments(body.documents);
@@ -74,7 +323,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Default action: ingest_document (Triage -> Optional VLM -> Zero-Norm Structure Chunking -> Contextual LLM -> Embed)
     const title =
       sanitizeBoundedText(body.title, API_LIMITS.maxTitleLength) ||
       "سند جدید بدون عنوان";
@@ -83,7 +331,11 @@ export async function POST(req: NextRequest) {
     )
       ? (body.format as DocumentFormat)
       : "markdown";
-    const rawText = sanitizeBoundedText(body.rawText, 60_000);
+    // Preserve raw document text verbatim (Zero-Norm invariant); only strip null bytes and cap at 2M chars
+    const rawText =
+      typeof body.rawText === "string"
+        ? body.rawText.replace(/\u0000/g, "").slice(0, 2_000_000).trim()
+        : "";
     const imageDataUrl =
       typeof body.imageDataUrl === "string" &&
       body.imageDataUrl.startsWith("data:image/") &&
@@ -123,79 +375,28 @@ export async function POST(req: NextRequest) {
     }
 
     const docId = `doc-rag-${Date.now()}`;
-    const activeIndex = getActiveEmbeddingIndex(ragConfig);
-    const rawChunks = chunkPersianDocument(workingText, {
-      documentId: docId,
-      documentTitle: title,
-      maxTokens: Math.min(540, Math.floor((activeIndex?.maxTokens ?? 2048) * 0.45)),
-      overlapRatio: 0.12,
-    });
+    const supersedesDocId =
+      typeof body.supersedesDocId === "string" && body.supersedesDocId.trim()
+        ? sanitizeBoundedText(body.supersedesDocId, 128)
+        : undefined;
 
-    const summary =
-      workingText.replace(/\s+/g, " ").trim().slice(0, 180) ||
-      "سند نمایه‌سازی‌شده با موتور ساختارمحور فارسی";
-
-    const enriched = await enrichChunksWithLlmContext({
-      documentTitle: title,
-      documentSummary: summary,
-      chunks: rawChunks,
-      utilityLlm: ragConfig.utilityLlm,
-      airGapped,
-      enabled:
-        ragConfig.enableContextualChunking && ragConfig.profile !== "fast",
-    });
-
-    let finalChunks = enriched.chunks;
-    let embeddedCount = 0;
-
-    if (
-      activeIndex &&
-      activeIndex.runnerKind !== "local_lexical_fallback" &&
-      finalChunks.length > 0
-    ) {
-      const embedInputs = finalChunks.map((chunk) =>
-        buildChunkEmbeddingInput(chunk, title, activeIndex.documentPrefix)
-      );
-      const embedRes = await embedTexts(embedInputs, activeIndex, {
-        mode: "document",
-        airGapped,
-        batchSize: 32,
-        timeoutMs: 14_000,
-      });
-      if (embedRes.ok && embedRes.vectors.length === finalChunks.length) {
-        finalChunks = finalChunks.map((c, idx) => ({
-          ...c,
-          embedding: embedRes.vectors[idx],
-          embeddingIndexId: activeIndex.id,
-        }));
-        embeddedCount = finalChunks.length;
-      }
-    }
-
-    const document: SourceDocument = {
-      id: docId,
+    const result = await runUnifiedIngestPipeline({
+      docId,
       title,
       format,
+      workingText,
+      sizeBytes: new TextEncoder().encode(workingText).length,
       folderId: typeof body.folderId === "string" ? body.folderId : null,
-      status: "ready",
-      sizeBytes: Math.max(1024, new TextEncoder().encode(workingText).length),
-      updatedAt: "هم‌اکنون",
-      summary,
+      supersedesDocId,
       parseStrategy,
-      chunkingPolicyVersion: PERSIAN_CHUNKING_POLICY_VERSION,
-      embeddingIndexId: embeddedCount > 0 ? activeIndex?.id : undefined,
-      bidiWarning: !triage.passed && !usedVlm,
-      triageScore: triage.score,
-      chunks: finalChunks,
-    };
-
-    return NextResponse.json({
-      document,
       triage,
       usedVlm,
-      enrichedCount: enriched.enrichedWithLlmCount,
-      embeddedCount,
+      preExtractedTables: [],
+      ragConfig,
+      airGapped,
     });
+
+    return NextResponse.json(result);
   } catch {
     return NextResponse.json(
       { error: "خطا در اجرای خط لوله نمایه‌سازی فارسی." },

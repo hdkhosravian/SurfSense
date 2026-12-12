@@ -1,0 +1,509 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Owner-scoped Lenz Research workspace holding folders, scope, and Persian RAG configuration.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "folders": {
+          "type": "array",
+          "description": "Bounded list of folder items (max 100)."
+        },
+        "scope": {
+          "type": "object",
+          "description": "Current source selection scope."
+        },
+        "ragConfig": {
+          "type": "object",
+          "description": "Provider-agnostic URL/model/dimension RAG configuration without secrets."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "createdAt", "updatedAt"]
+    },
+    "SourceDocumentRecord": {
+      "title": "SourceDocumentRecord",
+      "description": "Ingested document metadata with Jalali temporal and versioning fields.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "format": {
+          "type": "string",
+          "enum": ["pdf", "docx", "xlsx", "pptx", "csv", "image", "epub", "note", "audio", "web", "markdown"],
+          "maxLength": 32
+        },
+        "folderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ready", "indexing", "transcribing", "failed"],
+          "maxLength": 32
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "parseStrategy": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "chunkingPolicyVersion": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "embeddingIndexId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "bidiWarning": {
+          "type": "boolean"
+        },
+        "triageScore": {
+          "type": "number"
+        },
+        "jalaliDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "isoDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "fiscalPeriod": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "documentCategory": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "supersedesDocId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "chunkCount": {
+          "type": "number"
+        },
+        "tableCount": {
+          "type": "number"
+        },
+        "factCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "workspaceId", "title", "format", "status", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "DocumentChunkRecord": {
+      "title": "DocumentChunkRecord",
+      "description": "Raw Persian/bilingual chunk with structural metadata, cross-references, and optional embedding vector.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "section": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "pageLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "position": {
+          "type": "number"
+        },
+        "startLine": {
+          "type": "number"
+        },
+        "endLine": {
+          "type": "number"
+        },
+        "headingPath": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "llmContext": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "embeddingIndexId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "embedding": {
+          "type": "array",
+          "description": "Bounded numeric vector (max 3072 dimensions)."
+        },
+        "isTable": {
+          "type": "boolean"
+        },
+        "crossReferences": {
+          "type": "array",
+          "description": "Extracted legal/financial/medical references (max 32)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "workspaceId", "documentId", "section", "pageLabel", "text", "createdAt", "updatedAt"]
+    },
+    "ExtractedTableRecord": {
+      "title": "ExtractedTableRecord",
+      "description": "Format-agnostic extracted structured table from Excel, CSV, Word, PDF, or Markdown.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "sheetName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "headers": {
+          "type": "array",
+          "description": "Column headers (max 64)."
+        },
+        "rows": {
+          "type": "array",
+          "description": "Bounded row maps stored per table shard (max 500)."
+        },
+        "rowCount": {
+          "type": "number"
+        },
+        "truncatedRows": {
+          "type": "number"
+        },
+        "parentTableId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shardIndex": {
+          "type": "number"
+        },
+        "shardCount": {
+          "type": "number"
+        },
+        "currencyUnit": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "jalaliDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "isoDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "workspaceId", "documentId", "documentTitle", "headers", "rowCount", "createdAt", "updatedAt"]
+    },
+    "ExtractedFactRecord": {
+      "title": "ExtractedFactRecord",
+      "description": "Format-agnostic extracted numeric fact for deterministic aggregation across all formats.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentTitle": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "chunkId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "entity": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "numericValue": {
+          "type": "number"
+        },
+        "rawValueText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "jalaliDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "isoDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "fiscalPeriod": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "workspaceId", "documentId", "documentTitle", "metric", "numericValue", "createdAt", "updatedAt"]
+    },
+    "ResearchThreadRecord": {
+      "title": "ResearchThreadRecord",
+      "description": "Grounded Persian research conversation thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["grounded", "agentic"],
+          "maxLength": 32
+        },
+        "messages": {
+          "type": "array",
+          "description": "Bounded conversation messages (max 100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "workspaceId", "title", "mode", "messages", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Owner-scoped workspace records."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/SourceDocumentRecord" },
+      "description": "Documents ingested into a workspace."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/DocumentChunkRecord" },
+      "description": "Structure-aware raw chunks belonging to documents in a workspace."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/ExtractedTableRecord" },
+      "description": "Format-agnostic structured tables extracted from uploaded files."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/facts/{factId}": {
+      "schema": { "$ref": "#/entities/ExtractedFactRecord" },
+      "description": "Format-agnostic extracted numeric facts for deterministic calculations."
+    },
+    "/users/{userId}/workspaces/{workspaceId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ResearchThreadRecord" },
+      "description": "Research conversation threads scoped to a workspace."
+    }
+  }
+}

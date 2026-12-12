@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sanitizeBoundedText, validateSafeHttpUrl } from "@/lib/security";
+import { sanitizeBoundedText } from "@/lib/security";
+import { authorizeApiRequest, validateSafeHttpUrlWithDns } from "@/lib/server-security";
 
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { status: "error", message: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
     const body = (await req.json()) as {
       name?: unknown;
       baseUrl?: unknown;
@@ -12,10 +21,13 @@ export async function POST(req: NextRequest) {
 
     const name = sanitizeBoundedText(body.name, 120) || "اتصال API";
     const baseUrl = sanitizeBoundedText(body.baseUrl, 500);
-    const airGapped = Boolean(body.airGapped);
+    // Secure default: air-gapped is ON unless explicitly disabled
+    const airGapped = body.airGapped !== false;
 
-    // Allow loopback for local Ollama/LM Studio/vLLM servers, while still blocking metadata IP
-    const validation = validateSafeHttpUrl(baseUrl, { allowPrivateHosts: true });
+    const validation = await validateSafeHttpUrlWithDns(baseUrl, {
+      allowPrivateHosts: true,
+      skipDnsInOffline: airGapped,
+    });
     if (!validation.valid || !validation.normalized) {
       return NextResponse.json(
         {
@@ -33,14 +45,47 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({
-      status: "connected",
-      normalizedUrl: validation.normalized,
-      isLocalEndpoint: Boolean(validation.isInternal),
-      message: validation.isInternal
-        ? `درگاه محلی «${name}» با سیاست ایزوله سازگار و آماده سرویس‌دهی است.`
-        : `درگاه مجاز «${name}» بررسی شد و در فهرست خروجی قابل استفاده است.`,
-    });
+    // Perform a lightweight live readiness probe (/models or /api/tags)
+    const probeBase = validation.normalized.replace(/\/+$/, "");
+    const probeUrl =
+      body.kind === "ollama"
+        ? probeBase.endsWith("/v1")
+          ? `${probeBase}/models`
+          : `${probeBase}/api/tags`
+        : `${probeBase}/models`;
+
+    try {
+      const probeRes = await fetch(probeUrl, {
+        method: "GET",
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!probeRes.ok && probeRes.status !== 401 && probeRes.status !== 403) {
+        return NextResponse.json({
+          status: "error",
+          normalizedUrl: validation.normalized,
+          isLocalEndpoint: Boolean(validation.isInternal),
+          message: `درگاه «${name}» با کد HTTP ${probeRes.status} پاسخ داد و آماده نیست.`,
+        });
+      }
+      return NextResponse.json({
+        status: "connected",
+        normalizedUrl: validation.normalized,
+        isLocalEndpoint: Boolean(validation.isInternal),
+        message:
+          probeRes.status === 401 || probeRes.status === 403
+            ? `درگاه «${name}» در دسترس است (احراز هویت سرور از طریق متغیر محیطی انجام می‌شود).`
+            : validation.isInternal
+              ? `درگاه محلی «${name}» متصل، پاسخ‌گو و با سیاست ایزوله سازگار است.`
+              : `درگاه مجاز «${name}» بررسی شد و پاسخ‌گو است.`,
+      });
+    } catch {
+      return NextResponse.json({
+        status: "error",
+        normalizedUrl: validation.normalized,
+        isLocalEndpoint: Boolean(validation.isInternal),
+        message: `امکان برقراری ارتباط واقعی با «${name}» (${validation.hostname}) وجود ندارد. از روشن‌بودن سرویس مطمئن شوید.`,
+      });
+    }
   } catch {
     return NextResponse.json(
       { status: "error", message: "خطا در بررسی وضعیت اتصال." },

@@ -325,7 +325,7 @@ describe("API Route: POST /api/rag/ingest", () => {
 });
 
 describe("API Route: POST /api/rag/eval", () => {
-  it("runs the 6-slice Persian RAG benchmark and passes >= 80/100 target", async () => {
+  it("runs the 10-slice Persian RAG benchmark and passes >= 80/100 target", async () => {
     const res = await evalPost(
       makeRequest("/api/rag/eval", {
         ragConfig: { profile: "balanced" },
@@ -337,7 +337,7 @@ describe("API Route: POST /api/rag/eval", () => {
       report: { overallScore: number; passedTarget80: boolean; slices: unknown[] };
     };
     assert.equal(json.report.passedTarget80, true);
-    assert.equal(json.report.slices.length, 6);
+    assert.equal(json.report.slices.length, 10);
     assert.ok(json.report.overallScore >= 85);
   });
 });
@@ -507,9 +507,9 @@ describe("API Route: POST /api/research", () => {
             chunks: [
               {
                 id: "ch-noise",
-                section: "آدرس آزمایشگاه",
+                section: "راهنمای پذیرش آزمایش خون",
                 pageLabel: "خط ۱",
-                text: "آزمایشگاه مرکزی تهران، ساعت پذیرش ۷ صبح تا ۸ شب.",
+                text: "پذیرش آزمایش خون ناشتا در آزمایشگاه مرکزی تهران از ساعت ۷ صبح تا ۸ شب انجام می‌شود.",
               },
               {
                 id: "ch-lab",

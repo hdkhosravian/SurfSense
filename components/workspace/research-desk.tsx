@@ -4,10 +4,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { motion } from "motion/react";
 import {
+  AlertTriangle,
   ArrowUpLeft,
   AtSign,
   BookOpen,
   Brain,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -168,6 +170,11 @@ export const ResearchDesk = React.memo(function ResearchDesk({
 
   const [renameTarget, setRenameTarget] = useState<ResearchThread | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -343,9 +350,34 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             <h2 className="text-sm sm:text-base font-bold text-foreground leading-snug">
               <FilenameLabel title={activeCitation.documentTitle} />
             </h2>
+            {(activeCitation.jalaliDate || activeCitation.isoDate) && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground persian-nums">
+                {activeCitation.jalaliDate && (
+                  <span className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 font-medium text-foreground/85">
+                    تاریخ شمسی: {toPersianDigits(activeCitation.jalaliDate)}
+                  </span>
+                )}
+                {activeCitation.isoDate && (
+                  <span className="inline-flex items-center rounded-md bg-secondary/70 px-2 py-0.5 font-mono text-[10.5px]" dir="ltr">
+                    {activeCitation.isoDate}
+                  </span>
+                )}
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
               {activeCitation.headingPath || activeCitation.section}
             </p>
+            {activeCitation.supersededByTitle && (
+              <div className="mt-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[11.5px] leading-relaxed text-amber-950 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold">هشدار نسخه جدیدتر / الحاقیه: </span>
+                  <span>
+                    این سند توسط «{activeCitation.supersededByTitle}» اصلاح یا جایگزین شده است؛ پیش از استناد نهایی، نسخه جدیدتر را نیز بررسی کنید.
+                  </span>
+                </div>
+              </div>
+            )}
             {activeCitation.llmContext && (
               <p className="mt-1.5 rounded-lg bg-primary/6 border border-primary/15 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/85">
                 <span className="font-semibold text-primary">بافت زمینه‌ای بازیابی: </span>
@@ -445,6 +477,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground truncate">
                         <FilenameLabel title={hit.documentTitle} showExtension={false} />
+                        {hit.jalaliDate ? ` · ${toPersianDigits(hit.jalaliDate)}` : ""}
+                        {hit.supersededByTitle ? " · (دارای الحاقیه)" : ""}
                       </p>
                     </button>
                   );
@@ -791,7 +825,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 return (
                   <motion.article
                     key={msg.id}
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={hasMounted ? { opacity: 0, y: 8 } : false}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                     className={
@@ -874,6 +908,18 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                         {isThinkingOpen && (
                           <div className="mt-2 rounded-lg bg-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground space-y-1.5">
                             <p>{msg.thinkingSummary}</p>
+                            {msg.multiHopTrace && msg.multiHopTrace.length > 0 && (
+                              <ol className="space-y-1 border-t border-border/60 pt-1.5 text-[11px] text-foreground/80">
+                                {msg.multiHopTrace.map((step) => (
+                                  <li key={step.stepNumber}>
+                                    <span className="font-semibold">
+                                      گام {toPersianDigits(step.stepNumber)} ({step.label}):{" "}
+                                    </span>
+                                    <span>{step.detail}</span>
+                                  </li>
+                                ))}
+                              </ol>
+                            )}
                             {msg.queryPlan && msg.queryPlan.lexicalVariants.length > 0 && (
                               <p className="text-[11px] text-foreground/80">
                                 <span className="font-semibold">کلیدواژه‌های برنامه‌ریز: </span>
@@ -885,7 +931,95 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       </div>
                     )}
 
+                    {/* Abstention Gate Banner when corpus lacks reliable evidence */}
+                    {!isUser && msg.abstained && (
+                      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-foreground flex items-start gap-2.5">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="font-semibold">
+                            دروازه اطمینان فعال شد (پاسخ بدون سند مسدود گردید)
+                          </p>
+                          <p className="text-muted-foreground leading-relaxed">
+                            {msg.abstentionReason}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Deterministic Math Verification Card (immune to LLM mental-math & Top-K cutoff) */}
+                    {!isUser && msg.mathComputations && msg.mathComputations.length > 0 && (
+                      <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+                          <Calculator className="h-4 w-4 shrink-0" />
+                          <span>محاسبه ریاضی قطعی روی کل رکوردهای استخراج‌شده</span>
+                        </div>
+                        <div className="space-y-2">
+                          {msg.mathComputations.map((calc, idx) => (
+                            <div
+                              key={`${calc.metricLabel}-${idx}`}
+                              className="rounded-lg border border-border/70 bg-card px-3 py-2.5 space-y-1 text-xs"
+                            >
+                              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="font-semibold text-foreground">
+                                  {calc.metricLabel}
+                                </span>
+                                <span className="font-mono font-bold text-primary text-sm" dir="ltr">
+                                  {calc.formattedValue}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground">
+                                {calc.formulaSummary} · بررسی{" "}
+                                {toPersianDigits(calc.matchedCount)} رکورد منطبق از کل{" "}
+                                {toPersianDigits(calc.totalScanned)} فکت
+                              </p>
+                              {calc.currencyWarning && (
+                                <p className="text-[11px] text-amber-700 dark:text-amber-400 pt-0.5">
+                                  {calc.currencyWarning}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {renderMessageContent(msg.content, msg.citations)}
+
+                    {/* Post-Generation Numeric Grounding Audit Summary */}
+                    {!isUser &&
+                      msg.numericAudit &&
+                      msg.numericAudit.totalNumbersChecked > 0 && (
+                        <div
+                          className={`rounded-lg border px-3 py-2 text-[11px] flex items-start gap-2 ${
+                            msg.numericAudit.passed
+                              ? "border-emerald-500/30 bg-emerald-500/8 text-emerald-800 dark:text-emerald-300"
+                              : "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-300"
+                          }`}
+                        >
+                          {msg.numericAudit.passed ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          ) : (
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          )}
+                          <div className="space-y-0.5">
+                            {msg.numericAudit.passed ? (
+                              <span>
+                                ممیزی عددی: هر {toPersianDigits(msg.numericAudit.groundedCount)} عدد بررسی‌شده در پاسخ با منابع بازیابی‌شده یا ماشین‌حساب دقیق تطابق کامل دارد.
+                              </span>
+                            ) : (
+                              <>
+                                <span className="font-semibold block">
+                                  هشدار ممیزی عددی: {toPersianDigits(msg.numericAudit.ungroundedIssues.length)} عدد در پاسخ نیازمند بررسی دستی است (
+                                  {msg.numericAudit.ungroundedIssues
+                                    .map((i) => i.numberText)
+                                    .join("، ")}
+                                  ).
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
                     {/* Agentic Execution Steps & Tool Permission Approval */}
                     {!isUser && msg.agentSteps && msg.agentSteps.length > 0 && (

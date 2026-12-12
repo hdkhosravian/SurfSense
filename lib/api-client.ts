@@ -6,6 +6,9 @@ import type {
   DocumentFormat,
   EmbeddingIndexRecord,
   EmbeddingRunnerKind,
+  MathComputationResult,
+  MultiHopTraceStep,
+  NumericAuditReport,
   PersianEvalReport,
   PersianRagConfig,
   PersianTriageReport,
@@ -27,6 +30,17 @@ export class ApiClientError extends Error {
   }
 }
 
+async function getOptionalAuthHeaders(): Promise<Record<string, string>> {
+  if (typeof window === "undefined") return {};
+  try {
+    const { auth } = await import("@/lib/firebase/client");
+    const token = await auth.currentUser?.getIdToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function requestJson<T>(
   url: string,
   init: RequestInit & { timeoutMs?: number } = {}
@@ -45,11 +59,13 @@ async function requestJson<T>(
   }
 
   try {
+    const authHeaders = await getOptionalAuthHeaders();
     const response = await fetch(url, {
       ...fetchInit,
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
+        ...authHeaders,
         ...fetchInit.headers,
       },
     });
@@ -81,6 +97,11 @@ export interface ResearchApiResponse {
   engineLabel: string;
   ragProfile?: RagProfile;
   queryPlan?: QueryPlanResult;
+  abstained?: boolean;
+  abstentionReason?: string;
+  mathComputations?: MathComputationResult[];
+  numericAudit?: NumericAuditReport;
+  multiHopTrace?: MultiHopTraceStep[];
 }
 
 export function postResearchQuery(
@@ -142,6 +163,7 @@ export function postIngestDocument(payload: {
   rawText: string;
   imageDataUrl?: string;
   folderId?: string | null;
+  supersedesDocId?: string;
   ragConfig: PersianRagConfig;
   airGapped: boolean;
 }): Promise<{
@@ -150,12 +172,62 @@ export function postIngestDocument(payload: {
   usedVlm: boolean;
   enrichedCount: number;
   embeddedCount: number;
+  tableCount?: number;
+  factCount?: number;
 }> {
   return requestJson("/api/rag/ingest", {
     method: "POST",
     body: JSON.stringify({ action: "ingest_document", ...payload }),
     timeoutMs: 35_000,
   });
+}
+
+export async function postUploadBinaryFile(payload: {
+  file: File;
+  folderId?: string | null;
+  ragConfig: PersianRagConfig;
+  airGapped: boolean;
+}): Promise<{
+  document: SourceDocument;
+  triage: PersianTriageReport;
+  usedVlm: boolean;
+  enrichedCount: number;
+  embeddedCount: number;
+  tableCount?: number;
+  factCount?: number;
+  pageCount?: number;
+  vlmPageNumbers?: number[];
+}> {
+  const form = new FormData();
+  form.append("file", payload.file);
+  form.append("title", payload.file.name);
+  if (payload.folderId) form.append("folderId", payload.folderId);
+  form.append("airGapped", String(payload.airGapped));
+  form.append("ragConfig", JSON.stringify(payload.ragConfig));
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
+  try {
+    const authHeaders = await getOptionalAuthHeaders();
+    const response = await fetch("/api/rag/ingest", {
+      method: "POST",
+      body: form,
+      headers: authHeaders,
+      signal: controller.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new ApiClientError(
+        typeof data?.error === "string"
+          ? data.error
+          : "بارگذاری و پارس فایل با خطا مواجه شد.",
+        response.status
+      );
+    }
+    return data;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 export function postReembedWorkspace(payload: {

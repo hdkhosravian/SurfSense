@@ -266,7 +266,8 @@ export function PersianRagSettings({
             </h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
               متن خام اسناد پزشکی و حقوقی دست‌نخورده باقی می‌ماند؛ شکاف‌های محاوره،
-              نیم‌فاصله و اصطلاحات دوزبانه صرفاً با هوش LLM و بردارهای چندزبانه پر می‌شود.
+              نیم‌فاصله و اصطلاحات دوزبانه صرفاً با هوش <bdi dir="ltr">LLM</bdi> و
+              بردارهای چندزبانه پر می‌شود.
             </p>
           </div>
         </div>
@@ -363,12 +364,15 @@ export function PersianRagSettings({
         <div className="space-y-1">
           <h2 className="text-base font-bold text-foreground flex items-center gap-2">
             <Database className="h-4 w-4 text-primary" />
-            <span>درگاه امبدینگ قابل‌تنظیم (URL + Model ID + Dimensions)</span>
+            <span>
+              درگاه امبدینگ قابل‌تنظیم (<bdi dir="ltr">URL + Model ID + Dimensions</bdi>)
+            </span>
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            هر مدل محلی (Ollama، vLLM، LM Studio، TEI) یا ابری (OpenAI-Compatible یا
-            Gemini Embedding 2) را با نشانی و بُعد بردار دلخواه متصل و بدون قطعی
-            جست‌وجو Re-embed کنید.
+            هر مدل محلی (<bdi dir="ltr">Ollama، vLLM، LM Studio، TEI</bdi>) یا
+            ابری (<bdi dir="ltr">OpenAI-Compatible</bdi> یا{" "}
+            <bdi dir="ltr">Gemini Embedding 2</bdi>) را با نشانی و بُعد بردار
+            دلخواه متصل و بدون قطعی جست‌وجو <bdi dir="ltr">Re-embed</bdi> کنید.
           </p>
         </div>
 
@@ -422,6 +426,7 @@ export function PersianRagSettings({
             </label>
             <Input
               id="embed-label"
+              dir="rtl"
               value={embedLabel}
               onChange={(e) => setEmbedLabel(e.target.value)}
               placeholder="مثلاً: Qwen3-Embedding-4B محلی (۱۰۲۴ بُعد)"

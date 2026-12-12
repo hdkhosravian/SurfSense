@@ -239,48 +239,145 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
         Array.isArray((doc as SourceDocument).chunks)
       );
     })
-    .map((doc) => ({
-      ...doc,
-      id: sanitizeBoundedText(doc.id, 80) || `doc-${Date.now()}`,
-      title: sanitizeBoundedText(doc.title, API_LIMITS.maxTitleLength),
-      summary: sanitizeBoundedText(doc.summary, 600),
-      chunks: doc.chunks
-        .slice(0, API_LIMITS.maxChunksPerDocument)
-        .filter((c) => c && typeof c === "object" && typeof c.text === "string")
-        .map((c, idx) => {
-          const validEmbedding =
-            Array.isArray(c.embedding) &&
-            c.embedding.length >= 32 &&
-            c.embedding.length <= 8192 &&
-            c.embedding.every(
-              (n) => typeof n === "number" && Number.isFinite(n)
+    .map((doc) => {
+      const docId = sanitizeBoundedText(doc.id, 128) || `doc-${Date.now()}`;
+      const docTitle = sanitizeBoundedText(doc.title, API_LIMITS.maxTitleLength);
+
+      const sanitizedTables = Array.isArray(doc.extractedTables)
+        ? doc.extractedTables.slice(0, 30).map((t, tIdx) => {
+            const rawRows = Array.isArray(t.rows) ? t.rows : [];
+            const cappedRows = rawRows.slice(0, 25_000);
+            const droppedHere = Math.max(0, rawRows.length - cappedRows.length);
+            const prevTrunc =
+              typeof t.truncatedRows === "number" && Number.isFinite(t.truncatedRows)
+                ? Math.max(0, Math.floor(t.truncatedRows))
+                : 0;
+            const totalTrunc = prevTrunc + droppedHere;
+            return {
+              id: sanitizeBoundedText(t.id, 128) || `${docId}-tbl-${tIdx + 1}`,
+              documentId: docId,
+              documentTitle:
+                sanitizeBoundedText(t.documentTitle, API_LIMITS.maxTitleLength) || docTitle,
+              sheetName: t.sheetName ? sanitizeBoundedText(t.sheetName, 160) : undefined,
+              headers: Array.isArray(t.headers)
+                ? t.headers.slice(0, 64).map((h) => sanitizeBoundedText(h, 120))
+                : [],
+              rows: cappedRows,
+              rowCount:
+                typeof t.rowCount === "number" && Number.isFinite(t.rowCount)
+                  ? Math.max(cappedRows.length, Math.floor(t.rowCount))
+                  : rawRows.length,
+              truncatedRows: totalTrunc > 0 ? totalTrunc : undefined,
+              currencyUnit: t.currencyUnit
+                ? sanitizeBoundedText(t.currencyUnit, 40)
+                : undefined,
+              jalaliDate: t.jalaliDate ? sanitizeBoundedText(t.jalaliDate, 32) : undefined,
+              isoDate: t.isoDate ? sanitizeBoundedText(t.isoDate, 32) : undefined,
+            };
+          })
+        : undefined;
+
+      const sanitizedFacts = Array.isArray(doc.extractedFacts)
+        ? doc.extractedFacts
+            .slice(0, 25_000)
+            .filter(
+              (f) =>
+                f &&
+                typeof f === "object" &&
+                typeof f.metric === "string" &&
+                typeof f.numericValue === "number" &&
+                Number.isFinite(f.numericValue)
             )
-              ? c.embedding
+            .map((f, fIdx) => ({
+              id: sanitizeBoundedText(f.id, 128) || `${docId}-fact-${fIdx + 1}`,
+              documentId: docId,
+              documentTitle:
+                sanitizeBoundedText(f.documentTitle, API_LIMITS.maxTitleLength) ||
+                docTitle,
+              chunkId: f.chunkId ? sanitizeBoundedText(f.chunkId, 128) : undefined,
+              metric: sanitizeBoundedText(f.metric, 180),
+              entity: f.entity ? sanitizeBoundedText(f.entity, 180) : undefined,
+              numericValue: f.numericValue,
+              rawValueText: sanitizeBoundedText(f.rawValueText, 160),
+              unit: f.unit ? sanitizeBoundedText(f.unit, 48) : undefined,
+              currency: f.currency ? sanitizeBoundedText(f.currency, 24) : undefined,
+              jalaliDate: f.jalaliDate ? sanitizeBoundedText(f.jalaliDate, 32) : undefined,
+              isoDate: f.isoDate ? sanitizeBoundedText(f.isoDate, 32) : undefined,
+              fiscalPeriod: f.fiscalPeriod
+                ? sanitizeBoundedText(f.fiscalPeriod, 64)
+                : undefined,
+              confidence:
+                typeof f.confidence === "number" && Number.isFinite(f.confidence)
+                  ? f.confidence
+                  : undefined,
+            }))
+        : undefined;
+
+      return {
+        ...doc,
+        id: docId,
+        title: docTitle,
+        summary: sanitizeBoundedText(doc.summary, 600),
+        jalaliDate: doc.jalaliDate ? sanitizeBoundedText(doc.jalaliDate, 32) : undefined,
+        isoDate: doc.isoDate ? sanitizeBoundedText(doc.isoDate, 32) : undefined,
+        fiscalPeriod: doc.fiscalPeriod
+          ? sanitizeBoundedText(doc.fiscalPeriod, 64)
+          : undefined,
+        supersedesDocId: doc.supersedesDocId
+          ? sanitizeBoundedText(doc.supersedesDocId, 128)
+          : undefined,
+        extractedTables: sanitizedTables,
+        extractedFacts: sanitizedFacts,
+        chunks: doc.chunks
+          .slice(0, API_LIMITS.maxChunksPerDocument)
+          .filter((c) => c && typeof c === "object" && typeof c.text === "string")
+          .map((c, idx) => {
+            const validEmbedding =
+              Array.isArray(c.embedding) &&
+              c.embedding.length >= 32 &&
+              c.embedding.length <= 8192 &&
+              c.embedding.every(
+                (n) => typeof n === "number" && Number.isFinite(n)
+              )
+                ? c.embedding
+                : undefined;
+
+            const validCrossRefs = Array.isArray(c.crossReferences)
+              ? c.crossReferences
+                  .filter((r): r is string => typeof r === "string")
+                  .slice(0, 16)
+                  .map((r) => sanitizeBoundedText(r, 60))
+                  .filter(Boolean)
               : undefined;
 
-          return {
-            ...c,
-            id: sanitizeBoundedText(c.id, 80) || `${doc.id}-ch-${idx + 1}`,
-            position:
-              typeof c.position === "number" && Number.isFinite(c.position)
-                ? Math.max(0, Math.floor(c.position))
-                : idx,
-            section: sanitizeBoundedText(c.section, 200),
-            headingPath: c.headingPath
-              ? sanitizeBoundedText(c.headingPath, 260)
-              : undefined,
-            llmContext: c.llmContext
-              ? sanitizeBoundedText(c.llmContext, 600)
-              : undefined,
-            pageLabel: sanitizeBoundedText(c.pageLabel, 80),
-            text: sanitizeBoundedText(c.text, API_LIMITS.maxChunkTextLength),
-            embedding: validEmbedding,
-            embeddingIndexId: c.embeddingIndexId
-              ? sanitizeBoundedText(c.embeddingIndexId, 80)
-              : undefined,
-          };
-        }),
-    }));
+            return {
+              ...c,
+              id: sanitizeBoundedText(c.id, 128) || `${docId}-ch-${idx + 1}`,
+              position:
+                typeof c.position === "number" && Number.isFinite(c.position)
+                  ? Math.max(0, Math.floor(c.position))
+                  : idx,
+              section: sanitizeBoundedText(c.section, 240),
+              headingPath: c.headingPath
+                ? sanitizeBoundedText(c.headingPath, 320)
+                : undefined,
+              llmContext: c.llmContext
+                ? sanitizeBoundedText(c.llmContext, 800)
+                : undefined,
+              pageLabel: sanitizeBoundedText(c.pageLabel, 100),
+              text: sanitizeBoundedText(c.text, API_LIMITS.maxChunkTextLength),
+              embedding: validEmbedding,
+              embeddingIndexId: c.embeddingIndexId
+                ? sanitizeBoundedText(c.embeddingIndexId, 128)
+                : undefined,
+              crossReferences:
+                validCrossRefs && validCrossRefs.length > 0
+                  ? validCrossRefs
+                  : undefined,
+            };
+          }),
+      };
+    });
 }
 
 /** Sanitizes bounded multi-turn conversation history for Query Planner and Research prompts. */

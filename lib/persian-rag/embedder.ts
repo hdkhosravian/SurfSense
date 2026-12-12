@@ -4,6 +4,8 @@ import { createGeminiClient } from "./llm-client";
 
 export interface EmbedBatchOptions {
   mode: "query" | "document";
+  /** Optional per-item mode override (e.g. asymmetric query vs document probe in a single HTTP batch). */
+  modes?: Array<"query" | "document">;
   airGapped: boolean;
   batchSize?: number;
   timeoutMs?: number;
@@ -163,11 +165,16 @@ export async function embedTexts(
     };
   }
 
-  const prefix =
-    options.mode === "query"
-      ? indexConfig.queryPrefix ?? ""
-      : indexConfig.documentPrefix ?? "";
-  const preparedTexts = prefix ? texts.map((t) => `${prefix}${t}`) : texts;
+  const preparedTexts = texts.map((t, idx) => {
+    const itemMode = options.modes?.[idx] ?? options.mode;
+    const prefix =
+      itemMode === "query"
+        ? indexConfig.queryPrefix ?? ""
+        : indexConfig.documentPrefix ?? "";
+    if (!prefix) return t;
+    // Idempotent guard so callers passing pre-prefixed text never double-prefix
+    return t.startsWith(prefix) ? t : `${prefix}${t}`;
+  });
   const batchSize = Math.max(1, Math.min(64, options.batchSize ?? 32));
   const timeoutMs = options.timeoutMs ?? 15_000;
 
@@ -433,7 +440,12 @@ export async function probeEmbeddingEndpoint(
       queryPrefix: input.queryPrefix,
       documentPrefix: input.documentPrefix,
     },
-    { mode: "document", airGapped, timeoutMs: 12_000 }
+    {
+      mode: "document",
+      modes: ["query", "document", "document", "document"],
+      airGapped,
+      timeoutMs: 12_000,
+    }
   );
 
   if (!embedRes.ok || embedRes.vectors.length < 4) {

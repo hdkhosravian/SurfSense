@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  API_LIMITS,
-  sanitizeBoundedText,
-  validateSafeHttpUrl,
-} from "@/lib/security";
+import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
+import { authorizeApiRequest, validateSafeHttpUrlWithDns } from "@/lib/server-security";
 
 interface SearxResultItem {
   title: string;
@@ -28,12 +25,20 @@ const LOCAL_PRIVACY_INDEX: SearxResultItem[] = [
     title: "الگوهای استقرار FTS5 و sqlite-vec برای جست‌وجوی ترکیبی فارسی",
     url: "https://docs.local-privacy.org/hybrid-rag-persian",
     snippet:
-      "بهینه‌سازی نرمال‌سازی حروف فارسی (ی/ک) و هم‌ترازی امتیازهای واژگانی و برداری روی دیسک محلی.",
+      "جست‌وجوی ترکیبی فارسی بدون نرمال‌سازی مخرب روی متن خام و هم‌ترازی امتیازهای واژگانی و برداری.",
   },
 ];
 
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
     const body = (await req.json()) as {
       action?: unknown;
       url?: unknown;
@@ -42,6 +47,8 @@ export async function POST(req: NextRequest) {
       searxUrl?: unknown;
       airGapped?: unknown;
     };
+
+    const airGapped = body.airGapped !== false;
 
     if (body.action === "search") {
       const query = sanitizeBoundedText(body.query, 300);
@@ -63,15 +70,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         results: matched.length > 0 ? matched : LOCAL_PRIVACY_INDEX,
         sourceNode: searxUrl || "https://search.internal.local",
-        airGapped: Boolean(body.airGapped),
+        airGapped,
       });
     }
 
-    // Default action: direct URL / YouTube import with strict SSRF & scheme validation
+    // Default action: direct URL / YouTube import with strict SSRF, DNS & air-gap validation
+    if (airGapped) {
+      return NextResponse.json(
+        {
+          error:
+            "در حالت کاملاً آفلاین (Air-Gapped)، دریافت مستقیم از وب مسدود است. ابتدا حالت اتصال کنترل‌شده را فعال کنید.",
+        },
+        { status: 403 }
+      );
+    }
+
     const rawUrl = sanitizeBoundedText(body.url, API_LIMITS.maxUrlLength);
     const customTitle = sanitizeBoundedText(body.title, API_LIMITS.maxTitleLength);
 
-    const validation = validateSafeHttpUrl(rawUrl, { allowPrivateHosts: false });
+    const validation = await validateSafeHttpUrlWithDns(rawUrl, {
+      allowPrivateHosts: false,
+    });
     if (!validation.valid || !validation.normalized) {
       return NextResponse.json(
         { error: validation.error ?? "نشانی وب معتبر نیست." },

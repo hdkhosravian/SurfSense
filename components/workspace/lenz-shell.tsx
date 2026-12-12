@@ -5,12 +5,15 @@ import dynamic from "next/dynamic";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
   Compass,
+  LogIn,
+  LogOut,
   Menu,
   MessageSquarePlus,
   Plus,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useFirebaseAuth } from "@/components/providers/firebase-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,6 +83,7 @@ const PrivacySettings = dynamic(
 
 export function LenzShell() {
   const store = useWorkspaceStore();
+  const { user, authReady, authBusy, signIn, signOutUser } = useFirebaseAuth();
 
   const [activeNav, setActiveNav] = useState<NavSection>("research");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -90,6 +94,11 @@ export function LenzShell() {
   const [wsDescInput, setWsDescInput] = useState("");
   const [newNoteSignal, setNewNoteSignal] = useState(0);
   const [generateArtifactSignal, setGenerateArtifactSignal] = useState(0);
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   // Lock page scroll and allow Escape dismissal while the mobile drawer is open
   useEffect(() => {
@@ -224,7 +233,7 @@ export function LenzShell() {
   };
 
   return (
-    <MotionConfig reducedMotion={reducedMotionSetting}>
+    <MotionConfig reducedMotion={hasMounted ? reducedMotionSetting : "never"}>
       <TooltipProvider>
         <div className="flex min-h-dvh lg:h-screen w-full lg:overflow-hidden bg-background text-foreground">
           {/* Desktop Right-Edge Architectural Rail (RTL Start) */}
@@ -329,6 +338,53 @@ export function LenzShell() {
                 <span>
                   {store.airGapped ? "حالت کاملاً آفلاین" : "اتصال کنترل‌شده"}
                 </span>
+                {authReady && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    {user ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={authBusy}
+                        onClick={() => {
+                          void signOutUser()
+                            .then(() => toast.info("از حساب کاربری خارج شدید."))
+                            .catch(() => toast.error("خروج از حساب ناموفق بود."));
+                        }}
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        title={user.email ?? user.displayName ?? "حساب کاربری"}
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span className="max-w-[110px] truncate">
+                          {user.displayName || "حساب فعال"}
+                        </span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={authBusy}
+                        onClick={() => {
+                          void signIn()
+                            .then(() =>
+                              toast.success(
+                                "ورود انجام شد؛ فضاهای کاری شما ذخیره و همگام می‌شوند."
+                              )
+                            )
+                            .catch(() =>
+                              toast.error("ورود با حساب گوگل تکمیل نشد.")
+                            );
+                        }}
+                        className="h-7 px-2.5 text-xs"
+                      >
+                        <LogIn className="h-3.5 w-3.5" />
+                        <span>ورود برای ذخیره ابری</span>
+                      </Button>
+                    )}
+                  </>
+                )}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -340,7 +396,7 @@ export function LenzShell() {
             <main className="flex-1 lg:min-h-0 lg:overflow-hidden px-2.5 pt-2.5 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-5">
               <motion.div
                 key={`${store.activeWorkspace.id}-${activeNav}`}
-                initial={{ opacity: 0, y: 4 }}
+                initial={hasMounted ? { opacity: 0, y: 4 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="lg:h-full lg:min-h-0"

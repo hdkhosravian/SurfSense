@@ -61,13 +61,14 @@ export async function enrichChunksWithLlmContext(
     };
   }
 
-  const limit = Math.min(chunks.length, params.maxChunksToEnrichWithLlm ?? 20);
+  // Process full document in bounded batches (default up to 200 chunks instead of truncating at 20)
+  const limit = Math.min(chunks.length, params.maxChunksToEnrichWithLlm ?? 200);
   const systemPrompt = [
     "شما یک متخصص نمایه‌سازی فارسی (Contextual Retrieval) هستید.",
     "برای هر قطعه متن از سند، یک توضیح کوتاه ۵۰ تا ۸۰ توکنی برای بهبود بازیابی بنویسید که شامل موارد زیر باشد:",
-    "1. جایگاه قطعه در سند (عنوان سند و بخش/ماده/آزمایش).",
-    "2. معادل‌های جست‌وجویی رایج: معادل رسمی و محاوره‌ای فارسی، شکل‌های نوشتاری رایج و معادل انگلیسی اصطلاحات پزشکی، حقوقی یا فنی موجود در قطعه.",
-    "قانون ایمنی مطلق (پزشکی و حقوقی): هرگز هیچ عدد، دوز دارو، بازه مرجع آزمایش، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
+    "1. جایگاه قطعه در سند (عنوان سند، تاریخ/دوره، و بخش/ماده/آزمایش).",
+    "2. معادل‌های جست‌وجویی رایج: معادل رسمی و محاوره‌ای فارسی، شکل‌های نوشتاری رایج و معادل انگلیسی اصطلاحات پزشکی، حقوقی، مالی یا فنی موجود در قطعه.",
+    "قانون ایمنی مطلق (پزشکی، مالی و حقوقی): هرگز هیچ عدد، مبلغ، دوز دارو، بازه مرجع آزمایش، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
     "فقط متن خلاصه زمینه‌ای را در ۲ جمله کوتاه برگردانید.",
   ].join("\n");
 
@@ -75,8 +76,8 @@ export async function enrichChunksWithLlmContext(
   let enrichedWithLlmCount = 0;
   let providerLabel: string | undefined;
 
-  // Bounded concurrency of 4 for fast ingest throughput without overwhelming local Ollama/vLLM
-  const concurrency = 4;
+  // Bounded concurrency of 6 for high throughput across larger documents without saturating local servers
+  const concurrency = 6;
   for (let start = 0; start < limit; start += concurrency) {
     const batchIndices = Array.from(
       { length: Math.min(concurrency, limit - start) },

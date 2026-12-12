@@ -5,12 +5,13 @@
 
 export const API_LIMITS = {
   maxQueryLength: 4000,
-  maxTitleLength: 200,
+  maxTitleLength: 250,
   maxUrlLength: 2048,
-  maxDocumentsPerRequest: 40,
-  maxChunksPerDocument: 40,
-  maxChunkTextLength: 6000,
+  maxDocumentsPerRequest: 120,
+  maxChunksPerDocument: 250,
+  maxChunkTextLength: 12000,
   maxQuestionnaireRows: 100,
+  maxUploadFileBytes: 20 * 1024 * 1024,
 } as const;
 
 const HTML_ESCAPE_MAP: Record<string, string> = {
@@ -43,8 +44,117 @@ export function escapeCsvCell(input: string | number): string {
  * Checks whether a hostname targets loopback, link-local metadata,
  * or private RFC1918 / IPv6 internal network ranges.
  */
+/** Parses a single inet_aton IPv4 part (0x hex, leading-0 octal, or decimal). */
+function parseIpv4Part(part: string): number | null {
+  if (!part) return null;
+  if (/^0x[0-9a-f]+$/i.test(part)) {
+    const v = parseInt(part.slice(2), 16);
+    return Number.isSafeInteger(v) ? v : null;
+  }
+  if (/^0[0-7]+$/.test(part)) {
+    const v = parseInt(part, 8);
+    return Number.isSafeInteger(v) ? v : null;
+  }
+  if (/^\d+$/.test(part)) {
+    const v = Number(part);
+    return Number.isSafeInteger(v) ? v : null;
+  }
+  return null;
+}
+
+/** Parses standard, octal/hex, shorthand inet_aton IPv4, or IPv6-embedded IPv4 into 4 octets. */
+function extractIpv4Octets(rawHost: string): [number, number, number, number] | null {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
+
+  // IPv6-embedded IPv4 in dotted form (::ffff:a.b.c.d, ::a.b.c.d, ::ffff:0:a.b.c.d, 64:ff9b::a.b.c.d)
+  const embeddedDotted = host.match(
+    /^(?:(?:0*:)*:(?:ffff:(?:0:)?)?|64:ff9b::)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
+  );
+  if (embeddedDotted) {
+    const octets = embeddedDotted.slice(1).map(Number);
+    if (octets.every((o) => Number.isInteger(o) && o >= 0 && o <= 255)) {
+      return octets as [number, number, number, number];
+    }
+    return null;
+  }
+
+  // IPv6-embedded IPv4 in normalized hex form (::ffff:a9fe:a9fe, ::a9fe:a9fe, 64:ff9b::a9fe:a9fe)
+  const embeddedHex = host.match(
+    /^(?:(?:0*:)*:(?:ffff:(?:0:)?)?|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/
+  );
+  if (embeddedHex) {
+    const hi = parseInt(embeddedHex[1], 16);
+    const lo = parseInt(embeddedHex[2], 16);
+    return [(hi >> 8) & 0xff, hi & 0xff, (lo >> 8) & 0xff, lo & 0xff];
+  }
+
+  // Dotted or single-integer inet_aton IPv4 (1..4 parts, supporting decimal, octal 0251, hex 0xa9)
+  if (!host.includes(":")) {
+    const parts = host.split(".");
+    if (parts.length >= 1 && parts.length <= 4) {
+      const nums = parts.map(parseIpv4Part);
+      if (nums.every((n): n is number => n !== null && n >= 0)) {
+        if (nums.length === 1 && nums[0] <= 0xffffffff) {
+          const n = nums[0];
+          return [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+        }
+        if (nums.length === 2 && nums[0] <= 0xff && nums[1] <= 0xffffff) {
+          return [
+            nums[0],
+            (nums[1] >>> 16) & 0xff,
+            (nums[1] >>> 8) & 0xff,
+            nums[1] & 0xff,
+          ];
+        }
+        if (nums.length === 3 && nums[0] <= 0xff && nums[1] <= 0xff && nums[2] <= 0xffff) {
+          return [nums[0], nums[1], (nums[2] >>> 8) & 0xff, nums[2] & 0xff];
+        }
+        if (nums.length === 4 && nums.every((n) => n <= 0xff)) {
+          return nums as [number, number, number, number];
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Checks whether a hostname targets cloud instance metadata services
+ * (AWS/GCP/Azure 169.254.0.0/16, IPv6-mapped ::ffff:a9fe:*, AWS IMDSv2 IPv6, Alibaba 100.100.100.200).
+ * Always blocked even when local loopback hosts are allowed.
+ */
+export function isCloudMetadataHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return true;
+
+  if (
+    host === "metadata.google.internal" ||
+    host === "metadata.goog" ||
+    host === "metadata" ||
+    host === "instance-data" ||
+    host === "fd00:ec2::254" ||
+    host === "100.100.100.200"
+  ) {
+    return true;
+  }
+
+  const ipv4 = extractIpv4Octets(host);
+  if (ipv4) {
+    const [a, b, c, d] = ipv4;
+    if (a === 169 && b === 254) return true;
+    if (a === 100 && b === 100 && c === 100 && d === 200) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Checks whether a hostname targets loopback, link-local metadata,
+ * or private RFC1918 / IPv6 internal network ranges.
+ */
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host) return true;
   if (
     host === "localhost" ||
@@ -53,17 +163,16 @@ export function isPrivateOrLoopbackHost(hostname: string): boolean {
     host === "::" ||
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
-    host.endsWith(".internal")
+    host.endsWith(".internal") ||
+    host.endsWith(".arpa") ||
+    isCloudMetadataHost(host)
   ) {
     return true;
   }
 
-  // IPv4 dotted quad checks
-  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4Match) {
-    const octets = ipv4Match.slice(1).map(Number);
-    if (octets.some((o) => Number.isNaN(o) || o < 0 || o > 255)) return true;
-    const [a, b] = octets;
+  const ipv4 = extractIpv4Octets(host);
+  if (ipv4) {
+    const [a, b] = ipv4;
     if (a === 127) return true; // 127.0.0.0/8 loopback
     if (a === 10) return true; // 10.0.0.0/8 private
     if (a === 0) return true; // 0.0.0.0/8
@@ -71,16 +180,18 @@ export function isPrivateOrLoopbackHost(hostname: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
     if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
     if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a >= 224) return true; // Multicast / reserved
   }
 
-  // IPv6 private / link-local prefixes
+  // IPv6 private (ULA fc00::/7), link-local (fe80::/10), multicast (ff00::/8), or any ::ffff: mapped form
   if (
-    host.startsWith("fc") ||
-    host.startsWith("fd") ||
-    host.startsWith("fe80") ||
-    host.startsWith("::ffff:127.") ||
-    host.startsWith("::ffff:169.254.") ||
-    host.startsWith("::ffff:10.")
+    /^f[cd][0-9a-f]{2}:/i.test(host) ||
+    /^fe[89ab][0-9a-f]:/i.test(host) ||
+    /^ff[0-9a-f]{2}:/i.test(host) ||
+    host.includes("::ffff:") ||
+    host.startsWith("fc") && host.includes(":") ||
+    host.startsWith("fd") && host.includes(":") ||
+    host.startsWith("fe80")
   ) {
     return true;
   }
@@ -136,19 +247,15 @@ export function validateSafeHttpUrl(
     };
   }
 
-  const isInternal = isPrivateOrLoopbackHost(parsed.hostname);
-  // Always block cloud metadata & link-local 169.254.0.0/16 range even when local loopback is permitted
-  if (
-    parsed.hostname === "169.254.169.254" ||
-    parsed.hostname.startsWith("169.254.") ||
-    parsed.hostname.toLowerCase() === "metadata.google.internal"
-  ) {
+  // Always block cloud metadata & link-local 169.254.0.0/16 (including IPv6-mapped ::ffff:a9fe:*)
+  if (isCloudMetadataHost(parsed.hostname)) {
     return {
       valid: false,
       error: "دسترسی به نشانی‌های متادیتای شبکه مسدود است.",
     };
   }
 
+  const isInternal = isPrivateOrLoopbackHost(parsed.hostname);
   if (!options.allowPrivateHosts && isInternal) {
     return {
       valid: false,

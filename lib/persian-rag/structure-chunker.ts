@@ -1,6 +1,6 @@
 import type { DocumentChunk } from "../types";
 
-export const PERSIAN_CHUNKING_POLICY_VERSION = "persian-v2-zero-norm";
+export const PERSIAN_CHUNKING_POLICY_VERSION = "persian-v3-deep-zero-norm";
 
 export interface StructureChunkOptions {
   documentId: string;
@@ -19,11 +19,11 @@ interface RawBlock {
   text: string;
   startLine: number;
   endLine: number;
+  tableDelimiter?: "markdown" | "csv" | "tsv";
 }
 
 /**
  * Estimates multilingual token count without penalizing Persian with English BPE ratios.
- * Empirical average on modern multilingual tokenizers (Qwen3, BGE-M3, Gemini):
  * ~3.2 chars/token for Persian/Arabic script, ~4.0 chars/token for Latin/digits.
  */
 export function estimateMultilingualTokens(text: string): number {
@@ -42,24 +42,109 @@ export function estimateMultilingualTokens(text: string): number {
 }
 
 const MARKDOWN_HEADING_RE = /^(#{1,4})\s+(.+)$/;
-// Matches genuine Persian legal/medical structural headers (e.g., "ماده ۷ — ...", "تبصره ۱:",
-// "فصل اول", "نتایج آزمایش:", "یافته‌های MRI:") while excluding normal prose sentences ending in `.` or `؟`.
-const PERSIAN_STRUCTURAL_HEADER_RE =
-  /^(?:(?:ماده|تبصره|بند|فصل|بخش|جدول)\s+(?:[۰-۹0-9]+|اول|دوم|سوم|چهارم|پنجم|الف|ب|ج|د)(?:[\s:–—-].{0,80})?|(?:نتایج آزمایش|شرح حال|یافته‌های|تشخیص|نسخه دارویی)(?:\s+[^\n.!؟]{1,60})?:?)$/;
+
+// Expanded Persian legal, accounting/financial, and medical structural headers.
+// Numbered keywords (`ماده`, `بخش`, `فصل`, `بند`, `تبصره`, ...) REQUIRE an explicit numeral, ordinal, letter, `واحده`, or colon/dash separator
+// so ordinary prose like "ماده اولیه پروژه از آلمان تامین شد" never turns into a false heading.
+const PERSIAN_NUMBERED_HEADER_RE =
+  /^(?:ماده\s+واحده(?:[\s:–—-].{0,80})?|(?:ماده|تبصره|بند|فصل|بخش|جدول|پیوست|الحاقیه|اصلاحیه|متمم|شیت|صفحه)\s+(?:[۰-۹0-9٠-٩]+(?:[./-][۰-۹0-9٠-٩]+)?|اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|واحده|[الفبپتثجچحخدذرزسشصضطظعغفقکگلمنوهی](?=\s*[:–—\-\)\.]|\s*$))(?:[\s:–—-].{0,85})?|(?:ماده|تبصره|بند|فصل|بخش|جدول|پیوست|الحاقیه|اصلاحیه|متمم)\s*[:–—-]\s*.{1,80})$/;
+
+const PERSIAN_SECTION_TITLE_RE =
+  /^(?:نتایج آزمایش|شرح حال|شرح عمل|یافته‌های|گزارش پاتولوژی|گزارش سونوگرافی|گزارش رادیولوژی|گزارش MRI|گزارش CT|تشخیص|نسخه دارویی|سیر بیماری|خلاصه پرونده|ترازنامه|صورت سود و زیان|صورت جریان وجوه نقد|یادداشت توضیحی|یادداشت‌های توضیحی|تراز آزمایشی|صورت‌وضعیت|صورت وضعیت|خلاصه مالی|سند حسابداری|فاکتور فروش)(?:\s+[^\n.!؟]{1,70})?:?$/;
+
+const ENGLISH_STRUCTURAL_HEADER_RE =
+  /^(?:(?:Article|Clause|Section|Appendix|Schedule|Annex|Part|Chapter|Note|Table)\s+(?:[0-9]+(?:\.[0-9]+)*|[IVXLCDM]+|[A-Z])(?:\s*[:–—.-]\s*.{0,80})?|(?:Balance Sheet|Income Statement|Cash Flow Statement|Financial Highlights|Pathology Report|Clinical Summary|Laboratory Results|Lab Results|Operative Note|Discharge Summary|Medication List|Executive Summary)(?:\s*[:–—-]\s*[^\n.!?]{0,60})?:?)$/i;
+
+const TOTAL_ROW_RE =
+  /(?:جمع\s*کل|جمع\s*نهایی|جمع\s*بخش|جمع|مجموع|مانده\s*کل|خالص\s*قابل\s*پرداخت|قابل\s*پرداخت|مالیات\s*بر\s*ارزش\s*افزوده|مالیات|تخفیف|total|subtotal|grand\s*total|net\s*total|net\s*payable|vat|tax|discount)/i;
 
 function isPersianStructuralHeader(trimmed: string): boolean {
-  if (trimmed.length > 96) return false;
-  if (/[.!؟]$/.test(trimmed)) return false;
-  return PERSIAN_STRUCTURAL_HEADER_RE.test(trimmed);
+  if (trimmed.length === 0 || trimmed.length > 108) return false;
+  if (/[.!؟?]$/.test(trimmed)) return false;
+  if (trimmed.startsWith("|")) return false;
+  return (
+    PERSIAN_NUMBERED_HEADER_RE.test(trimmed) ||
+    PERSIAN_SECTION_TITLE_RE.test(trimmed) ||
+    ENGLISH_STRUCTURAL_HEADER_RE.test(trimmed)
+  );
 }
 
-function isTableLine(line: string): boolean {
+function isMarkdownTableLine(line: string): boolean {
   const trimmed = line.trim();
   return trimmed.startsWith("|") && (trimmed.match(/\|/g)?.length ?? 0) >= 2;
 }
 
 function isTableDividerLine(line: string): boolean {
   return /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(line.trim());
+}
+
+function countUnquotedDelimiters(line: string, delimiter: "," | ";" | "\t"): number {
+  let count = 0;
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === delimiter && !inQuotes) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Detects contiguous CSV (comma/semicolon) or TSV table blocks (>= 3 lines with consistent column count). */
+function detectDelimitedTableAt(
+  lines: string[],
+  startIdx: number
+): { delimiter: "csv" | "tsv"; endIdx: number } | null {
+  const first = lines[startIdx]?.trim() ?? "";
+  if (!first || first.startsWith("|") || first.startsWith("#")) return null;
+
+  for (const [kind, sep, minCols] of [
+    ["tsv", "\t", 1],
+    ["csv", ";", 2],
+    ["csv", ",", 2],
+  ] as const) {
+    const firstCols = countUnquotedDelimiters(first, sep);
+    if (firstCols < minCols) continue;
+    let end = startIdx + 1;
+    while (end < lines.length) {
+      const candidate = lines[end].trim();
+      if (!candidate) break;
+      const cols = countUnquotedDelimiters(candidate, sep);
+      if (Math.abs(cols - firstCols) > 1 || cols < minCols) break;
+      end += 1;
+    }
+    if (end - startIdx >= 3) {
+      return { delimiter: kind, endIdx: end };
+    }
+  }
+  return null;
+}
+
+/**
+ * Extracts explicit cross-references (legal articles, addenda, footnotes, financial notes, tables)
+ * directly from untouched raw text so retrieval can auto-expand referenced clauses.
+ */
+export function extractCrossReferences(rawText: string): string[] {
+  if (!rawText) return [];
+  const refs = new Set<string>();
+  const patterns = [
+    /(?:یادداشت\s*توضیحی|ماده|تبصره|بند|پیوست|جدول|یادداشت|الحاقیه|اصلاحیه|متمم|فصل|بخش|شماره\s*سند|سند\s*شماره)\s+(?:واحده|[۰-۹0-9]+(?:[./-][۰-۹0-9]+)?|الف|ب|پ|ت|ج|د|اول|دوم|سوم|چهارم|پنجم)/g,
+    /(?:Article|Clause|Section|Appendix|Note|Table|Annex)\s+[0-9]+(?:\.[0-9]+)?/gi,
+  ];
+  for (const re of patterns) {
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(rawText)) !== null) {
+      const cleaned = match[0].replace(/\s+/g, " ").trim();
+      if (cleaned.length >= 3 && cleaned.length <= 48) {
+        refs.add(cleaned);
+        if (refs.size >= 16) break;
+      }
+    }
+    if (refs.size >= 16) break;
+  }
+  return Array.from(refs);
 }
 
 /**
@@ -93,15 +178,16 @@ function parseRawBlocks(rawText: string): RawBlock[] {
       continue;
     }
 
-    if (isTableLine(line)) {
+    if (isMarkdownTableLine(line)) {
       const start = i;
       const tableLines: string[] = [];
-      while (i < lines.length && isTableLine(lines[i])) {
+      while (i < lines.length && isMarkdownTableLine(lines[i])) {
         tableLines.push(lines[i]);
         i += 1;
       }
       blocks.push({
         kind: "table",
+        tableDelimiter: "markdown",
         text: tableLines.join("\n"),
         startLine: start + 1,
         endLine: i,
@@ -109,7 +195,21 @@ function parseRawBlocks(rawText: string): RawBlock[] {
       continue;
     }
 
-    // Check if a short standalone line is a Persian legal/medical section header
+    const delimitedTable = detectDelimitedTableAt(lines, i);
+    if (delimitedTable) {
+      const start = i;
+      const tableLines = lines.slice(start, delimitedTable.endIdx);
+      blocks.push({
+        kind: "table",
+        tableDelimiter: delimitedTable.delimiter,
+        text: tableLines.join("\n"),
+        startLine: start + 1,
+        endLine: delimitedTable.endIdx,
+      });
+      i = delimitedTable.endIdx;
+      continue;
+    }
+
     if (isPersianStructuralHeader(trimmed)) {
       blocks.push({
         kind: "heading",
@@ -122,14 +222,16 @@ function parseRawBlocks(rawText: string): RawBlock[] {
       continue;
     }
 
-    // Collect contiguous paragraph lines until blank line, heading, or table
     const start = i;
     const paraLines: string[] = [];
     while (i < lines.length) {
       const cur = lines[i];
       const curTrim = cur.trim();
       if (!curTrim) break;
-      if (i > start && (MARKDOWN_HEADING_RE.test(curTrim) || isTableLine(cur))) {
+      if (i > start && (MARKDOWN_HEADING_RE.test(curTrim) || isMarkdownTableLine(cur))) {
+        break;
+      }
+      if (i > start && detectDelimitedTableAt(lines, i)) {
         break;
       }
       if (i > start && isPersianStructuralHeader(curTrim)) {
@@ -149,7 +251,10 @@ function parseRawBlocks(rawText: string): RawBlock[] {
   return blocks;
 }
 
-/** Splits an oversized Markdown table while repeating header + divider rows in every sub-chunk. */
+/**
+ * Splits an oversized Markdown or CSV/TSV table while repeating header rows in every sub-chunk
+ * and keeping trailing Total/Summary rows attached to their header + preceding context.
+ */
 function splitOversizedTable(
   tableBlock: RawBlock,
   maxTokens: number
@@ -165,10 +270,22 @@ function splitOversizedTable(
     ];
   }
 
-  const hasHeader = rows.length >= 2 && isTableDividerLine(rows[1]);
-  const headerRows = hasHeader ? [rows[0], rows[1]] : [];
-  const dataRows = hasHeader ? rows.slice(2) : rows;
+  const isMarkdown = tableBlock.tableDelimiter !== "csv" && tableBlock.tableDelimiter !== "tsv";
+  const hasMdDivider = isMarkdown && rows.length >= 2 && isTableDividerLine(rows[1]);
+  const headerRows = hasMdDivider ? [rows[0], rows[1]] : [rows[0]];
+  const headerCount = headerRows.length;
+  const dataRows = rows.slice(headerCount);
   const headerTokens = estimateMultilingualTokens(headerRows.join("\n"));
+
+  // Detect trailing multi-row summary/footer block (up to 3 rows: Subtotal + VAT + Grand Total)
+  let footerStartIdx = dataRows.length;
+  for (let k = dataRows.length - 1; k >= Math.max(0, dataRows.length - 3); k -= 1) {
+    if (TOTAL_ROW_RE.test(dataRows[k])) {
+      footerStartIdx = k;
+    } else {
+      break;
+    }
+  }
 
   const out: Array<{ text: string; startLine: number; endLine: number }> = [];
   let currentRows: string[] = [...headerRows];
@@ -176,25 +293,28 @@ function splitOversizedTable(
 
   for (let idx = 0; idx < dataRows.length; idx += 1) {
     const row = dataRows[idx];
+    const inTrailingFooter = idx >= footerStartIdx;
     const candidate = [...currentRows, row].join("\n");
+    const budget = inTrailingFooter ? Math.round(maxTokens * 1.24) : maxTokens;
+
     if (
-      currentRows.length > headerRows.length &&
-      estimateMultilingualTokens(candidate) > maxTokens &&
+      currentRows.length > headerCount &&
+      estimateMultilingualTokens(candidate) > budget &&
       headerTokens < maxTokens
     ) {
       out.push({
         text: currentRows.join("\n"),
         startLine: tableBlock.startLine + currentStartOffset,
-        endLine: tableBlock.startLine + (hasHeader ? 2 : 0) + idx - 1,
+        endLine: tableBlock.startLine + headerCount + idx - 1,
       });
       currentRows = [...headerRows, row];
-      currentStartOffset = (hasHeader ? 2 : 0) + idx;
+      currentStartOffset = headerCount + idx;
     } else {
       currentRows.push(row);
     }
   }
 
-  if (currentRows.length > headerRows.length || out.length === 0) {
+  if (currentRows.length > headerCount || out.length === 0) {
     out.push({
       text: currentRows.join("\n"),
       startLine: tableBlock.startLine + currentStartOffset,
@@ -204,11 +324,61 @@ function splitOversizedTable(
   return out;
 }
 
-/** Splits long prose at Persian/English sentence boundaries without mutating characters. */
-function splitBySentenceBoundaries(text: string): string[] {
-  const matches = text.match(/[^.!؟؛\n]+[.!؟؛\n]*/g);
-  if (!matches) return [text];
-  return matches.map((s) => s.trim()).filter(Boolean);
+const ABBREVIATION_END_RE =
+  /(?:\b(?:Dr|Mr|Mrs|Ms|Prof|St|No|Fig|Inc|Ltd|Co|Corp|Est|Art|Sec|vs|etc|e\.g|i\.e|U\.S|a\.m|p\.m|b\.i\.d|t\.i\.d|q\.d|q\.i\.d|p\.r\.n)|(?:^|[\s(«\[،])(?:ش\.ت|ش\.م|ج\.ا|م\.ع|هـ\.ش|هـ\.ق|ق\.م|ص))$/i;
+
+/**
+ * Decimal-safe and abbreviation-safe sentence splitter (zero character normalization).
+ * Never splits decimals (`6.9%`, `1.15 mg/dL`, `2.1.3`), dates (`1403.08.12`), or titles (`Dr.`).
+ */
+export function splitBySentenceBoundaries(text: string): string[] {
+  if (!text || !text.trim()) return [];
+  const sentences: string[] = [];
+  let start = 0;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const next = text[i + 1] ?? "";
+    const prev = text[i - 1] ?? "";
+
+    if (ch === "\n") {
+      const piece = text.slice(start, i).trim();
+      if (piece) sentences.push(piece);
+      start = i + 1;
+      continue;
+    }
+
+    if (ch === "!" || ch === "؟" || ch === "؛" || ch === "?") {
+      const piece = text.slice(start, i + 1).trim();
+      if (piece) sentences.push(piece);
+      start = i + 1;
+      continue;
+    }
+
+    if (ch === ".") {
+      const prevIsDigit = /[0-9۰-۹٠-٩]/.test(prev);
+      const nextIsDigit = /[0-9۰-۹٠-٩]/.test(next);
+      // Protect decimals (6.9, 1.15), version/clause chains (2.1.3), and ellipses (...)
+      if ((prevIsDigit && nextIsDigit) || prev === "." || next === ".") {
+        continue;
+      }
+      // Only break on a period followed by whitespace, quote/bracket, or end of text
+      if (next && !/[\s\n)"'»\]،]/.test(next)) {
+        continue;
+      }
+      const beforeDot = text.slice(start, i);
+      if (ABBREVIATION_END_RE.test(beforeDot)) {
+        continue;
+      }
+      const piece = text.slice(start, i + 1).trim();
+      if (piece) sentences.push(piece);
+      start = i + 1;
+    }
+  }
+
+  const tail = text.slice(start).trim();
+  if (tail) sentences.push(tail);
+  return sentences.length > 0 ? sentences : [text.trim()];
 }
 
 function splitOversizedText(
@@ -225,7 +395,6 @@ function splitOversizedText(
   let current: string[] = [];
 
   for (const sentence of sentences) {
-    // Handle a single giant sentence without punctuation by word boundary
     if (estimateMultilingualTokens(sentence) > maxTokens) {
       if (current.length > 0) {
         chunks.push(current.join(" "));
@@ -259,7 +428,6 @@ function splitOversizedText(
     const candidate = [...current, sentence].join(" ");
     if (current.length > 0 && estimateMultilingualTokens(candidate) > maxTokens) {
       chunks.push(current.join(" "));
-      // Carry 10-15% trailing sentences as overlap only if they fit alongside the next sentence
       const targetOverlapTokens = Math.max(20, Math.floor(maxTokens * overlapRatio));
       const overlapSentences: string[] = [];
       let accTokens = 0;
@@ -289,8 +457,8 @@ function splitOversizedText(
 
 /**
  * Structure-aware Persian chunker with zero character normalization.
- * Preserves exact raw document text, Markdown tables (repeating headers on split),
- * heading breadcrumbs, legal clauses, medical sections, and exact line ranges.
+ * Preserves exact raw document text, Markdown/CSV/TSV tables (repeating headers + preserving totals),
+ * decimal-safe sentence boundaries, heading breadcrumbs, cross-references, and exact line ranges.
  */
 export function chunkPersianDocument(
   rawText: string,
@@ -314,22 +482,23 @@ export function chunkPersianDocument(
     isTable: boolean;
   }> = [];
 
+  const docTitle = options.documentTitle?.trim() || "متن سند";
   let bufferText = "";
   let bufferHasBody = false;
   let bufferStartLine = 1;
   let bufferEndLine = 1;
-  let bufferSection = options.documentTitle;
-  let bufferHeadingPath = options.documentTitle;
+  let bufferSection = docTitle;
+  let bufferHeadingPath = docTitle;
 
   const currentHeadingPath = () => {
-    if (headingStack.length === 0) return options.documentTitle;
-    return [options.documentTitle, ...headingStack.map((h) => h.label)].join(" > ");
+    if (headingStack.length === 0) return docTitle;
+    return [docTitle, ...headingStack.map((h) => h.label)].join(" > ");
   };
 
   const currentSection = () =>
     headingStack.length > 0
       ? headingStack[headingStack.length - 1].label
-      : options.documentTitle;
+      : docTitle;
 
   const flushBuffer = () => {
     const trimmed = bufferText.trim();
@@ -339,15 +508,73 @@ export function chunkPersianDocument(
       return;
     }
     const parts = splitOversizedText(trimmed, maxTokens, overlapRatio);
-    for (const part of parts) {
+    if (parts.length === 1) {
       draftChunks.push({
         section: bufferSection,
         headingPath: bufferHeadingPath,
-        text: part,
+        text: parts[0],
         startLine: bufferStartLine,
         endLine: bufferEndLine,
         isTable: false,
       });
+    } else {
+      const bufLines = trimmed.split("\n");
+      const totalSpan = Math.max(0, bufferEndLine - bufferStartLine);
+      let searchFromLine = 0;
+
+      for (let pIdx = 0; pIdx < parts.length; pIdx += 1) {
+        const part = parts[pIdx];
+        const firstAnchor = part.slice(0, Math.min(36, part.length)).trim();
+        const lastAnchor = part.slice(Math.max(0, part.length - 36)).trim();
+
+        let relStart = -1;
+        if (firstAnchor) {
+          for (let li = searchFromLine; li < bufLines.length; li += 1) {
+            if (bufLines[li].includes(firstAnchor)) {
+              relStart = li;
+              break;
+            }
+          }
+        }
+        if (relStart === -1) {
+          relStart = Math.floor((pIdx / parts.length) * Math.max(1, bufLines.length));
+        }
+
+        let relEnd = relStart;
+        if (lastAnchor) {
+          for (let li = relStart; li < bufLines.length; li += 1) {
+            if (bufLines[li].includes(lastAnchor)) {
+              relEnd = li;
+              break;
+            }
+          }
+        } else {
+          relEnd = Math.min(
+            bufLines.length - 1,
+            Math.floor(((pIdx + 1) / parts.length) * bufLines.length)
+          );
+        }
+
+        const scale = bufLines.length > 1 ? totalSpan / (bufLines.length - 1) : 0;
+        const partStartLine = Math.min(
+          bufferEndLine,
+          bufferStartLine + Math.round(relStart * scale)
+        );
+        const partEndLine = Math.max(
+          partStartLine,
+          Math.min(bufferEndLine, bufferStartLine + Math.round(relEnd * scale))
+        );
+        searchFromLine = Math.max(searchFromLine, relStart);
+
+        draftChunks.push({
+          section: bufferSection,
+          headingPath: bufferHeadingPath,
+          text: part,
+          startLine: partStartLine,
+          endLine: partEndLine,
+          isTable: false,
+        });
+      }
     }
     bufferText = "";
     bufferHasBody = false;
@@ -366,7 +593,6 @@ export function chunkPersianDocument(
       headingStack.push({ level, label: cleanLabel });
       bufferSection = currentSection();
       bufferHeadingPath = currentHeadingPath();
-      // Combine consecutive headings (e.g., # Title followed by ## Section) instead of emitting orphan title chunks
       if (bufferText && !bufferHasBody) {
         bufferText = `${bufferText}\n${block.text}`;
         bufferEndLine = block.endLine;
@@ -379,7 +605,6 @@ export function chunkPersianDocument(
     }
 
     if (block.kind === "table") {
-      // Flush preceding prose only if adding the table would exceed budget
       const combined = bufferText ? `${bufferText}\n\n${block.text}` : block.text;
       if (bufferText && bufferHasBody && estimateMultilingualTokens(combined) > maxTokens) {
         flushBuffer();
@@ -416,7 +641,6 @@ export function chunkPersianDocument(
       continue;
     }
 
-    // Paragraph block
     if (!bufferText) {
       bufferText = block.text;
       bufferHasBody = true;
@@ -444,7 +668,6 @@ export function chunkPersianDocument(
 
   flushBuffer();
 
-  // Merge micro-fragments (< minChunkChars) into adjacent chunk so no orphaned headings remain
   const merged: typeof draftChunks = [];
   for (const item of draftChunks) {
     if (
@@ -476,18 +699,22 @@ export function chunkPersianDocument(
     }
   }
 
-  return merged.map((chunk, idx) => ({
-    id: `${options.documentId}-ch-${idx + 1}`,
-    position: idx,
-    section: chunk.section,
-    headingPath: chunk.headingPath,
-    pageLabel:
-      chunk.startLine === chunk.endLine
-        ? `خط ${chunk.startLine}`
-        : `خطوط ${chunk.startLine} تا ${chunk.endLine}`,
-    startLine: chunk.startLine,
-    endLine: chunk.endLine,
-    isTable: chunk.isTable,
-    text: chunk.text,
-  }));
+  return merged.map((chunk, idx) => {
+    const crossRefs = extractCrossReferences(chunk.text);
+    return {
+      id: `${options.documentId}-ch-${idx + 1}`,
+      position: idx,
+      section: chunk.section,
+      headingPath: chunk.headingPath,
+      pageLabel:
+        chunk.startLine === chunk.endLine
+          ? `خط ${chunk.startLine}`
+          : `خطوط ${chunk.startLine} تا ${chunk.endLine}`,
+      startLine: chunk.startLine,
+      endLine: chunk.endLine,
+      isTable: chunk.isTable,
+      crossReferences: crossRefs.length > 0 ? crossRefs : undefined,
+      text: chunk.text,
+    };
+  });
 }

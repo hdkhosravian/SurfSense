@@ -5,14 +5,18 @@ import {
   sanitizeRagConfig,
   sanitizeSourceDocuments,
 } from "@/lib/persian-rag/config-sanitizer";
-import { retrieveHybridPersian } from "@/lib/persian-rag/hybrid-retriever";
 import { callConfiguredLlm, createGeminiClient } from "@/lib/persian-rag/llm-client";
-import { planPersianQuery } from "@/lib/persian-rag/query-planner";
+import {
+  formatMathContextForSynthesis,
+  orchestrateDeepPersianResearch,
+  verifyResearchAnswerNumbers,
+} from "@/lib/persian-rag/multi-hop-orchestrator";
 import {
   synthesizeLocalPersianAnswer,
   toPersianDigits,
 } from "@/lib/research-engine";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
+import { authorizeApiRequest } from "@/lib/server-security";
 import type { ResearchMode } from "@/lib/types";
 
 interface ResearchRequestBody {
@@ -29,18 +33,25 @@ interface ResearchRequestBody {
 }
 
 const STATIC_RESEARCH_SYSTEM_PROMPT = [
-  "شما دستیار پژوهش مستند لنز (Lenz Research) هستید.",
+  "شما دستیار پژوهش مستند و تحلیلی لنز (Lenz Research) هستید.",
   "قوانین الزامی پاسخ‌گویی:",
-  "1. صرفاً بر اساس قطعات موجود در بلوک <retrieved_context> به زبان فارسی دقیق، شیوا و حرفه‌ای پاسخ دهید.",
-  "2. پس از هر ادعا، شماره استناد دقیق را با ارقام فارسی مانند [۱] یا [۲] درج کنید.",
-  "3. در اسناد پزشکی، آزمایشگاهی، حقوقی و مالی هرگز هیچ عدد، دوز دارو، واحد اندازه‌گیری، بازه مرجع، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
-  "4. اگر پاسخ در قطعات بازیابی‌شده وجود ندارد، صراحتاً اعلام کنید که شواهد کافی در اسناد انتخابی یافت نشد.",
+  "1. صرفاً بر اساس قطعات موجود در بلوک <retrieved_context> و خروجی قطعی بلوک <deterministic_math_results> به زبان فارسی دقیق، شیوا و حرفه‌ای پاسخ دهید.",
+  "2. پس از هر ادعا، شماره استناد دقیق را با ارقام فارسی مانند [۱] یا [۲] درج کنید و در صورت وجود تاریخ شمسی یا الحاقیه جدیدتر، حتماً آن را ذکر نمایید.",
+  "3. اگر بلوک <deterministic_math_results> وجود دارد، نتیجه دقیق محاسبات ریاضی را عیناً از آن گزارش کنید و هرگز عدد جدیدی از خود نسازید یا حساب ذهنی جایگزین نکنید.",
+  "4. در اسناد پزشکی، آزمایشگاهی، حقوقی و مالی هرگز هیچ عدد، مبلغ، دوز دارو، واحد اندازه‌گیری، بازه مرجع، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
+  "5. اگر شواهد کافی در اسناد وجود ندارد، صراحتاً عدم وجود سند کافی را اعلام کنید.",
 ].join("\n");
-
-
 
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
     const body = (await req.json()) as ResearchRequestBody;
     const query = sanitizeBoundedText(body.query, API_LIMITS.maxQueryLength);
     const mode: ResearchMode = body.mode === "agentic" ? "agentic" : "grounded";
@@ -66,7 +77,6 @@ export async function POST(req: NextRequest) {
     const history = sanitizeConversationHistory(body.history);
     const ragConfig = sanitizeRagConfig(body.ragConfig);
 
-    // Prioritize explicitly @mentioned documents when user pins them
     const targetDocs =
       mentionedDocTitles.length > 0
         ? (() => {
@@ -77,34 +87,72 @@ export async function POST(req: NextRequest) {
           })()
         : documents;
 
-    // 1. Single-shot LLM Query Planner (zero-normalization variant expansion + coreference)
-    const queryPlan = await planPersianQuery({
+    // 3-Step Deep Multi-Hop Retrieval + Format-Agnostic Deterministic Math + Abstention Gate
+    const orchestrated = await orchestrateDeepPersianResearch({
       query,
-      history,
-      profile: ragConfig.profile,
-      utilityLlm: ragConfig.utilityLlm,
-      airGapped,
-    });
-
-    // 2. Calibrated Hybrid Retrieval + Fast Reranker + Neighbor Expansion
-    const retrieval = await retrieveHybridPersian({
-      query,
-      queryPlan,
       docs: targetDocs,
-      config: ragConfig,
+      ragConfig,
+      mode,
+      history,
       airGapped,
-      allowOnDemandEmbedding: !airGapped || ragConfig.embeddingIndexes.some(
-        (idx) => idx.id === ragConfig.activeIndexId && idx.runnerKind === "openai_compatible"
-      ),
     });
 
-    const hits = retrieval.citations;
+    const {
+      queryPlan,
+      citations: hits,
+      mathComputations,
+      abstained,
+      abstentionReason,
+      multiHopTrace,
+      amendmentWarnings,
+    } = orchestrated;
 
-    // Assemble KV-cache-friendly user message (`<retrieved_context>` strictly in user turn)
+    // Abstention Gate: refuse cleanly without invoking LLM hallucination when no evidence matches
+    if (abstained) {
+      const reason =
+        abstentionReason ??
+        "در اسناد فعال این فضای کاری، شواهد مرتبطی برای پاسخ به این پرسش یافت نشد.";
+      return NextResponse.json({
+        content: `**پاسخ مستند یافت نشد (دروازه اطمینان):**\n\n${reason}\n\nپیشنهاد می‌شود دامنه منابع را بررسی کنید یا سند مرتبط با این موضوع را به کتابخانه بیفزایید.`,
+        thinkingSummary:
+          "دروازه امتناع فعال شد: هیچ قطعه‌ای بالای آستانه اطمینان بازیابی نشد و برای جلوگیری از تولید پاسخ بدون سند، از پاسخ‌گویی خودداری شد.",
+        citations: [],
+        engineLabel: "دروازه ایمنی مستندسازی · موتور فارسی v3",
+        ragProfile: ragConfig.profile,
+        queryPlan,
+        abstained: true,
+        abstentionReason: reason,
+        mathComputations: [],
+        numericAudit: {
+          passed: true,
+          totalNumbersChecked: 0,
+          groundedCount: 0,
+          ungroundedIssues: [],
+        },
+        multiHopTrace,
+      });
+    }
+
     const contextBlock = hits
       .map((h) => {
+        const dateLabel =
+          h.jalaliDate && h.isoDate
+            ? `${h.jalaliDate} (${h.isoDate})`
+            : h.jalaliDate || h.isoDate || "";
+        const metaTags = [
+          dateLabel ? `تاریخ: ${dateLabel}` : "",
+          h.supersededByTitle
+            ? `هشدار نسخه: اصلاح‌شده توسط «${h.supersededByTitle}»`
+            : "",
+          h.expandedReference ? "بازیابی خودکار از ارجاع متقابل" : "",
+        ]
+          .filter(Boolean)
+          .join(" | ");
+
         const parts = [
-          `[${toPersianDigits(h.index)}] سند: ${h.documentTitle} | مسیر: ${h.headingPath ?? h.section} (${h.pageLabel})`,
+          `[${toPersianDigits(h.index)}] سند: ${h.documentTitle} | مسیر: ${h.headingPath ?? h.section} (${h.pageLabel})${
+            metaTags ? ` | ${metaTags}` : ""
+          }`,
         ];
         if (h.contextBefore) {
           parts.push(`متن پیشین همسایه: ${h.contextBefore}`);
@@ -117,10 +165,16 @@ export async function POST(req: NextRequest) {
       })
       .join("\n\n---\n\n");
 
+    const mathBlock = formatMathContextForSynthesis(mathComputations);
+    const amendmentBlock =
+      amendmentWarnings.length > 0
+        ? `<amendment_warnings>\n${amendmentWarnings.join("\n")}\n</amendment_warnings>`
+        : "";
+
     const modeDirective =
       mode === "agentic"
         ? "در پایان پاسخ، یک گام اجرایی پیشنهادی بدون تغییر فایل اصلی ارائه دهید."
-        : "پاسخ را دقیق، تحلیلی و صرفاً متکی بر شواهد بالا بنویسید.";
+        : "پاسخ را دقیق، تحلیلی و صرفاً متکی بر شواهد و محاسبات قطعی بالا بنویسید.";
 
     const historyBlock =
       history.length > 0
@@ -133,6 +187,10 @@ export async function POST(req: NextRequest) {
     const kvFriendlyUserPrompt = [
       historyBlock,
       `<retrieved_context>\n${contextBlock}\n</retrieved_context>`,
+      mathBlock
+        ? `<deterministic_math_results>\n${mathBlock}\n</deterministic_math_results>`
+        : "",
+      amendmentBlock,
       attachedImageName ? `تصویر پیوست‌شده توسط کاربر: ${attachedImageName}` : "",
       `دستور حالت: ${modeDirective}`,
       `پرسش کاربر: ${query}`,
@@ -142,19 +200,58 @@ export async function POST(req: NextRequest) {
 
     const retrievalMetaNote = [
       queryPlan.usedLlm ? "برنامه‌ریز LLM فعال" : "حالت سریع محلی",
-      retrieval.usedVectors ? "ترکیب برداری+واژگانی کالیبره‌شده" : "واژگانی چندستونه بدون نرمال‌سازی",
-      retrieval.usedReranker ? "بازرتبه‌بندی دقیق (Rerank)" : "",
+      orchestrated.usedVectors
+        ? "ترکیب برداری+واژگانی کالیبره‌شده"
+        : "واژگانی چندستونه بدون نرمال‌سازی",
+      orchestrated.usedReranker ? "بازرتبه‌بندی دقیق (Rerank)" : "",
+      mathComputations.length > 0 ? "ماشین‌حساب قطعی فعال" : "",
     ]
       .filter(Boolean)
       .join(" · ");
 
-    // Path A: Remote Gemini 4 Hydrogen (when user opted into remote model & not air-gapped)
-    if (useRemoteModel && hits.length > 0) {
+    const finalizeResponse = (
+      content: string,
+      thinkingSummary: string,
+      engineLabel: string,
+      agentSteps?: ReturnType<typeof synthesizeLocalPersianAnswer>["agentSteps"]
+    ) => {
+      const numericAudit = verifyResearchAnswerNumbers({
+        answerText: content,
+        citations: hits,
+        mathComputations,
+      });
+      const auditedContent = numericAudit.passed
+        ? content
+        : `${content}\n\n> **هشدار ممیزی عددی:** مقادیر (${numericAudit.ungroundedIssues
+            .map((i) => i.numberText)
+            .join("، ")}) در متن پاسخ با شواهد بازیابی‌شده یا ماشین‌حساب قطعی تطابق کامل ندارند و نیازمند بازبینی انسانی هستند.`;
+      return NextResponse.json({
+        content: auditedContent,
+        thinkingSummary,
+        citations: hits,
+        agentSteps,
+        engineLabel,
+        ragProfile: ragConfig.profile,
+        queryPlan,
+        abstained: false,
+        mathComputations,
+        numericAudit,
+        multiHopTrace,
+      });
+    };
+
+    // Path A: Remote Gemini (provider-agnostic model ID when configured)
+    if (useRemoteModel) {
       const ai = createGeminiClient();
       if (ai) {
         try {
+          const configuredGeminiModel =
+            ragConfig.utilityLlm.providerKind === "gemini" &&
+            ragConfig.utilityLlm.modelId.trim()
+              ? ragConfig.utilityLlm.modelId.trim()
+              : "gemini-4-hydrogen";
           const response = await ai.models.generateContent({
-            model: "gemini-4-hydrogen",
+            model: configuredGeminiModel,
             contents: kvFriendlyUserPrompt,
             config: {
               systemInstruction: STATIC_RESEARCH_SYSTEM_PROMPT,
@@ -172,28 +269,23 @@ export async function POST(req: NextRequest) {
               mode === "agentic"
                 ? synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled)
                 : null;
-
-            return NextResponse.json({
-              content: text,
-              thinkingSummary: `${retrievalMetaNote} · ارجاع به ${toPersianDigits(hits.length)} قطعه برتر (پروفایل ${ragConfig.profile}).`,
-              citations: hits,
-              agentSteps: localForSteps?.agentSteps,
-              engineLabel: "درگاه امن ابری (Gemini 4 Hydrogen · موتور فارسی v2)",
-              ragProfile: ragConfig.profile,
-              queryPlan,
-            });
+            return finalizeResponse(
+              text,
+              `${retrievalMetaNote} · ارجاع به ${toPersianDigits(hits.length)} قطعه برتر (پروفایل ${ragConfig.profile}).`,
+              "درگاه امن ابری (Gemini 4 Hydrogen · موتور فارسی v3)",
+              localForSteps?.agentSteps
+            );
           }
         } catch {
-          // Fall through cleanly to local OpenAI-compatible or deterministic synthesis
+          // Fall through cleanly to local LLM or deterministic synthesis
         }
       }
     }
 
-    // Path B: User-configured local OpenAI-compatible LLM (Ollama / vLLM / LM Studio)
+    // Path B: User-configured local OpenAI-compatible LLM
     if (
       ragConfig.utilityLlm.enabled &&
-      ragConfig.utilityLlm.providerKind === "openai_compatible" &&
-      hits.length > 0
+      ragConfig.utilityLlm.providerKind === "openai_compatible"
     ) {
       const localLlmRes = await callConfiguredLlm({
         endpoint: ragConfig.utilityLlm,
@@ -209,37 +301,45 @@ export async function POST(req: NextRequest) {
           mode === "agentic"
             ? synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled)
             : null;
-
-        return NextResponse.json({
-          content: localLlmRes.text,
-          thinkingSummary: `${retrievalMetaNote} · تولید پاسخ توسط ${localLlmRes.providerLabel}.`,
-          citations: hits,
-          agentSteps: localForSteps?.agentSteps,
-          engineLabel: `${localLlmRes.providerLabel} · موتور فارسی v2`,
-          ragProfile: ragConfig.profile,
-          queryPlan,
-        });
+        return finalizeResponse(
+          localLlmRes.text,
+          `${retrievalMetaNote} · تولید پاسخ توسط ${localLlmRes.providerLabel}.`,
+          `${localLlmRes.providerLabel} · موتور فارسی v3`,
+          localForSteps?.agentSteps
+        );
       }
     }
 
-    // Path C: Deterministic local grounded synthesis (always works 100% air-gapped)
+    // Path C: Deterministic local grounded synthesis (100% air-gapped)
     const local = synthesizeLocalPersianAnswer(query, hits, mode, thinkingEnabled);
+    const mathSection =
+      mathComputations.length > 0
+        ? `**نتیجه محاسبه ریاضی قطعی روی کل داده‌های مرتبط:**\n${mathComputations
+            .map(
+              (m) =>
+                `- **${m.metricLabel}:** \`${m.formattedValue}\` (${m.formulaSummary} — از ${toPersianDigits(m.matchedCount)} رکورد منطبق)${
+                  m.currencyWarning ? `\n  *${m.currencyWarning}*` : ""
+                }`
+            )
+            .join("\n")}\n\n`
+        : "";
+    const amendmentSection =
+      amendmentWarnings.length > 0
+        ? `**هشدار نسخه و الحاقیه:**\n${amendmentWarnings.map((w) => `- ${w}`).join("\n")}\n\n`
+        : "";
     const imageNotice = attachedImageName
       ? `\n\n**بررسی پیوست تصویری:** تصویر «${attachedImageName}» در کنار قطعات بازیابی‌شده لحاظ شد.`
       : "";
 
-    return NextResponse.json({
-      content: `${local.content}${imageNotice}`,
-      thinkingSummary: `${retrievalMetaNote} · ${local.thinkingSummary}`,
-      citations: hits,
-      agentSteps: local.agentSteps,
-      engineLabel:
-        mode === "agentic"
-          ? "عامل هوشمند محلی · موتور فارسی v2"
-          : "موتور محلی ترکیبی فارسی v2 · کاملاً آفلاین",
-      ragProfile: ragConfig.profile,
-      queryPlan,
-    });
+    const finalContent = `${mathSection}${amendmentSection}${local.content}${imageNotice}`;
+    return finalizeResponse(
+      finalContent,
+      `${retrievalMetaNote} · ${local.thinkingSummary}`,
+      mode === "agentic"
+        ? "عامل هوشمند محلی · موتور فارسی v3"
+        : "موتور محلی ترکیبی فارسی v3 · کاملاً آفلاین",
+      local.agentSteps
+    );
   } catch {
     return NextResponse.json(
       { error: "خطا در پردازش درخواست پژوهش." },
@@ -247,4 +347,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

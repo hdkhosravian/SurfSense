@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Vazirmatn, JetBrains_Mono } from "next/font/google";
+import { FirebaseProvider } from "@/components/providers/firebase-provider";
 import { Toaster } from "sonner";
 import "./globals.css";
 
@@ -53,7 +54,7 @@ export default function RootLayout({
       className={`${vazirmatn.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-dvh bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
-        {children}
+        <FirebaseProvider>{children}</FirebaseProvider>
         <Toaster
           position="top-center"
           dir="rtl"

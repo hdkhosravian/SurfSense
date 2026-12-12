@@ -4,6 +4,12 @@ import type {
   RagEndpointConfig,
   RagProfile,
 } from "../types";
+import {
+  detectMathIntent,
+  extractQueryDateRange,
+  toAsciiDigitsOnly,
+  toPersianDigitsOnly,
+} from "./fact-math-engine";
 import { callConfiguredLlm, parseLooseJsonObject } from "./llm-client";
 
 export interface ConversationTurn {
@@ -23,15 +29,16 @@ export interface PlanPersianQueryParams {
 const INTENT_SEMANTIC_WEIGHTS: Record<QueryIntent, number> = {
   exact_lookup: 0.45,
   analytical: 0.72,
+  analytical_computation: 0.52,
+  temporal_trend: 0.62,
+  multi_hop: 0.68,
   bilingual: 0.7,
   general: 0.65,
 };
 
-// Bounded in-memory LRU cache to avoid redundant LLM calls on repeated queries
 const QUERY_PLAN_CACHE = new Map<string, QueryPlanResult>();
 const MAX_CACHE_ENTRIES = 64;
 
-/** Clears the in-memory query plan cache (used in tests and config resets). */
 export function clearQueryPlanCache(): void {
   QUERY_PLAN_CACHE.clear();
 }
@@ -40,20 +47,20 @@ function getCacheKey(
   query: string,
   history: ConversationTurn[] | undefined,
   profile: RagProfile,
-  endpoint: RagEndpointConfig
+  endpoint: RagEndpointConfig,
+  airGapped: boolean
 ): string {
   const lastTurn =
     history
       ?.slice(-2)
       .map((t) => `${t.role}:${t.content.slice(0, 80)}`)
       .join("|") ?? "";
-  return `${profile}::${endpoint.providerKind}::${endpoint.baseUrl.trim()}::${endpoint.modelId.trim()}::${query.trim()}::${lastTurn}`;
+  return `${profile}::${airGapped ? "offline" : "online"}::${endpoint.providerKind}::${endpoint.baseUrl.trim()}::${endpoint.modelId.trim()}::${query.trim()}::${lastTurn}`;
 }
 
 function readCache(key: string): QueryPlanResult | undefined {
   const existing = QUERY_PLAN_CACHE.get(key);
   if (!existing) return undefined;
-  // Refresh LRU recency on hit
   QUERY_PLAN_CACHE.delete(key);
   QUERY_PLAN_CACHE.set(key, existing);
   return existing;
@@ -69,47 +76,114 @@ function writeCache(key: string, value: QueryPlanResult): void {
   QUERY_PLAN_CACHE.set(key, value);
 }
 
-/** Detects query intent heuristically when running offline or in fast profile (no text mutation). */
+/**
+ * Generates Persian <-> Latin digit equivalents strictly inside query lexicalVariants
+ * without ever mutating stored document text.
+ */
+export function expandDigitQueryVariants(terms: string[]): string[] {
+  const out = new Set<string>();
+  for (const term of terms) {
+    const trimmed = term.trim();
+    if (!trimmed) continue;
+    out.add(trimmed);
+    if (/[0-9]/.test(trimmed)) {
+      const fa = toPersianDigitsOnly(trimmed);
+      if (fa !== trimmed) out.add(fa);
+    }
+    if (/[۰-۹٠-٩]/.test(trimmed)) {
+      const en = toAsciiDigitsOnly(trimmed);
+      if (en !== trimmed) out.add(en);
+    }
+  }
+  return Array.from(out);
+}
+
+/** Detects query intent heuristically without mutating input characters. */
 export function inferIntentWithoutNormalization(query: string): QueryIntent {
+  const mathCheck = detectMathIntent(query);
+  const dateRange = extractQueryDateRange(query);
+
+  const hasTemporalTrend =
+    /(?:(?:^|[\s،؛.؟!()\-])(?:روند|سیر)(?:$|[\s،؛.؟!()\-])|تغییرات|از\s+[^\s]+\s+تا|طی\s+دوره|مقایسه\s+دوره|در\s+طول\s+زمان|رشد\s+فصلی|تغییر\s+کرده|\btrend\b|over\s+time|from\s+\d{4}\s+to\s+\d{4}|quarter\s+over\s+quarter|year\s+over\s+year|compared\s+to\s+(?:last|previous))/i.test(
+      query
+    ) ||
+    Boolean(
+      dateRange &&
+        /(?:(?:^|[\s،؛.؟!()\-])روند(?:$|[\s،؛.؟!()\-])|تغییر|مقایسه|افت|رشد|\btrend\b|\bgrowth\b|\bchange\b|\bcompare\b)/i.test(
+          query
+        )
+    );
+
+  const hasMultiHop =
+    /(?:هم‌خوانی|تطبیق|تعارض|تناقض|مقایسه\s+بین|تلفیق|بر\s*اساس\s+قرارداد.*(?:فاکتور|مالی|پرداخت)|الحاقیه|اصلاحیه|جایگزین|آخرین\s+نسخه|\bamendment\b|\baddendum\b|\bsupersed|\breconcil|\bdiscrepancy\b|conflict\s+between|according\s+to\s+.{0,40}(?:contract|agreement)|latest\s+version)/i.test(
+      query
+    );
+
+  if (mathCheck.needsMath) return "analytical_computation";
+  if (hasMultiHop) return "multi_hop";
+  if (hasTemporalTrend) return "temporal_trend";
+
   const hasLatinCode = /\b[A-Za-z][A-Za-z0-9-]{1,}\b/.test(query);
   const hasPersian = /[\u0600-\u06FF]/.test(query);
-  // Match standalone numbers (e.g., "۷", "500", "6.9") without misclassifying Latin acronyms like HbA1c or SOC2
   const hasStandaloneNumber =
-    /(?:^|[\s:(\-–—])[\d۰-۹]+(?:[./,][\d۰-۹]+)?(?=$|[\s%٪)\-–—،.؟!]|(?:mg|ml|dl|g)\b)/i.test(
+    /(?:^|[\s:(\-–—])[\d۰-۹٠-٩]+(?:[./,][\d۰-۹٠-٩]+)?(?=$|[\s%٪)\-–—،.؟!]|(?:mg|ml|dl|g)\b)/i.test(
       query
     );
   const hasExactMarker =
-    /(?:ماده|بند|تبصره|شماره|کد|دوز|میلی‌گرم|\bmg\b|\bml\b|%|٪|درصد|سقف|جدول)/i.test(
+    /(?:(?:^|[\s،؛.؟!()\-])(?:ماده|بند|تبصره|شماره|کد|دوز|میلی‌گرم|سقف|جدول)(?:$|[\s،؛.؟!()\-:۰-۹0-9])|\b(?:article|clause|section|dose|dosage|mg|ml|dl|mcg)\b|%|٪|درصد)/i.test(
       query
     ) || hasStandaloneNumber;
 
   if (hasExactMarker) return "exact_lookup";
   if (hasLatinCode && hasPersian) return "bilingual";
-  if (/(?:مقایسه|تحلیل|تفاوت|هم‌خوانی|ارزیابی|چرا|چگونه|توضیح)/i.test(query)) {
+  if (
+    /(?:مقایسه|تحلیل|تفاوت|هم‌خوانی|ارزیابی|چرا|چگونه|توضیح|\bcompare\b|\banalyze\b|\bdifference\b|\bevaluate\b|\bexplain\b|\bwhy\b)/i.test(
+      query
+    )
+  ) {
     return "analytical";
   }
   return "general";
 }
 
-/**
- * Extracts raw Unicode tokens (preserving exact characters, zero normalization)
- * for fallback lexical variants when LLM planning is skipped or unavailable.
- */
 function extractRawPhrases(text: string): string[] {
-  const tokens = text.match(/[\p{L}\p{M}\p{N}]+(?:[-/][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
+  const tokens = text.match(/[\p{L}\p{M}\p{N}]+(?:[-/.][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
   const unique: string[] = [];
   for (const tok of tokens) {
-    if (tok.length < 2) continue;
+    if (tok.length < 2 && !/^[0-9۰-۹٠-٩]$/.test(tok)) continue;
     if (!unique.includes(tok)) unique.push(tok);
-    if (unique.length >= 10) break;
+    if (unique.length >= 14) break;
   }
   return unique;
 }
 
+/** Splits compound comparative, legal+financial, or multi-hop queries into 2-3 clean sub-queries when offline. */
+function buildHeuristicSubQueries(query: string, intent: QueryIntent): string[] | undefined {
+  if (
+    intent !== "multi_hop" &&
+    intent !== "analytical" &&
+    intent !== "temporal_trend" &&
+    intent !== "analytical_computation"
+  ) {
+    return undefined;
+  }
+  const segments = query
+    .split(
+      /(?:\s+(?:و\s+همچنان|و\s+نیز|در\s+مقایسه\s+با|نسبت\s+به|هم‌خوانی\s+با|تطبیق\s+با|بر\s*اساس|طبق|با\s+توجه\s+به|and\s+also|compared\s+to|versus|vs\.?|according\s+to|based\s+on|under)\s+|[،؟?])/i
+    )
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 10);
+
+  if (segments.length >= 2) {
+    return Array.from(new Set(segments)).slice(0, 3);
+  }
+  return undefined;
+}
+
 /**
  * Fallback query planner used in `fast` profile or when offline without a local LLM.
- * Performs ZERO rule-based Persian character normalization; carries short referent tokens
- * from the prior turn when the user asks a short follow-up question.
+ * Performs ZERO rule-based Persian character normalization; adds Persian<->Latin digit
+ * query variants, Jalali date range parsing, math intent detection, and multi-turn referent carry.
  */
 export function buildFallbackQueryPlan(
   query: string,
@@ -125,10 +199,9 @@ export function buildFallbackQueryPlan(
     );
 
   let semanticQuery = trimmed;
-  const lexicalVariants = extractRawPhrases(trimmed);
+  let lexicalVariants = extractRawPhrases(trimmed);
 
   if (isShortFollowUp && history && history.length > 0) {
-    // Prioritize the most recent turn first, and favor high-signal domain/Latin tokens over short stop words
     const recentTurns = [...history.slice(-2)].reverse();
     const candidateTokens = recentTurns.flatMap((t) =>
       extractRawPhrases(t.content.slice(0, 180))
@@ -148,26 +221,44 @@ export function buildFallbackQueryPlan(
     }
   }
 
+  lexicalVariants = expandDigitQueryVariants(lexicalVariants).slice(0, 16);
+
   const queryIntent = inferIntentWithoutNormalization(semanticQuery);
+  const mathCheck = detectMathIntent(semanticQuery);
+  const isComparativeFollowUp =
+    isShortFollowUp &&
+    Boolean(history && history.length > 0) &&
+    (mathCheck.operation === "pct_change" ||
+      /(?:مقایسه|نسبت\s*به|تغییر|رشد|کاهش|افزایش|compared|vs\.?|versus|change)/i.test(trimmed));
+  const dateRangeSource = isComparativeFollowUp
+    ? `${history!.slice(-2).map((t) => t.content).join(" ")} ${semanticQuery}`
+    : semanticQuery;
+  const dateRange = extractQueryDateRange(dateRangeSource);
+  const subQueries = buildHeuristicSubQueries(semanticQuery, queryIntent);
   const dynamicSemanticWeight =
     INTENT_SEMANTIC_WEIGHTS[queryIntent] ?? defaultSemanticWeight;
 
   return {
     semanticQuery,
-    lexicalVariants: lexicalVariants.slice(0, 12),
+    lexicalVariants,
     queryIntent,
     dynamicSemanticWeight,
     usedLlm: false,
     latencyMs: Date.now() - startedAt,
+    subQueries,
+    dateRange,
+    needsMathTool: mathCheck.needsMath,
+    mathOperation: mathCheck.operation,
   };
 }
 
 /**
- * Single-shot structured LLM Query Planner for Persian RAG.
- *
- * Replaces rule-based Persian normalization by letting the LLM resolve multi-turn
- * pronouns, bridge colloquial/formal & ZWNJ spelling variants, generate Persian-English
- * medical/legal/technical equivalents, and classify query intent for dynamic fusion weighting.
+ * Single-shot structured LLM Query Planner for Persian RAG:
+ * - Resolves multi-turn pronouns
+ * - Bridges colloquial/formal & ZWNJ variants + bilingual equivalents
+ * - Decomposes multi-hop / cross-document queries into 2-3 sub-queries
+ * - Detects deterministic math & Jalali date windows
+ * - Never normalizes or mutates stored document text
  */
 export async function planPersianQuery(
   params: PlanPersianQueryParams
@@ -185,7 +276,6 @@ export async function planPersianQuery(
     };
   }
 
-  // `fast` profile skips the LLM planner to minimize query latency
   if (
     params.profile === "fast" ||
     !params.utilityLlm.enabled ||
@@ -203,7 +293,8 @@ export async function planPersianQuery(
     query,
     params.history,
     params.profile,
-    params.utilityLlm
+    params.utilityLlm,
+    params.airGapped
   );
   const cached = readCache(cacheKey);
   if (cached) {
@@ -215,18 +306,20 @@ export async function planPersianQuery(
   }
 
   const systemPrompt = [
-    "شما برنامه‌ریز جست‌وجو (Query Planner) برای یک سامانه RAG فارسی (پزشکی، حقوقی، مالی و فنی) هستید.",
-    "هدف: بدون نیاز به نرمال‌سازی قاعده‌ای، شکاف بین محاوره/رسمی، نیم‌فاصله/بی‌نیم‌فاصله، ک/ي و اصطلاحات دوزبانه فارسی-انگلیسی را با هوش زبانی پر کنید.",
+    "شما برنامه‌ریز جست‌وجو (Query Planner) برای یک سامانه RAG پیشرفته فارسی (حسابداری، حقوقی، پزشکی و مدیریتی) هستید.",
+    "بدون نرمال‌سازی قاعده‌ای متن، شکاف بین محاوره/رسمی، نیم‌فاصله، ک/ي و اصطلاحات دوزبانه را با هوش زبانی پر کنید.",
     "خروجی باید دقیقاً یک شیء JSON معتبر با این کلیدها باشد:",
-    '{',
-    '  "semantic_query": "پرسش بازنویسی‌شده شفاف با رفع ارجاع ضمایر از تاریخچه گفت‌وگو برای جست‌وجوی معنایی",',
-    '  "lexical_variants": ["۴ تا ۱۰ عبارت یا کلیدواژه دقیق شامل شکل رسمی، محاوره‌ای، با/بدون نیم‌فاصله، و معادل انگلیسی/پزشکی/حقوقی"],',
-    '  "query_intent": "exact_lookup | analytical | bilingual | general"',
-    '}',
+    "{",
+    '  "semantic_query": "پرسش بازنویسی‌شده شفاف با رفع ارجاع ضمایر از تاریخچه گفت‌وگو",',
+    '  "lexical_variants": ["۴ تا ۱۰ عبارت یا کلیدواژه دقیق شامل شکل رسمی، محاوره‌ای، با/بدون نیم‌فاصله، ارقام فارسی/لاتین و معادل انگلیسی"],',
+    '  "sub_queries": ["در صورت پیچیده یا چندسندی بودن پرسش، ۲ تا ۳ زیرپرسش متمایز؛ در غیر این صورت آرایه خالی"],',
+    '  "query_intent": "exact_lookup | analytical | analytical_computation | temporal_trend | multi_hop | bilingual | general"',
+    "}",
     "قوانین:",
-    "- اگر پرسش به دوز دارو، عدد آزمایش، ماده/بند قرارداد یا کد مشخص اشاره دارد، query_intent را exact_lookup بگذارید.",
-    "- هیچ عدد یا نام دارو/ماده را تغییر ندهید.",
-    "- فقط JSON برگردانید.",
+    "- اگر پرسش نیازمند جمع، میانگین، شمارش، تراز، درصد تغییر یا بیشترین/کمترین روی داده‌هاست، query_intent را analytical_computation بگذارید.",
+    "- اگر پرسش نیازمند تلفیق چند سند (مثلاً قرارداد + فاکتور یا الحاقیه + نسخه اصلی) است، query_intent را multi_hop بگذارید و sub_queries را پر کنید.",
+    "- اگر پرسش درباره روند زمانی یا تغییر در بازه تاریخ شمسی است، query_intent را temporal_trend بگذارید.",
+    "- هیچ عدد، مبلغ، دوز دارو یا شماره ماده‌ای را تغییر ندهید. فقط JSON برگردانید.",
   ].join("\n");
 
   const historySnippet = (params.history ?? [])
@@ -250,7 +343,7 @@ export async function planPersianQuery(
     userPrompt,
     airGapped: params.airGapped,
     expectJson: true,
-    maxOutputTokens: 320,
+    maxOutputTokens: 380,
     timeoutMs: params.profile === "max_precision" ? 10_000 : 6_000,
   });
 
@@ -266,6 +359,7 @@ export async function planPersianQuery(
   const parsed = parseLooseJsonObject<{
     semantic_query?: string;
     lexical_variants?: unknown;
+    sub_queries?: unknown;
     query_intent?: string;
   }>(llmRes.text);
 
@@ -281,6 +375,9 @@ export async function planPersianQuery(
   const validIntents: QueryIntent[] = [
     "exact_lookup",
     "analytical",
+    "analytical_computation",
+    "temporal_trend",
+    "multi_hop",
     "bilingual",
     "general",
   ];
@@ -296,15 +393,30 @@ export async function planPersianQuery(
         .map((v) => v.trim().slice(0, 80))
     : [];
 
-  // Always preserve raw original query tokens alongside LLM-generated variants
-  const combinedVariants = Array.from(
-    new Set([...rawVariants, ...extractRawPhrases(query)])
-  ).slice(0, 14);
+  const combinedVariants = expandDigitQueryVariants([
+    ...rawVariants,
+    ...extractRawPhrases(query),
+  ]).slice(0, 18);
 
   const semanticQuery =
     typeof parsed.semantic_query === "string" && parsed.semantic_query.trim().length > 0
       ? parsed.semantic_query.trim().slice(0, 420)
       : query;
+
+  const parsedSubQueries = Array.isArray(parsed.sub_queries)
+    ? parsed.sub_queries
+        .filter((s): s is string => typeof s === "string" && s.trim().length >= 6)
+        .map((s) => s.trim().slice(0, 220))
+        .slice(0, 3)
+    : [];
+
+  const subQueries =
+    parsedSubQueries.length >= 2
+      ? parsedSubQueries
+      : buildHeuristicSubQueries(semanticQuery, queryIntent);
+
+  const mathCheck = detectMathIntent(semanticQuery);
+  const dateRange = extractQueryDateRange(semanticQuery);
 
   const result: QueryPlanResult = {
     semanticQuery,
@@ -314,6 +426,10 @@ export async function planPersianQuery(
       INTENT_SEMANTIC_WEIGHTS[queryIntent] ?? params.defaultSemanticWeight ?? 0.65,
     usedLlm: true,
     latencyMs: Date.now() - startedAt,
+    subQueries,
+    dateRange,
+    needsMathTool: mathCheck.needsMath || queryIntent === "analytical_computation",
+    mathOperation: mathCheck.operation,
   };
 
   writeCache(cacheKey, result);

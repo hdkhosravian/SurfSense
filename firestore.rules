@@ -1,0 +1,416 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function workspaceExistsForOwner(userId, workspaceId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 200
+        && isOptionalString(data, 'email', 254)
+        && isOptionalString(data, 'photoURL', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, userId, workspaceId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'description', 'folders', 'scope', 'ragConfig', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == workspaceId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && isOptionalString(data, 'description', 1000)
+        && (!('folders' in data) || (data.folders is list && data.folders.size() <= 100 && (data.folders.size() == 0 || data.folders[0] is map)))
+        && (!('scope' in data) || data.scope is map)
+        && (!('ragConfig' in data) || data.ragConfig is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSourceDocument(data, userId, workspaceId, documentId) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'title', 'format', 'status', 'sizeBytes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'title', 'format', 'folderId', 'status', 'sizeBytes',
+          'summary', 'parseStrategy', 'chunkingPolicyVersion', 'embeddingIndexId', 'bidiWarning',
+          'triageScore', 'jalaliDate', 'isoDate', 'fiscalPeriod', 'documentCategory', 'supersedesDocId',
+          'chunkCount', 'tableCount', 'factCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == documentId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
+        && data.format is string && data.format.size() <= 32
+        && data.format in ['pdf', 'docx', 'xlsx', 'pptx', 'csv', 'image', 'epub', 'note', 'audio', 'web', 'markdown']
+        && (!('folderId' in data) || data.folderId == null || (data.folderId is string && data.folderId.size() <= 128))
+        && data.status is string && data.status.size() <= 32
+        && data.status in ['ready', 'indexing', 'transcribing', 'failed']
+        && data.sizeBytes is number && data.sizeBytes >= 0
+        && isOptionalString(data, 'summary', 4000)
+        && isOptionalString(data, 'parseStrategy', 64)
+        && isOptionalString(data, 'chunkingPolicyVersion', 64)
+        && isOptionalString(data, 'embeddingIndexId', 128)
+        && isOptionalBool(data, 'bidiWarning')
+        && isOptionalNumber(data, 'triageScore')
+        && isOptionalString(data, 'jalaliDate', 32)
+        && isOptionalString(data, 'isoDate', 32)
+        && isOptionalString(data, 'fiscalPeriod', 64)
+        && isOptionalString(data, 'documentCategory', 64)
+        && isOptionalString(data, 'supersedesDocId', 128)
+        && isOptionalNumber(data, 'chunkCount')
+        && isOptionalNumber(data, 'tableCount')
+        && isOptionalNumber(data, 'factCount')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocumentChunk(data, userId, workspaceId, chunkId) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'documentId', 'section', 'pageLabel', 'text', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'documentId', 'section', 'pageLabel', 'text',
+          'position', 'startLine', 'endLine', 'headingPath', 'llmContext', 'embeddingIndexId',
+          'embedding', 'isTable', 'crossReferences', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == chunkId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.documentId)
+        && data.section is string && data.section.size() <= 300
+        && data.pageLabel is string && data.pageLabel.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 12000
+        && isOptionalNumber(data, 'position')
+        && isOptionalNumber(data, 'startLine')
+        && isOptionalNumber(data, 'endLine')
+        && isOptionalString(data, 'headingPath', 600)
+        && isOptionalString(data, 'llmContext', 1200)
+        && isOptionalString(data, 'embeddingIndexId', 128)
+        && (!('embedding' in data) || (data.embedding is list && data.embedding.size() <= 3072 && (data.embedding.size() == 0 || data.embedding[0] is number)))
+        && isOptionalBool(data, 'isTable')
+        && (!('crossReferences' in data) || (data.crossReferences is list && data.crossReferences.size() <= 32 && (data.crossReferences.size() == 0 || data.crossReferences[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExtractedTable(data, userId, workspaceId, tableId) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'documentId', 'documentTitle', 'headers', 'rowCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'documentId', 'documentTitle', 'sheetName',
+          'headers', 'rows', 'rowCount', 'truncatedRows', 'parentTableId', 'shardIndex', 'shardCount',
+          'currencyUnit', 'jalaliDate', 'isoDate', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == tableId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 250
+        && isOptionalString(data, 'sheetName', 200)
+        && data.headers is list && data.headers.size() <= 64 && (data.headers.size() == 0 || data.headers[0] is string)
+        && (!('rows' in data) || (data.rows is list && data.rows.size() <= 500 && (data.rows.size() == 0 || data.rows[0] is map)))
+        && data.rowCount is number && data.rowCount >= 0
+        && isOptionalNumber(data, 'truncatedRows')
+        && (!('parentTableId' in data) || isValidId(data.parentTableId))
+        && isOptionalNumber(data, 'shardIndex')
+        && isOptionalNumber(data, 'shardCount')
+        && isOptionalString(data, 'currencyUnit', 64)
+        && isOptionalString(data, 'jalaliDate', 32)
+        && isOptionalString(data, 'isoDate', 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExtractedFact(data, userId, workspaceId, factId) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'documentId', 'documentTitle', 'metric', 'numericValue', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'workspaceId', 'documentId', 'documentTitle', 'chunkId',
+          'metric', 'entity', 'numericValue', 'rawValueText', 'unit', 'currency',
+          'jalaliDate', 'isoDate', 'fiscalPeriod', 'confidence', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == factId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 250
+        && isOptionalString(data, 'chunkId', 128)
+        && data.metric is string && data.metric.size() >= 1 && data.metric.size() <= 200
+        && isOptionalString(data, 'entity', 200)
+        && data.numericValue is number
+        && isOptionalString(data, 'rawValueText', 200)
+        && isOptionalString(data, 'unit', 64)
+        && isOptionalString(data, 'currency', 32)
+        && isOptionalString(data, 'jalaliDate', 32)
+        && isOptionalString(data, 'isoDate', 32)
+        && isOptionalString(data, 'fiscalPeriod', 64)
+        && isOptionalNumber(data, 'confidence')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResearchThread(data, userId, workspaceId, threadId) {
+      return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'title', 'mode', 'messages', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'workspaceId', 'title', 'mode', 'messages', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == threadId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
+        && data.mode is string && data.mode.size() <= 32 && data.mode in ['grounded', 'agentic']
+        && data.messages is list && data.messages.size() <= 100 && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /workspaces/{workspaceId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(workspaceId)
+          && isValidWorkspace(incoming(), userId, workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(workspaceId)
+          && isValidWorkspace(incoming(), userId, workspaceId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'folders', 'scope', 'ragConfig', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+
+        match /documents/{documentId} {
+          allow get: if isOwner(userId) && isValidId(workspaceId) && isValidId(documentId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(documentId)
+            && isValidSourceDocument(incoming(), userId, workspaceId, documentId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(documentId)
+            && isValidSourceDocument(incoming(), userId, workspaceId, documentId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'folderId', 'status', 'sizeBytes', 'summary', 'parseStrategy', 'chunkingPolicyVersion',
+              'embeddingIndexId', 'bidiWarning', 'triageScore', 'jalaliDate', 'isoDate',
+              'fiscalPeriod', 'documentCategory', 'supersedesDocId', 'chunkCount', 'tableCount',
+              'factCount', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(workspaceId) && isValidId(documentId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /chunks/{chunkId} {
+          allow get: if isOwner(userId) && isValidId(workspaceId) && isValidId(chunkId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(chunkId)
+            && isValidDocumentChunk(incoming(), userId, workspaceId, chunkId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(chunkId)
+            && isValidDocumentChunk(incoming(), userId, workspaceId, chunkId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'section', 'pageLabel', 'text', 'position', 'startLine', 'endLine',
+              'headingPath', 'llmContext', 'embeddingIndexId', 'embedding', 'isTable', 'crossReferences', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(workspaceId) && isValidId(chunkId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /tables/{tableId} {
+          allow get: if isOwner(userId) && isValidId(workspaceId) && isValidId(tableId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(tableId)
+            && isValidExtractedTable(incoming(), userId, workspaceId, tableId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(tableId)
+            && isValidExtractedTable(incoming(), userId, workspaceId, tableId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sheetName', 'headers', 'rows', 'rowCount', 'truncatedRows',
+              'parentTableId', 'shardIndex', 'shardCount', 'currencyUnit', 'jalaliDate', 'isoDate', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(workspaceId) && isValidId(tableId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /facts/{factId} {
+          allow get: if isOwner(userId) && isValidId(workspaceId) && isValidId(factId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(factId)
+            && isValidExtractedFact(incoming(), userId, workspaceId, factId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(factId)
+            && isValidExtractedFact(incoming(), userId, workspaceId, factId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'metric', 'entity', 'numericValue', 'rawValueText', 'unit', 'currency',
+              'jalaliDate', 'isoDate', 'fiscalPeriod', 'confidence', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(workspaceId) && isValidId(factId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /threads/{threadId} {
+          allow get: if isOwner(userId) && isValidId(workspaceId) && isValidId(threadId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(threadId)
+            && isValidResearchThread(incoming(), userId, workspaceId, threadId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(workspaceId)
+            && isValidId(threadId)
+            && isValidResearchThread(incoming(), userId, workspaceId, threadId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && workspaceExistsForOwner(userId, workspaceId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'messages', 'updatedAt']);
+          allow delete: if isVerifiedOwner(userId) && isValidId(workspaceId) && isValidId(threadId) && existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

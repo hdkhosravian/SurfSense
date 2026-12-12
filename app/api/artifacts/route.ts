@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { synthesizeArtifactFromDocs } from "@/lib/research-engine";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
+import { authorizeApiRequest } from "@/lib/server-security";
 import type { ArtifactKind, SourceDocument } from "@/lib/types";
 
 const ALLOWED_KINDS = new Set<ArtifactKind>([
@@ -17,6 +18,14 @@ const ALLOWED_KINDS = new Set<ArtifactKind>([
 
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
     const body = (await req.json()) as {
       kind?: unknown;
       title?: unknown;

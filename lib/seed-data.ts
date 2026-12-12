@@ -818,7 +818,7 @@ export const INITIAL_WORKSPACES: WorkspaceRecord[] = [
         folderId: "folder-lab",
         status: "ready",
         parseStrategy: "vlm_markdown",
-        chunkingPolicyVersion: "persian-v2-zero-norm",
+        chunkingPolicyVersion: "persian-v3-deep-zero-norm",
         sizeBytes: 940_000,
         updatedAt: "امروز · ۱۰:۱۰",
         summary:
@@ -854,7 +854,7 @@ export const INITIAL_WORKSPACES: WorkspaceRecord[] = [
         folderId: "folder-lab",
         status: "ready",
         parseStrategy: "text_layer",
-        chunkingPolicyVersion: "persian-v2-zero-norm",
+        chunkingPolicyVersion: "persian-v3-deep-zero-norm",
         sizeBytes: 42_000,
         updatedAt: "دیروز",
         summary: "گزارش رادیولوژی دیسک‌های بین‌مهره‌ای L4-L5 و L5-S1 و توصیه فیزیوتراپی.",

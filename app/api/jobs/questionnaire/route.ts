@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runSecurityQuestionnaire } from "@/lib/research-engine";
 import { API_LIMITS } from "@/lib/security";
+import { authorizeApiRequest } from "@/lib/server-security";
 import type { QuestionnaireRow, SourceDocument } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   try {
+    const authCheck = await authorizeApiRequest(req);
+    if (!authCheck.allowed) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status ?? 401 }
+      );
+    }
+
     const body = (await req.json()) as {
       rows?: unknown;
       documents?: unknown;

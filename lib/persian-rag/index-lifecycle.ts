@@ -125,11 +125,7 @@ export async function reembedDocumentsForIndex(
       flatRefs.push({
         docIdx,
         chunkIdx,
-        inputText: buildChunkEmbeddingInput(
-          chunk,
-          doc.title,
-          targetIndex.documentPrefix
-        ),
+        inputText: buildChunkEmbeddingInput(chunk, doc.title),
       });
     });
   });

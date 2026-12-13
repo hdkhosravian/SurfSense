@@ -32,13 +32,21 @@ export class ApiClientError extends Error {
 
 async function getOptionalAuthHeaders(): Promise<Record<string, string>> {
   if (typeof window === "undefined") return {};
+  const headers: Record<string, string> = {
+    "X-Requested-With": "LenzResearch",
+  };
   try {
-    const { auth } = await import("@/lib/firebase/client");
-    const token = await auth.currentUser?.getIdToken();
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    const { auth, getOptionalAppCheckToken } = await import("@/lib/firebase/client");
+    const [idToken, appCheckToken] = await Promise.all([
+      auth.currentUser?.getIdToken().catch(() => null),
+      getOptionalAppCheckToken().catch(() => null),
+    ]);
+    if (idToken) headers.Authorization = `Bearer ${idToken}`;
+    if (appCheckToken) headers["X-Firebase-AppCheck"] = appCheckToken;
   } catch {
-    return {};
+    // Non-blocking in offline mode
   }
+  return headers;
 }
 
 async function requestJson<T>(

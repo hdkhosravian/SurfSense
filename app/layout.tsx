@@ -1,22 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Vazirmatn, JetBrains_Mono } from "next/font/google";
+import "@fontsource-variable/vazirmatn";
+import "@fontsource-variable/jetbrains-mono";
 import { FirebaseProvider } from "@/components/providers/firebase-provider";
+import { VaultProvider } from "@/components/providers/vault-provider";
 import { Toaster } from "sonner";
 import "./globals.css";
-
-const vazirmatn = Vazirmatn({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-vazirmatn",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-jetbrains-mono",
-  display: "swap",
-});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -51,10 +39,11 @@ export default function RootLayout({
       lang="fa"
       dir="rtl"
       suppressHydrationWarning
-      className={`${vazirmatn.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-dvh bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
-        <FirebaseProvider>{children}</FirebaseProvider>
+        <FirebaseProvider>
+          <VaultProvider>{children}</VaultProvider>
+        </FirebaseProvider>
         <Toaster
           position="top-center"
           dir="rtl"

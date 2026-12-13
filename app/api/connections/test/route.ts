@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sanitizeBoundedText } from "@/lib/security";
-import { authorizeApiRequest, validateSafeHttpUrlWithDns } from "@/lib/server-security";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+  validateSafeHttpUrlWithDns,
+} from "@/lib/server-security";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,12 +17,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as {
+    const rate = checkApiRateLimit(req, {
+      bucket: "connections-test",
+      limit: 20,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { status: "error", message: "تعداد تست‌های اتصال بیش از حد مجاز است؛ لحظاتی دیگر تلاش کنید." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
+    const parsedBody = await readBoundedJson<{
       name?: unknown;
       baseUrl?: unknown;
       kind?: unknown;
       airGapped?: unknown;
-    };
+    }>(req, 16 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { status: "error", message: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
 
     const name = sanitizeBoundedText(body.name, 120) || "اتصال API";
     const baseUrl = sanitizeBoundedText(body.baseUrl, 500);
@@ -58,6 +83,7 @@ export async function POST(req: NextRequest) {
       const probeRes = await fetch(probeUrl, {
         method: "GET",
         signal: AbortSignal.timeout(4500),
+        redirect: "error",
       });
       if (!probeRes.ok && probeRes.status !== 401 && probeRes.status !== 403) {
         return NextResponse.json({

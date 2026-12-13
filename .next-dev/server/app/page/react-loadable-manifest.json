@@ -1,0 +1,34 @@
+{
+  "[project]/components/workspace/artifact-atelier.tsx [app-client] (ecmascript, next/dynamic entry)": {
+    "id": "[project]/components/workspace/artifact-atelier.tsx [app-client] (ecmascript, next/dynamic entry)",
+    "files": [
+      "static/chunks/components_workspace_artifact-atelier_tsx_027821a6._.js",
+      "static/chunks/node_modules_lucide-react_dist_esm_icons_e925f077._.js",
+      "static/chunks/components_workspace_artifact-atelier_tsx_5fb7268c._.js"
+    ]
+  },
+  "[project]/components/workspace/privacy-settings.tsx [app-client] (ecmascript, next/dynamic entry)": {
+    "id": "[project]/components/workspace/privacy-settings.tsx [app-client] (ecmascript, next/dynamic entry)",
+    "files": [
+      "static/chunks/components_37778213._.js",
+      "static/chunks/node_modules_9b9bd434._.js",
+      "static/chunks/components_workspace_privacy-settings_tsx_5fb7268c._.js"
+    ]
+  },
+  "[project]/components/workspace/redline-studio.tsx [app-client] (ecmascript, next/dynamic entry)": {
+    "id": "[project]/components/workspace/redline-studio.tsx [app-client] (ecmascript, next/dynamic entry)",
+    "files": [
+      "static/chunks/components_workspace_redline-studio_tsx_d8d4f668._.js",
+      "static/chunks/node_modules_lucide-react_dist_esm_icons_f5b4dd8a._.js",
+      "static/chunks/components_workspace_redline-studio_tsx_5fb7268c._.js"
+    ]
+  },
+  "[project]/components/workspace/document-vault.tsx [app-client] (ecmascript, next/dynamic entry)": {
+    "id": "[project]/components/workspace/document-vault.tsx [app-client] (ecmascript, next/dynamic entry)",
+    "files": [
+      "static/chunks/components_workspace_document-vault_tsx_98a45f80._.js",
+      "static/chunks/node_modules_lucide-react_dist_esm_icons_54d07a2a._.js",
+      "static/chunks/components_workspace_document-vault_tsx_5fb7268c._.js"
+    ]
+  }
+}

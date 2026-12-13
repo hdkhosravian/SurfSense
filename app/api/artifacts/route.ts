@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeSourceDocuments } from "@/lib/persian-rag/config-sanitizer";
 import { synthesizeArtifactFromDocs } from "@/lib/research-engine";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import { authorizeApiRequest } from "@/lib/server-security";
-import type { ArtifactKind, SourceDocument } from "@/lib/types";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+} from "@/lib/server-security";
+import type { ArtifactKind } from "@/lib/types";
 
 const ALLOWED_KINDS = new Set<ArtifactKind>([
   "mindmap",
@@ -26,11 +31,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as {
+    const rate = checkApiRateLimit(req, {
+      bucket: "artifacts",
+      limit: 30,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "تعداد درخواست‌های تولید خروجی بیش از حد مجاز است." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
+    const parsedBody = await readBoundedJson<{
       kind?: unknown;
       title?: unknown;
       documents?: unknown;
-    };
+    }>(req, 6 * 1024 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
 
     const kind = body.kind as ArtifactKind;
     if (!ALLOWED_KINDS.has(kind)) {
@@ -41,17 +66,7 @@ export async function POST(req: NextRequest) {
     }
 
     const title = sanitizeBoundedText(body.title, API_LIMITS.maxTitleLength);
-    const rawDocs = Array.isArray(body.documents) ? body.documents : [];
-    const docs: SourceDocument[] = rawDocs
-      .slice(0, API_LIMITS.maxDocumentsPerRequest)
-      .filter(
-        (d): d is SourceDocument =>
-          typeof d === "object" &&
-          d !== null &&
-          typeof (d as SourceDocument).id === "string" &&
-          typeof (d as SourceDocument).title === "string" &&
-          Array.isArray((d as SourceDocument).chunks)
-      );
+    const docs = sanitizeSourceDocuments(body.documents);
 
     const artifact = synthesizeArtifactFromDocs(kind, title, docs);
     return NextResponse.json({ artifact });

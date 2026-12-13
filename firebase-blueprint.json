@@ -70,6 +70,10 @@
           "type": "object",
           "description": "Provider-agnostic URL/model/dimension RAG configuration without secrets."
         },
+        "encryptedPayload": {
+          "type": "object",
+          "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -174,6 +178,10 @@
         "factCount": {
           "type": "number"
         },
+        "encryptedPayload": {
+          "type": "object",
+          "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -255,6 +263,10 @@
           "type": "array",
           "description": "Extracted legal/financial/medical references (max 32)."
         },
+        "encryptedPayload": {
+          "type": "object",
+          "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -335,6 +347,10 @@
         "isoDate": {
           "type": "string",
           "maxLength": 32
+        },
+        "encryptedPayload": {
+          "type": "object",
+          "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
         },
         "createdAt": {
           "type": "string",
@@ -419,6 +435,10 @@
         "confidence": {
           "type": "number"
         },
+        "encryptedPayload": {
+          "type": "object",
+          "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -464,6 +484,10 @@
           "type": "array",
           "description": "Bounded conversation messages (max 100)."
         },
+        "encryptedPayload": {
+          "type": "object",
+          "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -474,12 +498,166 @@
         }
       },
       "required": ["id", "ownerId", "workspaceId", "title", "mode", "messages", "createdAt", "updatedAt"]
+    },
+    "VaultKeyring": {
+      "title": "VaultKeyring",
+      "description": "Zero-knowledge envelope encryption keyring containing PBKDF2 metadata, verifier envelopes, and wrapped per-workspace DEKs (never stores plaintext secrets).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kdf": {
+          "type": "string",
+          "enum": ["PBKDF2-SHA256"]
+        },
+        "iterations": {
+          "type": "number",
+          "minimum": 600000,
+          "maximum": 2000000
+        },
+        "salt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "recoverySalt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "keyVersion": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "verifier": {
+          "type": "object"
+        },
+        "recoveryVerifier": {
+          "type": "object"
+        },
+        "wrappedRecoveryKey": {
+          "type": "object"
+        },
+        "wrappedWorkspaceDeks": {
+          "type": "object",
+          "description": "Map of workspaceId to dual-wrapped DEK records (max 64 entries)."
+        },
+        "idleTimeoutMinutes": {
+          "type": "number",
+          "enum": [5, 15, 30, 60]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "kdf",
+        "iterations",
+        "salt",
+        "recoverySalt",
+        "keyVersion",
+        "verifier",
+        "recoveryVerifier",
+        "wrappedWorkspaceDeks",
+        "idleTimeoutMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SecurityAuditEvent": {
+      "title": "SecurityAuditEvent",
+      "description": "Append-only, SHA-256 hash-chained owner security audit event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "sign_in",
+            "sign_out",
+            "vault_setup",
+            "vault_unlock",
+            "vault_unlock_failed",
+            "vault_locked",
+            "passphrase_rotated",
+            "dek_rotated",
+            "recovery_exported",
+            "step_up_verified",
+            "workspace_deleted",
+            "local_cache_wiped"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "prevHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "eventHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "clientTimestampIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "eventType",
+        "severity",
+        "summary",
+        "prevHash",
+        "eventHash",
+        "clientTimestampIso",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private authenticated user profile."
+    },
+    "/users/{userId}/vault/{vaultDocId}": {
+      "schema": { "$ref": "#/entities/VaultKeyring" },
+      "description": "Zero-knowledge envelope encryption keyring (singleton doc 'keyring')."
+    },
+    "/users/{userId}/securityAuditLogs/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityAuditEvent" },
+      "description": "Append-only SHA-256 hash-chained security audit trail."
     },
     "/users/{userId}/workspaces/{workspaceId}": {
       "schema": { "$ref": "#/entities/Workspace" },

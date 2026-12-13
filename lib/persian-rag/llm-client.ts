@@ -1,5 +1,8 @@
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { validateSafeHttpUrl } from "../security";
+import {
+  canAttachServerSecretForUrl,
+  validateSafeHttpUrlWithDns,
+} from "../server-security";
 import type { RagEndpointConfig } from "../types";
 
 export interface LlmTextRequest {
@@ -19,15 +22,32 @@ export interface LlmTextResponse {
   latencyMs: number;
 }
 
+const SAFE_GEMINI_MODEL_RE = /^gemini-[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+/** Validates client-supplied Gemini model IDs to prevent path injection or arbitrary model abuse. */
+export function sanitizeGeminiModelId(
+  rawModel: string | undefined,
+  fallback: string
+): string {
+  const trimmed = (rawModel ?? "").trim();
+  if (trimmed && SAFE_GEMINI_MODEL_RE.test(trimmed) && !trimmed.includes("..")) {
+    return trimmed;
+  }
+  return fallback;
+}
+
 /**
  * Normalizes an OpenAI-compatible base URL into its /chat/completions endpoint
- * while enforcing safe HTTP/HTTPS validation and air-gapped policy.
+ * while enforcing DNS-aware SSRF validation and air-gapped policy.
  */
-function resolveChatCompletionsUrl(
+async function resolveChatCompletionsUrl(
   baseUrl: string,
   airGapped: boolean
-): { url?: string; isLocal: boolean; error?: string } {
-  const check = validateSafeHttpUrl(baseUrl, { allowPrivateHosts: true });
+): Promise<{ url?: string; isLocal: boolean; error?: string }> {
+  const check = await validateSafeHttpUrlWithDns(baseUrl, {
+    allowPrivateHosts: true,
+    skipDnsInOffline: airGapped,
+  });
   if (!check.valid || !check.normalized) {
     return { isLocal: false, error: check.error ?? "نشانی سرور مدل نامعتبر است." };
   }
@@ -69,7 +89,8 @@ function parseDataUrlImage(
 
 /**
  * Calls either a user-configured OpenAI-compatible endpoint (Ollama, vLLM, LM Studio, remote API)
- * or the server-side Gemini 4 Hydrogen runtime. Never reads API keys from client requests.
+ * or the server-side Gemini 4 Hydrogen runtime. Never reads API keys from client requests and
+ * only attaches server-held Bearer keys to loopback or server-allowlisted hosts.
  */
 export async function callConfiguredLlm(
   req: LlmTextRequest
@@ -82,7 +103,10 @@ export async function callConfiguredLlm(
   const timeoutMs = req.timeoutMs ?? 12_000;
 
   if (req.endpoint.providerKind === "openai_compatible") {
-    const resolved = resolveChatCompletionsUrl(req.endpoint.baseUrl, req.airGapped);
+    const resolved = await resolveChatCompletionsUrl(
+      req.endpoint.baseUrl,
+      req.airGapped
+    );
     if (!resolved.url) return null;
 
     const controller = new AbortController();
@@ -93,7 +117,10 @@ export async function callConfiguredLlm(
         "Content-Type": "application/json",
       };
       const serverApiKey = process.env.OPENAI_COMPATIBLE_API_KEY?.trim();
-      if (serverApiKey) {
+      if (
+        serverApiKey &&
+        canAttachServerSecretForUrl(resolved.url, "ALLOWED_LLM_HOSTS")
+      ) {
         headers.Authorization = `Bearer ${serverApiKey}`;
       }
 
@@ -148,7 +175,7 @@ export async function callConfiguredLlm(
   const ai = createGeminiClient();
   if (!ai) return null;
 
-  const model = req.endpoint.modelId?.trim() || "gemini-4-hydrogen";
+  const model = sanitizeGeminiModelId(req.endpoint.modelId, "gemini-4-hydrogen");
   try {
     const parts: Array<
       | { text: string }

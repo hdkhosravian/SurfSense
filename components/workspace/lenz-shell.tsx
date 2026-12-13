@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
   Compass,
+  Lock,
   LogIn,
   LogOut,
   Menu,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useFirebaseAuth } from "@/components/providers/firebase-provider";
+import { useVault } from "@/components/providers/vault-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,6 +31,7 @@ import { NAV_ITEMS } from "@/components/workspace/nav-config";
 import { NavigationRail } from "@/components/workspace/navigation-rail";
 import { ResearchDesk } from "@/components/workspace/research-desk";
 import { useWorkspaceStore } from "@/components/workspace/use-workspace-store";
+import { VaultDialogs } from "@/components/workspace/vault-dialogs";
 import { toPersianDigits } from "@/lib/research-engine";
 import { INITIAL_MODELS } from "@/lib/seed-data";
 import type { NavSection } from "@/lib/types";
@@ -84,6 +87,7 @@ const PrivacySettings = dynamic(
 export function LenzShell() {
   const store = useWorkspaceStore();
   const { user, authReady, authBusy, signIn, signOutUser } = useFirebaseAuth();
+  const vault = useVault();
 
   const [activeNav, setActiveNav] = useState<NavSection>("research");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -388,6 +392,22 @@ export function LenzShell() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {vault.status === "unlocked" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      vault.lockVault("manual");
+                      toast.info("گاوصندوق رمزنگاری قفل شد.");
+                    }}
+                    aria-label="قفل گاوصندوق"
+                    className="h-9 px-2.5 whitespace-nowrap shrink-0"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">قفل گاوصندوق</span>
+                  </Button>
+                )}
                 {renderPrimaryHeaderAction()}
               </div>
             </header>
@@ -519,6 +539,11 @@ export function LenzShell() {
                     isProbingEmbedding={store.isProbingEmbedding}
                     isReembedding={store.isReembedding}
                     isRunningEval={store.isRunningEval}
+                    activeWorkspaceName={store.activeWorkspace.name}
+                    onRotateActiveWorkspaceDek={
+                      store.rotateActiveWorkspaceEncryptionKey
+                    }
+                    onWipeEncryptedLocalCache={store.wipeEncryptedLocalCache}
                   />
                 )}
               </motion.div>
@@ -634,6 +659,11 @@ export function LenzShell() {
               </form>
             </DialogContent>
           </Dialog>
+
+          {/* Zero-Knowledge Vault Lock Overlay, Guided Setup & Step-Up Re-Auth */}
+          <VaultDialogs
+            workspaceIds={store.workspaces.map((ws) => ws.id)}
+          />
         </div>
       </TooltipProvider>
     </MotionConfig>

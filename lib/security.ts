@@ -149,6 +149,28 @@ export function isCloudMetadataHost(hostname: string): boolean {
   return false;
 }
 
+/** Returns true if a property key could trigger JavaScript prototype pollution. */
+export function isDangerousObjectKey(key: string): boolean {
+  return key === "__proto__" || key === "constructor" || key === "prototype";
+}
+
+/** Checks whether a hostname targets strictly local loopback (localhost, 127.0.0.0/8, ::1). */
+export function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host === "::1" ||
+    /^0{1,4}(?::0{1,4}){6}:0{0,3}1$/.test(host) ||
+    /^0{1,4}::0{0,3}1$/.test(host)
+  ) {
+    return true;
+  }
+  const ipv4 = extractIpv4Octets(host);
+  return Boolean(ipv4 && ipv4[0] === 127);
+}
+
 /**
  * Checks whether a hostname targets loopback, link-local metadata,
  * or private RFC1918 / IPv6 internal network ranges.
@@ -157,11 +179,10 @@ export function isPrivateOrLoopbackHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host) return true;
   if (
-    host === "localhost" ||
+    isLoopbackHost(host) ||
     host === "0.0.0.0" ||
-    host === "::1" ||
     host === "::" ||
-    host.endsWith(".localhost") ||
+    /^0{1,4}(?::0{1,4}){7}$/.test(host) ||
     host.endsWith(".local") ||
     host.endsWith(".internal") ||
     host.endsWith(".arpa") ||
@@ -189,8 +210,8 @@ export function isPrivateOrLoopbackHost(hostname: string): boolean {
     /^fe[89ab][0-9a-f]:/i.test(host) ||
     /^ff[0-9a-f]{2}:/i.test(host) ||
     host.includes("::ffff:") ||
-    host.startsWith("fc") && host.includes(":") ||
-    host.startsWith("fd") && host.includes(":") ||
+    (host.startsWith("fc") && host.includes(":")) ||
+    (host.startsWith("fd") && host.includes(":")) ||
     host.startsWith("fe80")
   ) {
     return true;
@@ -269,6 +290,25 @@ export function validateSafeHttpUrl(
     hostname: parsed.hostname,
     isInternal,
   };
+}
+
+/** Neutralizes XML prompt-delimiter tags inside untrusted document or history text. */
+export function escapePromptBoundaryTags(input: string): string {
+  return String(input).replace(
+    /<\/?(retrieved_context|deterministic_math_results|recent_history|amendment_warnings|system|assistant|user)\b[^>]*>/gi,
+    (match) => match.replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  );
+}
+
+/** Validates that a URL is strictly https:// (for safe image/avatar/external href usage). */
+export function isSafeHttpsUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
 }
 
 /** Clamps and trims plain text to safe bounded length. */

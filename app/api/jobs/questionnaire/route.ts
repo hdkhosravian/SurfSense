@@ -1,8 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeSourceDocuments } from "@/lib/persian-rag/config-sanitizer";
 import { runSecurityQuestionnaire } from "@/lib/research-engine";
-import { API_LIMITS } from "@/lib/security";
-import { authorizeApiRequest } from "@/lib/server-security";
-import type { QuestionnaireRow, SourceDocument } from "@/lib/types";
+import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+} from "@/lib/server-security";
+import type { QuestionnaireAnswerValue, QuestionnaireRow } from "@/lib/types";
+
+const ALLOWED_ANSWERS: readonly QuestionnaireAnswerValue[] = [
+  "بله",
+  "خیر",
+  "نامربوط",
+  "نیاز به بررسی",
+];
+
+function sanitizeAnswerValue(raw: unknown): QuestionnaireAnswerValue {
+  return typeof raw === "string" &&
+    (ALLOWED_ANSWERS as readonly string[]).includes(raw)
+    ? (raw as QuestionnaireAnswerValue)
+    : "نیاز به بررسی";
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,14 +33,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as {
+    const rate = checkApiRateLimit(req, {
+      bucket: "jobs-questionnaire",
+      limit: 25,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "تعداد درخواست‌های پرسش‌نامه امنیتی بیش از حد مجاز است." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
+    const parsedBody = await readBoundedJson<{
       rows?: unknown;
       documents?: unknown;
-    };
+    }>(req, 6 * 1024 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
 
     const rawRows = Array.isArray(body.rows) ? body.rows : [];
-    const rawDocs = Array.isArray(body.documents) ? body.documents : [];
-
     const rows: QuestionnaireRow[] = rawRows
       .slice(0, API_LIMITS.maxQuestionnaireRows)
       .filter(
@@ -30,17 +67,30 @@ export async function POST(req: NextRequest) {
           r !== null &&
           typeof (r as QuestionnaireRow).id === "string" &&
           typeof (r as QuestionnaireRow).question === "string"
-      );
+      )
+      .map((r, idx) => ({
+        id: sanitizeBoundedText(r.id, 128) || `q-${idx + 1}`,
+        rowNumber:
+          typeof r.rowNumber === "number" && Number.isFinite(r.rowNumber)
+            ? Math.max(1, Math.floor(r.rowNumber))
+            : idx + 1,
+        category: sanitizeBoundedText(r.category, 120),
+        question: sanitizeBoundedText(r.question, 600),
+        answer: sanitizeAnswerValue(r.answer),
+        detail: sanitizeBoundedText(r.detail, 1200),
+        sourceTitle: sanitizeBoundedText(r.sourceTitle, API_LIMITS.maxTitleLength),
+        quote: sanitizeBoundedText(r.quote, 1200),
+        confidence:
+          r.confidence === "بالا" ||
+          r.confidence === "متوسط" ||
+          r.confidence === "نیاز به بازبینی"
+            ? r.confidence
+            : "متوسط",
+        confirmed: Boolean(r.confirmed),
+        needsReview: Boolean(r.needsReview),
+      }));
 
-    const docs: SourceDocument[] = rawDocs
-      .slice(0, API_LIMITS.maxDocumentsPerRequest)
-      .filter(
-        (d): d is SourceDocument =>
-          typeof d === "object" &&
-          d !== null &&
-          typeof (d as SourceDocument).id === "string" &&
-          Array.isArray((d as SourceDocument).chunks)
-      );
+    const docs = sanitizeSourceDocuments(body.documents);
 
     if (rows.length === 0) {
       return NextResponse.json(

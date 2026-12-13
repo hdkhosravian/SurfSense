@@ -1,6 +1,11 @@
 import { INITIAL_PERSIAN_RAG_CONFIG } from "../seed-data";
-import { API_LIMITS, sanitizeBoundedText } from "../security";
+import {
+  API_LIMITS,
+  isDangerousObjectKey,
+  sanitizeBoundedText,
+} from "../security";
 import type {
+  DocumentFormat,
   EmbeddingIndexRecord,
   EmbeddingIndexState,
   EmbeddingRunnerKind,
@@ -246,7 +251,21 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
       const sanitizedTables = Array.isArray(doc.extractedTables)
         ? doc.extractedTables.slice(0, 30).map((t, tIdx) => {
             const rawRows = Array.isArray(t.rows) ? t.rows : [];
-            const cappedRows = rawRows.slice(0, 25_000);
+            const cappedRows = rawRows.slice(0, 25_000).map((row) => {
+              const cleanRow: Record<string, string> = {};
+              if (row && typeof row === "object" && !Array.isArray(row)) {
+                const entries = Object.entries(row as Record<string, unknown>).slice(0, 64);
+                for (const [k, v] of entries) {
+                  if (!isDangerousObjectKey(k) && k.length <= 120) {
+                    cleanRow[k] = sanitizeBoundedText(
+                      typeof v === "string" ? v : v == null ? "" : String(v),
+                      1000
+                    );
+                  }
+                }
+              }
+              return cleanRow;
+            });
             const droppedHere = Math.max(0, rawRows.length - cappedRows.length);
             const prevTrunc =
               typeof t.truncatedRows === "number" && Number.isFinite(t.truncatedRows)
@@ -260,7 +279,10 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
                 sanitizeBoundedText(t.documentTitle, API_LIMITS.maxTitleLength) || docTitle,
               sheetName: t.sheetName ? sanitizeBoundedText(t.sheetName, 160) : undefined,
               headers: Array.isArray(t.headers)
-                ? t.headers.slice(0, 64).map((h) => sanitizeBoundedText(h, 120))
+                ? t.headers
+                    .slice(0, 64)
+                    .map((h) => sanitizeBoundedText(h, 120))
+                    .filter((h) => h && !isDangerousObjectKey(h))
                 : [],
               rows: cappedRows,
               rowCount:
@@ -313,16 +335,63 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
             }))
         : undefined;
 
+      const validFormats: DocumentFormat[] = [
+        "pdf",
+        "docx",
+        "xlsx",
+        "pptx",
+        "csv",
+        "image",
+        "epub",
+        "note",
+        "audio",
+        "web",
+        "markdown",
+      ];
+      const safeFormat: DocumentFormat = validFormats.includes(doc.format)
+        ? doc.format
+        : "note";
+      const safeStatus: SourceDocument["status"] =
+        doc.status === "ready" ||
+        doc.status === "indexing" ||
+        doc.status === "transcribing" ||
+        doc.status === "failed"
+          ? doc.status
+          : "ready";
+
       return {
-        ...doc,
         id: docId,
         title: docTitle,
+        format: safeFormat,
+        folderId:
+          typeof doc.folderId === "string" && doc.folderId.trim()
+            ? sanitizeBoundedText(doc.folderId, 128)
+            : null,
+        status: safeStatus,
+        sizeBytes:
+          typeof doc.sizeBytes === "number" && Number.isFinite(doc.sizeBytes)
+            ? Math.max(0, Math.floor(doc.sizeBytes))
+            : 0,
+        updatedAt: sanitizeBoundedText(doc.updatedAt, 64) || "هم‌اکنون",
         summary: sanitizeBoundedText(doc.summary, 600),
+        parseStrategy: doc.parseStrategy,
+        chunkingPolicyVersion: doc.chunkingPolicyVersion
+          ? sanitizeBoundedText(doc.chunkingPolicyVersion, 64)
+          : undefined,
+        embeddingIndexId: doc.embeddingIndexId
+          ? sanitizeBoundedText(doc.embeddingIndexId, 128)
+          : undefined,
+        bidiWarning: typeof doc.bidiWarning === "boolean" ? doc.bidiWarning : undefined,
+        triageScore:
+          typeof doc.triageScore === "number" && Number.isFinite(doc.triageScore)
+            ? doc.triageScore
+            : undefined,
         jalaliDate: doc.jalaliDate ? sanitizeBoundedText(doc.jalaliDate, 32) : undefined,
         isoDate: doc.isoDate ? sanitizeBoundedText(doc.isoDate, 32) : undefined,
         fiscalPeriod: doc.fiscalPeriod
           ? sanitizeBoundedText(doc.fiscalPeriod, 64)
           : undefined,
+        documentCategory: doc.documentCategory,
         supersedesDocId: doc.supersedesDocId
           ? sanitizeBoundedText(doc.supersedesDocId, 128)
           : undefined,
@@ -351,12 +420,19 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
               : undefined;
 
             return {
-              ...c,
               id: sanitizeBoundedText(c.id, 128) || `${docId}-ch-${idx + 1}`,
               position:
                 typeof c.position === "number" && Number.isFinite(c.position)
                   ? Math.max(0, Math.floor(c.position))
                   : idx,
+              startLine:
+                typeof c.startLine === "number" && Number.isFinite(c.startLine)
+                  ? Math.max(0, Math.floor(c.startLine))
+                  : undefined,
+              endLine:
+                typeof c.endLine === "number" && Number.isFinite(c.endLine)
+                  ? Math.max(0, Math.floor(c.endLine))
+                  : undefined,
               section: sanitizeBoundedText(c.section, 240),
               headingPath: c.headingPath
                 ? sanitizeBoundedText(c.headingPath, 320)
@@ -370,6 +446,7 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
               embeddingIndexId: c.embeddingIndexId
                 ? sanitizeBoundedText(c.embeddingIndexId, 128)
                 : undefined,
+              isTable: typeof c.isTable === "boolean" ? c.isTable : undefined,
               crossReferences:
                 validCrossRefs && validCrossRefs.length > 0
                   ? validCrossRefs

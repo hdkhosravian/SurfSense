@@ -1,4 +1,7 @@
-import { validateSafeHttpUrl } from "../security";
+import {
+  canAttachServerSecretForUrl,
+  validateSafeHttpUrlWithDns,
+} from "../server-security";
 import type {
   CitationHit,
   DocumentChunk,
@@ -245,8 +248,9 @@ export async function rerankCandidates(
   const tail = candidates.slice(poolSize);
 
   if (config.reranker.providerKind === "external_rerank") {
-    const urlCheck = validateSafeHttpUrl(config.reranker.baseUrl, {
+    const urlCheck = await validateSafeHttpUrlWithDns(config.reranker.baseUrl, {
       allowPrivateHosts: true,
+      skipDnsInOffline: airGapped,
     });
     if (urlCheck.valid && urlCheck.normalized && (!airGapped || urlCheck.isInternal)) {
       const controller = new AbortController();
@@ -256,7 +260,12 @@ export async function rerankCandidates(
           "Content-Type": "application/json",
         };
         const apiKey = process.env.RERANKER_API_KEY?.trim();
-        if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+        if (
+          apiKey &&
+          canAttachServerSecretForUrl(urlCheck.normalized, "ALLOWED_RERANKER_HOSTS")
+        ) {
+          headers.Authorization = `Bearer ${apiKey}`;
+        }
 
         const res = await fetch(urlCheck.normalized, {
           method: "POST",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import * as XLSX from "xlsx";
+import { buildSafeXlsxBuffer } from "./safe-xlsx";
 import { INITIAL_PERSIAN_RAG_CONFIG } from "../seed-data";
 import type { SourceDocument } from "../types";
 import {
@@ -98,7 +98,6 @@ describe("Per-Page PDF Triage & Real Binary Parsing (Excel, CSV, Markdown)", () 
   });
 
   it("parses real multi-sheet XLSX buffers into full ExtractedTable rows without truncation", async () => {
-    const wb = XLSX.utils.book_new();
     const rows = [
       ["شرح فاکتور", "تاریخ", "مبلغ فروش (ریال)"],
       ...Array.from({ length: 120 }, (_, i) => [
@@ -107,9 +106,9 @@ describe("Per-Page PDF Triage & Real Binary Parsing (Excel, CSV, Markdown)", () 
         1_000_000,
       ]),
     ];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, "فروش آبان");
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buffer = await buildSafeXlsxBuffer([
+      { name: "فروش آبان", rows },
+    ]);
 
     const parsed = await parseBinaryDocument({
       fileName: "sales-1403.xlsx",

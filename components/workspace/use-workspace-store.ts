@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useFirebaseAuth } from "@/components/providers/firebase-provider";
+import { useVault } from "@/components/providers/vault-provider";
 import {
   ApiClientError,
   type EmbedProbeApiResponse,
@@ -22,15 +23,21 @@ import {
   type SystemStatusResponse,
 } from "@/lib/api-client";
 import {
+  clearKnownFirestoreDocPaths,
   deleteDocumentFromFirestore,
   deleteWorkspaceFromFirestore,
   loadUserWorkspacesFromFirestore,
   syncWorkspaceToFirestore,
 } from "@/lib/firebase/workspace-repository";
 import {
+  decryptLocalCachePayload,
+  encryptLocalCachePayload,
+  isEncryptedLocalCacheString,
+} from "@/lib/vault-crypto/encrypted-local-cache";
+import {
   createBuildingIndex,
   promoteIndexAtomically,
-} from "@/lib/persian-rag/index-lifecycle";
+} from "@/lib/persian-rag/index-state";
 import {
   chunkPersianDocument,
   PERSIAN_CHUNKING_POLICY_VERSION,
@@ -80,6 +87,43 @@ import type {
 
 const STORAGE_KEY = "lenz-research-state-v1";
 
+const LOCKED_PLACEHOLDER_WORKSPACE: WorkspaceRecord = {
+  id: "ws-locked-placeholder",
+  name: "گاوصندوق قفل است",
+  description: "برای دسترسی به اسناد رمزنگاری‌شده، گاوصندوق را باز کنید.",
+  updatedAt: "قفل‌شده",
+  folders: [],
+  documents: [],
+  scope: {
+    all: true,
+    folderIds: [],
+    excludedFolderIds: [],
+    documentIds: [],
+    excludedDocumentIds: [],
+  },
+  threads: [
+    {
+      id: "thread-locked-placeholder",
+      title: "گاوصندوق قفل است",
+      updatedAt: "قفل‌شده",
+      mode: "grounded",
+      messages: [],
+    },
+  ],
+  artifacts: [],
+  redlines: [],
+  questionnaireRows: [],
+};
+
+interface PersistedWorkspaceSnapshot {
+  workspaces: WorkspaceRecord[];
+  activeWorkspaceId: string;
+  airGapped: boolean;
+  reduceMotion: ReduceMotionMode;
+  searxUrl: string;
+  ragConfig: Partial<PersianRagConfig>;
+}
+
 function guessFormat(filename: string): DocumentFormat {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".pdf")) return "pdf";
@@ -111,8 +155,20 @@ function isValidWorkspaceRecord(item: unknown): item is WorkspaceRecord {
 
 export function useWorkspaceStore() {
   const { user, authReady } = useFirebaseAuth();
+  const {
+    status: vaultStatus,
+    ownerId: vaultOwnerId,
+    keyVersion: vaultKeyVersion,
+    isLoadingKeyring: vaultIsLoadingKeyring,
+    getLocalCacheDek,
+    getVaultEncryptionContext,
+    ensureWorkspaceDek,
+    logSecurityEvent,
+    requestStepUp,
+    rotateActiveWorkspaceDek,
+  } = useVault();
   const [darkMode, setDarkMode] = useState(false);
-  const [cloudSyncedUid, setCloudSyncedUid] = useState<string | null>(null);
+  const [cloudSyncedKey, setCloudSyncedKey] = useState<string | null>(null);
   const [workspaces, setWorkspaces] =
     useState<WorkspaceRecord[]>(INITIAL_WORKSPACES);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
@@ -169,6 +225,54 @@ export function useWorkspaceStore() {
   const [isRunningEval, setIsRunningEval] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
+  const applyParsedSnapshot = useCallback(
+    (parsed: Partial<PersistedWorkspaceSnapshot>) => {
+      if (Array.isArray(parsed.workspaces)) {
+        const validList = parsed.workspaces.filter(isValidWorkspaceRecord);
+        if (validList.length > 0) {
+          setWorkspaces(validList);
+          const targetWs =
+            validList.find((w) => w.id === parsed.activeWorkspaceId) ??
+            validList[0];
+          setActiveWorkspaceId(targetWs.id);
+          if (targetWs.threads[0]) {
+            setActiveThreadId(targetWs.threads[0].id);
+          }
+          setSelectedVaultDocId(targetWs.documents[0]?.id ?? null);
+        }
+      }
+      if (typeof parsed.airGapped === "boolean") {
+        setAirGapped(parsed.airGapped);
+      }
+      if (
+        parsed.reduceMotion === "system" ||
+        parsed.reduceMotion === "on" ||
+        parsed.reduceMotion === "off"
+      ) {
+        setReduceMotion(parsed.reduceMotion);
+      }
+      if (typeof parsed.searxUrl === "string" && parsed.searxUrl.trim()) {
+        setSearxUrl(parsed.searxUrl.trim());
+      }
+      if (parsed.ragConfig && typeof parsed.ragConfig === "object") {
+        setRagConfig((prev) => ({
+          ...prev,
+          ...parsed.ragConfig,
+          embeddingIndexes:
+            Array.isArray(parsed.ragConfig?.embeddingIndexes) &&
+            parsed.ragConfig.embeddingIndexes.length > 0
+              ? parsed.ragConfig.embeddingIndexes
+              : prev.embeddingIndexes,
+          utilityLlm: parsed.ragConfig?.utilityLlm ?? prev.utilityLlm,
+          visionParseLlm:
+            parsed.ragConfig?.visionParseLlm ?? prev.visionParseLlm,
+          reranker: parsed.ragConfig?.reranker ?? prev.reranker,
+        }));
+      }
+    },
+    []
+  );
+
   // Hydrate persisted state safely + load server system status
   useEffect(() => {
     try {
@@ -178,57 +282,9 @@ export function useWorkspaceStore() {
         document.documentElement.classList.add("dark");
       }
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<{
-          workspaces: unknown[];
-          activeWorkspaceId: string;
-          airGapped: boolean;
-          reduceMotion: ReduceMotionMode;
-          searxUrl: string;
-          ragConfig: Partial<PersianRagConfig>;
-        }>;
-        if (Array.isArray(parsed.workspaces)) {
-          const validList = parsed.workspaces.filter(isValidWorkspaceRecord);
-          if (validList.length > 0) {
-            setWorkspaces(validList);
-            const targetWs =
-              validList.find((w) => w.id === parsed.activeWorkspaceId) ??
-              validList[0];
-            setActiveWorkspaceId(targetWs.id);
-            if (targetWs.threads[0]) {
-              setActiveThreadId(targetWs.threads[0].id);
-            }
-            setSelectedVaultDocId(targetWs.documents[0]?.id ?? null);
-          }
-        }
-        if (typeof parsed.airGapped === "boolean") {
-          setAirGapped(parsed.airGapped);
-        }
-        if (
-          parsed.reduceMotion === "system" ||
-          parsed.reduceMotion === "on" ||
-          parsed.reduceMotion === "off"
-        ) {
-          setReduceMotion(parsed.reduceMotion);
-        }
-        if (typeof parsed.searxUrl === "string" && parsed.searxUrl.trim()) {
-          setSearxUrl(parsed.searxUrl.trim());
-        }
-        if (parsed.ragConfig && typeof parsed.ragConfig === "object") {
-          setRagConfig((prev) => ({
-            ...prev,
-            ...parsed.ragConfig,
-            embeddingIndexes:
-              Array.isArray(parsed.ragConfig?.embeddingIndexes) &&
-              parsed.ragConfig.embeddingIndexes.length > 0
-                ? parsed.ragConfig.embeddingIndexes
-                : prev.embeddingIndexes,
-            utilityLlm: parsed.ragConfig?.utilityLlm ?? prev.utilityLlm,
-            visionParseLlm:
-              parsed.ragConfig?.visionParseLlm ?? prev.visionParseLlm,
-            reranker: parsed.ragConfig?.reranker ?? prev.reranker,
-          }));
-        }
+      if (raw && !isEncryptedLocalCacheString(raw)) {
+        const parsed = JSON.parse(raw) as Partial<PersistedWorkspaceSnapshot>;
+        applyParsedSnapshot(parsed);
       }
     } catch {
       // Ignore malformed storage gracefully
@@ -248,49 +304,127 @@ export function useWorkspaceStore() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [applyParsedSnapshot]);
 
-  // Debounced persistence to avoid synchronous main-thread JSON.stringify & 5MB quota overflow
+  // Wipe sensitive plaintext workspaces from RAM whenever the Zero-Knowledge Vault is locked,
+  // and decrypt localStorage cache automatically as soon as the Vault is unlocked.
+  const prevVaultStatusRef = useRef(vaultStatus);
   useEffect(() => {
-    if (!hydrated) return;
+    const prevStatus = prevVaultStatusRef.current;
+    prevVaultStatusRef.current = vaultStatus;
+
+    if (vaultStatus === "locked") {
+      researchAbortRef.current?.abort();
+      researchAbortRef.current = null;
+      setCloudSyncedKey(null);
+      setWorkspaces([LOCKED_PLACEHOLDER_WORKSPACE]);
+      setActiveWorkspaceId(LOCKED_PLACEHOLDER_WORKSPACE.id);
+      setActiveThreadId(LOCKED_PLACEHOLDER_WORKSPACE.threads[0].id);
+      setSelectedVaultDocId(null);
+      return;
+    }
+
+    if (vaultStatus === "unlocked" && prevStatus === "locked") {
+      const localCacheDek = getLocalCacheDek();
+      let cancelled = false;
+      const restoreEncryptedLocal = async () => {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (raw && isEncryptedLocalCacheString(raw) && localCacheDek) {
+            const decrypted =
+              await decryptLocalCachePayload<Partial<PersistedWorkspaceSnapshot>>({
+                cacheDek: localCacheDek,
+                uid: vaultOwnerId,
+                storageKey: STORAGE_KEY,
+                raw,
+              });
+            if (!cancelled && decrypted) {
+              applyParsedSnapshot(decrypted);
+              return;
+            }
+          }
+          if (!cancelled && !user) {
+            setWorkspaces(INITIAL_WORKSPACES);
+            setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
+            setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
+            setSelectedVaultDocId(INITIAL_WORKSPACES[0].documents[0]?.id ?? null);
+          }
+        } catch {
+          if (!cancelled && !user) {
+            setWorkspaces(INITIAL_WORKSPACES);
+            setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
+            setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
+          }
+        }
+      };
+      void restoreEncryptedLocal();
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [vaultStatus, vaultOwnerId, getLocalCacheDek, user, applyParsedSnapshot]);
+
+  // Debounced persistence to localStorage (AES-256-GCM encrypted when Zero-Knowledge Vault is unlocked)
+  useEffect(() => {
+    if (!hydrated || vaultStatus === "locked") return;
+    if (workspaces[0]?.id === LOCKED_PLACEHOLDER_WORKSPACE.id) return;
     const timer = window.setTimeout(() => {
-      try {
-        const compactWorkspaces = workspaces.map((ws) => ({
-          ...ws,
-          documents: ws.documents.map((d) => ({
-            ...d,
-            // Strip large float embedding vectors & cap table preview rows in localStorage mirror
-            // (full vectors & up to 25k table rows remain intact in React state and sharded Firestore)
-            chunks: d.chunks.map((c) => {
-              const copy = { ...c };
-              delete copy.embedding;
-              return copy;
-            }),
-            extractedTables: d.extractedTables?.map((t) => ({
-              ...t,
-              rows: t.rows.slice(0, 500),
-            })),
-            extractedFacts: d.extractedFacts?.slice(0, 400),
+      const compactWorkspaces = workspaces.map((ws) => ({
+        ...ws,
+        documents: ws.documents.map((d) => ({
+          ...d,
+          chunks: d.chunks.map((c) => {
+            const copy = { ...c };
+            delete copy.embedding;
+            return copy;
+          }),
+          extractedTables: d.extractedTables?.map((t) => ({
+            ...t,
+            rows: t.rows.slice(0, 500),
           })),
-        }));
-        window.localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            workspaces: compactWorkspaces,
-            activeWorkspaceId,
-            airGapped,
-            reduceMotion,
-            searxUrl,
-            ragConfig,
+          extractedFacts: d.extractedFacts?.slice(0, 400),
+        })),
+      }));
+
+      const snapshot: PersistedWorkspaceSnapshot = {
+        workspaces: compactWorkspaces,
+        activeWorkspaceId,
+        airGapped,
+        reduceMotion,
+        searxUrl,
+        ragConfig,
+      };
+
+      const localDek = getLocalCacheDek();
+      if (vaultStatus === "unlocked" && localDek) {
+        void encryptLocalCachePayload({
+          cacheDek: localDek,
+          uid: vaultOwnerId,
+          storageKey: STORAGE_KEY,
+          payload: snapshot,
+          keyVersion: vaultKeyVersion || 1,
+        })
+          .then((ciphertext) => {
+            window.localStorage.setItem(STORAGE_KEY, ciphertext);
           })
-        );
-      } catch {
-        // Ignore storage quota errors
+          .catch(() => {
+            // Ignore quota or Web Crypto errors
+          });
+      } else if (vaultStatus === "uninitialized") {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        } catch {
+          // Ignore storage quota errors
+        }
       }
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
     hydrated,
+    vaultStatus,
+    vaultOwnerId,
+    vaultKeyVersion,
+    getLocalCacheDek,
     workspaces,
     activeWorkspaceId,
     airGapped,
@@ -305,15 +439,45 @@ export function useWorkspaceStore() {
     [workspaces, activeWorkspaceId]
   );
 
-  // Hydrate workspaces from Firestore once authenticated user is ready
+  // Hydrate workspaces from Firestore once authenticated user & vault state are ready,
+  // and purge cached confidential data from localStorage & memory upon sign-out.
   const uid = user?.uid ?? null;
+  const previousUidRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!authReady || !uid || cloudSyncedUid === uid) return;
+    if (!authReady || vaultIsLoadingKeyring) return;
+    const prevUid = previousUidRef.current;
+    previousUidRef.current = uid;
+
+    if (prevUid && !uid) {
+      researchAbortRef.current?.abort();
+      researchAbortRef.current = null;
+      clearKnownFirestoreDocPaths();
+      setCloudSyncedKey(null);
+      setWorkspaces(INITIAL_WORKSPACES);
+      setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
+      setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
+      setSelectedVaultDocId(INITIAL_WORKSPACES[0].documents[0]?.id ?? null);
+      setRagConfig(INITIAL_PERSIAN_RAG_CONFIG);
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      return;
+    }
+
+    if (!uid) return;
+    if (vaultStatus === "locked") return;
+
+    const targetSyncKey = `${uid}:${vaultStatus}:${vaultKeyVersion}`;
+    if (cloudSyncedKey === targetSyncKey) return;
+
     let cancelled = false;
-    loadUserWorkspacesFromFirestore(uid)
+    loadUserWorkspacesFromFirestore(uid, getVaultEncryptionContext())
       .then((res) => {
         if (cancelled) return;
-        setCloudSyncedUid(uid);
+        setCloudSyncedKey(targetSyncKey);
         if (res.workspaces.length > 0) {
           setWorkspaces(res.workspaces);
           setActiveWorkspaceId(res.workspaces[0].id);
@@ -322,26 +486,67 @@ export function useWorkspaceStore() {
           if (res.ragConfig) {
             setRagConfig(res.ragConfig);
           }
+        } else {
+          setWorkspaces((prev) => {
+            if (prev[0]?.id !== LOCKED_PLACEHOLDER_WORKSPACE.id) return prev;
+            setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
+            setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
+            setSelectedVaultDocId(INITIAL_WORKSPACES[0].documents[0]?.id ?? null);
+            return INITIAL_WORKSPACES;
+          });
         }
       })
       .catch(() => {
-        if (!cancelled) setCloudSyncedUid(uid);
+        if (!cancelled) setCloudSyncedKey(targetSyncKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [authReady, uid, cloudSyncedUid]);
+  }, [
+    authReady,
+    uid,
+    vaultIsLoadingKeyring,
+    vaultStatus,
+    vaultKeyVersion,
+    getVaultEncryptionContext,
+    cloudSyncedKey,
+  ]);
 
-  // Debounced Firestore persistence for authenticated users (1.5s debounce for quota efficiency)
+  // Debounced Firestore persistence for authenticated users (encrypted when vault is unlocked)
   useEffect(() => {
-    if (!authReady || !uid || cloudSyncedUid !== uid || !hydrated) return;
+    if (!authReady || !uid || !hydrated || vaultStatus === "locked") return;
+    if (activeWorkspace.id === LOCKED_PLACEHOLDER_WORKSPACE.id) return;
+    const expectedKey = `${uid}:${vaultStatus}:${vaultKeyVersion}`;
+    if (cloudSyncedKey !== expectedKey) return;
+
     const timer = window.setTimeout(() => {
-      void syncWorkspaceToFirestore(activeWorkspace, ragConfig).catch(() => {
+      const runSync = async () => {
+        if (vaultStatus === "unlocked") {
+          await ensureWorkspaceDek(activeWorkspace.id);
+        }
+        await syncWorkspaceToFirestore(
+          activeWorkspace,
+          ragConfig,
+          getVaultEncryptionContext()
+        );
+      };
+      void runSync().catch(() => {
         // Structured error already logged via handleFirestoreError
       });
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [authReady, uid, cloudSyncedUid, hydrated, activeWorkspace, ragConfig]);
+  }, [
+    authReady,
+    uid,
+    cloudSyncedKey,
+    hydrated,
+    vaultStatus,
+    vaultKeyVersion,
+    ensureWorkspaceDek,
+    getVaultEncryptionContext,
+    activeWorkspace,
+    ragConfig,
+  ]);
 
   const activeWorkspaceIdRef = useRef(activeWorkspace.id);
   activeWorkspaceIdRef.current = activeWorkspace.id;
@@ -461,20 +666,98 @@ export function useWorkspaceStore() {
   const deleteWorkspace = useCallback(
     (wsId: string) => {
       if (workspaces.length <= 1) return;
-      const remaining = workspaces.filter((w) => w.id !== wsId);
-      setWorkspaces(remaining);
-      if (activeWorkspaceId === wsId) {
-        setActiveWorkspaceId(remaining[0].id);
-        setActiveThreadId(remaining[0].threads[0]?.id ?? "");
-        setSelectedVaultDocId(remaining[0].documents[0]?.id ?? null);
+      const target = workspaces.find((w) => w.id === wsId);
+      const executeDelete = () => {
+        setWorkspaces((prev) => {
+          if (prev.length <= 1) return prev;
+          const remaining = prev.filter((w) => w.id !== wsId);
+          if (activeWorkspaceId === wsId && remaining[0]) {
+            setActiveWorkspaceId(remaining[0].id);
+            setActiveThreadId(remaining[0].threads[0]?.id ?? "");
+            setSelectedVaultDocId(remaining[0].documents[0]?.id ?? null);
+          }
+          return remaining;
+        });
+        void deleteWorkspaceFromFirestore(wsId).catch(() => {
+          // Logged via handleFirestoreError
+        });
+        void logSecurityEvent(
+          "workspace_deleted",
+          "warning",
+          `فضای کاری «${target?.name ?? wsId}» به‌صورت دائمی حذف شد.`
+        );
+        toast.info("فضای کاری انتخاب‌شده حذف شد.");
+      };
+
+      if (uid || vaultStatus === "unlocked") {
+        void requestStepUp(`حذف دائمی فضای کاری «${target?.name ?? wsId}»`).then(
+          (approved) => {
+            if (approved) executeDelete();
+          }
+        );
+      } else {
+        executeDelete();
       }
-      void deleteWorkspaceFromFirestore(wsId).catch(() => {
-        // Logged via handleFirestoreError
-      });
-      toast.info("فضای کاری انتخاب‌شده حذف شد.");
     },
-    [workspaces, activeWorkspaceId]
+    [
+      workspaces,
+      activeWorkspaceId,
+      uid,
+      vaultStatus,
+      logSecurityEvent,
+      requestStepUp,
+    ]
   );
+
+  const rotateActiveWorkspaceEncryptionKey = useCallback(async () => {
+    if (vaultStatus !== "unlocked") {
+      toast.error("برای چرخش کلید فضای کاری، ابتدا گاوصندوق را فعال و باز کنید.");
+      return false;
+    }
+    try {
+      const rotated = await rotateActiveWorkspaceDek(activeWorkspace.id);
+      if (!rotated) return false;
+      if (uid) {
+        await syncWorkspaceToFirestore(
+          activeWorkspace,
+          ragConfig,
+          getVaultEncryptionContext()
+        );
+      }
+      toast.success(
+        `کلید رمزنگاری فضای کاری «${activeWorkspace.name}» به نسخه ${toPersianDigits(rotated.newDekVersion)} چرخش یافت و تمام اسناد با کلید تازه همگام شدند.`
+      );
+      return true;
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "چرخش کلید فضای کاری تکمیل نشد."
+      );
+      return false;
+    }
+  }, [
+    vaultStatus,
+    rotateActiveWorkspaceDek,
+    getVaultEncryptionContext,
+    activeWorkspace,
+    uid,
+    ragConfig,
+  ]);
+
+  const wipeEncryptedLocalCache = useCallback(async () => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    await logSecurityEvent(
+      "local_cache_wiped",
+      "warning",
+      "حافظه نهان محلی مرورگر به‌صورت دستی پاک‌سازی شد."
+    );
+    toast.success("حافظه نهان محلی مرورگر با موفقیت پاک‌سازی شد.");
+  }, [logSecurityEvent]);
 
   // Scope handlers
   const toggleDocumentScope = useCallback(
@@ -1655,11 +1938,13 @@ export function useWorkspaceStore() {
     buildAndActivateEmbeddingIndex,
     activateExistingEmbeddingIndex,
     runPersianEvalAction,
-    // Workspace CRUD
+    // Workspace CRUD & Zero-Knowledge Security
     selectWorkspace,
     createWorkspace,
     renameActiveWorkspace,
     deleteWorkspace,
+    rotateActiveWorkspaceEncryptionKey,
+    wipeEncryptedLocalCache,
     // Scope
     toggleDocumentScope,
     toggleFolderScope,

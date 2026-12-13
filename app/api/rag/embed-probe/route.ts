@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { probeEmbeddingEndpoint } from "@/lib/persian-rag/embedder";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import { authorizeApiRequest } from "@/lib/server-security";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+} from "@/lib/server-security";
 import type { EmbeddingRunnerKind } from "@/lib/types";
 
 interface EmbedProbeBody {
@@ -25,7 +29,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as EmbedProbeBody;
+    const rate = checkApiRateLimit(req, {
+      bucket: "rag-embed-probe",
+      limit: 20,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "تعداد درخواست‌های کالیبراسیون امبدینگ بیش از حد مجاز است." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
+    const parsedBody = await readBoundedJson<EmbedProbeBody>(req, 32 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
     const runnerKind: EmbeddingRunnerKind =
       body.runnerKind === "openai_compatible" ||
       body.runnerKind === "gemini" ||

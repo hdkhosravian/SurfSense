@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
-import * as XLSX from "xlsx";
+import { buildSafeXlsxBuffer } from "./safe-xlsx";
 import { POST as connectionsTestPost } from "../../app/api/connections/test/route";
 import { POST as webImportPost } from "../../app/api/documents/web-import/route";
 import { POST as ragIngestPost } from "../../app/api/rag/ingest/route";
@@ -175,8 +175,6 @@ function buildMinimalRealDocx(documentXmlBody: string): Buffer {
 describe("Complex Production Stress & Adversarial Chaos Suite (16 Deep Scenarios)", () => {
   // 1. Multi-sheet 3-currency corporate XLSX consolidation (IRR + Toman + USD)
   it("1. consolidates a real 3-sheet multi-currency XLSX (IRR + Toman auto-unified, USD isolated, subtotals excluded)", async () => {
-    const wb = XLSX.utils.book_new();
-
     const tehranRows = [
       ["گزارش فروش شعبه تهران — پاییز ۱۴۰۳ — ارقام به ریال"],
       ["تاریخ", "شرح کالا", "مبلغ فروش", "مبلغ فروش"],
@@ -199,11 +197,11 @@ describe("Complex Production Stress & Adversarial Chaos Suite (16 Deep Scenarios
       ["", "Grand Total", "$18,500"],
     ];
 
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tehranRows), "تهران");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(isfahanRows), "اصفهان");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(exportRows), "صادرات");
-
-    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buf = await buildSafeXlsxBuffer([
+      { name: "تهران", rows: tehranRows },
+      { name: "اصفهان", rows: isfahanRows },
+      { name: "صادرات", rows: exportRows },
+    ]);
     const parsed = await parseBinaryDocument({
       fileName: "consolidated-q3-1403.xlsx",
       buffer: buf,
@@ -1103,10 +1101,7 @@ describe("Complex Production Stress & Adversarial Chaos Suite (16 Deep Scenarios
         1_000_000,
       ]);
     }
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "فاکتورها");
-    const xlsxBuf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const xlsxBuf = await buildSafeXlsxBuffer([{ name: "فاکتورها", rows }]);
 
     const form = new FormData();
     form.append(
@@ -1273,10 +1268,7 @@ describe("Complex Production Stress & Adversarial Chaos Suite (16 Deep Scenarios
     }
     rows.push(["", "جمع کل", expectedSum]);
 
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "دفتر_فروش");
-    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buf = await buildSafeXlsxBuffer([{ name: "دفتر_فروش", rows }]);
 
     const parsed = await parseBinaryDocument({
       fileName: "ledger-10000.xlsx",

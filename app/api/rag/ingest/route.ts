@@ -28,7 +28,11 @@ import {
   PERSIAN_CHUNKING_POLICY_VERSION,
 } from "@/lib/persian-rag/structure-chunker";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import { authorizeApiRequest } from "@/lib/server-security";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+} from "@/lib/server-security";
 import type {
   DocumentFormat,
   ExtractedTable,
@@ -210,6 +214,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const rate = checkApiRateLimit(req, {
+      bucket: "rag-ingest",
+      limit: 30,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "تعداد درخواست‌های نمایه‌سازی بیش از حد مجاز است؛ لحظاتی دیگر تلاش کنید." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
     const contentType = req.headers.get("content-type") ?? "";
 
     // Path 1: Multipart binary file upload (Excel, CSV, Word DOCX, PDF page-by-page, Image, Markdown)
@@ -297,7 +314,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Path 2: JSON ingest_document or reembed_workspace
-    const body = (await req.json()) as IngestRequestBody;
+    const parsedBody = await readBoundedJson<IngestRequestBody>(
+      req,
+      18 * 1024 * 1024
+    );
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
     const action =
       body.action === "reembed_workspace" ? "reembed_workspace" : "ingest_document";
     const airGapped = body.airGapped !== false;

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import { authorizeApiRequest, validateSafeHttpUrlWithDns } from "@/lib/server-security";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+  validateSafeHttpUrlWithDns,
+} from "@/lib/server-security";
 
 interface SearxResultItem {
   title: string;
@@ -39,14 +44,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as {
+    const rate = checkApiRateLimit(req, {
+      bucket: "web-import",
+      limit: 30,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "تعداد درخواست‌های ورود وب بیش از حد مجاز است." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
+    const parsedBody = await readBoundedJson<{
       action?: unknown;
       url?: unknown;
       title?: unknown;
       query?: unknown;
       searxUrl?: unknown;
       airGapped?: unknown;
-    };
+    }>(req, 32 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
 
     const airGapped = body.airGapped !== false;
 

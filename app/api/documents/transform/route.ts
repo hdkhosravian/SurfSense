@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeSourceDocuments } from "@/lib/persian-rag/config-sanitizer";
 import { createTransformedDocument } from "@/lib/research-engine";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
-import { authorizeApiRequest } from "@/lib/server-security";
-import type { SourceDocument, TransformOperation } from "@/lib/types";
+import {
+  authorizeApiRequest,
+  checkApiRateLimit,
+  readBoundedJson,
+} from "@/lib/server-security";
+import type { TransformOperation } from "@/lib/types";
 
 const ALLOWED_OPERATIONS = new Set<TransformOperation>([
   "pdf-merge",
@@ -23,11 +28,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as {
+    const rate = checkApiRateLimit(req, {
+      bucket: "documents-transform",
+      limit: 30,
+      windowMs: 60_000,
+      callerUid: authCheck.caller?.uid,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "تعداد درخواست‌های تبدیل سند بیش از حد مجاز است." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSec ?? 30) } }
+      );
+    }
+
+    const parsedBody = await readBoundedJson<{
       operation?: unknown;
       customTitle?: unknown;
       documents?: unknown;
-    };
+    }>(req, 6 * 1024 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+    const body = parsedBody.data;
 
     const operation = body.operation as TransformOperation;
     if (!ALLOWED_OPERATIONS.has(operation)) {
@@ -37,17 +62,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const customTitle = sanitizeBoundedText(body.customTitle, API_LIMITS.maxTitleLength);
-    const rawDocs = Array.isArray(body.documents) ? body.documents : [];
-    const docs: SourceDocument[] = rawDocs
-      .slice(0, 10)
-      .filter(
-        (d): d is SourceDocument =>
-          typeof d === "object" &&
-          d !== null &&
-          typeof (d as SourceDocument).id === "string" &&
-          typeof (d as SourceDocument).title === "string"
-      );
+    const customTitle = sanitizeBoundedText(
+      body.customTitle,
+      API_LIMITS.maxTitleLength
+    );
+    const docs = sanitizeSourceDocuments(body.documents).slice(0, 10);
 
     if (docs.length === 0) {
       return NextResponse.json(
@@ -56,7 +75,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const document = createTransformedDocument(operation, docs, customTitle || undefined);
+    const document = createTransformedDocument(
+      operation,
+      docs,
+      customTitle || undefined
+    );
     return NextResponse.json({ document });
   } catch {
     return NextResponse.json(

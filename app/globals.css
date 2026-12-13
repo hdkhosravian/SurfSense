@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../app");
+@source "../components";
+@source "../lib";
 @import "tw-animate-css";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -24,8 +26,8 @@
   --color-ring: var(--ring);
   --color-saffron: var(--saffron);
   --color-lapis: var(--lapis);
-  --font-sans: var(--font-vazirmatn), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), monospace;
+  --font-sans: "Vazirmatn Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

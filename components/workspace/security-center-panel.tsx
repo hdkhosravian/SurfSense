@@ -1,0 +1,841 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Download,
+  Eraser,
+  KeyRound,
+  Loader2,
+  Lock,
+  LogIn,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useFirebaseAuth } from "@/components/providers/firebase-provider";
+import {
+  type IdleTimeoutOption,
+  useVault,
+} from "@/components/providers/vault-provider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { toPersianDigits } from "@/lib/research-engine";
+import { evaluatePassphraseStrength } from "@/lib/vault-crypto/envelope";
+import type { SecurityAuditEventType } from "@/lib/vault-crypto/types";
+
+interface SecurityCenterPanelProps {
+  activeWorkspaceName: string;
+  onRotateActiveWorkspaceDek: () => Promise<boolean>;
+  onWipeEncryptedLocalCache: () => Promise<void>;
+}
+
+type AuditFilter = "all" | "auth" | "crypto" | "warnings";
+
+const IDLE_OPTIONS: Array<{ value: IdleTimeoutOption; label: string }> = [
+  { value: 5, label: "۵ دقیقه" },
+  { value: 15, label: "۱۵ دقیقه" },
+  { value: 30, label: "۳۰ دقیقه" },
+  { value: 60, label: "۶۰ دقیقه" },
+];
+
+const EVENT_TYPE_LABELS: Record<SecurityAuditEventType, string> = {
+  sign_in: "ورود به حساب",
+  sign_out: "خروج از حساب",
+  vault_setup: "راه‌اندازی گاوصندوق",
+  vault_unlock: "بازگشایی گاوصندوق",
+  vault_unlock_failed: "تلاش ناموفق بازگشایی",
+  vault_locked: "قفل گاوصندوق",
+  passphrase_rotated: "چرخش عبارت عبور",
+  dek_rotated: "چرخش کلید فضای کاری",
+  recovery_exported: "مشاهده کلید بازیابی",
+  step_up_verified: "تأیید هویت مجدد",
+  workspace_deleted: "حذف فضای کاری",
+  local_cache_wiped: "پاک‌سازی حافظه محلی",
+};
+
+function formatPersianTimestamp(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const timeStr = d.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    const dateStr = d.toLocaleDateString("en-CA");
+    return toPersianDigits(`${dateStr} · ${timeStr}`);
+  } catch {
+    return iso;
+  }
+}
+
+function downloadRecoveryKeyTxt(key: string, label: string) {
+  const content = [
+    "Lenz Research — Zero-Knowledge Vault Recovery Key",
+    `Identity: ${label}`,
+    `Exported At (UTC): ${new Date().toISOString()}`,
+    "",
+    `RECOVERY KEY: ${key}`,
+  ].join("\n");
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "lenz-vault-recovery-key.txt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function SecurityCenterPanel({
+  activeWorkspaceName,
+  onRotateActiveWorkspaceDek,
+  onWipeEncryptedLocalCache,
+}: SecurityCenterPanelProps) {
+  const {
+    user,
+    authBusy,
+    sessionAuthTimeSec,
+    signIn,
+    performStepUpReauth,
+  } = useFirebaseAuth();
+  const vault = useVault();
+
+  const [newPassphrase, setNewPassphrase] = useState("");
+  const [confirmPassphrase, setConfirmPassphrase] = useState("");
+  const [rotateError, setRotateError] = useState<string | null>(null);
+  const [isRotatingPassphrase, setIsRotatingPassphrase] = useState(false);
+  const [isRotatingDek, setIsRotatingDek] = useState(false);
+  const [revealedRecoveryKey, setRevealedRecoveryKey] = useState<string | null>(
+    null
+  );
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
+  const [isVerifyingChain, setIsVerifyingChain] = useState(false);
+
+  const strength = useMemo(
+    () => evaluatePassphraseStrength(newPassphrase),
+    [newPassphrase]
+  );
+
+  const sessionFreshness = useMemo(() => {
+    if (!sessionAuthTimeSec) return null;
+    const ageMin = Math.max(
+      0,
+      Math.floor((Date.now() / 1000 - sessionAuthTimeSec) / 60)
+    );
+    return {
+      isFresh: ageMin < 5,
+      ageMin,
+      formattedTime: formatPersianTimestamp(
+        new Date(sessionAuthTimeSec * 1000).toISOString()
+      ),
+    };
+  }, [sessionAuthTimeSec]);
+
+  const filteredAuditEvents = useMemo(() => {
+    const newestFirst = [...vault.auditEvents].reverse();
+    if (auditFilter === "all") return newestFirst;
+    if (auditFilter === "warnings") {
+      return newestFirst.filter(
+        (e) => e.severity === "warning" || e.severity === "critical"
+      );
+    }
+    if (auditFilter === "auth") {
+      return newestFirst.filter((e) =>
+        ["sign_in", "sign_out", "step_up_verified", "vault_locked"].includes(
+          e.eventType
+        )
+      );
+    }
+    return newestFirst.filter((e) =>
+      [
+        "vault_setup",
+        "vault_unlock",
+        "vault_unlock_failed",
+        "passphrase_rotated",
+        "dek_rotated",
+        "recovery_exported",
+        "local_cache_wiped",
+      ].includes(e.eventType)
+    );
+  }, [vault.auditEvents, auditFilter]);
+
+  const handleRotatePassphrase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!strength.valid) {
+      setRotateError(
+        strength.issues[0] ?? "عبارت عبور جدید الزامات امنیتی را برآورده نمی‌کند."
+      );
+      return;
+    }
+    if (newPassphrase !== confirmPassphrase) {
+      setRotateError("عبارت عبور جدید و تکرار آن یکسان نیستند.");
+      return;
+    }
+    setRotateError(null);
+    setIsRotatingPassphrase(true);
+    try {
+      const nextRecovery = await vault.rotatePassphrase(newPassphrase);
+      setNewPassphrase("");
+      setConfirmPassphrase("");
+      setRevealedRecoveryKey(nextRecovery);
+      toast.success(
+        "عبارت عبور گاوصندوق چرخش یافت؛ لطفاً کلید بازیابی جدید را ذخیره کنید."
+      );
+    } catch (err) {
+      setRotateError(
+        err instanceof Error ? err.message : "چرخش عبارت عبور انجام نشد."
+      );
+    } finally {
+      setIsRotatingPassphrase(false);
+    }
+  };
+
+  const handleRevealRecovery = async () => {
+    const key = await vault.revealRecoveryKey();
+    if (key) {
+      setRevealedRecoveryKey(key);
+      setCopiedKey(false);
+      toast.success("کلید بازیابی پس از تأیید هویت مجدد نمایش داده شد.");
+    } else if (vault.status === "unlocked") {
+      toast.info("برای مشاهده کلید بازیابی، تأیید هویت مجدد لازم است.");
+    }
+  };
+
+  const handleVerifyChain = async () => {
+    setIsVerifyingChain(true);
+    try {
+      const res = await vault.verifyAuditLogsIntegrity();
+      if (res.valid) {
+        toast.success(
+          `زنجیره هش SHA-256 برای ${toPersianDigits(res.checkedCount)} رویداد بدون دست‌کاری تأیید شد.`
+        );
+      } else {
+        toast.error(res.reason ?? "ناهماهنگی در زنجیره هش شناسایی شد.");
+      }
+    } finally {
+      setIsVerifyingChain(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* 1. Zero-Knowledge Vault Posture */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-primary/10 p-2.5 text-primary shrink-0">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-foreground">
+                گاوصندوق رمزنگاری صفر-دانش (Zero-Knowledge Envelope)
+              </h2>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+                {vault.status === "unlocked"
+                  ? "رمزنگاری سرتاسری فعال است؛ اسناد، جداول، فکت‌های عددی، گفت‌وگوها و حافظه محلی مرورگر با کلید اختصاصی هر فضای کاری رمزنگاری می‌شوند."
+                  : "با فعال‌سازی گاوصندوق صفر-دانش، کلیدهای AES-256-GCM تنها در حافظه موقت مرورگر شما مشتق می‌شوند و هیچ سروری به متن اسناد دسترسی نخواهد داشت."}
+              </p>
+              <p className="text-[11px] text-muted-foreground pt-1 persian-nums">
+                وضعیت:{" "}
+                <strong
+                  className={
+                    vault.status === "unlocked"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-foreground"
+                  }
+                >
+                  {vault.status === "unlocked"
+                    ? "فعال و بازگشایی‌شده"
+                    : vault.status === "locked"
+                      ? "قفل‌شده"
+                      : "غیرفعال"}
+                </strong>
+                {" · "}
+                الگوریتم: AES-256-GCM · PBKDF2-SHA256 (۶۰۰٬۰۰۰ تکرار)
+                {vault.keyVersion > 0 && (
+                  <>
+                    {" · "}نسخه کلید: {toPersianDigits(vault.keyVersion)}
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {vault.status === "uninitialized" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-10"
+                onClick={vault.openSetupDialog}
+              >
+                <KeyRound className="h-4 w-4" />
+                <span>فعال‌سازی گاوصندوق</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-10"
+                onClick={() => {
+                  vault.lockVault("manual");
+                  toast.info("گاوصندوق قفل شد و کلیدها از حافظه پاک شدند.");
+                }}
+              >
+                <Lock className="h-4 w-4" />
+                <span>قفل فوری گاوصندوق</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {vault.needsPassphraseResetAfterRecovery && (
+          <div
+            role="alert"
+            className="rounded-xl border border-saffron/40 bg-saffron/10 px-4 py-3 text-xs text-foreground flex items-center gap-2"
+          >
+            <ShieldAlert className="h-4 w-4 text-saffron shrink-0" />
+            <span>
+              گاوصندوق با کلید بازیابی باز شده است. برای امنیت کامل و امکان چرخش
+              کلید فضاهای کاری، لطفاً در بخش زیر یک عبارت عبور جدید تنظیم کنید.
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* 2. Session Freshness, Idle Auto-Lock & Encrypted Local Cache */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <Clock className="h-4 w-4 text-primary" />
+            <span>مهلت قفل خودکار عدم فعالیت</span>
+          </h3>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            پس از این مدت بدون تعامل کاربر، کلیدهای رمزنگاری و داده‌های حساس از
+            حافظه موقت مرورگر پاک و صفحه قفل می‌شود.
+          </p>
+          <div
+            role="radiogroup"
+            aria-label="مهلت قفل خودکار عدم فعالیت"
+            className="grid grid-cols-4 gap-2"
+          >
+            {IDLE_OPTIONS.map((opt) => {
+              const selected = vault.idleTimeoutMinutes === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    void vault.updateIdleTimeout(opt.value).then(() => {
+                      toast.success(
+                        `مهلت قفل خودکار روی ${opt.label} تنظیم شد.`
+                      );
+                    });
+                  }}
+                  className={`min-h-10 rounded-xl border px-2 py-2 text-xs font-medium cursor-pointer transition-colors persian-nums ${
+                    selected
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
+          <h3 className="text-sm font-bold text-foreground">
+            نشست کاربری و حافظه نهان محلی
+          </h3>
+          {user ? (
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <p className="text-foreground font-medium truncate" dir="ltr">
+                {user.email}
+              </p>
+              <p className="persian-nums">
+                تأیید ایمیل:{" "}
+                <strong className="text-emerald-700 dark:text-emerald-400">
+                  {user.emailVerified ? "تأییدشده" : "تأییدنشده"}
+                </strong>
+                {sessionFreshness && (
+                  <>
+                    {" · "}آخرین احراز هویت: {sessionFreshness.formattedTime}
+                  </>
+                )}
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              اکنون در حالت محلی کار می‌کنید. با ورود از طریق گوگل، کلیددان
+              رمزنگاری‌شده و زنجیره رویدادهای امنیتی در پایگاه داده اختصاصی شما
+              همگام می‌شوند.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {user ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={authBusy}
+                onClick={() => {
+                  void performStepUpReauth()
+                    .then(() =>
+                      toast.success("احراز هویت مجدد گوگل با موفقیت تازه‌سازی شد.")
+                    )
+                    .catch(() =>
+                      toast.error("تأیید مجدد نشست گوگل تکمیل نشد.")
+                    );
+                }}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>تازه‌سازی نشست گوگل</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={authBusy}
+                onClick={() => {
+                  void signIn()
+                    .then(() =>
+                      toast.success("ورود با حساب گوگل انجام شد.")
+                    )
+                    .catch(() =>
+                      toast.error("ورود با حساب گوگل تکمیل نشد.")
+                    );
+                }}
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>ورود با گوگل</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void onWipeEncryptedLocalCache()}
+            >
+              <Eraser className="h-3.5 w-3.5" />
+              <span>پاک‌سازی حافظه نهان محلی</span>
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      {/* 3. Key Rotation & Recovery Key Management */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              چرخش کلیدها و مدیریت کلید بازیابی
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              تمامی عملیات حساس چرخش کلید و نمایش کلید بازیابی نیازمند تأیید
+              هویت مجدد هستند.
+            </p>
+          </div>
+          {vault.status === "unlocked" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleRevealRecovery()}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>مشاهده کلید بازیابی</span>
+            </Button>
+          )}
+        </div>
+
+        <Separator />
+
+        {vault.status !== "unlocked" ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2">
+            <p className="text-xs text-muted-foreground">
+              برای استفاده از چرخش عبارت عبور، چرخش کلید اختصاصی فضای کاری و
+              پشتیبان‌گیری کلید بازیابی، ابتدا گاوصندوق صفر-دانش را فعال کنید.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={vault.openSetupDialog}
+              className="shrink-0"
+            >
+              راه‌اندازی گاوصندوق
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Passphrase Rotation Form */}
+            <form onSubmit={handleRotatePassphrase} className="space-y-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">
+                  چرخش عبارت عبور گاوصندوق
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  کلیدهای همه فضاهای کاری با نمک (Salt) و عبارت عبور جدید
+                  بازپوشانی می‌شوند و کلید بازیابی تازه صادر می‌گردد.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="rotate-passphrase-new"
+                  className="text-xs font-medium text-foreground"
+                >
+                  عبارت عبور جدید (حداقل ۱۲ کاراکتر)
+                </label>
+                <Input
+                  id="rotate-passphrase-new"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassphrase}
+                  onChange={(e) => {
+                    setNewPassphrase(e.target.value);
+                    if (rotateError) setRotateError(null);
+                  }}
+                  placeholder="عبارت عبور قوی جدید را وارد کنید"
+                />
+                {newPassphrase.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    قدرت:{" "}
+                    <strong className="text-foreground">{strength.label}</strong>
+                    {strength.issues[0] ? ` · ${strength.issues[0]}` : ""}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="rotate-passphrase-confirm"
+                  className="text-xs font-medium text-foreground"
+                >
+                  تکرار عبارت عبور جدید
+                </label>
+                <Input
+                  id="rotate-passphrase-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassphrase}
+                  onChange={(e) => {
+                    setConfirmPassphrase(e.target.value);
+                    if (rotateError) setRotateError(null);
+                  }}
+                  placeholder="تکرار عبارت عبور جدید"
+                />
+              </div>
+              {rotateError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {rotateError}
+                </p>
+              )}
+              <Button
+                type="submit"
+                size="sm"
+                disabled={
+                  isRotatingPassphrase ||
+                  !strength.valid ||
+                  newPassphrase !== confirmPassphrase
+                }
+              >
+                {isRotatingPassphrase ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>در حال چرخش کلیدها…</span>
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>چرخش عبارت عبور</span>
+                  </>
+                )}
+              </Button>
+            </form>
+
+            {/* Active Workspace DEK Rotation + Recovery Key Display */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  چرخش کلید اختصاصی فضای کاری (Workspace DEK)
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  فضای کاری فعال:{" "}
+                  <strong className="text-foreground">
+                    {activeWorkspaceName}
+                  </strong>
+                  . با چرخش DEK، یک کلید ۲۵۶ بیتی تصادفی جدید ساخته شده و اسناد
+                  این فضای کاری مجدداً رمزنگاری می‌شوند.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    isRotatingDek || vault.needsPassphraseResetAfterRecovery
+                  }
+                  onClick={async () => {
+                    setIsRotatingDek(true);
+                    try {
+                      await onRotateActiveWorkspaceDek();
+                    } finally {
+                      setIsRotatingDek(false);
+                    }
+                  }}
+                >
+                  {isRotatingDek ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>در حال بازرمزنگاری فضای کاری…</span>
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>چرخش کلید فضای کاری فعال</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {revealedRecoveryKey && (
+                <div className="rounded-xl border border-border bg-background/80 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      کلید بازیابی اضطراری فعال
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRevealedRecoveryKey(null)}
+                      className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      پنهان‌کردن
+                    </button>
+                  </div>
+                  <p
+                    dir="ltr"
+                    className="font-mono text-xs font-semibold text-foreground select-all leading-relaxed"
+                  >
+                    {revealedRecoveryKey.split("-").map((group, idx, arr) => (
+                      <React.Fragment key={`${group}-${idx}`}>
+                        <span className="whitespace-nowrap">
+                          {group}
+                          {idx < arr.length - 1 ? "-" : ""}
+                        </span>
+                        {idx < arr.length - 1 && <wbr />}
+                      </React.Fragment>
+                    ))}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard
+                          ?.writeText(revealedRecoveryKey)
+                          .then(() => {
+                            setCopiedKey(true);
+                            toast.success("کلید بازیابی کپی شد.");
+                          });
+                      }}
+                    >
+                      {copiedKey ? (
+                        <Check className="h-3.5 w-3.5 text-primary" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedKey ? "کپی شد" : "کپی"}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        downloadRecoveryKeyTxt(
+                          revealedRecoveryKey,
+                          user?.email || "local"
+                        );
+                        toast.success("فایل پشتیبان کلید بازیابی دانلود شد.");
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>دانلود (.txt)</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 4. Tamper-Evident SHA-256 Hash-Chained Security Audit Log */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              دفتر ثبت رویدادهای امنیتی (زنجیره هش SHA-256)
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              فقط-افزودنی (Append-Only) و غیرقابل ویرایش؛ هر رویداد با هش
+              رمزنگاری به رویداد قبلی متصل می‌شود.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={vault.isLoadingAudit}
+              onClick={() => void vault.refreshAuditLogs()}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${vault.isLoadingAudit ? "animate-spin" : ""}`}
+              />
+              <span>بروزرسانی</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isVerifyingChain}
+              onClick={() => void handleVerifyChain()}
+            >
+              {isVerifyingChain ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              )}
+              <span>بررسی یکپارچگی زنجیره</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: "all", label: "همه رویدادها" },
+                { id: "crypto", label: "کلیدها و رمزنگاری" },
+                { id: "auth", label: "ورود و نشست" },
+                { id: "warnings", label: "هشدارها" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setAuditFilter(item.id)}
+                className={`min-h-8 rounded-lg border px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+                  auditFilter === item.id
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-background text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground persian-nums">
+            {toPersianDigits(filteredAuditEvents.length)} رویداد ثبت‌شده
+          </span>
+        </div>
+
+        {vault.auditVerification && (
+          <div
+            role="status"
+            className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center gap-2 ${
+              vault.auditVerification.valid
+                ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-800 dark:text-emerald-300"
+                : "border-destructive/40 bg-destructive/10 text-destructive"
+            }`}
+          >
+            {vault.auditVerification.valid ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+            )}
+            <span className="persian-nums">
+              {vault.auditVerification.valid
+                ? `یکپارچگی زنجیره هش تأیید شد (${toPersianDigits(vault.auditVerification.checkedCount)} رویداد بدون دست‌کاری).`
+                : vault.auditVerification.reason}
+            </span>
+          </div>
+        )}
+
+        {filteredAuditEvents.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-background/50 p-6 text-center text-xs text-muted-foreground">
+            هنوز رویداد امنیتی مطابق این فیلتر ثبت نشده است. با فعال‌سازی
+            گاوصندوق، قفل دستی یا تغییر کلیدها، رویدادها با زنجیره هش SHA-256
+            در این دفتر ثبت می‌شوند.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-right text-xs">
+              <thead className="border-b border-border bg-background/80 text-muted-foreground">
+                <tr>
+                  <th className="py-2.5 px-3 font-medium whitespace-nowrap">
+                    رویداد
+                  </th>
+                  <th className="py-2.5 px-3 font-medium">شرح</th>
+                  <th className="py-2.5 px-3 font-medium whitespace-nowrap">
+                    زمان
+                  </th>
+                  <th className="py-2.5 px-3 font-medium whitespace-nowrap">
+                    اثرانگشت هش
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border bg-card">
+                {filteredAuditEvents.slice(0, 30).map((ev) => (
+                  <tr key={ev.id} className="hover:bg-background/60">
+                    <td className="py-2.5 px-3 whitespace-nowrap font-medium">
+                      <span
+                        className={
+                          ev.severity === "critical"
+                            ? "text-destructive"
+                            : ev.severity === "warning"
+                              ? "text-saffron"
+                              : "text-foreground"
+                        }
+                      >
+                        {EVENT_TYPE_LABELS[ev.eventType] ?? ev.eventType}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-muted-foreground leading-relaxed">
+                      {ev.summary}
+                    </td>
+                    <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground persian-nums">
+                      {formatPersianTimestamp(ev.clientTimestampIso)}
+                    </td>
+                    <td
+                      dir="ltr"
+                      className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-muted-foreground"
+                      title={ev.eventHash}
+                    >
+                      {ev.eventHash.slice(0, 12)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

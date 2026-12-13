@@ -9,6 +9,7 @@ import {
   FolderSync,
   GlobeLock,
   HardDrive,
+  KeyRound,
   Loader2,
   Lock,
   Plug,
@@ -36,6 +37,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PersianRagSettings } from "@/components/workspace/persian-rag-settings";
+import { SecurityCenterPanel } from "@/components/workspace/security-center-panel";
 import type {
   EmbedProbeApiResponse,
   SystemStatusResponse,
@@ -111,6 +113,9 @@ interface PrivacySettingsProps {
   isProbingEmbedding: boolean;
   isReembedding: boolean;
   isRunningEval: boolean;
+  activeWorkspaceName: string;
+  onRotateActiveWorkspaceDek: () => Promise<boolean>;
+  onWipeEncryptedLocalCache: () => Promise<void>;
 }
 
 const SLOT_LABELS: Record<ModelSlot, { title: string; subtitle: string }> = {
@@ -174,6 +179,9 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   isProbingEmbedding,
   isReembedding,
   isRunningEval,
+  activeWorkspaceName,
+  onRotateActiveWorkspaceDek,
+  onWipeEncryptedLocalCache,
 }: PrivacySettingsProps) {
   const [connDialogOpen, setConnDialogOpen] = useState(false);
   const [connName, setConnName] = useState("");
@@ -233,12 +241,16 @@ export const PrivacySettings = React.memo(function PrivacySettings({
           </div>
         </section>
 
-        {/* Organized 5-Tab Settings Suite */}
-        <Tabs defaultValue="persian_rag" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 h-auto gap-1">
+        {/* Organized 6-Tab Settings Suite */}
+        <Tabs defaultValue="security_center" className="space-y-4">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 h-auto gap-1">
+            <TabsTrigger value="security_center" className="min-h-11 sm:min-h-10">
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <span>مرکز امنیت</span>
+            </TabsTrigger>
             <TabsTrigger value="persian_rag" className="min-h-11 sm:min-h-10">
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>موتور فارسی و امبدینگ</span>
+              <span>موتور فارسی</span>
             </TabsTrigger>
             <TabsTrigger value="models" className="min-h-11 sm:min-h-10">
               <Cpu className="h-3.5 w-3.5 shrink-0" />
@@ -258,7 +270,16 @@ export const PrivacySettings = React.memo(function PrivacySettings({
             </TabsTrigger>
           </TabsList>
 
-          {/* TAB 0: Persian RAG Engine, URL+Dimensions Embedder & 6-Slice Eval */}
+          {/* TAB 0: Security Center, Zero-Knowledge Vault, Key Rotation & Audit Log */}
+          <TabsContent value="security_center" className="mt-0">
+            <SecurityCenterPanel
+              activeWorkspaceName={activeWorkspaceName}
+              onRotateActiveWorkspaceDek={onRotateActiveWorkspaceDek}
+              onWipeEncryptedLocalCache={onWipeEncryptedLocalCache}
+            />
+          </TabsContent>
+
+          {/* TAB 1: Persian RAG Engine, URL+Dimensions Embedder & 6-Slice Eval */}
           <TabsContent value="persian_rag" className="mt-0">
             <PersianRagSettings
               airGapped={airGapped}

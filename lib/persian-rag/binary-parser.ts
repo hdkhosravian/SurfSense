@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
-import * as XLSX from "xlsx";
 import mammoth from "mammoth";
+import { isDangerousObjectKey } from "../security";
 import type {
   DocumentFormat,
   ExtractedTable,
@@ -10,6 +10,7 @@ import type {
 } from "../types";
 import { callConfiguredLlm, parseDocumentWithVisionLlm } from "./llm-client";
 import { triagePersianDocument, triagePersianPages } from "./persian-triage";
+import { parseSafeXlsxBuffer } from "./safe-xlsx";
 
 export interface BinaryParseInput {
   fileName: string;
@@ -94,11 +95,14 @@ function tableToMarkdown(
   return lines.join("\n");
 }
 
-/** Deduplicates identical or empty header cells (`مبلغ`, `مبلغ` -> `مبلغ`, `مبلغ_2`) without mutating Persian script. */
+/** Deduplicates identical, empty, or unsafe prototype-polluting header cells without mutating Persian script. */
 export function deduplicateHeaders(raw: unknown[]): string[] {
   const seen = new Map<string, number>();
   return raw.map((cell, idx) => {
-    const base = String(cell ?? "").trim() || `ستون_${idx + 1}`;
+    let base = String(cell ?? "").trim() || `ستون_${idx + 1}`;
+    if (isDangerousObjectKey(base)) {
+      base = `ستون_${base}`;
+    }
     const count = (seen.get(base) ?? 0) + 1;
     seen.set(base, count);
     return count === 1 ? base : `${base}_${count}`;
@@ -253,10 +257,18 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
-      String.fromCodePoint(parseInt(hex, 16))
-    )
-    .replace(/&#([0-9]+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+    .replace(/&#x([0-9a-f]{1,6});/gi, (full, hex: string) => {
+      const cp = parseInt(hex, 16);
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff
+        ? String.fromCodePoint(cp)
+        : full;
+    })
+    .replace(/&#([0-9]{1,7});/g, (full, dec: string) => {
+      const cp = parseInt(dec, 10);
+      return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff
+        ? String.fromCodePoint(cp)
+        : full;
+    });
 }
 
 function stripTags(html: string): string {
@@ -494,29 +506,21 @@ export async function parseBinaryDocument(
 ): Promise<BinaryParseResult> {
   const format = input.format ?? inferFormatFromFileName(input.fileName, input.mimeType);
 
-  // 1. Excel workbooks (.xlsx / .xls)
+  // 1. Excel workbooks (.xlsx) via hardened zero-CVE OOXML parser
   if (format === "xlsx") {
-    let workbook: XLSX.WorkBook;
+    let parsedSheets: Awaited<ReturnType<typeof parseSafeXlsxBuffer>>;
     try {
-      workbook = XLSX.read(input.buffer, { type: "buffer", cellDates: false });
+      parsedSheets = await parseSafeXlsxBuffer(input.buffer);
     } catch {
       throw new Error(
-        `فایل اکسل «${input.fileName}» خراب یا رمزگذاری‌شده است و قابل خواندن نیست.`
+        `فایل اکسل «${input.fileName}» خراب، با قالب قدیمی یا رمزگذاری‌شده است و قابل خواندن نیست.`
       );
     }
 
     const tables: ExtractedTable[] = [];
     const mdSections: string[] = [];
 
-    workbook.SheetNames.forEach((sheetName, sheetIdx) => {
-      const sheet = workbook.Sheets[sheetName];
-      if (!sheet) return;
-      const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-        header: 1,
-        defval: "",
-        blankrows: false,
-        raw: false,
-      });
+    parsedSheets.forEach(({ name: sheetName, matrix }, sheetIdx) => {
       if (matrix.length === 0) return;
 
       const { headerIdx, bannerLines } = findBestHeaderRowIndex(matrix);
@@ -531,7 +535,9 @@ export async function parseBinaryDocument(
         if (rows.length < MAX_ROWS_PER_TABLE) {
           const record: Record<string, string> = {};
           rawHeaders.forEach((h, cIdx) => {
-            record[h] = String(line[cIdx] ?? "").trim();
+            if (!isDangerousObjectKey(h)) {
+              record[h] = String(line[cIdx] ?? "").trim();
+            }
           });
           rows.push(record);
         }

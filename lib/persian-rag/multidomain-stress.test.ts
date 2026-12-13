@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
-import * as XLSX from "xlsx";
+import { buildSafeXlsxBuffer } from "./safe-xlsx";
 import { POST as ingestPost } from "../../app/api/rag/ingest/route";
 import { POST as researchPost } from "../../app/api/research/route";
 import { INITIAL_PERSIAN_RAG_CONFIG } from "../seed-data";
@@ -30,7 +30,6 @@ import { chunkPersianDocument } from "./structure-chunker";
 
 describe("Accounting Stress Suite: Scale, Duplicate Rows, Tax Modifiers, Multi-Currency & Leap Years", () => {
   it("computes exact SUM, AVG, COUNT, MIN, MAX over a real 2,500-row XLSX workbook with ZERO truncation", async () => {
-    const wb = XLSX.utils.book_new();
     const rows: (string | number)[][] = [
       ["ردیف", "شرح فاکتور", "تاریخ", "مبلغ فروش (ریال)"],
     ];
@@ -48,9 +47,9 @@ describe("Accounting Stress Suite: Scale, Duplicate Rows, Tax Modifiers, Multi-C
     // Add a trailing summary row that MUST NOT be double-counted!
     rows.push(["", "جمع کل", "", expectedSum]);
 
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, "فروش سالانه");
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buffer = await buildSafeXlsxBuffer([
+      { name: "فروش سالانه", rows },
+    ]);
 
     const parsed = await parseBinaryDocument({
       fileName: "ledger-2500.xlsx",
@@ -628,14 +627,16 @@ describe("Medical Clinical Safety, Lab Table Unit Extraction & Numeric Audit Str
 
 describe("End-to-End API Routes: Multipart Binary Upload, Abstention Gate & 100-Chunk Haystack", () => {
   it("ingests a real multipart .xlsx file through POST /api/rag/ingest and extracts full tables & facts", async () => {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["شرح هزینه", "تاریخ", "مبلغ (ریال)"],
-      ["خرید سرور محلی", "1403/09/05", 180_000_000],
-      ["لایسنس نرم‌افزار", "1403/09/12", 45_000_000],
+    const buf = await buildSafeXlsxBuffer([
+      {
+        name: "هزینه‌ها",
+        rows: [
+          ["شرح هزینه", "تاریخ", "مبلغ (ریال)"],
+          ["خرید سرور محلی", "1403/09/05", 180_000_000],
+          ["لایسنس نرم‌افزار", "1403/09/12", 45_000_000],
+        ],
+      },
     ]);
-    XLSX.utils.book_append_sheet(wb, ws, "هزینه‌ها");
-    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
 
     const form = new FormData();
     form.append(

@@ -1,6 +1,9 @@
-import { validateSafeHttpUrl } from "../security";
+import {
+  canAttachServerSecretForUrl,
+  validateSafeHttpUrlWithDns,
+} from "../server-security";
 import type { DocumentChunk, EmbeddingIndexRecord, EmbeddingRunnerKind } from "../types";
-import { createGeminiClient } from "./llm-client";
+import { createGeminiClient, sanitizeGeminiModelId } from "./llm-client";
 
 export interface EmbedBatchOptions {
   mode: "query" | "document";
@@ -106,11 +109,14 @@ export function buildChunkEmbeddingInput(
   return documentPrefix ? `${documentPrefix}${body}` : body;
 }
 
-function resolveEmbeddingsUrl(
+async function resolveEmbeddingsUrl(
   baseUrl: string,
   airGapped: boolean
-): { url?: string; error?: string } {
-  const check = validateSafeHttpUrl(baseUrl, { allowPrivateHosts: true });
+): Promise<{ url?: string; error?: string }> {
+  const check = await validateSafeHttpUrlWithDns(baseUrl, {
+    allowPrivateHosts: true,
+    skipDnsInOffline: airGapped,
+  });
   if (!check.valid || !check.normalized) {
     return { error: check.error ?? "نشانی درگاه امبدینگ نامعتبر است." };
   }
@@ -179,7 +185,10 @@ export async function embedTexts(
   const timeoutMs = options.timeoutMs ?? 15_000;
 
   if (indexConfig.runnerKind === "openai_compatible") {
-    const resolved = resolveEmbeddingsUrl(indexConfig.baseUrl, options.airGapped);
+    const resolved = await resolveEmbeddingsUrl(
+      indexConfig.baseUrl,
+      options.airGapped
+    );
     if (!resolved.url) {
       return {
         ok: false,
@@ -195,6 +204,9 @@ export async function embedTexts(
     const serverKey =
       process.env.EMBEDDING_API_KEY?.trim() ||
       process.env.OPENAI_COMPATIBLE_API_KEY?.trim();
+    const allowAttachSecret =
+      Boolean(serverKey) &&
+      canAttachServerSecretForUrl(resolved.url, "ALLOWED_EMBEDDING_HOSTS");
 
     for (let i = 0; i < preparedTexts.length; i += batchSize) {
       const batch = preparedTexts.slice(i, i + batchSize);
@@ -205,7 +217,7 @@ export async function embedTexts(
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
         };
-        if (serverKey) {
+        if (serverKey && allowAttachSecret) {
           headers.Authorization = `Bearer ${serverKey}`;
         }
 
@@ -336,7 +348,7 @@ export async function embedTexts(
     };
   }
 
-  const model = indexConfig.modelId?.trim() || "gemini-embedding-2";
+  const model = sanitizeGeminiModelId(indexConfig.modelId, "gemini-embedding-2");
   const allVectors: number[][] = [];
   try {
     for (let i = 0; i < preparedTexts.length; i += batchSize) {

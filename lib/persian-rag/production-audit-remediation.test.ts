@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
-import * as XLSX from "xlsx";
+import { buildSafeXlsxBuffer } from "./safe-xlsx";
 import { POST as webImportPost } from "../../app/api/documents/web-import/route";
 import { INITIAL_PERSIAN_RAG_CONFIG } from "../seed-data";
 import {
@@ -144,10 +144,7 @@ describe("Production Audit Remediation — 20 Adversarial Bilingual Scenarios", 
     for (let i = 1; i <= 5200; i += 1) {
       rows.push(["1403/08/15", `فاکتور ${i}`, 1000, 200]);
     }
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "فروش");
-    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const buf = await buildSafeXlsxBuffer([{ name: "فروش", rows }]);
 
     const parsed = await parseBinaryDocument({
       fileName: "sales-1403.xlsx",

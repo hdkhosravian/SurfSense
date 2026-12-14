@@ -41,6 +41,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { toPersianDigits } from "@/lib/research-engine";
 import { escapeHtml } from "@/lib/security";
@@ -55,6 +56,10 @@ interface ArtifactAtelierProps {
   onRenameArtifact: (artifactId: string, newTitle: string) => void;
   onDeleteArtifact: (artifactId: string) => void;
   openGenerateSignal: number;
+  workspaceReadyCount?: number;
+  globalReadyCount?: number;
+  globalLibraryEnabled?: boolean;
+  onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
 }
 
 const ARTIFACT_META: Record<
@@ -121,6 +126,10 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
   onRenameArtifact,
   onDeleteArtifact,
   openGenerateSignal,
+  workspaceReadyCount,
+  globalReadyCount = 0,
+  globalLibraryEnabled = true,
+  onToggleWorkspaceGlobalLibrary,
 }: ArtifactAtelierProps) {
   const [selectedId, setSelectedId] = useState<string>(artifacts[0]?.id ?? "");
   const [generateOpen, setGenerateOpen] = useState(false);
@@ -795,24 +804,52 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
   return (
     <div className="flex flex-col lg:h-full lg:min-h-0 gap-4 lg:gap-5">
       {/* Header Card */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <div>
-          <h1 className="text-base sm:text-lg font-bold text-foreground">
-            کارگاه تولید خروجی‌های تعاملی (Studio)
-          </h1>
-          <p className="text-xs text-muted-foreground mt-1 persian-nums leading-relaxed">
-            تبدیل مستقیم {toPersianDigits(scopedReadyCount)} منبع فعال به نقشه
-            ذهنی، پادکست فارسی، صفحه وب، اینفوگرافیک، سند اداری، فلش‌کارت، آزمون و اسلاید
-          </p>
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div>
+            <h1 className="text-base sm:text-lg font-bold text-foreground">
+              کارگاه تولید خروجی‌های تعاملی (Studio)
+            </h1>
+            <p className="text-xs text-muted-foreground mt-1 persian-nums leading-relaxed">
+              تبدیل مستقیم {toPersianDigits(scopedReadyCount)} منبع فعال
+              {workspaceReadyCount !== undefined && (
+                <>
+                  {" "}
+                  ({toPersianDigits(workspaceReadyCount)} سند فضای کاری
+                  {globalLibraryEnabled
+                    ? ` · ${toPersianDigits(globalReadyCount)} سند مخزن سراسری`
+                    : " · مخزن سراسری غیرفعال"}
+                  )
+                </>
+              )}{" "}
+              به نقشه ذهنی، پادکست فارسی، صفحه وب، اینفوگرافیک، سند اداری،
+              فلش‌کارت، آزمون و اسلاید
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {onToggleWorkspaceGlobalLibrary && (
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer whitespace-nowrap">
+                <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>مخزن سراسری</span>
+                <Switch
+                  checked={globalLibraryEnabled}
+                  onCheckedChange={(checked) =>
+                    onToggleWorkspaceGlobalLibrary(checked)
+                  }
+                  aria-label="استفاده از مخزن سراسری در کارگاه تولید"
+                />
+              </label>
+            )}
+            <Button
+              type="button"
+              className="min-h-11 sm:min-h-10 shrink-0"
+              onClick={() => setGenerateOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
+              <span>تولید خروجی جدید</span>
+            </Button>
+          </div>
         </div>
-        <Button
-          type="button"
-          className="min-h-11 sm:min-h-10 shrink-0"
-          onClick={() => setGenerateOpen(true)}
-        >
-          <Plus className="h-4 w-4" />
-          <span>تولید خروجی جدید</span>
-        </Button>
       </div>
 
       {/* Mobile & Tablet Horizontal Compact Artifact Selector (< lg) */}

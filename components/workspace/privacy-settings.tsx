@@ -115,6 +115,7 @@ interface PrivacySettingsProps {
   isRunningEval: boolean;
   activeWorkspaceName: string;
   onRotateActiveWorkspaceDek: () => Promise<boolean>;
+  onRotateGlobalLibraryDek?: () => Promise<boolean>;
   onWipeEncryptedLocalCache: () => Promise<void>;
 }
 
@@ -181,6 +182,7 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   isRunningEval,
   activeWorkspaceName,
   onRotateActiveWorkspaceDek,
+  onRotateGlobalLibraryDek,
   onWipeEncryptedLocalCache,
 }: PrivacySettingsProps) {
   const [connDialogOpen, setConnDialogOpen] = useState(false);
@@ -275,6 +277,7 @@ export const PrivacySettings = React.memo(function PrivacySettings({
             <SecurityCenterPanel
               activeWorkspaceName={activeWorkspaceName}
               onRotateActiveWorkspaceDek={onRotateActiveWorkspaceDek}
+              onRotateGlobalLibraryDek={onRotateGlobalLibraryDek}
               onWipeEncryptedLocalCache={onWipeEncryptedLocalCache}
             />
           </TabsContent>

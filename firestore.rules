@@ -80,10 +80,19 @@ service cloud.firestore {
           'all', 'folderIds', 'excludedFolderIds', 'documentIds', 'excludedDocumentIds'
         ])
         && (!('all' in scope) || scope.all is bool)
-        && (!('folderIds' in scope) || (scope.folderIds is list && scope.folderIds.size() <= 100 && (scope.folderIds.size() == 0 || scope.folderIds[0] is string)))
-        && (!('excludedFolderIds' in scope) || (scope.excludedFolderIds is list && scope.excludedFolderIds.size() <= 100 && (scope.excludedFolderIds.size() == 0 || scope.excludedFolderIds[0] is string)))
-        && (!('documentIds' in scope) || (scope.documentIds is list && scope.documentIds.size() <= 300 && (scope.documentIds.size() == 0 || scope.documentIds[0] is string)))
-        && (!('excludedDocumentIds' in scope) || (scope.excludedDocumentIds is list && scope.excludedDocumentIds.size() <= 300 && (scope.excludedDocumentIds.size() == 0 || scope.excludedDocumentIds[0] is string)));
+        && (!('folderIds' in scope) || (scope.folderIds is list && scope.folderIds.size() <= 150 && (scope.folderIds.size() == 0 || scope.folderIds[0] is string)))
+        && (!('excludedFolderIds' in scope) || (scope.excludedFolderIds is list && scope.excludedFolderIds.size() <= 150 && (scope.excludedFolderIds.size() == 0 || scope.excludedFolderIds[0] is string)))
+        && (!('documentIds' in scope) || (scope.documentIds is list && scope.documentIds.size() <= 400 && (scope.documentIds.size() == 0 || scope.documentIds[0] is string)))
+        && (!('excludedDocumentIds' in scope) || (scope.excludedDocumentIds is list && scope.excludedDocumentIds.size() <= 400 && (scope.excludedDocumentIds.size() == 0 || scope.excludedDocumentIds[0] is string)));
+    }
+
+    function isValidGlobalLibraryPolicy(policy) {
+      return policy is map
+        && policy.keys().hasAll(['enabled', 'scope'])
+        && policy.keys().hasOnly(['enabled', 'scope', 'updatedAt'])
+        && policy.enabled is bool
+        && isValidWorkspaceScope(policy.scope)
+        && isOptionalString(policy, 'updatedAt', 64);
     }
 
     function isValidRagEndpointConfig(ep) {
@@ -126,6 +135,12 @@ service cloud.firestore {
     function workspaceExistsForOwner(userId, workspaceId) {
       return exists(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId))
         && get(/databases/$(database)/documents/users/$(userId)/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function globalLibraryExistsForOwner(userId, libraryId) {
+      return libraryId == 'main'
+        && exists(/databases/$(database)/documents/users/$(userId)/globalLibrary/$(libraryId))
+        && get(/databases/$(database)/documents/users/$(userId)/globalLibrary/$(libraryId)).data.ownerId == request.auth.uid;
     }
 
     function isValidUserProfile(data, userId) {
@@ -187,7 +202,10 @@ service cloud.firestore {
         && data.eventType in [
           'sign_in', 'sign_out', 'vault_setup', 'vault_unlock', 'vault_unlock_failed',
           'vault_locked', 'passphrase_rotated', 'dek_rotated', 'recovery_exported',
-          'step_up_verified', 'workspace_deleted', 'local_cache_wiped'
+          'step_up_verified', 'workspace_deleted', 'local_cache_wiped',
+          'global_folder_policy_changed', 'global_file_uploaded', 'global_file_trashed',
+          'global_file_restored', 'global_file_purged', 'global_dek_rotated',
+          'workspace_global_toggle'
         ]
         && data.severity is string && data.severity in ['info', 'warning', 'critical']
         && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
@@ -201,7 +219,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'ownerId', 'name', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'id', 'ownerId', 'name', 'description', 'folders', 'scope', 'ragConfig',
-          'encryptedPayload', 'createdAt', 'updatedAt'
+          'globalLibraryPolicy', 'encryptedPayload', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.id == workspaceId
@@ -213,6 +231,7 @@ service cloud.firestore {
         && (!('folders' in data) || (data.folders is list && data.folders.size() <= 100 && (data.folders.size() == 0 || data.folders[0] is map)))
         && (!('scope' in data) || isValidWorkspaceScope(data.scope))
         && (!('ragConfig' in data) || isValidRagConfig(data.ragConfig))
+        && (!('globalLibraryPolicy' in data) || isValidGlobalLibraryPolicy(data.globalLibraryPolicy))
         && isOptionalEncryptedPayload(data)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -221,7 +240,7 @@ service cloud.firestore {
     function isValidSourceDocument(data, userId, workspaceId, documentId) {
       return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'title', 'format', 'status', 'sizeBytes', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'workspaceId', 'title', 'format', 'folderId', 'status', 'sizeBytes',
+          'id', 'ownerId', 'workspaceId', 'title', 'format', 'folderId', 'folderPath', 'status', 'sizeBytes',
           'summary', 'parseStrategy', 'chunkingPolicyVersion', 'embeddingIndexId', 'bidiWarning',
           'triageScore', 'jalaliDate', 'isoDate', 'fiscalPeriod', 'documentCategory', 'supersedesDocId',
           'chunkCount', 'tableCount', 'factCount', 'encryptedPayload', 'createdAt', 'updatedAt'
@@ -237,6 +256,7 @@ service cloud.firestore {
         && data.format is string && data.format.size() <= 32
         && data.format in ['pdf', 'docx', 'xlsx', 'pptx', 'csv', 'image', 'epub', 'note', 'audio', 'web', 'markdown']
         && (!('folderId' in data) || data.folderId == null || (data.folderId is string && data.folderId.size() <= 128))
+        && isOptionalString(data, 'folderPath', 400)
         && data.status is string && data.status.size() <= 32
         && data.status in ['ready', 'indexing', 'transcribing', 'failed']
         && data.sizeBytes is number && data.sizeBytes >= 0
@@ -358,7 +378,7 @@ service cloud.firestore {
     function isValidResearchThread(data, userId, workspaceId, threadId) {
       return data.keys().hasAll(['id', 'ownerId', 'workspaceId', 'title', 'mode', 'messages', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'workspaceId', 'title', 'mode', 'messages',
+          'id', 'ownerId', 'workspaceId', 'title', 'mode', 'messages', 'includeGlobalLibrary',
           'encryptedPayload', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -371,6 +391,173 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
         && data.mode is string && data.mode.size() <= 32 && data.mode in ['grounded', 'agentic']
         && data.messages is list && data.messages.size() <= 100 && (data.messages.size() == 0 || data.messages[0] is map)
+        && isOptionalBool(data, 'includeGlobalLibrary')
+        && isOptionalEncryptedPayload(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalLibrary(data, userId, libraryId) {
+      return libraryId == 'main'
+        && data.keys().hasAll(['id', 'ownerId', 'name', 'quotaLimitBytes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'description', 'quotaLimitBytes', 'folders',
+          'trashedFolders', 'encryptedPayload', 'createdAt', 'updatedAt'
+        ])
+        && data.id == 'main'
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && isOptionalString(data, 'description', 1000)
+        && data.quotaLimitBytes is number && data.quotaLimitBytes >= 1048576
+        && (!('folders' in data) || (data.folders is list && data.folders.size() <= 150 && (data.folders.size() == 0 || data.folders[0] is map)))
+        && (!('trashedFolders' in data) || (data.trashedFolders is list && data.trashedFolders.size() <= 150 && (data.trashedFolders.size() == 0 || data.trashedFolders[0] is map)))
+        && isOptionalEncryptedPayload(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalDocument(data, userId, libraryId, documentId) {
+      return libraryId == 'main'
+        && data.keys().hasAll(['id', 'ownerId', 'libraryId', 'title', 'format', 'status', 'sizeBytes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'libraryId', 'title', 'format', 'folderId', 'folderPath',
+          'contentSha256', 'preventDelete', 'deletedAt', 'originalFolderId', 'originalFolderPath',
+          'status', 'sizeBytes', 'summary', 'parseStrategy', 'chunkingPolicyVersion',
+          'embeddingIndexId', 'bidiWarning', 'triageScore', 'jalaliDate', 'isoDate',
+          'fiscalPeriod', 'documentCategory', 'supersedesDocId', 'chunkCount', 'tableCount',
+          'factCount', 'encryptedPayload', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == documentId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.libraryId == 'main'
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
+        && data.format is string && data.format.size() <= 32
+        && data.format in ['pdf', 'docx', 'xlsx', 'pptx', 'csv', 'image', 'epub', 'note', 'audio', 'web', 'markdown']
+        && (!('folderId' in data) || data.folderId == null || (data.folderId is string && data.folderId.size() <= 128))
+        && isOptionalString(data, 'folderPath', 400)
+        && isOptionalString(data, 'contentSha256', 128)
+        && isOptionalBool(data, 'preventDelete')
+        && (!('deletedAt' in data) || data.deletedAt == null || (data.deletedAt is string && data.deletedAt.size() <= 64))
+        && (!('originalFolderId' in data) || data.originalFolderId == null || (data.originalFolderId is string && data.originalFolderId.size() <= 128))
+        && isOptionalString(data, 'originalFolderPath', 400)
+        && data.status is string && data.status.size() <= 32
+        && data.status in ['ready', 'indexing', 'transcribing', 'failed']
+        && data.sizeBytes is number && data.sizeBytes >= 0
+        && isOptionalString(data, 'summary', 4000)
+        && isOptionalString(data, 'parseStrategy', 64)
+        && isOptionalString(data, 'chunkingPolicyVersion', 64)
+        && isOptionalString(data, 'embeddingIndexId', 128)
+        && isOptionalBool(data, 'bidiWarning')
+        && isOptionalNumber(data, 'triageScore')
+        && isOptionalString(data, 'jalaliDate', 32)
+        && isOptionalString(data, 'isoDate', 32)
+        && isOptionalString(data, 'fiscalPeriod', 64)
+        && isOptionalString(data, 'documentCategory', 64)
+        && isOptionalString(data, 'supersedesDocId', 128)
+        && isOptionalNumber(data, 'chunkCount')
+        && isOptionalNumber(data, 'tableCount')
+        && isOptionalNumber(data, 'factCount')
+        && isOptionalEncryptedPayload(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalChunk(data, userId, libraryId, chunkId) {
+      return libraryId == 'main'
+        && data.keys().hasAll(['id', 'ownerId', 'libraryId', 'documentId', 'section', 'pageLabel', 'text', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'libraryId', 'documentId', 'section', 'pageLabel', 'text',
+          'position', 'startLine', 'endLine', 'headingPath', 'llmContext', 'embeddingIndexId',
+          'embedding', 'isTable', 'crossReferences', 'encryptedPayload', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == chunkId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.libraryId == 'main'
+        && isValidId(data.documentId)
+        && data.section is string && data.section.size() <= 300
+        && data.pageLabel is string && data.pageLabel.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 12000
+        && isOptionalNumber(data, 'position')
+        && isOptionalNumber(data, 'startLine')
+        && isOptionalNumber(data, 'endLine')
+        && isOptionalString(data, 'headingPath', 600)
+        && isOptionalString(data, 'llmContext', 1200)
+        && isOptionalString(data, 'embeddingIndexId', 128)
+        && (!('embedding' in data) || (data.embedding is list && data.embedding.size() <= 3072 && (data.embedding.size() == 0 || data.embedding[0] is number)))
+        && isOptionalBool(data, 'isTable')
+        && (!('crossReferences' in data) || (data.crossReferences is list && data.crossReferences.size() <= 32 && (data.crossReferences.size() == 0 || data.crossReferences[0] is string)))
+        && isOptionalEncryptedPayload(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalTable(data, userId, libraryId, tableId) {
+      return libraryId == 'main'
+        && data.keys().hasAll(['id', 'ownerId', 'libraryId', 'documentId', 'documentTitle', 'headers', 'rowCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'libraryId', 'documentId', 'documentTitle', 'sheetName',
+          'headers', 'rows', 'rowCount', 'truncatedRows', 'parentTableId', 'shardIndex', 'shardCount',
+          'currencyUnit', 'jalaliDate', 'isoDate', 'encryptedPayload', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == tableId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.libraryId == 'main'
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 250
+        && isOptionalString(data, 'sheetName', 200)
+        && data.headers is list && data.headers.size() <= 64 && (data.headers.size() == 0 || data.headers[0] is string)
+        && (!('rows' in data) || (data.rows is list && data.rows.size() <= 500 && (data.rows.size() == 0 || data.rows[0] is map)))
+        && data.rowCount is number && data.rowCount >= 0
+        && isOptionalNumber(data, 'truncatedRows')
+        && (!('parentTableId' in data) || isValidId(data.parentTableId))
+        && isOptionalNumber(data, 'shardIndex')
+        && isOptionalNumber(data, 'shardCount')
+        && isOptionalString(data, 'currencyUnit', 64)
+        && isOptionalString(data, 'jalaliDate', 32)
+        && isOptionalString(data, 'isoDate', 32)
+        && isOptionalEncryptedPayload(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGlobalFact(data, userId, libraryId, factId) {
+      return libraryId == 'main'
+        && data.keys().hasAll(['id', 'ownerId', 'libraryId', 'documentId', 'documentTitle', 'metric', 'numericValue', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'libraryId', 'documentId', 'documentTitle', 'chunkId',
+          'metric', 'entity', 'numericValue', 'rawValueText', 'unit', 'currency',
+          'jalaliDate', 'isoDate', 'fiscalPeriod', 'confidence', 'encryptedPayload', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == factId
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.libraryId == 'main'
+        && isValidId(data.documentId)
+        && data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 250
+        && isOptionalString(data, 'chunkId', 128)
+        && data.metric is string && data.metric.size() >= 1 && data.metric.size() <= 200
+        && isOptionalString(data, 'entity', 200)
+        && data.numericValue is number
+        && isOptionalString(data, 'rawValueText', 200)
+        && isOptionalString(data, 'unit', 64)
+        && isOptionalString(data, 'currency', 32)
+        && isOptionalString(data, 'jalaliDate', 32)
+        && isOptionalString(data, 'isoDate', 32)
+        && isOptionalString(data, 'fiscalPeriod', 64)
+        && isOptionalNumber(data, 'confidence')
         && isOptionalEncryptedPayload(data)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -466,7 +653,8 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'description', 'folders', 'scope', 'ragConfig', 'encryptedPayload', 'updatedAt'
+            'name', 'description', 'folders', 'scope', 'ragConfig', 'globalLibraryPolicy',
+            'encryptedPayload', 'updatedAt'
           ]);
         allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
 
@@ -494,7 +682,7 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && workspaceExistsForOwner(userId, workspaceId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'folderId', 'status', 'sizeBytes', 'summary', 'parseStrategy', 'chunkingPolicyVersion',
+              'title', 'folderId', 'folderPath', 'status', 'sizeBytes', 'summary', 'parseStrategy', 'chunkingPolicyVersion',
               'embeddingIndexId', 'bidiWarning', 'triageScore', 'jalaliDate', 'isoDate',
               'fiscalPeriod', 'documentCategory', 'supersedesDocId', 'chunkCount', 'tableCount',
               'factCount', 'encryptedPayload', 'updatedAt'
@@ -559,7 +747,7 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && workspaceExistsForOwner(userId, workspaceId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'sheetName', 'headers', 'rows', 'rowCount', 'truncatedRows',
+              'documentTitle', 'sheetName', 'headers', 'rows', 'rowCount', 'truncatedRows',
               'parentTableId', 'shardIndex', 'shardCount', 'currencyUnit',
               'jalaliDate', 'isoDate', 'encryptedPayload', 'updatedAt'
             ]);
@@ -591,7 +779,7 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && workspaceExistsForOwner(userId, workspaceId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'metric', 'entity', 'numericValue', 'rawValueText', 'unit', 'currency',
+              'documentTitle', 'metric', 'entity', 'numericValue', 'rawValueText', 'unit', 'currency',
               'jalaliDate', 'isoDate', 'fiscalPeriod', 'confidence', 'encryptedPayload', 'updatedAt'
             ]);
           allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(workspaceId) && isValidId(factId) && existing().ownerId == request.auth.uid;
@@ -621,9 +809,163 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && workspaceExistsForOwner(userId, workspaceId)
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'mode', 'messages', 'encryptedPayload', 'updatedAt'
+              'title', 'mode', 'messages', 'includeGlobalLibrary', 'encryptedPayload', 'updatedAt'
             ]);
           allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(workspaceId) && isValidId(threadId) && existing().ownerId == request.auth.uid;
+        }
+      }
+
+      match /globalLibrary/{libraryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && existing().ownerId == request.auth.uid;
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && libraryId == 'main'
+          && isValidGlobalLibrary(incoming(), userId, libraryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && libraryId == 'main'
+          && isValidGlobalLibrary(incoming(), userId, libraryId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'quotaLimitBytes', 'folders', 'trashedFolders',
+            'encryptedPayload', 'updatedAt'
+          ]);
+        allow delete: if false;
+
+        match /documents/{documentId} {
+          allow get: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(documentId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(documentId)
+            && isValidGlobalDocument(incoming(), userId, libraryId, documentId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(documentId)
+            && isValidGlobalDocument(incoming(), userId, libraryId, documentId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().libraryId == existing().libraryId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'folderId', 'folderPath', 'contentSha256', 'preventDelete',
+              'deletedAt', 'originalFolderId', 'originalFolderPath', 'status', 'sizeBytes',
+              'summary', 'parseStrategy', 'chunkingPolicyVersion', 'embeddingIndexId',
+              'bidiWarning', 'triageScore', 'jalaliDate', 'isoDate', 'fiscalPeriod',
+              'documentCategory', 'supersedesDocId', 'chunkCount', 'tableCount', 'factCount',
+              'encryptedPayload', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(documentId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /chunks/{chunkId} {
+          allow get: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(chunkId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(chunkId)
+            && isValidGlobalChunk(incoming(), userId, libraryId, chunkId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(chunkId)
+            && isValidGlobalChunk(incoming(), userId, libraryId, chunkId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().libraryId == existing().libraryId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'section', 'pageLabel', 'text', 'position', 'startLine', 'endLine',
+              'headingPath', 'llmContext', 'embeddingIndexId', 'embedding', 'isTable',
+              'crossReferences', 'encryptedPayload', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(chunkId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /tables/{tableId} {
+          allow get: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(tableId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(tableId)
+            && isValidGlobalTable(incoming(), userId, libraryId, tableId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(tableId)
+            && isValidGlobalTable(incoming(), userId, libraryId, tableId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().libraryId == existing().libraryId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'documentTitle', 'sheetName', 'headers', 'rows', 'rowCount', 'truncatedRows',
+              'parentTableId', 'shardIndex', 'shardCount', 'currencyUnit',
+              'jalaliDate', 'isoDate', 'encryptedPayload', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(tableId) && existing().ownerId == request.auth.uid;
+        }
+
+        match /facts/{factId} {
+          allow get: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(factId) && existing().ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && isValidId(userId) && libraryId == 'main' && existing().ownerId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(factId)
+            && isValidGlobalFact(incoming(), userId, libraryId, factId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId);
+          allow update: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && libraryId == 'main'
+            && isValidId(factId)
+            && isValidGlobalFact(incoming(), userId, libraryId, factId)
+            && existing().ownerId == request.auth.uid
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().libraryId == existing().libraryId
+            && incoming().documentId == existing().documentId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && globalLibraryExistsForOwner(userId, libraryId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'documentTitle', 'metric', 'entity', 'numericValue', 'rawValueText', 'unit', 'currency',
+              'jalaliDate', 'isoDate', 'fiscalPeriod', 'confidence', 'encryptedPayload', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && libraryId == 'main' && isValidId(factId) && existing().ownerId == request.auth.uid;
         }
       }
     }

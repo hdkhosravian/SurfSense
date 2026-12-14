@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ThinkingLevel } from "@google/genai";
 import {
+  getSubtreeFolderIds,
+  refreshDocumentFolderPaths,
+  sanitizeFoldersInput,
+} from "@/lib/directory-tree";
+import {
   sanitizeConversationHistory,
   sanitizeRagConfig,
   sanitizeSourceDocuments,
@@ -38,7 +43,10 @@ interface ResearchRequestBody {
   useRemoteModel?: unknown;
   airGapped?: unknown;
   attachedImageName?: unknown;
+  mentionedDocIds?: unknown;
   mentionedDocTitles?: unknown;
+  mentionedFolderIds?: unknown;
+  folders?: unknown;
   documents?: unknown;
   history?: unknown;
   ragConfig?: unknown;
@@ -95,11 +103,26 @@ export async function POST(req: NextRequest) {
     const airGapped = body.airGapped !== false;
     const useRemoteModel = !airGapped && Boolean(body.useRemoteModel);
     const attachedImageName = sanitizeBoundedText(body.attachedImageName, 160);
+    const mentionedDocIds = Array.isArray(body.mentionedDocIds)
+      ? body.mentionedDocIds
+          .filter((t): t is string => typeof t === "string")
+          .slice(0, 8)
+          .map((t) => sanitizeBoundedText(t, 128))
+          .filter(Boolean)
+      : [];
     const mentionedDocTitles = Array.isArray(body.mentionedDocTitles)
       ? body.mentionedDocTitles
           .filter((t): t is string => typeof t === "string")
           .slice(0, 6)
           .map((t) => sanitizeBoundedText(t, 120))
+          .filter(Boolean)
+      : [];
+    const mentionedFolderIds = Array.isArray(body.mentionedFolderIds)
+      ? body.mentionedFolderIds
+          .filter((t): t is string => typeof t === "string")
+          .slice(0, 8)
+          .map((t) => sanitizeBoundedText(t, 128))
+          .filter(Boolean)
       : [];
 
     if (!query) {
@@ -109,19 +132,46 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const documents = sanitizeSourceDocuments(body.documents);
+    const folders = sanitizeFoldersInput(body.folders, 300);
+    const rawDocuments = sanitizeSourceDocuments(body.documents);
+    const documents =
+      folders.length > 0
+        ? refreshDocumentFolderPaths(rawDocuments, folders, {
+            preserveMissingFolders: true,
+          })
+        : rawDocuments;
     const history = sanitizeConversationHistory(body.history);
     const ragConfig = sanitizeRagConfig(body.ragConfig);
 
-    const targetDocs =
-      mentionedDocTitles.length > 0
-        ? (() => {
-            const matched = documents.filter((d) =>
-              mentionedDocTitles.some((m) => d.title.includes(m))
-            );
-            return matched.length > 0 ? matched : documents;
-          })()
-        : documents;
+    const allowedMentionDocIdSet = new Set(mentionedDocIds);
+    const allowedMentionFolderSet = new Set<string>();
+    for (const fid of mentionedFolderIds) {
+      for (const subId of getSubtreeFolderIds(fid, folders)) {
+        allowedMentionFolderSet.add(subId);
+      }
+      allowedMentionFolderSet.add(fid);
+    }
+
+    const hasExplicitMentionFilter =
+      allowedMentionDocIdSet.size > 0 ||
+      mentionedDocTitles.length > 0 ||
+      allowedMentionFolderSet.size > 0;
+
+    const targetDocs = hasExplicitMentionFilter
+      ? documents.filter((d) => {
+          const idMatch =
+            allowedMentionDocIdSet.size > 0 && allowedMentionDocIdSet.has(d.id);
+          const titleMatch =
+            allowedMentionDocIdSet.size === 0 &&
+            mentionedDocTitles.length > 0 &&
+            mentionedDocTitles.some((m) => d.title.includes(m));
+          const folderMatch =
+            allowedMentionFolderSet.size > 0 &&
+            d.folderId !== null &&
+            allowedMentionFolderSet.has(d.folderId);
+          return idMatch || titleMatch || folderMatch;
+        })
+      : documents;
 
     // 3-Step Deep Multi-Hop Retrieval + Format-Agnostic Deterministic Math + Abstention Gate
     const orchestrated = await orchestrateDeepPersianResearch({
@@ -176,6 +226,10 @@ export async function POST(req: NextRequest) {
             ? `${h.jalaliDate} (${h.isoDate})`
             : h.jalaliDate || h.isoDate || "";
         const metaTags = [
+          h.sourceOrigin === "global"
+            ? `منبع: ${h.sourceOriginLabel || "مخزن سراسری"}`
+            : "",
+          h.folderPath ? `پوشه: ${h.folderPath}` : "",
           dateLabel ? `تاریخ: ${dateLabel}` : "",
           h.supersededByTitle
             ? `هشدار نسخه: اصلاح‌شده توسط «${h.supersededByTitle}»`

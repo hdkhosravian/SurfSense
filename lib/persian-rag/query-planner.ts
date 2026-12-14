@@ -98,6 +98,46 @@ export function expandDigitQueryVariants(terms: string[]): string[] {
   return Array.from(out);
 }
 
+/**
+ * Generates query-side-only Persian/Arabic orthographic (ک/ك, ی/ي, ه/ة), ZWNJ, and digit
+ * equivalents for lexical recall without ever normalizing or mutating stored document text.
+ */
+export function expandPersianQueryVariants(terms: string[]): string[] {
+  const baseTerms = expandDigitQueryVariants(terms);
+  const out = new Set<string>(baseTerms);
+
+  for (const term of baseTerms) {
+    // Persian <-> Arabic Kaf/Yeh/Teh-Marbuta query equivalents
+    if (/[كيىة]/.test(term)) {
+      const faForm = term
+        .replace(/ك/g, "ک")
+        .replace(/[يى]/g, "ی")
+        .replace(/ة/g, "ه");
+      if (faForm !== term) out.add(faForm);
+    }
+    if (/[کی]/.test(term)) {
+      const arForm = term.replace(/ک/g, "ك").replace(/ی/g, "ي");
+      if (arForm !== term) out.add(arForm);
+    }
+    // ZWNJ query-side equivalents (never mutating corpus text)
+    if (term.includes("\u200c")) {
+      out.add(term.replace(/\u200c/g, ""));
+      out.add(term.replace(/\u200c/g, " "));
+    } else if (/^(?:می|نمی)[\u0600-\u06FF]{2,}$/.test(term)) {
+      const prefix = term.startsWith("نمی") ? "نمی" : "می";
+      const rest = term.slice(prefix.length);
+      out.add(`${prefix}\u200c${rest}`);
+    } else if (/^[\u0600-\u06FF]{3,}(?:ها|های|تر|ترین)$/.test(term)) {
+      const suffMatch = term.match(/^([\u0600-\u06FF]{3,})(های|ها|ترین|تر)$/);
+      if (suffMatch) {
+        out.add(`${suffMatch[1]}\u200c${suffMatch[2]}`);
+      }
+    }
+  }
+
+  return Array.from(out);
+}
+
 /** Detects query intent heuristically without mutating input characters. */
 export function inferIntentWithoutNormalization(query: string): QueryIntent {
   const mathCheck = detectMathIntent(query);
@@ -221,7 +261,7 @@ export function buildFallbackQueryPlan(
     }
   }
 
-  lexicalVariants = expandDigitQueryVariants(lexicalVariants).slice(0, 16);
+  lexicalVariants = expandPersianQueryVariants(lexicalVariants).slice(0, 24);
 
   const queryIntent = inferIntentWithoutNormalization(semanticQuery);
   const mathCheck = detectMathIntent(semanticQuery);
@@ -393,10 +433,10 @@ export async function planPersianQuery(
         .map((v) => v.trim().slice(0, 80))
     : [];
 
-  const combinedVariants = expandDigitQueryVariants([
+  const combinedVariants = expandPersianQueryVariants([
     ...rawVariants,
     ...extractRawPhrases(query),
-  ]).slice(0, 18);
+  ]).slice(0, 24);
 
   const semanticQuery =
     typeof parsed.semantic_query === "string" && parsed.semantic_query.trim().length > 0

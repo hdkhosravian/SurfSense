@@ -236,13 +236,21 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
   return raw
     .slice(0, API_LIMITS.maxDocumentsPerRequest)
     .filter((doc): doc is SourceDocument => {
-      return (
-        typeof doc === "object" &&
-        doc !== null &&
-        typeof (doc as SourceDocument).id === "string" &&
-        typeof (doc as SourceDocument).title === "string" &&
-        Array.isArray((doc as SourceDocument).chunks)
-      );
+      if (
+        typeof doc !== "object" ||
+        doc === null ||
+        typeof (doc as SourceDocument).id !== "string" ||
+        typeof (doc as SourceDocument).title !== "string" ||
+        !Array.isArray((doc as SourceDocument).chunks)
+      ) {
+        return false;
+      }
+      // Never allow soft-deleted Recycle Bin documents to enter RAG, artifacts, or questionnaires
+      const deletedAt = (doc as SourceDocument).deletedAt;
+      if (typeof deletedAt === "string" && deletedAt.trim().length > 0) {
+        return false;
+      }
+      return true;
     })
     .map((doc) => {
       const docId = sanitizeBoundedText(doc.id, 128) || `doc-${Date.now()}`;
@@ -367,6 +375,24 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
           typeof doc.folderId === "string" && doc.folderId.trim()
             ? sanitizeBoundedText(doc.folderId, 128)
             : null,
+        folderPath:
+          typeof doc.folderPath === "string" && doc.folderPath.trim()
+            ? sanitizeBoundedText(doc.folderPath, 400)
+            : undefined,
+        origin:
+          doc.origin === "global" || doc.origin === "workspace"
+            ? doc.origin
+            : undefined,
+        originLabel:
+          typeof doc.originLabel === "string" && doc.originLabel.trim()
+            ? sanitizeBoundedText(doc.originLabel, 120)
+            : undefined,
+        contentSha256:
+          typeof doc.contentSha256 === "string" && /^[a-fA-F0-9]{16,128}$/.test(doc.contentSha256.trim())
+            ? doc.contentSha256.trim().toLowerCase()
+            : undefined,
+        preventDelete:
+          typeof doc.preventDelete === "boolean" ? doc.preventDelete : undefined,
         status: safeStatus,
         sizeBytes:
           typeof doc.sizeBytes === "number" && Number.isFinite(doc.sizeBytes)

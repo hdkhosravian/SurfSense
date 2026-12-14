@@ -7,7 +7,7 @@ export const API_LIMITS = {
   maxQueryLength: 4000,
   maxTitleLength: 250,
   maxUrlLength: 2048,
-  maxDocumentsPerRequest: 120,
+  maxDocumentsPerRequest: 250,
   maxChunksPerDocument: 250,
   maxChunkTextLength: 12000,
   maxQuestionnaireRows: 100,

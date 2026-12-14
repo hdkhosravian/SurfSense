@@ -1412,10 +1412,12 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$re
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$check$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Check$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/check.js [app-client] (ecmascript) <export default as Check>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$circle$2d$check$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__CheckCircle2$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/circle-check.js [app-client] (ecmascript) <export default as CheckCircle2>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$down$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronDown$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/chevron-down.js [app-client] (ecmascript) <export default as ChevronDown>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$left$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronLeft$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/chevron-left.js [app-client] (ecmascript) <export default as ChevronLeft>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$up$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronUp$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/chevron-up.js [app-client] (ecmascript) <export default as ChevronUp>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$compass$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Compass$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/compass.js [app-client] (ecmascript) <export default as Compass>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$copy$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Copy$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/copy.js [app-client] (ecmascript) <export default as Copy>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/folder.js [app-client] (ecmascript) <export default as Folder>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2d$lock$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__FolderLock$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/folder-lock.js [app-client] (ecmascript) <export default as FolderLock>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$image$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Image$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/image.js [app-client] (ecmascript) <export default as Image>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$message$2d$square$2d$plus$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__MessageSquarePlus$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/message-square-plus.js [app-client] (ecmascript) <export default as MessageSquarePlus>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$mic$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Mic$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/mic.js [app-client] (ecmascript) <export default as Mic>");
@@ -1440,10 +1442,12 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$textarea$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/textarea.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/workspace/filename-label.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$format$2d$icon$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/workspace/format-icon.tsx [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/directory-tree.ts [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/research-engine.ts [app-client] (ecmascript)");
 ;
 var _s = __turbopack_context__.k.signature();
 "use client";
+;
 ;
 ;
 ;
@@ -1503,9 +1507,11 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
     const [thinkingEnabled, setThinkingEnabled] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(true);
     const [attachedImageName, setAttachedImageName] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
     const [mentionedDocs, setMentionedDocs] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])([]);
+    const [mentionedFolders, setMentionedFolders] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])([]);
     const [mentionPickerOpen, setMentionPickerOpen] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
     const [mentionQuery, setMentionQuery] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])("");
     const [isDictating, setIsDictating] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
+    const [collapsedScopeFolders, setCollapsedScopeFolders] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({});
     const [expandedThinking, setExpandedThinking] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])({});
     const [formError, setFormError] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
     const [renameTarget, setRenameTarget] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(null);
@@ -1538,6 +1544,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
     }["ResearchDesk.ResearchDesk.useMemo[mentionableDocs]"], [
         documents,
         mentionQuery
+    ]);
+    const mentionableFolders = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
+        "ResearchDesk.ResearchDesk.useMemo[mentionableFolders]": ()=>(0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["filterMentionableFolders"])(folders, documents, mentionQuery)
+    }["ResearchDesk.ResearchDesk.useMemo[mentionableFolders]"], [
+        folders,
+        documents,
+        mentionQuery
+    ]);
+    const scopeFolderTree = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
+        "ResearchDesk.ResearchDesk.useMemo[scopeFolderTree]": ()=>(0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildFolderTree"])(folders, documents)
+    }["ResearchDesk.ResearchDesk.useMemo[scopeFolderTree]"], [
+        folders,
+        documents
     ]);
     const activeCitation = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useMemo"])({
         "ResearchDesk.ResearchDesk.useMemo[activeCitation]": ()=>{
@@ -1583,6 +1602,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
         setMentionPickerOpen(false);
         setMentionQuery("");
     };
+    const handleInsertFolderMention = (folder)=>{
+        if (!mentionedFolders.some((f)=>f.id === folder.id)) {
+            setMentionedFolders((prev)=>[
+                    ...prev,
+                    folder
+                ]);
+        }
+        setComposerText((prev)=>{
+            const cleaned = prev.replace(/@[^\s@]*$/, "").trimEnd();
+            return "".concat(cleaned ? "".concat(cleaned, " ") : "", "@").concat(folder.name, " ");
+        });
+        setMentionPickerOpen(false);
+        setMentionQuery("");
+    };
     const handleComposerChange = (value)=>{
         setComposerText(value);
         if (formError) setFormError(null);
@@ -1618,15 +1651,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
         setFormError(null);
         const imageToSend = attachedImageName !== null && attachedImageName !== void 0 ? attachedImageName : undefined;
         const mentionTitles = mentionedDocs.map((d)=>(0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["formatFilenameParts"])(d.title).base);
+        const folderIds = mentionedFolders.map((f)=>f.id);
+        const folderPaths = mentionedFolders.map((f)=>(0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(f.id, folders) || f.name);
         setComposerText("");
         setAttachedImageName(null);
         setMentionedDocs([]);
+        setMentionedFolders([]);
         setMentionPickerOpen(false);
         await onSendMessage(trimmed, {
             mode,
             thinkingEnabled,
             attachedImageName: imageToSend,
-            mentionedDocTitles: mentionTitles.length > 0 ? mentionTitles : undefined
+            mentionedDocTitles: mentionTitles.length > 0 ? mentionTitles : undefined,
+            mentionedFolderIds: folderIds.length > 0 ? folderIds : undefined,
+            mentionedFolderPaths: folderPaths.length > 0 ? folderPaths : undefined
         });
     };
     const renderMessageContent = (content, citations)=>{
@@ -1645,7 +1683,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: boldMatch[1]
                             }, sIdx, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 295,
+                                lineNumber: 338,
                                 columnNumber: 21
                             }, this);
                         }
@@ -1664,7 +1702,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                     children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(idx)
                                 }, sIdx, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 313,
+                                    lineNumber: 356,
                                     columnNumber: 23
                                 }, this);
                             }
@@ -1673,19 +1711,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                             children: seg
                         }, sIdx, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 330,
+                            lineNumber: 373,
                             columnNumber: 24
                         }, this);
                     })
                 }, pIdx, false, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 290,
+                    lineNumber: 333,
                     columnNumber: 13
                 }, this);
             })
         }, void 0, false, {
             fileName: "[project]/components/workspace/research-desk.tsx",
-            lineNumber: 286,
+            lineNumber: 329,
             columnNumber: 7
         }, this);
     };
@@ -1707,20 +1745,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 345,
+                                        lineNumber: 388,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: activeCitation.pageLabel
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 348,
+                                        lineNumber: 391,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 344,
+                                lineNumber: 387,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
@@ -1729,41 +1767,72 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                     title: activeCitation.documentTitle
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 351,
+                                    lineNumber: 394,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 350,
+                                lineNumber: 393,
                                 columnNumber: 13
+                            }, this),
+                            activeCitation.folderPath && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "flex items-center gap-1.5 text-xs text-muted-foreground",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__["Folder"], {
+                                        className: "h-3.5 w-3.5 text-primary/80 shrink-0"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 398,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        className: "truncate",
+                                        children: activeCitation.folderPath
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 399,
+                                        columnNumber: 17
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                lineNumber: 397,
+                                columnNumber: 15
                             }, this),
                             (activeCitation.jalaliDate || activeCitation.isoDate) && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground persian-nums",
                                 children: [
                                     activeCitation.jalaliDate && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                        className: "inline-flex items-center rounded-md bg-secondary px-2 py-0.5 font-medium text-foreground/85",
                                         children: [
                                             "تاریخ شمسی: ",
                                             (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(activeCitation.jalaliDate)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 356,
+                                        lineNumber: 405,
+                                        columnNumber: 19
+                                    }, this),
+                                    activeCitation.jalaliDate && activeCitation.isoDate && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                        "aria-hidden": "true",
+                                        children: "·"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 408,
                                         columnNumber: 19
                                     }, this),
                                     activeCitation.isoDate && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                        className: "inline-flex items-center rounded-md bg-secondary/70 px-2 py-0.5 font-mono text-[10.5px]",
+                                        className: "font-mono text-[10.5px]",
                                         dir: "ltr",
                                         children: activeCitation.isoDate
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 361,
+                                        lineNumber: 411,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 354,
+                                lineNumber: 403,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1771,7 +1840,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: activeCitation.headingPath || activeCitation.section
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 367,
+                                lineNumber: 417,
                                 columnNumber: 13
                             }, this),
                             activeCitation.supersededByTitle && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1781,7 +1850,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         className: "h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 372,
+                                        lineNumber: 422,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1791,7 +1860,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: "هشدار نسخه جدیدتر / الحاقیه: "
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 374,
+                                                lineNumber: 424,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1802,19 +1871,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 375,
+                                                lineNumber: 425,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 373,
+                                        lineNumber: 423,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 371,
+                                lineNumber: 421,
                                 columnNumber: 15
                             }, this),
                             activeCitation.llmContext && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1825,25 +1894,25 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: "بافت زمینه‌ای بازیابی: "
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 383,
+                                        lineNumber: 433,
                                         columnNumber: 17
                                     }, this),
                                     activeCitation.llmContext
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 382,
+                                lineNumber: 432,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 343,
+                        lineNumber: 386,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 389,
+                        lineNumber: 439,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1857,7 +1926,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: "قطعه همسایه پیشین:"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 394,
+                                        lineNumber: 444,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1865,13 +1934,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: activeCitation.contextBefore
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 397,
+                                        lineNumber: 447,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 393,
+                                lineNumber: 443,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("blockquote", {
@@ -1879,7 +1948,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: activeCitation.excerpt
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 403,
+                                lineNumber: 453,
                                 columnNumber: 13
                             }, this),
                             activeCitation.contextAfter && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1890,7 +1959,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: "قطعه همسایه پسین:"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 409,
+                                        lineNumber: 459,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1898,19 +1967,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: activeCitation.contextAfter
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 412,
+                                        lineNumber: 462,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 408,
+                                lineNumber: 458,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 391,
+                        lineNumber: 441,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1927,20 +1996,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         className: "h-3.5 w-3.5"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 429,
+                                        lineNumber: 479,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "مطالعه کامل سند"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 430,
+                                        lineNumber: 480,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 420,
+                                lineNumber: 470,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1954,13 +2023,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(Math.round(activeCitation.score))
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 434,
+                                                lineNumber: 484,
                                                 columnNumber: 25
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 433,
+                                        lineNumber: 483,
                                         columnNumber: 15
                                     }, this),
                                     activeCitation.semanticScore !== undefined && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1971,7 +2040,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 437,
+                                        lineNumber: 487,
                                         columnNumber: 17
                                     }, this),
                                     activeCitation.lexicalScore !== undefined && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1982,7 +2051,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 440,
+                                        lineNumber: 490,
                                         columnNumber: 17
                                     }, this),
                                     activeCitation.rerankScore !== undefined && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1993,19 +2062,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 443,
+                                        lineNumber: 493,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 432,
+                                lineNumber: 482,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 419,
+                        lineNumber: 469,
                         columnNumber: 11
                     }, this),
                     allCitations.length > 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2016,7 +2085,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: "سایر استنادهای این گفت‌وگو"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 450,
+                                lineNumber: 500,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2042,7 +2111,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 471,
+                                                        lineNumber: 521,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2050,13 +2119,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: hit.pageLabel
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 474,
+                                                        lineNumber: 524,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 470,
+                                                lineNumber: 520,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2067,33 +2136,34 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         showExtension: false
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 479,
+                                                        lineNumber: 529,
                                                         columnNumber: 25
                                                     }, this),
+                                                    hit.folderPath ? " · ".concat(hit.folderPath) : "",
                                                     hit.jalaliDate ? " · ".concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(hit.jalaliDate)) : "",
                                                     hit.supersededByTitle ? " · (دارای الحاقیه)" : ""
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 478,
+                                                lineNumber: 528,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, key, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 460,
+                                        lineNumber: 510,
                                         columnNumber: 21
                                     }, this);
                                 })
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 453,
+                                lineNumber: 503,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 449,
+                        lineNumber: 499,
                         columnNumber: 13
                     }, this)
                 ]
@@ -2104,7 +2174,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                         className: "h-6 w-6 mx-auto text-primary/70"
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 492,
+                        lineNumber: 543,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2112,7 +2182,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                         children: "هنوز استنادی انتخاب نشده است"
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 493,
+                        lineNumber: 544,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2120,20 +2190,216 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                         children: "پس از ارسال پرسش، روی شماره‌های استناد درون پاسخ کلیک کنید تا متن اصلی منبع اینجا نمایش داده شود."
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 496,
+                        lineNumber: 547,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/research-desk.tsx",
-                lineNumber: 491,
+                lineNumber: 542,
                 columnNumber: 9
             }, this)
         }, void 0, false, {
             fileName: "[project]/components/workspace/research-desk.tsx",
-            lineNumber: 340,
+            lineNumber: 383,
             columnNumber: 5
         }, this);
+    const renderScopeTreeNode = (node)=>{
+        const { folder, children, depth, recursiveDocCount } = node;
+        const directDocs = documents.filter((d)=>d.folderId === folder.id);
+        if (recursiveDocCount === 0 && children.length === 0) return null;
+        const folderState = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderScopeState"])(folder.id, documents, folders, scope);
+        const isCollapsed = Boolean(collapsedScopeFolders[folder.id]);
+        const hasExpandableContent = children.length > 0 || directDocs.length > 0;
+        const isLocked = folder.allowUploads === false;
+        const indentLevel = Math.max(0, depth - 1);
+        return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+            className: "space-y-1.5",
+            children: [
+                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                    className: "flex items-center gap-1.5 rounded-xl bg-secondary/45 px-2.5 py-2 min-h-10 text-xs font-semibold text-foreground transition-colors",
+                    style: {
+                        marginRight: "".concat(indentLevel * 12, "px")
+                    },
+                    children: [
+                        hasExpandableContent ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                            type: "button",
+                            onClick: ()=>setCollapsedScopeFolders((prev)=>({
+                                        ...prev,
+                                        [folder.id]: !prev[folder.id]
+                                    })),
+                            "aria-label": isCollapsed ? "باز کردن زیرمجموعه‌های ".concat(folder.name) : "بستن زیرمجموعه‌های ".concat(folder.name),
+                            className: "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer",
+                            children: isCollapsed ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$left$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronLeft$3e$__["ChevronLeft"], {
+                                className: "h-3.5 w-3.5"
+                            }, void 0, false, {
+                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                lineNumber: 595,
+                                columnNumber: 17
+                            }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$down$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronDown$3e$__["ChevronDown"], {
+                                className: "h-3.5 w-3.5"
+                            }, void 0, false, {
+                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                lineNumber: 597,
+                                columnNumber: 17
+                            }, this)
+                        }, void 0, false, {
+                            fileName: "[project]/components/workspace/research-desk.tsx",
+                            lineNumber: 579,
+                            columnNumber: 13
+                        }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                            className: "h-6 w-4 shrink-0",
+                            "aria-hidden": "true"
+                        }, void 0, false, {
+                            fileName: "[project]/components/workspace/research-desk.tsx",
+                            lineNumber: 601,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                            className: "flex min-w-0 flex-1 items-center gap-2 cursor-pointer",
+                            children: [
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$checkbox$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Checkbox"], {
+                                    checked: folderState === "indeterminate" ? "indeterminate" : folderState === "checked",
+                                    onCheckedChange: ()=>onToggleFolderScope(folder.id),
+                                    "aria-label": "انتخاب پوشه ".concat(folder.name)
+                                }, void 0, false, {
+                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                    lineNumber: 605,
+                                    columnNumber: 13
+                                }, this),
+                                isLocked ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2d$lock$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__FolderLock$3e$__["FolderLock"], {
+                                    className: "h-3.5 w-3.5 text-saffron shrink-0"
+                                }, void 0, false, {
+                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                    lineNumber: 615,
+                                    columnNumber: 15
+                                }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__["Folder"], {
+                                    className: "h-3.5 w-3.5 text-primary shrink-0"
+                                }, void 0, false, {
+                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                    lineNumber: 617,
+                                    columnNumber: 15
+                                }, this),
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                    className: "truncate flex-1",
+                                    children: folder.name
+                                }, void 0, false, {
+                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                    lineNumber: 619,
+                                    columnNumber: 13
+                                }, this),
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                    className: "text-[11px] font-normal text-muted-foreground persian-nums shrink-0",
+                                    children: [
+                                        "(",
+                                        (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(recursiveDocCount),
+                                        ")"
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                    lineNumber: 620,
+                                    columnNumber: 13
+                                }, this)
+                            ]
+                        }, void 0, true, {
+                            fileName: "[project]/components/workspace/research-desk.tsx",
+                            lineNumber: 604,
+                            columnNumber: 11
+                        }, this)
+                    ]
+                }, void 0, true, {
+                    fileName: "[project]/components/workspace/research-desk.tsx",
+                    lineNumber: 574,
+                    columnNumber: 9
+                }, this),
+                !isCollapsed && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                    className: "space-y-1",
+                    children: [
+                        directDocs.map((doc)=>{
+                            const checked = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["isDocumentInScope"])(doc, folders, scope);
+                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                style: {
+                                    marginRight: "".concat((indentLevel + 1) * 12, "px")
+                                },
+                                className: "flex items-start gap-2.5 rounded-xl px-2.5 py-2 min-h-10 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$checkbox$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Checkbox"], {
+                                        checked: checked,
+                                        onCheckedChange: ()=>onToggleDocumentScope(doc.id),
+                                        "aria-label": "انتخاب منبع ".concat(doc.title),
+                                        className: "mt-0.5"
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 636,
+                                        columnNumber: 19
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "min-w-0 flex-1",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "flex items-center gap-1.5",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$format$2d$icon$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormatIcon"], {
+                                                        format: doc.format
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                                        lineNumber: 644,
+                                                        columnNumber: 23
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FilenameLabel"], {
+                                                        title: doc.title,
+                                                        className: "text-xs font-medium text-foreground"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                                        lineNumber: 645,
+                                                        columnNumber: 23
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                                lineNumber: 643,
+                                                columnNumber: 21
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                className: "text-[11px] text-muted-foreground mt-0.5 truncate",
+                                                children: [
+                                                    doc.updatedAt,
+                                                    " · ",
+                                                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(doc.chunks.length),
+                                                    " قطعه نمایه"
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                                lineNumber: 650,
+                                                columnNumber: 21
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 642,
+                                        columnNumber: 19
+                                    }, this)
+                                ]
+                            }, doc.id, true, {
+                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                lineNumber: 631,
+                                columnNumber: 17
+                            }, this);
+                        }),
+                        children.map((child)=>renderScopeTreeNode(child))
+                    ]
+                }, void 0, true, {
+                    fileName: "[project]/components/workspace/research-desk.tsx",
+                    lineNumber: 627,
+                    columnNumber: 11
+                }, this)
+            ]
+        }, folder.id, true, {
+            fileName: "[project]/components/workspace/research-desk.tsx",
+            lineNumber: 573,
+            columnNumber: 7
+        }, this);
+    };
     const renderScopeContent = ()=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
             className: "p-4 sm:p-5 space-y-4",
             children: [
@@ -2147,21 +2413,21 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                     children: "دامنه جست‌وجوی این میز پژوهش"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 509,
+                                    lineNumber: 668,
                                     columnNumber: 11
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                     className: "text-xs text-muted-foreground mt-0.5",
-                                    children: "تیک زدن هر پوشه، تمام اسناد درون آن را یکجا تغییر می‌دهد."
+                                    children: "تیک زدن هر پوشه، تمام زیرپوشه‌ها و اسناد درون آن را یکجا تغییر می‌دهد."
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 512,
+                                    lineNumber: 671,
                                     columnNumber: 11
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 508,
+                            lineNumber: 667,
                             columnNumber: 9
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2173,172 +2439,39 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                             children: scope.all && scope.excludedDocumentIds.length === 0 && scope.excludedFolderIds.length === 0 ? "لغو همه" : "انتخاب همه"
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 516,
+                            lineNumber: 675,
                             columnNumber: 9
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 507,
+                    lineNumber: 666,
                     columnNumber: 7
                 }, this),
                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 531,
+                    lineNumber: 690,
                     columnNumber: 7
                 }, this),
                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                    className: "space-y-4",
+                    className: "space-y-3",
                     children: [
-                        folders.map((folder)=>{
-                            const folderDocs = documents.filter((d)=>d.folderId === folder.id);
-                            if (folderDocs.length === 0) return null;
-                            const folderState = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderScopeState"])(folder.id, documents, folders, scope);
-                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                className: "space-y-2",
-                                children: [
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
-                                        className: "flex items-center gap-2.5 rounded-xl bg-secondary/45 px-3 py-2.5 min-h-11 text-xs font-semibold text-foreground cursor-pointer active:bg-secondary/70 transition-colors",
-                                        children: [
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$checkbox$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Checkbox"], {
-                                                checked: folderState === "indeterminate" ? "indeterminate" : folderState === "checked",
-                                                onCheckedChange: ()=>onToggleFolderScope(folder.id),
-                                                "aria-label": "انتخاب پوشه ".concat(folder.name)
-                                            }, void 0, false, {
-                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 547,
-                                                columnNumber: 17
-                                            }, this),
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__["Folder"], {
-                                                className: "h-3.5 w-3.5 text-primary shrink-0"
-                                            }, void 0, false, {
-                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 556,
-                                                columnNumber: 17
-                                            }, this),
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                className: "truncate flex-1",
-                                                children: folder.name
-                                            }, void 0, false, {
-                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 557,
-                                                columnNumber: 17
-                                            }, this),
-                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                className: "text-[11px] font-normal text-muted-foreground persian-nums",
-                                                children: [
-                                                    "(",
-                                                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(folderDocs.length),
-                                                    ")"
-                                                ]
-                                            }, void 0, true, {
-                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 558,
-                                                columnNumber: 17
-                                            }, this)
-                                        ]
-                                    }, void 0, true, {
-                                        fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 546,
-                                        columnNumber: 15
-                                    }, this),
-                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                        className: "space-y-1 pr-2 sm:pr-3",
-                                        children: folderDocs.map((doc)=>{
-                                            const checked = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["isDocumentInScope"])(doc, folders, scope);
-                                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
-                                                className: "flex items-start gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer",
-                                                children: [
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$checkbox$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Checkbox"], {
-                                                        checked: checked,
-                                                        onCheckedChange: ()=>onToggleDocumentScope(doc.id),
-                                                        "aria-label": "انتخاب منبع ".concat(doc.title),
-                                                        className: "mt-0.5"
-                                                    }, void 0, false, {
-                                                        fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 571,
-                                                        columnNumber: 23
-                                                    }, this),
-                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                        className: "min-w-0 flex-1",
-                                                        children: [
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                                className: "flex items-center gap-1.5",
-                                                                children: [
-                                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$format$2d$icon$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormatIcon"], {
-                                                                        format: doc.format
-                                                                    }, void 0, false, {
-                                                                        fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 579,
-                                                                        columnNumber: 27
-                                                                    }, this),
-                                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FilenameLabel"], {
-                                                                        title: doc.title,
-                                                                        className: "text-xs font-medium text-foreground"
-                                                                    }, void 0, false, {
-                                                                        fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 580,
-                                                                        columnNumber: 27
-                                                                    }, this)
-                                                                ]
-                                                            }, void 0, true, {
-                                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 578,
-                                                                columnNumber: 25
-                                                            }, this),
-                                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                                                                className: "text-[11px] text-muted-foreground mt-0.5 truncate",
-                                                                children: [
-                                                                    doc.updatedAt,
-                                                                    " · ",
-                                                                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(doc.chunks.length),
-                                                                    " قطعه نمایه"
-                                                                ]
-                                                            }, void 0, true, {
-                                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 585,
-                                                                columnNumber: 25
-                                                            }, this)
-                                                        ]
-                                                    }, void 0, true, {
-                                                        fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 577,
-                                                        columnNumber: 23
-                                                    }, this)
-                                                ]
-                                            }, doc.id, true, {
-                                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 567,
-                                                columnNumber: 21
-                                            }, this);
-                                        })
-                                    }, void 0, false, {
-                                        fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 563,
-                                        columnNumber: 15
-                                    }, this)
-                                ]
-                            }, folder.id, true, {
-                                fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 545,
-                                columnNumber: 13
-                            }, this);
-                        }),
+                        scopeFolderTree.map((node)=>renderScopeTreeNode(node)),
                         documents.some((d)=>d.folderId === null) && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                            className: "space-y-2",
+                            className: "space-y-2 pt-1",
                             children: [
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                     className: "text-xs font-semibold text-muted-foreground",
-                                    children: "سایر اسناد کتابخانه"
+                                    children: "سایر اسناد کتابخانه (ریشه)"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 599,
+                                    lineNumber: 697,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     className: "space-y-1 pr-1",
                                     children: documents.filter((d)=>d.folderId === null).map((doc)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
-                                            className: "flex items-start gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer",
+                                            className: "flex items-start gap-3 rounded-xl px-2.5 py-2 min-h-10 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer",
                                             children: [
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$checkbox$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Checkbox"], {
                                                     checked: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["isDocumentInScope"])(doc, folders, scope),
@@ -2347,7 +2480,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "mt-0.5"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 610,
+                                                    lineNumber: 708,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2358,7 +2491,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                             className: "text-xs font-medium text-foreground"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 617,
+                                                            lineNumber: 715,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2366,42 +2499,42 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                             children: doc.updatedAt
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 621,
+                                                            lineNumber: 719,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 616,
+                                                    lineNumber: 714,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, doc.id, true, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 606,
+                                            lineNumber: 704,
                                             columnNumber: 19
                                         }, this))
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 602,
+                                    lineNumber: 700,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 598,
+                            lineNumber: 696,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 533,
+                    lineNumber: 692,
                     columnNumber: 7
                 }, this)
             ]
         }, void 0, true, {
             fileName: "[project]/components/workspace/research-desk.tsx",
-            lineNumber: 506,
+            lineNumber: 665,
             columnNumber: 5
         }, this);
     const renderThreadsContent = ()=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2420,20 +2553,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                             className: "h-4 w-4"
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 645,
+                            lineNumber: 743,
                             columnNumber: 9
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                             children: "شروع گفت‌وگوی پژوهشی تازه"
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 646,
+                            lineNumber: 744,
                             columnNumber: 9
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 636,
+                    lineNumber: 734,
                     columnNumber: 7
                 }, this),
                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2458,7 +2591,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: thread.title
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 670,
+                                                lineNumber: 768,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2468,7 +2601,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: thread.updatedAt
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 674,
+                                                        lineNumber: 772,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2476,7 +2609,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: "·"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 675,
+                                                        lineNumber: 773,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2486,19 +2619,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 676,
+                                                        lineNumber: 774,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 673,
+                                                lineNumber: 771,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 662,
+                                        lineNumber: 760,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2518,12 +2651,12 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-3.5 w-3.5"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 692,
+                                                    lineNumber: 790,
                                                     columnNumber: 21
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 681,
+                                                lineNumber: 779,
                                                 columnNumber: 19
                                             }, this),
                                             threads.length > 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2537,41 +2670,41 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-3.5 w-3.5"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 703,
+                                                    lineNumber: 801,
                                                     columnNumber: 23
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 695,
+                                                lineNumber: 793,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 680,
+                                        lineNumber: 778,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 661,
+                                lineNumber: 759,
                                 columnNumber: 15
                             }, this)
                         }, thread.id, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 653,
+                            lineNumber: 751,
                             columnNumber: 13
                         }, this);
                     })
                 }, void 0, false, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 649,
+                    lineNumber: 747,
                     columnNumber: 7
                 }, this)
             ]
         }, void 0, true, {
             fileName: "[project]/components/workspace/research-desk.tsx",
-            lineNumber: 635,
+            lineNumber: 733,
             columnNumber: 5
         }, this);
     const lastMessage = activeThread === null || activeThread === void 0 ? void 0 : activeThread.messages[activeThread.messages.length - 1];
@@ -2611,13 +2744,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                         children: tab.label
                     }, tab.id, false, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 735,
+                        lineNumber: 833,
                         columnNumber: 13
                     }, this);
                 })
             }, void 0, false, {
                 fileName: "[project]/components/workspace/research-desk.tsx",
-                lineNumber: 720,
+                lineNumber: 818,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -2637,14 +2770,14 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 className: "object-cover object-[75%_45%] scale-110"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 762,
+                                lineNumber: 860,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "absolute inset-0 bg-gradient-to-l from-[#0A1D24]/92 via-[#0A1D24]/68 to-[#0A1D24]/78"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 771,
+                                lineNumber: 869,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2658,7 +2791,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: "میز پژوهش مستند · جست‌وجوی ترکیبی محلی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 774,
+                                                lineNumber: 872,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
@@ -2666,13 +2799,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: (_activeThread_title = activeThread === null || activeThread === void 0 ? void 0 : activeThread.title) !== null && _activeThread_title !== void 0 ? _activeThread_title : "پژوهش تازه در اسناد محرمانه"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 777,
+                                                lineNumber: 875,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 773,
+                                        lineNumber: 871,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2685,7 +2818,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 782,
+                                                lineNumber: 880,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2693,7 +2826,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: "·"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 783,
+                                                lineNumber: 881,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2703,25 +2836,25 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 784,
+                                                lineNumber: 882,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 781,
+                                        lineNumber: 879,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 772,
+                                lineNumber: 870,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 761,
+                        lineNumber: 859,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$scroll$2d$area$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ScrollArea"], {
@@ -2740,7 +2873,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     children: "از اسناد محرمانه خود بپرسید"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 797,
+                                                    lineNumber: 895,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2752,7 +2885,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                             children: "@"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 802,
+                                                            lineNumber: 900,
                                                             columnNumber: 38
                                                         }, this),
                                                         " ",
@@ -2760,13 +2893,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 800,
+                                                    lineNumber: 898,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 796,
+                                            lineNumber: 894,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2780,34 +2913,34 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                             children: prompt
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 814,
+                                                            lineNumber: 912,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$arrow$2d$up$2d$left$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ArrowUpLeft$3e$__["ArrowUpLeft"], {
                                                             className: "h-4 w-4 text-primary shrink-0"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 815,
+                                                            lineNumber: 913,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, prompt, true, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 808,
+                                                    lineNumber: 906,
                                                     columnNumber: 21
                                                 }, this))
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 806,
+                                            lineNumber: 904,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 795,
+                                    lineNumber: 893,
                                     columnNumber: 15
                                 }, this) : activeThread.messages.map((msg)=>{
-                                    var _msg_mentionedDocTitles;
+                                    var _msg_mentionedFolderPaths, _msg_mentionedDocTitles;
                                     const isUser = msg.role === "user";
                                     const isThinkingOpen = Boolean(expandedThinking[msg.id]);
                                     var _msg_engineLabel;
@@ -2839,7 +2972,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: isUser ? "پرسش پژوهشگر" : (_msg_engineLabel = msg.engineLabel) !== null && _msg_engineLabel !== void 0 ? _msg_engineLabel : "دستیار پژوهش لنز"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 838,
+                                                        lineNumber: 936,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2859,7 +2992,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                         className: "h-3.5 w-3.5 sm:h-3 sm:w-3"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 854,
+                                                                        lineNumber: 952,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2867,13 +3000,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                         children: "کپی"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 855,
+                                                                        lineNumber: 953,
                                                                         columnNumber: 29
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 845,
+                                                                lineNumber: 943,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2881,22 +3014,22 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: msg.createdAt
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 858,
+                                                                lineNumber: 956,
                                                                 columnNumber: 25
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 843,
+                                                        lineNumber: 941,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 837,
+                                                lineNumber: 935,
                                                 columnNumber: 21
                                             }, this),
-                                            isUser && (msg.attachedImageName || msg.mentionedDocTitles && msg.mentionedDocTitles.length > 0) && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            isUser && (msg.attachedImageName || msg.mentionedFolderPaths && msg.mentionedFolderPaths.length > 0 || msg.mentionedDocTitles && msg.mentionedDocTitles.length > 0) && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                                 className: "flex flex-wrap items-center gap-2 text-xs text-primary",
                                                 children: [
                                                     msg.attachedImageName && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2906,7 +3039,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 className: "h-3 w-3"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 869,
+                                                                lineNumber: 969,
                                                                 columnNumber: 31
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2914,15 +3047,39 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: msg.attachedImageName
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 870,
+                                                                lineNumber: 970,
                                                                 columnNumber: 31
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 868,
+                                                        lineNumber: 968,
                                                         columnNumber: 29
                                                     }, this),
+                                                    (_msg_mentionedFolderPaths = msg.mentionedFolderPaths) === null || _msg_mentionedFolderPaths === void 0 ? void 0 : _msg_mentionedFolderPaths.map((folderPath)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                            className: "inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5",
+                                                            children: [
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__["Folder"], {
+                                                                    className: "h-3 w-3 shrink-0"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                                    lineNumber: 980,
+                                                                    columnNumber: 31
+                                                                }, this),
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                    className: "truncate max-w-[240px]",
+                                                                    children: folderPath
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                                    lineNumber: 981,
+                                                                    columnNumber: 31
+                                                                }, this)
+                                                            ]
+                                                        }, folderPath, true, {
+                                                            fileName: "[project]/components/workspace/research-desk.tsx",
+                                                            lineNumber: 976,
+                                                            columnNumber: 29
+                                                        }, this)),
                                                     (_msg_mentionedDocTitles = msg.mentionedDocTitles) === null || _msg_mentionedDocTitles === void 0 ? void 0 : _msg_mentionedDocTitles.map((title)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             className: "inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5",
                                                             children: [
@@ -2930,7 +3087,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                     className: "h-3 w-3"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                    lineNumber: 880,
+                                                                    lineNumber: 991,
                                                                     columnNumber: 31
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -2938,19 +3095,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                     children: title
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                    lineNumber: 881,
+                                                                    lineNumber: 992,
                                                                     columnNumber: 31
                                                                 }, this)
                                                             ]
                                                         }, title, true, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 876,
+                                                            lineNumber: 987,
                                                             columnNumber: 29
                                                         }, this))
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 866,
+                                                lineNumber: 966,
                                                 columnNumber: 25
                                             }, this),
                                             !isUser && msg.thinkingSummary && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2968,33 +3125,33 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 className: "h-3.5 w-3.5 text-primary"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 900,
+                                                                lineNumber: 1011,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                 children: "مسیر بازیابی و استناد"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 901,
+                                                                lineNumber: 1012,
                                                                 columnNumber: 27
                                                             }, this),
                                                             isThinkingOpen ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$up$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronUp$3e$__["ChevronUp"], {
                                                                 className: "h-3.5 w-3.5"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 903,
+                                                                lineNumber: 1014,
                                                                 columnNumber: 29
                                                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$down$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronDown$3e$__["ChevronDown"], {
                                                                 className: "h-3.5 w-3.5"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 905,
+                                                                lineNumber: 1016,
                                                                 columnNumber: 29
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 889,
+                                                        lineNumber: 1000,
                                                         columnNumber: 25
                                                     }, this),
                                                     isThinkingOpen && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3004,7 +3161,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: msg.thinkingSummary
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 910,
+                                                                lineNumber: 1021,
                                                                 columnNumber: 29
                                                             }, this),
                                                             msg.multiHopTrace && msg.multiHopTrace.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("ol", {
@@ -3023,25 +3180,25 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                 ]
                                                                             }, void 0, true, {
                                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                lineNumber: 915,
+                                                                                lineNumber: 1026,
                                                                                 columnNumber: 37
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                                 children: step.detail
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                lineNumber: 918,
+                                                                                lineNumber: 1029,
                                                                                 columnNumber: 37
                                                                             }, this)
                                                                         ]
                                                                     }, step.stepNumber, true, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 914,
+                                                                        lineNumber: 1025,
                                                                         columnNumber: 35
                                                                     }, this))
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 912,
+                                                                lineNumber: 1023,
                                                                 columnNumber: 31
                                                             }, this),
                                                             msg.queryPlan && msg.queryPlan.lexicalVariants.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3052,26 +3209,26 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                         children: "کلیدواژه‌های برنامه‌ریز: "
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 925,
+                                                                        lineNumber: 1036,
                                                                         columnNumber: 33
                                                                     }, this),
                                                                     msg.queryPlan.lexicalVariants.slice(0, 6).join(" · ")
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 924,
+                                                                lineNumber: 1035,
                                                                 columnNumber: 31
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 909,
+                                                        lineNumber: 1020,
                                                         columnNumber: 27
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 888,
+                                                lineNumber: 999,
                                                 columnNumber: 23
                                             }, this),
                                             !isUser && msg.abstained && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3081,7 +3238,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         className: "h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 937,
+                                                        lineNumber: 1048,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3092,7 +3249,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: "دروازه اطمینان فعال شد (پاسخ بدون سند مسدود گردید)"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 939,
+                                                                lineNumber: 1050,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3100,19 +3257,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: msg.abstentionReason
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 942,
+                                                                lineNumber: 1053,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 938,
+                                                        lineNumber: 1049,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 936,
+                                                lineNumber: 1047,
                                                 columnNumber: 23
                                             }, this),
                                             !isUser && msg.mathComputations && msg.mathComputations.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3125,20 +3282,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 className: "h-4 w-4 shrink-0"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 953,
+                                                                lineNumber: 1064,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                 children: "محاسبه ریاضی قطعی روی کل رکوردهای استخراج‌شده"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 954,
+                                                                lineNumber: 1065,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 952,
+                                                        lineNumber: 1063,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3154,7 +3311,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                 children: calc.metricLabel
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                lineNumber: 963,
+                                                                                lineNumber: 1074,
                                                                                 columnNumber: 33
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3163,13 +3320,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                 children: calc.formattedValue
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                lineNumber: 966,
+                                                                                lineNumber: 1077,
                                                                                 columnNumber: 33
                                                                             }, this)
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 962,
+                                                                        lineNumber: 1073,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3186,7 +3343,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 970,
+                                                                        lineNumber: 1081,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     calc.currencyWarning && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3194,24 +3351,24 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                         children: calc.currencyWarning
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 976,
+                                                                        lineNumber: 1087,
                                                                         columnNumber: 33
                                                                     }, this)
                                                                 ]
                                                             }, "".concat(calc.metricLabel, "-").concat(idx), true, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 958,
+                                                                lineNumber: 1069,
                                                                 columnNumber: 29
                                                             }, this))
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 956,
+                                                        lineNumber: 1067,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 951,
+                                                lineNumber: 1062,
                                                 columnNumber: 23
                                             }, this),
                                             renderMessageContent(msg.content, msg.citations),
@@ -3222,13 +3379,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         className: "h-3.5 w-3.5 shrink-0 mt-0.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1000,
+                                                        lineNumber: 1111,
                                                         columnNumber: 29
                                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$triangle$2d$alert$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__AlertTriangle$3e$__["AlertTriangle"], {
                                                         className: "h-3.5 w-3.5 shrink-0 mt-0.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1002,
+                                                        lineNumber: 1113,
                                                         columnNumber: 29
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3241,7 +3398,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 1006,
+                                                            lineNumber: 1117,
                                                             columnNumber: 31
                                                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Fragment"], {
                                                             children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3255,19 +3412,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1011,
+                                                                lineNumber: 1122,
                                                                 columnNumber: 33
                                                             }, this)
                                                         }, void 0, false)
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1004,
+                                                        lineNumber: 1115,
                                                         columnNumber: 27
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 992,
+                                                lineNumber: 1103,
                                                 columnNumber: 25
                                             }, this),
                                             !isUser && msg.agentSteps && msg.agentSteps.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3278,7 +3435,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: "گام‌های اجرایی عامل هوشمند"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1027,
+                                                        lineNumber: 1138,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3295,19 +3452,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                     className: "h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                    lineNumber: 1039,
+                                                                                    lineNumber: 1150,
                                                                                     columnNumber: 37
                                                                                 }, this) : step.status === "needs-approval" ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$shield$2d$alert$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ShieldAlert$3e$__["ShieldAlert"], {
                                                                                     className: "h-4 w-4 text-saffron shrink-0 mt-0.5"
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                    lineNumber: 1041,
+                                                                                    lineNumber: 1152,
                                                                                     columnNumber: 37
                                                                                 }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$x$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__X$3e$__["X"], {
                                                                                     className: "h-4 w-4 text-muted-foreground shrink-0 mt-0.5"
                                                                                 }, void 0, false, {
                                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                    lineNumber: 1043,
+                                                                                    lineNumber: 1154,
                                                                                     columnNumber: 37
                                                                                 }, this),
                                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3318,7 +3475,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                             children: step.toolName
                                                                                         }, void 0, false, {
                                                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                            lineNumber: 1046,
+                                                                                            lineNumber: 1157,
                                                                                             columnNumber: 37
                                                                                         }, this),
                                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3326,24 +3483,24 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                             children: step.summary
                                                                                         }, void 0, false, {
                                                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                            lineNumber: 1049,
+                                                                                            lineNumber: 1160,
                                                                                             columnNumber: 37
                                                                                         }, this)
                                                                                     ]
                                                                                 }, void 0, true, {
                                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                    lineNumber: 1045,
+                                                                                    lineNumber: 1156,
                                                                                     columnNumber: 35
                                                                                 }, this)
                                                                             ]
                                                                         }, void 0, true, {
                                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                            lineNumber: 1037,
+                                                                            lineNumber: 1148,
                                                                             columnNumber: 33
                                                                         }, this)
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 1036,
+                                                                        lineNumber: 1147,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     step.status === "needs-approval" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3362,20 +3519,20 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                         className: "h-3.5 w-3.5"
                                                                                     }, void 0, false, {
                                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                        lineNumber: 1069,
+                                                                                        lineNumber: 1180,
                                                                                         columnNumber: 37
                                                                                     }, this),
                                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                                         children: "تأیید یک‌بار و اجرا"
                                                                                     }, void 0, false, {
                                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                        lineNumber: 1070,
+                                                                                        lineNumber: 1181,
                                                                                         columnNumber: 37
                                                                                     }, this)
                                                                                 ]
                                                                             }, void 0, true, {
                                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                lineNumber: 1058,
+                                                                                lineNumber: 1169,
                                                                                 columnNumber: 35
                                                                             }, this),
                                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3392,43 +3549,43 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                                         className: "h-3.5 w-3.5"
                                                                                     }, void 0, false, {
                                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                        lineNumber: 1082,
+                                                                                        lineNumber: 1193,
                                                                                         columnNumber: 37
                                                                                     }, this),
                                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                                         children: "رد مجوز"
                                                                                     }, void 0, false, {
                                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                        lineNumber: 1083,
+                                                                                        lineNumber: 1194,
                                                                                         columnNumber: 37
                                                                                     }, this)
                                                                                 ]
                                                                             }, void 0, true, {
                                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                                lineNumber: 1072,
+                                                                                lineNumber: 1183,
                                                                                 columnNumber: 35
                                                                             }, this)
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                        lineNumber: 1057,
+                                                                        lineNumber: 1168,
                                                                         columnNumber: 33
                                                                     }, this)
                                                                 ]
                                                             }, step.id, true, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1032,
+                                                                lineNumber: 1143,
                                                                 columnNumber: 29
                                                             }, this))
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1030,
+                                                        lineNumber: 1141,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1026,
+                                                lineNumber: 1137,
                                                 columnNumber: 23
                                             }, this),
                                             !isUser && msg.citations && msg.citations.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3439,13 +3596,14 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: "منابع استنادشده:"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1095,
+                                                        lineNumber: 1206,
                                                         columnNumber: 25
                                                     }, this),
                                                     msg.citations.map((hit)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                                             type: "button",
                                                             onClick: ()=>handleCitationClick(hit),
-                                                            className: "inline-flex items-center gap-1.5 text-primary hover:underline cursor-pointer max-w-[240px]",
+                                                            title: hit.folderPath ? "".concat(hit.folderPath, " / ").concat(hit.documentTitle) : hit.documentTitle,
+                                                            className: "inline-flex items-center gap-1.5 text-primary hover:underline cursor-pointer max-w-[280px]",
                                                             children: [
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                     className: "font-semibold persian-nums shrink-0",
@@ -3456,7 +3614,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                    lineNumber: 1103,
+                                                                    lineNumber: 1219,
                                                                     columnNumber: 29
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FilenameLabel"], {
@@ -3464,25 +3622,25 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                     showExtension: false
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                    lineNumber: 1106,
+                                                                    lineNumber: 1222,
                                                                     columnNumber: 29
                                                                 }, this)
                                                             ]
                                                         }, "".concat(hit.chunkId, "-").concat(hit.index), true, {
                                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                                            lineNumber: 1097,
+                                                            lineNumber: 1208,
                                                             columnNumber: 27
                                                         }, this))
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1094,
+                                                lineNumber: 1205,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, msg.id, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 826,
+                                        lineNumber: 924,
                                         columnNumber: 19
                                     }, this);
                                 }),
@@ -3493,7 +3651,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                             children: "در حال جست‌وجوی قطعات مرتبط و تنظیم پاسخ مستند…"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 1118,
+                                            lineNumber: 1234,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3506,26 +3664,26 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-3 w-3"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1125,
+                                                    lineNumber: 1241,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                     children: "توقف"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1126,
+                                                    lineNumber: 1242,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 1119,
+                                            lineNumber: 1235,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 1117,
+                                    lineNumber: 1233,
                                     columnNumber: 15
                                 }, this),
                                 !isSending && (lastMessage === null || lastMessage === void 0 ? void 0 : lastMessage.role) === "assistant" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3541,43 +3699,43 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 className: "h-3.5 w-3.5"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1140,
+                                                lineNumber: 1256,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "تولید مجدد پاسخ"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1141,
+                                                lineNumber: 1257,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1133,
+                                        lineNumber: 1249,
                                         columnNumber: 17
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 1132,
+                                    lineNumber: 1248,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     ref: feedEndRef
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 1146,
+                                    lineNumber: 1262,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 793,
+                            lineNumber: 891,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 792,
+                        lineNumber: 890,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -3585,16 +3743,16 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                         className: "relative shrink-0 border-t border-border bg-background/70 p-3 sm:p-4 space-y-2.5",
                         children: [
                             mentionPickerOpen && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                className: "rounded-xl border border-border bg-popover p-2 shadow-lg space-y-1",
+                                className: "rounded-xl border border-border bg-popover p-2 shadow-lg space-y-2 max-h-[260px] overflow-y-auto",
                                 children: [
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                         className: "flex items-center justify-between px-2 py-1 text-[11px] text-muted-foreground",
                                         children: [
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                children: "انتخاب منبع با @ برای تمرکز مستقیم"
+                                                children: "انتخاب پوشه یا سند با @ برای تمرکز مستقیم جست‌وجو"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1159,
+                                                lineNumber: 1275,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3606,57 +3764,147 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-3.5 w-3.5"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1166,
+                                                    lineNumber: 1282,
                                                     columnNumber: 19
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1160,
+                                                lineNumber: 1276,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1158,
+                                        lineNumber: 1274,
                                         columnNumber: 15
                                     }, this),
-                                    mentionableDocs.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                    mentionableFolders.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "space-y-0.5",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                className: "px-2 pt-0.5 text-[10.5px] font-semibold text-muted-foreground",
+                                                children: "پوشه‌ها و زیرپوشه‌ها"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                                lineNumber: 1288,
+                                                columnNumber: 19
+                                            }, this),
+                                            mentionableFolders.map((param)=>{
+                                                let { folder, path, readyDocCount } = param;
+                                                return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                    type: "button",
+                                                    onClick: ()=>handleInsertFolderMention(folder),
+                                                    className: "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer",
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                            className: "flex items-center gap-2 min-w-0",
+                                                            children: [
+                                                                folder.allowUploads === false ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2d$lock$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__FolderLock$3e$__["FolderLock"], {
+                                                                    className: "h-3.5 w-3.5 text-saffron shrink-0"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                                    lineNumber: 1300,
+                                                                    columnNumber: 27
+                                                                }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__["Folder"], {
+                                                                    className: "h-3.5 w-3.5 text-primary shrink-0"
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                                    lineNumber: 1302,
+                                                                    columnNumber: 27
+                                                                }, this),
+                                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                                    className: "truncate font-medium text-foreground",
+                                                                    children: path
+                                                                }, void 0, false, {
+                                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                                    lineNumber: 1304,
+                                                                    columnNumber: 25
+                                                                }, this)
+                                                            ]
+                                                        }, void 0, true, {
+                                                            fileName: "[project]/components/workspace/research-desk.tsx",
+                                                            lineNumber: 1298,
+                                                            columnNumber: 23
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                            className: "shrink-0 text-[11px] text-muted-foreground persian-nums",
+                                                            children: [
+                                                                (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(readyDocCount),
+                                                                " سند"
+                                                            ]
+                                                        }, void 0, true, {
+                                                            fileName: "[project]/components/workspace/research-desk.tsx",
+                                                            lineNumber: 1308,
+                                                            columnNumber: 23
+                                                        }, this)
+                                                    ]
+                                                }, folder.id, true, {
+                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                    lineNumber: 1292,
+                                                    columnNumber: 21
+                                                }, this);
+                                            })
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 1287,
+                                        columnNumber: 17
+                                    }, this),
+                                    mentionableDocs.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "space-y-0.5",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                className: "px-2 pt-0.5 text-[10.5px] font-semibold text-muted-foreground",
+                                                children: "اسناد آماده"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/research-desk.tsx",
+                                                lineNumber: 1318,
+                                                columnNumber: 19
+                                            }, this),
+                                            mentionableDocs.map((doc)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                    type: "button",
+                                                    onClick: ()=>handleInsertMention(doc),
+                                                    className: "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer",
+                                                    children: [
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$format$2d$icon$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormatIcon"], {
+                                                            format: doc.format
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/components/workspace/research-desk.tsx",
+                                                            lineNumber: 1328,
+                                                            columnNumber: 23
+                                                        }, this),
+                                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FilenameLabel"], {
+                                                            title: doc.title,
+                                                            className: "text-foreground"
+                                                        }, void 0, false, {
+                                                            fileName: "[project]/components/workspace/research-desk.tsx",
+                                                            lineNumber: 1329,
+                                                            columnNumber: 23
+                                                        }, this)
+                                                    ]
+                                                }, doc.id, true, {
+                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                    lineNumber: 1322,
+                                                    columnNumber: 21
+                                                }, this))
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                        lineNumber: 1317,
+                                        columnNumber: 17
+                                    }, this),
+                                    mentionableFolders.length === 0 && mentionableDocs.length === 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                         className: "px-2 py-2 text-xs text-muted-foreground",
-                                        children: "سند آماده‌ای با این نام یافت نشد."
+                                        children: "پوشه یا سند آماده‌ای با این نام یافت نشد."
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1170,
+                                        lineNumber: 1336,
                                         columnNumber: 17
-                                    }, this) : mentionableDocs.map((doc)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
-                                            type: "button",
-                                            onClick: ()=>handleInsertMention(doc),
-                                            className: "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer",
-                                            children: [
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$format$2d$icon$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FormatIcon"], {
-                                                    format: doc.format
-                                                }, void 0, false, {
-                                                    fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1181,
-                                                    columnNumber: 21
-                                                }, this),
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["FilenameLabel"], {
-                                                    title: doc.title,
-                                                    className: "text-foreground"
-                                                }, void 0, false, {
-                                                    fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1182,
-                                                    columnNumber: 21
-                                                }, this)
-                                            ]
-                                        }, doc.id, true, {
-                                            fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 1175,
-                                            columnNumber: 19
-                                        }, this))
+                                    }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1157,
+                                lineNumber: 1273,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3679,7 +3927,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 className: "h-3.5 w-3.5 shrink-0"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1206,
+                                                                lineNumber: 1360,
                                                                 columnNumber: 19
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3687,7 +3935,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: "پژوهش"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1207,
+                                                                lineNumber: 1361,
                                                                 columnNumber: 19
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3695,13 +3943,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: "پژوهش مستند"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1208,
+                                                                lineNumber: 1362,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1197,
+                                                        lineNumber: 1351,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3713,7 +3961,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 className: "h-3.5 w-3.5 shrink-0"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1219,
+                                                                lineNumber: 1373,
                                                                 columnNumber: 19
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3721,7 +3969,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: "عامل"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1220,
+                                                                lineNumber: 1374,
                                                                 columnNumber: 19
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3729,19 +3977,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                                 children: "عامل ویرایشگر"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                                lineNumber: 1221,
+                                                                lineNumber: 1375,
                                                                 columnNumber: 19
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1210,
+                                                        lineNumber: 1364,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1192,
+                                                lineNumber: 1346,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3754,7 +4002,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         className: "h-3.5 w-3.5 shrink-0"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1235,
+                                                        lineNumber: 1389,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3762,7 +4010,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: "تأمل"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1236,
+                                                        lineNumber: 1390,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3770,13 +4018,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: "تأمل عمیق"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1237,
+                                                        lineNumber: 1391,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1225,
+                                                lineNumber: 1379,
                                                 columnNumber: 15
                                             }, this),
                                             onChangeRagProfile && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3803,18 +4051,18 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         children: p.label
                                                     }, p.id, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1253,
+                                                        lineNumber: 1407,
                                                         columnNumber: 21
                                                     }, this))
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1241,
+                                                lineNumber: 1395,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1191,
+                                        lineNumber: 1345,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3836,7 +4084,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 }
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1272,
+                                                lineNumber: 1426,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3851,12 +4099,12 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1295,
+                                                    lineNumber: 1449,
                                                     columnNumber: 17
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1286,
+                                                lineNumber: 1440,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3874,12 +4122,12 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1306,
+                                                    lineNumber: 1460,
                                                     columnNumber: 17
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1297,
+                                                lineNumber: 1451,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3894,33 +4142,33 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1322,
+                                                    lineNumber: 1476,
                                                     columnNumber: 19
                                                 }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$mic$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Mic$3e$__["Mic"], {
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1324,
+                                                    lineNumber: 1478,
                                                     columnNumber: 19
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1308,
+                                                lineNumber: 1462,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1271,
+                                        lineNumber: 1425,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1190,
+                                lineNumber: 1344,
                                 columnNumber: 11
                             }, this),
-                            (attachedImageName || mentionedDocs.length > 0) && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                            (attachedImageName || mentionedFolders.length > 0 || mentionedDocs.length > 0) && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "flex flex-wrap items-center gap-2 text-xs",
                                 children: [
                                     attachedImageName && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3930,7 +4178,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 className: "h-3.5 w-3.5 text-primary"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1335,
+                                                lineNumber: 1491,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3938,7 +4186,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: attachedImageName
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1336,
+                                                lineNumber: 1492,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3950,20 +4198,64 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-3 w-3"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1343,
+                                                    lineNumber: 1499,
                                                     columnNumber: 21
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1337,
+                                                lineNumber: 1493,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1334,
+                                        lineNumber: 1490,
                                         columnNumber: 17
                                     }, this),
+                                    mentionedFolders.map((folder)=>{
+                                        const pathLabel = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(folder.id, folders) || folder.name;
+                                        return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                            className: "inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1 text-primary",
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$folder$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Folder$3e$__["Folder"], {
+                                                    className: "h-3 w-3 shrink-0"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                    lineNumber: 1510,
+                                                    columnNumber: 21
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    className: "truncate max-w-[200px]",
+                                                    children: pathLabel
+                                                }, void 0, false, {
+                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                    lineNumber: 1511,
+                                                    columnNumber: 21
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                    type: "button",
+                                                    onClick: ()=>setMentionedFolders((prev)=>prev.filter((f)=>f.id !== folder.id)),
+                                                    "aria-label": "حذف ارجاع پوشه ".concat(folder.name),
+                                                    className: "hover:text-destructive cursor-pointer",
+                                                    children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$x$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__X$3e$__["X"], {
+                                                        className: "h-3 w-3"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/research-desk.tsx",
+                                                        lineNumber: 1522,
+                                                        columnNumber: 23
+                                                    }, this)
+                                                }, void 0, false, {
+                                                    fileName: "[project]/components/workspace/research-desk.tsx",
+                                                    lineNumber: 1512,
+                                                    columnNumber: 21
+                                                }, this)
+                                            ]
+                                        }, folder.id, true, {
+                                            fileName: "[project]/components/workspace/research-desk.tsx",
+                                            lineNumber: 1506,
+                                            columnNumber: 19
+                                        }, this);
+                                    }),
                                     mentionedDocs.map((doc)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             className: "inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/8 px-2.5 py-1 text-primary",
                                             children: [
@@ -3971,7 +4263,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     className: "h-3 w-3"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1352,
+                                                    lineNumber: 1532,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3979,7 +4271,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                     children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["formatFilenameParts"])(doc.title).base
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1353,
+                                                    lineNumber: 1533,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -3991,24 +4283,24 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                         className: "h-3 w-3"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                                        lineNumber: 1364,
+                                                        lineNumber: 1544,
                                                         columnNumber: 21
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                                    lineNumber: 1356,
+                                                    lineNumber: 1536,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, doc.id, true, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 1348,
+                                            lineNumber: 1528,
                                             columnNumber: 17
                                         }, this))
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1332,
+                                lineNumber: 1488,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4023,7 +4315,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: "پرسش پژوهشی خود را بنویسید"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1374,
+                                                lineNumber: 1554,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$textarea$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Textarea"], {
@@ -4040,13 +4332,13 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 className: "min-h-[48px] sm:min-h-[52px] max-h-[128px] resize-none bg-card text-base sm:text-sm leading-6 py-2.5"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1377,
+                                                lineNumber: 1557,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1373,
+                                        lineNumber: 1553,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -4059,7 +4351,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 className: "h-4 w-4"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1397,
+                                                lineNumber: 1577,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -4067,19 +4359,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                                 children: "ارسال"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                                lineNumber: 1398,
+                                                lineNumber: 1578,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1391,
+                                        lineNumber: 1571,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1372,
+                                lineNumber: 1552,
                                 columnNumber: 11
                             }, this),
                             formError && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4088,19 +4380,19 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: formError
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1402,
+                                lineNumber: 1582,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/research-desk.tsx",
-                        lineNumber: 1151,
+                        lineNumber: 1267,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/research-desk.tsx",
-                lineNumber: 754,
+                lineNumber: 852,
                 columnNumber: 7
             }, this),
             mobilePanel !== "chat" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -4112,7 +4404,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/research-desk.tsx",
-                lineNumber: 1411,
+                lineNumber: 1591,
                 columnNumber: 9
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("aside", {
@@ -4133,7 +4425,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: "شواهد و استناد"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1430,
+                                        lineNumber: 1610,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TabsTrigger"], {
@@ -4145,7 +4437,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1431,
+                                        lineNumber: 1611,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TabsTrigger"], {
@@ -4153,18 +4445,18 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                         children: "گفت‌وگوها"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/research-desk.tsx",
-                                        lineNumber: 1434,
+                                        lineNumber: 1614,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1429,
+                                lineNumber: 1609,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 1428,
+                            lineNumber: 1608,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TabsContent"], {
@@ -4175,12 +4467,12 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: renderEvidenceContent()
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1439,
+                                lineNumber: 1619,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 1438,
+                            lineNumber: 1618,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TabsContent"], {
@@ -4191,12 +4483,12 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: renderScopeContent()
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1443,
+                                lineNumber: 1623,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 1442,
+                            lineNumber: 1622,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TabsContent"], {
@@ -4207,23 +4499,23 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: renderThreadsContent()
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1447,
+                                lineNumber: 1627,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 1446,
+                            lineNumber: 1626,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 1423,
+                    lineNumber: 1603,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/workspace/research-desk.tsx",
-                lineNumber: 1419,
+                lineNumber: 1599,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Dialog"], {
@@ -4238,12 +4530,12 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                 children: "تغییر نام گفت‌وگوی پژوهشی"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/research-desk.tsx",
-                                lineNumber: 1461,
+                                lineNumber: 1641,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 1460,
+                            lineNumber: 1640,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -4263,7 +4555,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                     placeholder: "عنوان تازه برای این گفت‌وگو…"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 1474,
+                                    lineNumber: 1654,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogFooter"], {
@@ -4275,7 +4567,7 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                             children: "انصراف"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 1480,
+                                            lineNumber: 1660,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -4283,39 +4575,39 @@ const ResearchDesk = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project
                                             children: "ذخیره عنوان"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/research-desk.tsx",
-                                            lineNumber: 1487,
+                                            lineNumber: 1667,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/research-desk.tsx",
-                                    lineNumber: 1479,
+                                    lineNumber: 1659,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/research-desk.tsx",
-                            lineNumber: 1463,
+                            lineNumber: 1643,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/research-desk.tsx",
-                    lineNumber: 1459,
+                    lineNumber: 1639,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/workspace/research-desk.tsx",
-                lineNumber: 1453,
+                lineNumber: 1633,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/workspace/research-desk.tsx",
-        lineNumber: 718,
+        lineNumber: 816,
         columnNumber: 5
     }, this);
-}, "MwOpcdpwFhFS2c08kpnJSMc7wX8=")), "MwOpcdpwFhFS2c08kpnJSMc7wX8=");
+}, "HetxGjhsBVkKLIWcn4oH+LZjkho=")), "HetxGjhsBVkKLIWcn4oH+LZjkho=");
 _c1 = ResearchDesk;
 var _c, _c1;
 __turbopack_context__.k.register(_c, "ResearchDesk$React.memo");
@@ -4332,6 +4624,8 @@ __turbopack_context__.s([
     ()=>ApiClientError,
     "fetchSystemStatus",
     ()=>fetchSystemStatus,
+    "postDirectoryAction",
+    ()=>postDirectoryAction,
     "postGenerateArtifact",
     ()=>postGenerateArtifact,
     "postImportWebLink",
@@ -4433,6 +4727,13 @@ function postResearchQuery(payload, signal) {
         timeoutMs: 30_000
     });
 }
+function postDirectoryAction(payload) {
+    return requestJson("/api/directories", {
+        method: "POST",
+        body: JSON.stringify(payload),
+        timeoutMs: 15_000
+    });
+}
 function postProbeEmbedding(payload) {
     return requestJson("/api/rag/embed-probe", {
         method: "POST",
@@ -4455,6 +4756,9 @@ async function postUploadBinaryFile(payload) {
     form.append("file", payload.file);
     form.append("title", payload.file.name);
     if (payload.folderId) form.append("folderId", payload.folderId);
+    if (payload.folders && payload.folders.length > 0) {
+        form.append("folders", JSON.stringify(payload.folders));
+    }
     form.append("airGapped", String(payload.airGapped));
     form.append("ragConfig", JSON.stringify(payload.ragConfig));
     const controller = new AbortController();
@@ -5352,19 +5656,50 @@ const INITIAL_FOLDERS = [
         id: "folder-legal",
         name: "قراردادها و اسناد حقوقی",
         parentId: null,
-        description: "پیش‌نویس توافق‌نامه‌ها، بندهای محرمانگی و سطح خدمات"
+        description: "پوشه والد دسته‌بندی حقوقی — بارگذاری مستقیم قفل است؛ اسناد را در زیرپوشه‌ها بارگذاری کنید",
+        allowUploads: false
+    },
+    {
+        id: "folder-legal-contracts",
+        name: "قراردادهای توسعه و پیمانکاری",
+        parentId: "folder-legal",
+        description: "پیش‌نویس توافق‌نامه‌ها، بندهای محرمانگی و سطح خدمات",
+        allowUploads: true
+    },
+    {
+        id: "folder-legal-governance",
+        name: "حاکمیت داده و مقررات",
+        parentId: "folder-legal",
+        description: "استانداردها و دستورالعمل‌های تطبیق قانونی",
+        allowUploads: true
     },
     {
         id: "folder-arch",
         name: "معماری و امنیت محلی",
         parentId: null,
-        description: "سیاست‌های آفلاین، رمزنگاری کلیدها و پایش زیرساخت"
+        description: "سیاست‌های آفلاین، رمزنگاری کلیدها و پایش زیرساخت",
+        allowUploads: true
+    },
+    {
+        id: "folder-arch-audits",
+        name: "ممیزی و مصوبات نهایی‌شده",
+        parentId: "folder-arch",
+        description: "بایگانی ممیزی‌های تأییدشده (بارگذاری جدید غیرفعال)",
+        allowUploads: false
+    },
+    {
+        id: "folder-arch-notes",
+        name: "جلسات و یادداشت‌های فنی",
+        parentId: "folder-arch",
+        description: "رونوشت جلسات راهبردی و یادداشت‌های معماری",
+        allowUploads: true
     },
     {
         id: "folder-finance",
         name: "بودجه و گزارش‌های مالی",
         parentId: null,
-        description: "جداول هزینه‌های سخت‌افزاری و مقایسه راهکارهای پردازشی"
+        description: "جداول هزینه‌های سخت‌افزاری و مقایسه راهکارهای پردازشی",
+        allowUploads: true
     }
 ];
 const INITIAL_DOCUMENTS = [
@@ -5372,7 +5707,8 @@ const INITIAL_DOCUMENTS = [
         id: "doc-contract-1405",
         title: "قرارداد توسعه سامانه هوش مصنوعی سازمانی ۱۴۰۵.docx",
         format: "docx",
-        folderId: "folder-legal",
+        folderId: "folder-legal-contracts",
+        folderPath: "قراردادها و اسناد حقوقی / قراردادهای توسعه و پیمانکاری",
         status: "ready",
         sizeBytes: 1_842_000,
         updatedAt: "امروز · ۱۴:۲۰",
@@ -5402,7 +5738,8 @@ const INITIAL_DOCUMENTS = [
         id: "doc-security-audit",
         title: "گزارش ممیزی امنیت و حریم خصوصی ایزوله.pdf",
         format: "pdf",
-        folderId: "folder-arch",
+        folderId: "folder-arch-audits",
+        folderPath: "معماری و امنیت محلی / ممیزی و مصوبات نهایی‌شده",
         status: "ready",
         sizeBytes: 3_410_500,
         updatedAt: "دیروز · ۱۸:۰۵",
@@ -5427,6 +5764,7 @@ const INITIAL_DOCUMENTS = [
         title: "برآورد هزینه سخت‌افزار و مدل‌های محلی.xlsx",
         format: "xlsx",
         folderId: "folder-finance",
+        folderPath: "بودجه و گزارش‌های مالی",
         status: "ready",
         sizeBytes: 648_200,
         updatedAt: "۲ روز پیش",
@@ -5450,7 +5788,8 @@ const INITIAL_DOCUMENTS = [
         id: "doc-meeting-audio",
         title: "ضبط جلسه کمیته راهبردی محصول — آذر ۱۴۰۵.mp3",
         format: "audio",
-        folderId: "folder-arch",
+        folderId: "folder-arch-notes",
+        folderPath: "معماری و امنیت محلی / جلسات و یادداشت‌های فنی",
         status: "ready",
         sizeBytes: 18_250_000,
         updatedAt: "۳ روز پیش",
@@ -5470,6 +5809,7 @@ const INITIAL_DOCUMENTS = [
         title: "ارائه راهبردی استقرار هوش مصنوعی محلی.pptx",
         format: "pptx",
         folderId: "folder-finance",
+        folderPath: "بودجه و گزارش‌های مالی",
         status: "ready",
         sizeBytes: 4_120_000,
         updatedAt: "۳ روز پیش",
@@ -5487,7 +5827,8 @@ const INITIAL_DOCUMENTS = [
         id: "doc-note-design",
         title: "یادداشت اصول طراحی رابط کاربری فارسی",
         format: "note",
-        folderId: "folder-arch",
+        folderId: "folder-arch-notes",
+        folderPath: "معماری و امنیت محلی / جلسات و یادداشت‌های فنی",
         status: "ready",
         sizeBytes: 14_800,
         updatedAt: "۴ روز پیش",
@@ -5505,7 +5846,8 @@ const INITIAL_DOCUMENTS = [
         id: "doc-web-searx",
         title: "راهنمای استاندارد حاکمیت داده در سازمان‌های مالی",
         format: "web",
-        folderId: "folder-legal",
+        folderId: "folder-legal-governance",
+        folderPath: "قراردادها و اسناد حقوقی / حاکمیت داده و مقررات",
         status: "ready",
         sizeBytes: 92_400,
         updatedAt: "هفته گذشته",
@@ -5524,7 +5866,8 @@ const INITIAL_DOCUMENTS = [
         id: "doc-ocr-scan",
         title: "اسکن مصوبه کمیته امنیت اطلاعات (OCR).png",
         format: "image",
-        folderId: "folder-arch",
+        folderId: "folder-arch-audits",
+        folderPath: "معماری و امنیت محلی / ممیزی و مصوبات نهایی‌شده",
         status: "transcribing",
         progressPercent: 68,
         sizeBytes: 2_910_000,
@@ -5567,6 +5910,8 @@ const INITIAL_THREADS = [
                         chunkId: "ch-c1",
                         documentId: "doc-contract-1405",
                         documentTitle: "قرارداد توسعه سامانه هوش مصنوعی سازمانی ۱۴۰۵.docx",
+                        folderId: "folder-legal-contracts",
+                        folderPath: "قراردادها و اسناد حقوقی / قراردادهای توسعه و پیمانکاری",
                         format: "docx",
                         section: "ماده ۴ — محرمانگی و پردازش کاملاً محلی",
                         pageLabel: "صفحه ۳ · بند ۴-۲",
@@ -5579,6 +5924,8 @@ const INITIAL_THREADS = [
                         chunkId: "ch-s1",
                         documentId: "doc-security-audit",
                         documentTitle: "گزارش ممیزی امنیت و حریم خصوصی ایزوله.pdf",
+                        folderId: "folder-arch-audits",
+                        folderPath: "معماری و امنیت محلی / ممیزی و مصوبات نهایی‌شده",
                         format: "pdf",
                         section: "بخش ۲ — سیاست پیش‌فرض قطع خروج شبکه",
                         pageLabel: "صفحه ۵ · جدول ۱",
@@ -5591,6 +5938,8 @@ const INITIAL_THREADS = [
                         chunkId: "ch-b1",
                         documentId: "doc-budget-q4",
                         documentTitle: "برآورد هزینه سخت‌افزار و مدل‌های محلی.xlsx",
+                        folderId: "folder-finance",
+                        folderPath: "بودجه و گزارش‌های مالی",
                         format: "xlsx",
                         section: "شیت مقایسه — صرفه‌جویی سه‌ساله",
                         pageLabel: "برگ ۱ · ردیف ۱۴",
@@ -6053,7 +6402,8 @@ const INITIAL_WORKSPACES = [
                 id: "folder-ux",
                 name: "طراحی و تجربه کاربری",
                 parentId: null,
-                description: "اصول تایپوگرافی فارسی و واکنش‌گرایی موبایل"
+                description: "اصول تایپوگرافی فارسی و واکنش‌گرایی موبایل",
+                allowUploads: true
             }
         ],
         documents: [
@@ -6062,6 +6412,7 @@ const INITIAL_WORKSPACES = [
                 title: "راهنمای طراحی واکنش‌گرا و راست‌به‌چپ.md",
                 format: "markdown",
                 folderId: "folder-ux",
+                folderPath: "طراحی و تجربه کاربری",
                 status: "ready",
                 sizeBytes: 38_400,
                 updatedAt: "دیروز",
@@ -6427,6 +6778,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$di
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$providers$2f$firebase$2d$provider$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/providers/firebase-provider.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$providers$2f$vault$2d$provider$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/providers/vault-provider.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/api-client.ts [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/directory-tree.ts [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$workspace$2d$repository$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/firebase/workspace-repository.ts [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$encrypted$2d$local$2d$cache$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/vault-crypto/encrypted-local-cache.ts [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$persian$2d$rag$2f$index$2d$state$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/persian-rag/index-state.ts [app-client] (ecmascript)");
@@ -6435,6 +6787,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$seed$2d$data$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/seed-data.ts [app-client] (ecmascript)");
 var _s = __turbopack_context__.k.signature();
 "use client";
+;
 ;
 ;
 ;
@@ -6537,7 +6890,16 @@ function useWorkspaceStore() {
     const applyParsedSnapshot = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
         "useWorkspaceStore.useCallback[applyParsedSnapshot]": (parsed)=>{
             if (Array.isArray(parsed.workspaces)) {
-                const validList = parsed.workspaces.filter(isValidWorkspaceRecord);
+                const validList = parsed.workspaces.filter(isValidWorkspaceRecord).map({
+                    "useWorkspaceStore.useCallback[applyParsedSnapshot].validList": (w)=>{
+                        const normalizedFolders = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["sanitizeFoldersInput"])(w.folders);
+                        return {
+                            ...w,
+                            folders: normalizedFolders,
+                            documents: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(w.documents, normalizedFolders)
+                        };
+                    }
+                }["useWorkspaceStore.useCallback[applyParsedSnapshot].validList"]);
                 if (validList.length > 0) {
                     var _targetWs_documents_;
                     setWorkspaces(validList);
@@ -7327,7 +7689,8 @@ function useWorkspaceStore() {
                 content: query,
                 createdAt: nowTime,
                 attachedImageName: options.attachedImageName,
-                mentionedDocTitles: options.mentionedDocTitles
+                mentionedDocTitles: options.mentionedDocTitles,
+                mentionedFolderPaths: options.mentionedFolderPaths
             };
             updateActiveWorkspace({
                 "useWorkspaceStore.useCallback[sendMessage]": (ws)=>({
@@ -7361,6 +7724,8 @@ function useWorkspaceStore() {
                     airGapped,
                     attachedImageName: options.attachedImageName,
                     mentionedDocTitles: options.mentionedDocTitles,
+                    mentionedFolderIds: options.mentionedFolderIds,
+                    folders: activeWorkspace.folders,
                     documents: resolvedScope.readyDocs,
                     history: priorMessages,
                     ragConfig
@@ -7414,6 +7779,7 @@ function useWorkspaceStore() {
         }
     }["useWorkspaceStore.useCallback[sendMessage]"], [
         activeWorkspace.threads,
+        activeWorkspace.folders,
         effectiveThreadId,
         airGapped,
         selectedModelsBySlot.text_gen,
@@ -7483,6 +7849,18 @@ function useWorkspaceStore() {
     // Vault handlers (Zero-Normalization Structure-Aware Chunking + Async Contextual Enrichment)
     const addNote = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
         "useWorkspaceStore.useCallback[addNote]": (title, content, folderId)=>{
+            const targetFolderId = folderId && folderId !== "__root__" ? folderId : null;
+            const policy = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["canUploadToFolder"])(targetFolderId, activeWorkspace.folders);
+            if (!policy.allowed) {
+                var _policy_reason;
+                const reason = (_policy_reason = policy.reason) !== null && _policy_reason !== void 0 ? _policy_reason : "بارگذاری یا ثبت سند در این پوشه غیرفعال است.";
+                __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error(reason);
+                return {
+                    ok: false,
+                    error: reason
+                };
+            }
+            const folderPath = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(targetFolderId, activeWorkspace.folders) || undefined;
             const docId = "doc-note-".concat(Date.now());
             const structuredChunks = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$persian$2d$rag$2f$structure$2d$chunker$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["chunkPersianDocument"])(content, {
                 documentId: docId,
@@ -7492,7 +7870,8 @@ function useWorkspaceStore() {
                 id: docId,
                 title,
                 format: "note",
-                folderId,
+                folderId: targetFolderId,
+                folderPath,
                 status: "ready",
                 sizeBytes: new Blob([
                     content
@@ -7526,7 +7905,8 @@ function useWorkspaceStore() {
                 title,
                 format: "note",
                 rawText: content,
-                folderId,
+                folderId: targetFolderId,
+                folders: activeWorkspace.folders,
                 ragConfig,
                 airGapped
             }).then({
@@ -7535,10 +7915,14 @@ function useWorkspaceStore() {
                         "useWorkspaceStore.useCallback[addNote]": (ws)=>({
                                 ...ws,
                                 documents: ws.documents.map({
-                                    "useWorkspaceStore.useCallback[addNote]": (d)=>d.id === docId ? {
+                                    "useWorkspaceStore.useCallback[addNote]": (d)=>{
+                                        var _res_document_folderPath;
+                                        return d.id === docId ? {
                                             ...res.document,
-                                            id: docId
-                                        } : d
+                                            id: docId,
+                                            folderPath: (_res_document_folderPath = res.document.folderPath) !== null && _res_document_folderPath !== void 0 ? _res_document_folderPath : (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(d.folderId, ws.folders) || undefined
+                                        } : d;
+                                    }
                                 }["useWorkspaceStore.useCallback[addNote]"])
                             })
                     }["useWorkspaceStore.useCallback[addNote]"]);
@@ -7548,8 +7932,12 @@ function useWorkspaceStore() {
                 // Local structured chunks are already indexed & ready
                 }
             }["useWorkspaceStore.useCallback[addNote]"]);
+            return {
+                ok: true
+            };
         }
     }["useWorkspaceStore.useCallback[addNote]"], [
+        activeWorkspace.folders,
         airGapped,
         ragConfig,
         updateActiveWorkspace
@@ -7557,6 +7945,9 @@ function useWorkspaceStore() {
     const editNote = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
         "useWorkspaceStore.useCallback[editNote]": (docId, title, content)=>{
             const editStamp = "هم‌اکنون · ویرایش‌شده";
+            const existing = activeWorkspace.documents.find({
+                "useWorkspaceStore.useCallback[editNote].existing": (d)=>d.id === docId
+            }["useWorkspaceStore.useCallback[editNote].existing"]);
             const structuredChunks = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$persian$2d$rag$2f$structure$2d$chunker$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["chunkPersianDocument"])(content, {
                 documentId: docId,
                 documentTitle: title
@@ -7587,11 +7978,13 @@ function useWorkspaceStore() {
                         }["useWorkspaceStore.useCallback[editNote]"])
                     })
             }["useWorkspaceStore.useCallback[editNote]"]);
+            var _existing_folderId;
             // Refresh LLM contextual enrichment and active index embeddings for the edited note
             void (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["postIngestDocument"])({
                 title,
                 format: "note",
                 rawText: content,
+                folderId: (_existing_folderId = existing === null || existing === void 0 ? void 0 : existing.folderId) !== null && _existing_folderId !== void 0 ? _existing_folderId : null,
                 ragConfig,
                 airGapped
             }).then({
@@ -7604,6 +7997,7 @@ function useWorkspaceStore() {
                                             ...res.document,
                                             id: docId,
                                             folderId: d.folderId,
+                                            folderPath: d.folderPath,
                                             updatedAt: editStamp
                                         } : d
                                 }["useWorkspaceStore.useCallback[editNote]"])
@@ -7617,6 +8011,7 @@ function useWorkspaceStore() {
             }["useWorkspaceStore.useCallback[editNote]"]);
         }
     }["useWorkspaceStore.useCallback[editNote]"], [
+        activeWorkspace.documents,
         airGapped,
         ragConfig,
         updateActiveWorkspace
@@ -7640,19 +8035,36 @@ function useWorkspaceStore() {
     ]);
     const moveDocumentToFolder = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
         "useWorkspaceStore.useCallback[moveDocumentToFolder]": (docId, folderId)=>{
+            const targetFolderId = folderId && folderId !== "__root__" ? folderId : null;
+            const policy = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["canUploadToFolder"])(targetFolderId, activeWorkspace.folders);
+            if (!policy.allowed) {
+                var _policy_reason;
+                const reason = (_policy_reason = policy.reason) !== null && _policy_reason !== void 0 ? _policy_reason : "انتقال سند به این پوشه مجاز نیست زیرا بارگذاری در آن غیرفعال است.";
+                __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error(reason);
+                return {
+                    ok: false,
+                    error: reason
+                };
+            }
+            const nextFolderPath = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(targetFolderId, activeWorkspace.folders) || undefined;
             updateActiveWorkspace({
                 "useWorkspaceStore.useCallback[moveDocumentToFolder]": (ws)=>({
                         ...ws,
                         documents: ws.documents.map({
                             "useWorkspaceStore.useCallback[moveDocumentToFolder]": (d)=>d.id === docId ? {
                                     ...d,
-                                    folderId
+                                    folderId: targetFolderId,
+                                    folderPath: nextFolderPath
                                 } : d
                         }["useWorkspaceStore.useCallback[moveDocumentToFolder]"])
                     })
             }["useWorkspaceStore.useCallback[moveDocumentToFolder]"]);
+            return {
+                ok: true
+            };
         }
     }["useWorkspaceStore.useCallback[moveDocumentToFolder]"], [
+        activeWorkspace.folders,
         updateActiveWorkspace
     ]);
     const retryOrCompleteDocument = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
@@ -7675,20 +8087,33 @@ function useWorkspaceStore() {
         updateActiveWorkspace
     ]);
     const importWebLinkViaApi = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
-        "useWorkspaceStore.useCallback[importWebLinkViaApi]": async (url, customTitle)=>{
+        "useWorkspaceStore.useCallback[importWebLinkViaApi]": async function(url, customTitle) {
+            let folderId = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : null;
+            const targetFolderId = folderId && folderId !== "__root__" ? folderId : null;
+            const policy = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["canUploadToFolder"])(targetFolderId, activeWorkspace.folders);
+            if (!policy.allowed) {
+                var _policy_reason;
+                const reason = (_policy_reason = policy.reason) !== null && _policy_reason !== void 0 ? _policy_reason : "بارگذاری منبع وب در این پوشه غیرفعال است.";
+                return {
+                    ok: false,
+                    error: reason
+                };
+            }
             try {
-                var _activeWorkspace_folders_;
                 const res = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["postImportWebLink"])({
                     url,
                     title: customTitle,
-                    airGapped
+                    airGapped,
+                    folderId: targetFolderId,
+                    folders: activeWorkspace.folders
                 });
-                var _activeWorkspace_folders__id;
+                const folderPath = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(targetFolderId, activeWorkspace.folders) || undefined;
                 const newDoc = {
                     id: "doc-web-".concat(Date.now()),
                     title: res.title,
                     format: "web",
-                    folderId: (_activeWorkspace_folders__id = (_activeWorkspace_folders_ = activeWorkspace.folders[0]) === null || _activeWorkspace_folders_ === void 0 ? void 0 : _activeWorkspace_folders_.id) !== null && _activeWorkspace_folders__id !== void 0 ? _activeWorkspace_folders__id : null,
+                    folderId: targetFolderId,
+                    folderPath,
                     status: "ready",
                     sizeBytes: 42_000,
                     updatedAt: "هم‌اکنون",
@@ -7742,39 +8167,300 @@ function useWorkspaceStore() {
         airGapped
     ]);
     const addFolder = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
-        "useWorkspaceStore.useCallback[addFolder]": (name, description)=>{
-            const newFolder = {
-                id: "folder-".concat(Date.now()),
-                name,
-                parentId: null,
-                description
-            };
-            updateActiveWorkspace({
-                "useWorkspaceStore.useCallback[addFolder]": (ws)=>({
-                        ...ws,
-                        folders: [
-                            ...ws.folders,
-                            newFolder
-                        ]
-                    })
-            }["useWorkspaceStore.useCallback[addFolder]"]);
+        "useWorkspaceStore.useCallback[addFolder]": async (input)=>{
+            const parentId = input.parentId && input.parentId !== "__root__" ? input.parentId : null;
+            var _input_allowUploads;
+            const localCheck = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["validateAndCreateFolder"])(activeWorkspace.folders, {
+                name: input.name,
+                parentId,
+                description: input.description,
+                allowUploads: (_input_allowUploads = input.allowUploads) !== null && _input_allowUploads !== void 0 ? _input_allowUploads : true
+            });
+            if (!localCheck.ok) {
+                return {
+                    ok: false,
+                    error: localCheck.error
+                };
+            }
+            try {
+                var _input_description, _input_allowUploads1;
+                const res = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["postDirectoryAction"])({
+                    action: "create",
+                    folders: activeWorkspace.folders,
+                    name: input.name,
+                    parentId,
+                    description: (_input_description = input.description) !== null && _input_description !== void 0 ? _input_description : "",
+                    allowUploads: (_input_allowUploads1 = input.allowUploads) !== null && _input_allowUploads1 !== void 0 ? _input_allowUploads1 : true
+                });
+                var _res_folders;
+                const nextFolders = (_res_folders = res.folders) !== null && _res_folders !== void 0 ? _res_folders : localCheck.data.folders;
+                var _res_folder;
+                const created = (_res_folder = res.folder) !== null && _res_folder !== void 0 ? _res_folder : localCheck.data.folder;
+                updateActiveWorkspace({
+                    "useWorkspaceStore.useCallback[addFolder]": (ws)=>({
+                            ...ws,
+                            folders: nextFolders,
+                            documents: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(ws.documents, nextFolders)
+                        })
+                }["useWorkspaceStore.useCallback[addFolder]"]);
+                return {
+                    ok: true,
+                    folder: created
+                };
+            } catch (err) {
+                if (err instanceof __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ApiClientError"] && err.status >= 400 && err.status < 500) {
+                    return {
+                        ok: false,
+                        error: err.message
+                    };
+                }
+                // Fallback cleanly to locally validated state when offline
+                updateActiveWorkspace({
+                    "useWorkspaceStore.useCallback[addFolder]": (ws)=>({
+                            ...ws,
+                            folders: localCheck.data.folders,
+                            documents: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(ws.documents, localCheck.data.folders)
+                        })
+                }["useWorkspaceStore.useCallback[addFolder]"]);
+                return {
+                    ok: true,
+                    folder: localCheck.data.folder
+                };
+            }
         }
     }["useWorkspaceStore.useCallback[addFolder]"], [
+        activeWorkspace.folders,
         updateActiveWorkspace
     ]);
+    const updateFolder = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
+        "useWorkspaceStore.useCallback[updateFolder]": async (input)=>{
+            const normalizedParent = input.parentId === undefined ? undefined : input.parentId && input.parentId !== "__root__" ? input.parentId : null;
+            const localCheck = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["validateAndUpdateFolder"])(activeWorkspace.folders, {
+                folderId: input.folderId,
+                name: input.name,
+                description: input.description,
+                parentId: normalizedParent,
+                allowUploads: input.allowUploads
+            });
+            if (!localCheck.ok) {
+                return {
+                    ok: false,
+                    error: localCheck.error
+                };
+            }
+            try {
+                const res = await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["postDirectoryAction"])({
+                    action: "update",
+                    folders: activeWorkspace.folders,
+                    folderId: input.folderId,
+                    name: input.name,
+                    description: input.description,
+                    parentId: normalizedParent,
+                    allowUploads: input.allowUploads
+                });
+                var _res_folders;
+                const nextFolders = (_res_folders = res.folders) !== null && _res_folders !== void 0 ? _res_folders : localCheck.data.folders;
+                var _res_folder;
+                const updated = (_res_folder = res.folder) !== null && _res_folder !== void 0 ? _res_folder : localCheck.data.folder;
+                updateActiveWorkspace({
+                    "useWorkspaceStore.useCallback[updateFolder]": (ws)=>({
+                            ...ws,
+                            folders: nextFolders,
+                            documents: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(ws.documents, nextFolders)
+                        })
+                }["useWorkspaceStore.useCallback[updateFolder]"]);
+                return {
+                    ok: true,
+                    folder: updated
+                };
+            } catch (err) {
+                if (err instanceof __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ApiClientError"] && err.status >= 400 && err.status < 500) {
+                    return {
+                        ok: false,
+                        error: err.message
+                    };
+                }
+                updateActiveWorkspace({
+                    "useWorkspaceStore.useCallback[updateFolder]": (ws)=>({
+                            ...ws,
+                            folders: localCheck.data.folders,
+                            documents: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(ws.documents, localCheck.data.folders)
+                        })
+                }["useWorkspaceStore.useCallback[updateFolder]"]);
+                return {
+                    ok: true,
+                    folder: localCheck.data.folder
+                };
+            }
+        }
+    }["useWorkspaceStore.useCallback[updateFolder]"], [
+        activeWorkspace.folders,
+        updateActiveWorkspace
+    ]);
+    const toggleFolderUploadPolicy = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
+        "useWorkspaceStore.useCallback[toggleFolderUploadPolicy]": async (folderId)=>{
+            const target = activeWorkspace.folders.find({
+                "useWorkspaceStore.useCallback[toggleFolderUploadPolicy].target": (f)=>f.id === folderId
+            }["useWorkspaceStore.useCallback[toggleFolderUploadPolicy].target"]);
+            if (!target) {
+                return {
+                    ok: false,
+                    error: "پوشه مورد نظر یافت نشد."
+                };
+            }
+            const nextAllow = target.allowUploads === false ? true : false;
+            const res = await updateFolder({
+                folderId,
+                allowUploads: nextAllow
+            });
+            if (res.ok) {
+                __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].success(nextAllow ? "بارگذاری فایل در پوشه «".concat(target.name, "» فعال شد.") : "بارگذاری فایل در پوشه «".concat(target.name, "» قفل شد (ایجاد زیرپوشه همچنان مجاز است)."));
+            } else if (res.error) {
+                __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error(res.error);
+            }
+            return res;
+        }
+    }["useWorkspaceStore.useCallback[toggleFolderUploadPolicy]"], [
+        activeWorkspace.folders,
+        updateFolder
+    ]);
+    const deleteFolder = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
+        "useWorkspaceStore.useCallback[deleteFolder]": async (folderId, mode)=>{
+            const localRes = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["deleteFolderWithMode"])(activeWorkspace.folders, activeWorkspace.documents, activeWorkspace.scope, folderId, mode);
+            if (!localRes.ok) {
+                return {
+                    ok: false,
+                    error: localRes.error
+                };
+            }
+            try {
+                await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["postDirectoryAction"])({
+                    action: "delete",
+                    folders: activeWorkspace.folders,
+                    documents: activeWorkspace.documents,
+                    scope: activeWorkspace.scope,
+                    folderId,
+                    deleteMode: mode
+                });
+            } catch (err) {
+                if (err instanceof __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ApiClientError"] && err.status >= 400 && err.status < 500) {
+                    return {
+                        ok: false,
+                        error: err.message
+                    };
+                }
+            }
+            const { folders: nextFolders, documents: nextDocuments, scope: nextScope, removedFolderIds, removedDocumentIds } = localRes.data;
+            updateActiveWorkspace({
+                "useWorkspaceStore.useCallback[deleteFolder]": (ws)=>({
+                        ...ws,
+                        folders: nextFolders,
+                        documents: nextDocuments,
+                        scope: nextScope
+                    })
+            }["useWorkspaceStore.useCallback[deleteFolder]"]);
+            if (selectedVaultDocId && removedDocumentIds.includes(selectedVaultDocId)) {
+                var _nextDocuments_;
+                var _nextDocuments__id;
+                setSelectedVaultDocId((_nextDocuments__id = (_nextDocuments_ = nextDocuments[0]) === null || _nextDocuments_ === void 0 ? void 0 : _nextDocuments_.id) !== null && _nextDocuments__id !== void 0 ? _nextDocuments__id : null);
+            }
+            if (user && removedDocumentIds.length > 0) {
+                removedDocumentIds.forEach({
+                    "useWorkspaceStore.useCallback[deleteFolder]": (docId)=>{
+                        void (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$workspace$2d$repository$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["deleteDocumentFromFirestore"])(activeWorkspace.id, docId).catch({
+                            "useWorkspaceStore.useCallback[deleteFolder]": ()=>{
+                            // Non-fatal cleanup
+                            }
+                        }["useWorkspaceStore.useCallback[deleteFolder]"]);
+                    }
+                }["useWorkspaceStore.useCallback[deleteFolder]"]);
+            }
+            return {
+                ok: true,
+                removedFolderIds,
+                removedDocumentIds
+            };
+        }
+    }["useWorkspaceStore.useCallback[deleteFolder]"], [
+        activeWorkspace.documents,
+        activeWorkspace.folders,
+        activeWorkspace.id,
+        activeWorkspace.scope,
+        selectedVaultDocId,
+        updateActiveWorkspace,
+        user
+    ]);
     const uploadFiles = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useCallback"])({
-        "useWorkspaceStore.useCallback[uploadFiles]": (files)=>{
+        "useWorkspaceStore.useCallback[uploadFiles]": function(files) {
+            let targetFolderId = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : null;
             const fileArray = Array.from(files);
+            if (fileArray.length === 0) return;
+            const normalizedTarget = targetFolderId && targetFolderId !== "__root__" ? targetFolderId : null;
+            // Detect OS directory import (webkitRelativePath with nested segments)
+            const relativePaths = fileArray.map({
+                "useWorkspaceStore.useCallback[uploadFiles].relativePaths": (f)=>{
+                    var _webkitRelativePath;
+                    return (_webkitRelativePath = f.webkitRelativePath) !== null && _webkitRelativePath !== void 0 ? _webkitRelativePath : "";
+                }
+            }["useWorkspaceStore.useCallback[uploadFiles].relativePaths"]);
+            const hasRelativeHierarchy = relativePaths.some({
+                "useWorkspaceStore.useCallback[uploadFiles].hasRelativeHierarchy": (p)=>p.includes("/") && p.split("/").filter(Boolean).length > 1
+            }["useWorkspaceStore.useCallback[uploadFiles].hasRelativeHierarchy"]);
+            let workingFolders = activeWorkspace.folders;
+            let folderIdPerFile = fileArray.map({
+                "useWorkspaceStore.useCallback[uploadFiles].folderIdPerFile": ()=>normalizedTarget
+            }["useWorkspaceStore.useCallback[uploadFiles].folderIdPerFile"]);
+            if (hasRelativeHierarchy) {
+                const planned = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["planRelativePathFolders"])(activeWorkspace.folders, normalizedTarget, relativePaths);
+                workingFolders = planned.folders;
+                folderIdPerFile = relativePaths.map({
+                    "useWorkspaceStore.useCallback[uploadFiles]": (rel)=>{
+                        var _planned_pathToFolderId_get;
+                        return (_planned_pathToFolderId_get = planned.pathToFolderId.get(rel)) !== null && _planned_pathToFolderId_get !== void 0 ? _planned_pathToFolderId_get : normalizedTarget;
+                    }
+                }["useWorkspaceStore.useCallback[uploadFiles]"]);
+                if (planned.createdFolders.length > 0) {
+                    updateActiveWorkspace({
+                        "useWorkspaceStore.useCallback[uploadFiles]": (ws)=>({
+                                ...ws,
+                                folders: workingFolders,
+                                documents: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(ws.documents, workingFolders)
+                            })
+                    }["useWorkspaceStore.useCallback[uploadFiles]"]);
+                    __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].info("".concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(planned.createdFolders.length), " زیرپوشه مطابق ساختار پوشه محلی ساخته شد."));
+                }
+                if (planned.warnings.length > 0) {
+                    __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].warning(planned.warnings[0]);
+                }
+            } else {
+                // Direct file upload into normalizedTarget: check upload policy before inserting placeholders
+                const policy = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["canUploadToFolder"])(normalizedTarget, workingFolders);
+                if (!policy.allowed) {
+                    var _policy_reason;
+                    __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error((_policy_reason = policy.reason) !== null && _policy_reason !== void 0 ? _policy_reason : "بارگذاری فایل در این پوشه غیرفعال است؛ زیرپوشه‌ای مجاز انتخاب کنید.");
+                    return;
+                }
+            }
+            let blockedCount = 0;
             fileArray.forEach({
-                "useWorkspaceStore.useCallback[uploadFiles]": (file)=>{
+                "useWorkspaceStore.useCallback[uploadFiles]": (file, index)=>{
+                    var _folderIdPerFile_index;
+                    const destFolderId = (_folderIdPerFile_index = folderIdPerFile[index]) !== null && _folderIdPerFile_index !== void 0 ? _folderIdPerFile_index : null;
+                    const policy = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["canUploadToFolder"])(destFolderId, workingFolders);
+                    if (!policy.allowed) {
+                        blockedCount += 1;
+                        return;
+                    }
                     const format = guessFormat(file.name);
-                    const placeholderId = "doc-up-".concat(Date.now(), "-").concat(Math.random().toString(36).slice(2, 6));
+                    const placeholderId = "doc-up-".concat(Date.now(), "-").concat(index, "-").concat(Math.random().toString(36).slice(2, 6));
+                    const destFolderPath = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(destFolderId, workingFolders) || undefined;
                     // Insert immediate indexing indicator while server parses binary Excel/CSV/DOCX/PDF/Image natively
                     const pendingDoc = {
                         id: placeholderId,
                         title: file.name,
                         format,
-                        folderId: null,
+                        folderId: destFolderId,
+                        folderPath: destFolderPath,
                         status: "indexing",
                         progressPercent: 35,
                         sizeBytes: file.size || 1024,
@@ -7795,7 +8481,8 @@ function useWorkspaceStore() {
                     setSelectedVaultDocId(placeholderId);
                     void (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["postUploadBinaryFile"])({
                         file,
-                        folderId: null,
+                        folderId: destFolderId,
+                        folders: workingFolders,
                         ragConfig,
                         airGapped
                     }).then({
@@ -7804,10 +8491,15 @@ function useWorkspaceStore() {
                                 "useWorkspaceStore.useCallback[uploadFiles]": (ws)=>({
                                         ...ws,
                                         documents: ws.documents.map({
-                                            "useWorkspaceStore.useCallback[uploadFiles]": (d)=>d.id === placeholderId ? {
+                                            "useWorkspaceStore.useCallback[uploadFiles]": (d)=>{
+                                                var _res_document_folderPath;
+                                                return d.id === placeholderId ? {
                                                     ...res.document,
-                                                    id: placeholderId
-                                                } : d
+                                                    id: placeholderId,
+                                                    folderId: destFolderId,
+                                                    folderPath: (_res_document_folderPath = res.document.folderPath) !== null && _res_document_folderPath !== void 0 ? _res_document_folderPath : (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFolderPath"])(destFolderId, ws.folders) || undefined
+                                                } : d;
+                                            }
                                         }["useWorkspaceStore.useCallback[uploadFiles]"])
                                     })
                             }["useWorkspaceStore.useCallback[uploadFiles]"]);
@@ -7821,6 +8513,19 @@ function useWorkspaceStore() {
                     }["useWorkspaceStore.useCallback[uploadFiles]"]).catch({
                         "useWorkspaceStore.useCallback[uploadFiles]": (err)=>{
                             const msg = err instanceof __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ApiClientError"] ? err.message : "خطا در پارس فایل «".concat(file.name, "».");
+                            if (err instanceof __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$api$2d$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ApiClientError"] && err.status === 403) {
+                                // Remove rejected placeholder if server blocked upload policy
+                                updateActiveWorkspace({
+                                    "useWorkspaceStore.useCallback[uploadFiles]": (ws)=>({
+                                            ...ws,
+                                            documents: ws.documents.filter({
+                                                "useWorkspaceStore.useCallback[uploadFiles]": (d)=>d.id !== placeholderId
+                                            }["useWorkspaceStore.useCallback[uploadFiles]"])
+                                        })
+                                }["useWorkspaceStore.useCallback[uploadFiles]"]);
+                                __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error(msg);
+                                return;
+                            }
                             updateActiveWorkspace({
                                 "useWorkspaceStore.useCallback[uploadFiles]": (ws)=>({
                                         ...ws,
@@ -7839,8 +8544,12 @@ function useWorkspaceStore() {
                     }["useWorkspaceStore.useCallback[uploadFiles]"]);
                 }
             }["useWorkspaceStore.useCallback[uploadFiles]"]);
+            if (blockedCount > 0) {
+                __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error("".concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(blockedCount), " فایل به دلیل قفل بودن بارگذاری در پوشه مقصد رد شد."));
+            }
         }
     }["useWorkspaceStore.useCallback[uploadFiles]"], [
+        activeWorkspace.folders,
         airGapped,
         ragConfig,
         updateActiveWorkspace
@@ -8490,6 +9199,9 @@ function useWorkspaceStore() {
         importWebLinkViaApi,
         searchSearxViaApi,
         addFolder,
+        updateFolder,
+        toggleFolderUploadPolicy,
+        deleteFolder,
         uploadFiles,
         runTransform,
         deleteDocument,
@@ -8506,7 +9218,7 @@ function useWorkspaceStore() {
         confirmAllSuggestions
     };
 }
-_s(useWorkspaceStore, "NnadNfRA9XNyWfT4BRXej/8rGDA=", false, function() {
+_s(useWorkspaceStore, "/jVB1ABl/SfLAwOYSKTVwHW+OEo=", false, function() {
     return [
         __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$providers$2f$firebase$2d$provider$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useFirebaseAuth"],
         __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$providers$2f$vault$2d$provider$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useVault"]
@@ -10571,6 +11283,9 @@ function LenzShell() {
                                             onImportWebLink: store.importWebLinkViaApi,
                                             onSearchSearx: store.searchSearxViaApi,
                                             onAddFolder: store.addFolder,
+                                            onUpdateFolder: store.updateFolder,
+                                            onToggleFolderUploadPolicy: store.toggleFolderUploadPolicy,
+                                            onDeleteFolder: store.deleteFolder,
                                             onUploadFiles: store.uploadFiles,
                                             onRunTransform: store.runTransform,
                                             isTransforming: store.isTransformingDoc,
@@ -10593,7 +11308,7 @@ function LenzShell() {
                                             openGenerateSignal: generateArtifactSignal
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 476,
+                                            lineNumber: 479,
                                             columnNumber: 19
                                         }, this),
                                         activeNav === "redline" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(RedlineStudio, {
@@ -10609,7 +11324,7 @@ function LenzShell() {
                                             onImportJobPack: store.importJobPack
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 489,
+                                            lineNumber: 492,
                                             columnNumber: 19
                                         }, this),
                                         activeNav === "privacy" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(PrivacySettings, {
@@ -10655,7 +11370,7 @@ function LenzShell() {
                                             onWipeEncryptedLocalCache: store.wipeEncryptedLocalCache
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 504,
+                                            lineNumber: 507,
                                             columnNumber: 19
                                         }, this)
                                     ]
@@ -10702,14 +11417,14 @@ function LenzShell() {
                                             className: "absolute top-0 h-0.5 w-7 rounded-full bg-primary"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 580,
+                                            lineNumber: 583,
                                             columnNumber: 23
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(Icon, {
                                             className: "h-5 w-5 shrink-0 transition-transform ".concat(active ? "scale-105" : "")
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 585,
+                                            lineNumber: 588,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -10717,24 +11432,24 @@ function LenzShell() {
                                             children: item.shortLabel
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 590,
+                                            lineNumber: 593,
                                             columnNumber: 21
                                         }, this)
                                     ]
                                 }, item.id, true, {
                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                    lineNumber: 563,
+                                    lineNumber: 566,
                                     columnNumber: 19
                                 }, this);
                             })
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                            lineNumber: 558,
+                            lineNumber: 561,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/lenz-shell.tsx",
-                        lineNumber: 554,
+                        lineNumber: 557,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Dialog"], {
@@ -10748,20 +11463,20 @@ function LenzShell() {
                                             children: wsDialogMode === "create" ? "ایجاد فضای کاری مستقل جدید" : "تغییر نام فضای کاری"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 606,
+                                            lineNumber: 609,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogDescription"], {
                                             children: "هر فضای کاری دارای کتابخانه اسناد، گفت‌وگوها، کارگاه تولید و وظایف جداگانه است."
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 611,
+                                            lineNumber: 614,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                    lineNumber: 605,
+                                    lineNumber: 608,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -10777,7 +11492,7 @@ function LenzShell() {
                                                     children: "نام فضای کاری"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                                    lineNumber: 618,
+                                                    lineNumber: 621,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -10787,13 +11502,13 @@ function LenzShell() {
                                                     placeholder: "مثلاً: پرونده مناقصه زیرساخت ۱۴۰۶"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                                    lineNumber: 624,
+                                                    lineNumber: 627,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 617,
+                                            lineNumber: 620,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -10805,7 +11520,7 @@ function LenzShell() {
                                                     children: "توضیح کوتاه (اختیاری)"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                                    lineNumber: 632,
+                                                    lineNumber: 635,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -10815,13 +11530,13 @@ function LenzShell() {
                                                     placeholder: "توضیح مختصر درباره هدف این فضای کاری"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                                    lineNumber: 638,
+                                                    lineNumber: 641,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 631,
+                                            lineNumber: 634,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogFooter"], {
@@ -10833,7 +11548,7 @@ function LenzShell() {
                                                     children: "انصراف"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                                    lineNumber: 646,
+                                                    lineNumber: 649,
                                                     columnNumber: 19
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -10841,37 +11556,37 @@ function LenzShell() {
                                                     children: wsDialogMode === "create" ? "ایجاد فضای کاری" : "ذخیره تغییرات"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                                    lineNumber: 653,
+                                                    lineNumber: 656,
                                                     columnNumber: 19
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                            lineNumber: 645,
+                                            lineNumber: 648,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/lenz-shell.tsx",
-                                    lineNumber: 616,
+                                    lineNumber: 619,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/lenz-shell.tsx",
-                            lineNumber: 604,
+                            lineNumber: 607,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/lenz-shell.tsx",
-                        lineNumber: 600,
+                        lineNumber: 603,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$vault$2d$dialogs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["VaultDialogs"], {
                         workspaceIds: store.workspaces.map((ws)=>ws.id)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/lenz-shell.tsx",
-                        lineNumber: 664,
+                        lineNumber: 667,
                         columnNumber: 11
                     }, this)
                 ]

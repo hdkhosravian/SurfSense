@@ -8,6 +8,7 @@ import type {
   ResearchMode,
   SourceDocument,
 } from "../types";
+import { buildChunkEmbeddingInput, embedTexts } from "./embedder";
 import {
   auditNumericGrounding,
   executeDeterministicMath,
@@ -16,8 +17,9 @@ import {
   retrieveHybridPersian,
   type HybridRetrievalResult,
 } from "./hybrid-retriever";
+import { getActiveEmbeddingIndex } from "./index-lifecycle";
 import {
-  expandDigitQueryVariants,
+  expandPersianQueryVariants,
   planPersianQuery,
   type ConversationTurn,
 } from "./query-planner";
@@ -84,7 +86,60 @@ export async function orchestrateDeepPersianResearch(
       .join(" · "),
   });
 
-  // Step 2: Parallel primary retrieval + sub-query hops + deterministic math across 100% of facts/tables
+  // Step 2: Pre-warm missing active-index chunk embeddings ONCE across primary + sub-hops
+  // so multi-hop retrieval never redundantly re-embeds the same corpus chunks up to 4x in parallel.
+  const activeIndex = getActiveEmbeddingIndex(ragConfig);
+  const sharedChunkVectorCache = new Map<string, number[]>();
+  let allowHopOnDemandEmbedding = true;
+
+  if (activeIndex && activeIndex.runnerKind !== "local_lexical_fallback") {
+    const readyDocs = docs.filter(
+      (d) => d.status === "ready" && !d.deletedAt && d.chunks.length > 0
+    );
+    const missingChunks: Array<{ key: string; input: string }> = [];
+    for (const doc of readyDocs) {
+      for (const chunk of doc.chunks) {
+        const hasStored =
+          Array.isArray(chunk.embedding) &&
+          chunk.embedding.length > 0 &&
+          chunk.embeddingIndexId === activeIndex.id;
+        if (!hasStored) {
+          missingChunks.push({
+            key: `${doc.id}::${chunk.id}`,
+            input: buildChunkEmbeddingInput(
+              chunk,
+              doc.title,
+              undefined,
+              doc.folderPath
+            ),
+          });
+        }
+      }
+    }
+
+    if (missingChunks.length > 0 && missingChunks.length <= 128) {
+      const preEmbedRes = await embedTexts(
+        missingChunks.map((m) => m.input),
+        activeIndex,
+        {
+          mode: "document",
+          airGapped,
+          batchSize: 32,
+          timeoutMs: 12_000,
+        }
+      );
+      if (preEmbedRes.ok && preEmbedRes.vectors.length === missingChunks.length) {
+        missingChunks.forEach((m, idx) => {
+          sharedChunkVectorCache.set(m.key, preEmbedRes.vectors[idx]);
+        });
+      } else {
+        // Avoid retrying the same failing embedding provider across parallel hops
+        allowHopOnDemandEmbedding = false;
+      }
+    }
+  }
+
+  // Parallel primary retrieval + sub-query hops + deterministic math across 100% of facts/tables
   const primaryPromise = retrieveHybridPersian({
     query,
     queryPlan,
@@ -95,6 +150,8 @@ export async function orchestrateDeepPersianResearch(
       mode === "agentic"
         ? Math.max(6, ragConfig.topK)
         : ragConfig.topK,
+    allowOnDemandEmbedding: allowHopOnDemandEmbedding,
+    sharedChunkVectorCache,
   });
 
   const subQueriesToRun =
@@ -104,10 +161,10 @@ export async function orchestrateDeepPersianResearch(
 
   const subPromises = subQueriesToRun.map((sq) => {
     const subTokens = sq.match(/[\p{L}\p{M}\p{N}]+(?:[-/.][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
-    const subVariants = expandDigitQueryVariants([
+    const subVariants = expandPersianQueryVariants([
       ...subTokens.filter((t) => t.length >= 2 || /^[0-9۰-۹٠-٩]$/.test(t)),
       ...queryPlan.lexicalVariants.slice(0, 6),
-    ]).slice(0, 16);
+    ]).slice(0, 24);
     return retrieveHybridPersian({
       query: sq,
       queryPlan: {
@@ -120,6 +177,8 @@ export async function orchestrateDeepPersianResearch(
       config: ragConfig,
       airGapped,
       maxHits: 3,
+      allowOnDemandEmbedding: allowHopOnDemandEmbedding,
+      sharedChunkVectorCache,
     });
   });
 
@@ -149,15 +208,45 @@ export async function orchestrateDeepPersianResearch(
       if (!existing) {
         mergedMap.set(key, hit);
       } else if (hit.score > existing.score) {
-        mergedMap.set(key, { ...existing, score: hit.score });
+        mergedMap.set(key, {
+          ...existing,
+          ...hit,
+          supersededByTitle: existing.supersededByTitle ?? hit.supersededByTitle,
+        });
       }
     }
   }
 
   const maxFinalCitations = mode === "agentic" ? 8 : Math.max(6, ragConfig.topK + 2);
-  const mergedCitations = Array.from(mergedMap.values())
+  const sortedAll = Array.from(mergedMap.values()).sort((a, b) => b.score - a.score);
+  const kept = sortedAll.slice(0, maxFinalCitations);
+
+  // Guarantee superseding amendment chunks are never silently evicted by multi-hop sub-query volume
+  const requiredSupersedingTitles = new Set(
+    kept
+      .map((h) => h.supersededByTitle)
+      .filter((t): t is string => Boolean(t))
+  );
+  if (requiredSupersedingTitles.size > 0 && sortedAll.length > maxFinalCitations) {
+    for (const amendTitle of requiredSupersedingTitles) {
+      const alreadyKept = kept.some((h) => h.documentTitle === amendTitle);
+      if (alreadyKept) continue;
+      const amendCandidate = sortedAll
+        .slice(maxFinalCitations)
+        .find((h) => h.documentTitle === amendTitle);
+      if (!amendCandidate) continue;
+      // Swap out the lowest-scoring non-amendment tail hit so maxFinalCitations stays bounded
+      for (let i = kept.length - 1; i >= 0; i -= 1) {
+        if (!requiredSupersedingTitles.has(kept[i].documentTitle)) {
+          kept[i] = amendCandidate;
+          break;
+        }
+      }
+    }
+  }
+
+  const mergedCitations = kept
     .sort((a, b) => b.score - a.score)
-    .slice(0, maxFinalCitations)
     .map((hit, idx) => ({ ...hit, index: idx + 1 }));
 
   trace.push({
@@ -207,15 +296,22 @@ export async function orchestrateDeepPersianResearch(
         : "ارجاعات متقابل، تاریخ‌های شمسی و مقادیر عددی برای ممیزی نهایی آماده شدند.",
   });
 
+  const allHopResults = [primaryRes, ...subResults];
+  const anyUsedVectors = allHopResults.some((r) => r.usedVectors);
+  const anyUsedReranker = allHopResults.some((r) => r.usedReranker);
+  const resolvedRerankerLabel = allHopResults.find(
+    (r) => r.usedReranker && r.rerankerLabel
+  )?.rerankerLabel;
+
   return {
     queryPlan,
     citations: mergedCitations,
     mathComputations,
     abstained,
     abstentionReason,
-    usedVectors: primaryRes.usedVectors,
-    usedReranker: primaryRes.usedReranker,
-    rerankerLabel: primaryRes.rerankerLabel,
+    usedVectors: anyUsedVectors,
+    usedReranker: anyUsedReranker,
+    rerankerLabel: resolvedRerankerLabel,
     activeIndexId: primaryRes.activeIndexId,
     multiHopTrace: trace,
     amendmentWarnings: uniqueAmendmentWarnings,

@@ -1207,7 +1207,7 @@ export function executeDeterministicMath(params: {
   operation?: MathComputationOperation;
   dateRange?: QueryDateRange;
 }): MathComputationResult[] {
-  const readyDocs = params.docs.filter((d) => d.status === "ready");
+  const readyDocs = params.docs.filter((d) => d.status === "ready" && !d.deletedAt);
   if (readyDocs.length === 0) return [];
 
   const detected = detectMathIntent(params.query);

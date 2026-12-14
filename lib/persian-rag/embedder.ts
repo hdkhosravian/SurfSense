@@ -93,9 +93,18 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 export function buildChunkEmbeddingInput(
   chunk: DocumentChunk,
   documentTitle: string,
-  documentPrefix?: string
+  documentPrefix?: string,
+  folderPath?: string
 ): string {
   const parts: string[] = [];
+  const cleanFolder = folderPath?.trim();
+  const alreadyHasFolder =
+    Boolean(cleanFolder) &&
+    ((chunk.headingPath ?? "").includes(cleanFolder!) ||
+      documentTitle.includes(cleanFolder!));
+  if (cleanFolder && !alreadyHasFolder) {
+    parts.push(`پوشه: ${cleanFolder}`);
+  }
   if (chunk.headingPath) {
     parts.push(`مسیر سند: ${chunk.headingPath}`);
   } else {
@@ -350,28 +359,56 @@ export async function embedTexts(
 
   const model = sanitizeGeminiModelId(indexConfig.modelId, "gemini-embedding-2");
   const allVectors: number[][] = [];
+  const hasDimensions =
+    indexConfig.sendDimensionsParam &&
+    Number.isInteger(indexConfig.dimensions) &&
+    indexConfig.dimensions >= 32 &&
+    indexConfig.dimensions <= 8192;
+
+  // Group contiguous items by asymmetric retrieval mode so mixed probes (query + document)
+  // send accurate RETRIEVAL_QUERY vs RETRIEVAL_DOCUMENT taskType to Gemini Embedding 2.
+  const modeRuns: Array<{ mode: "query" | "document"; items: string[] }> = [];
+  for (let i = 0; i < preparedTexts.length; i += 1) {
+    const itemMode = options.modes?.[i] ?? options.mode;
+    const prevRun = modeRuns[modeRuns.length - 1];
+    if (prevRun && prevRun.mode === itemMode && prevRun.items.length < batchSize) {
+      prevRun.items.push(preparedTexts[i]);
+    } else {
+      modeRuns.push({ mode: itemMode, items: [preparedTexts[i]] });
+    }
+  }
+
   try {
-    for (let i = 0; i < preparedTexts.length; i += batchSize) {
-      const batch = preparedTexts.slice(i, i + batchSize);
-      const response = await Promise.race([
-        ai.models.embedContent({
-          model,
-          contents: batch,
-          config:
-            indexConfig.sendDimensionsParam &&
-            Number.isInteger(indexConfig.dimensions) &&
-            indexConfig.dimensions >= 32 &&
-            indexConfig.dimensions <= 8192
-              ? { outputDimensionality: indexConfig.dimensions }
-              : undefined,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("timeout")), timeoutMs)
-        ),
-      ]);
+    for (const run of modeRuns) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let response;
+      try {
+        const embedConfig: {
+          taskType: "RETRIEVAL_QUERY" | "RETRIEVAL_DOCUMENT";
+          outputDimensionality?: number;
+        } = {
+          taskType:
+            run.mode === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT",
+        };
+        if (hasDimensions) {
+          embedConfig.outputDimensionality = indexConfig.dimensions;
+        }
+        response = await Promise.race([
+          ai.models.embedContent({
+            model,
+            contents: run.items,
+            config: embedConfig,
+          }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
 
       const returned = response.embeddings ?? [];
-      if (returned.length !== batch.length) {
+      if (returned.length !== run.items.length) {
         return {
           ok: false,
           vectors: [],
@@ -414,14 +451,30 @@ export async function embedTexts(
       latencyMs: Date.now() - startedAt,
       providerLabel: `Gemini (${model})`,
     };
-  } catch {
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : "";
+    let diagnostic = "خطا در ارتباط با سرویس Gemini Embedding 2.";
+    if (rawMsg === "timeout") {
+      diagnostic = "مهلت زمانی پاسخ سرویس Gemini Embedding 2 به پایان رسید.";
+    } else if (/403|PERMISSION_DENIED|API_KEY_INVALID|400/i.test(rawMsg)) {
+      diagnostic = "کلید یا مجوز سرویس Gemini Embedding 2 معتبر نیست (لطفاً Secrets را بررسی کنید).";
+    } else if (/429|RESOURCE_EXHAUSTED/i.test(rawMsg)) {
+      diagnostic = "سهمیه فراخوانی سرویس Gemini Embedding 2 موقتاً تکمیل شده است (HTTP 429).";
+    } else if (/404|NOT_FOUND/i.test(rawMsg)) {
+      diagnostic = `مدل امبدینگ «${model}» در سرویس Gemini یافت نشد (HTTP 404).`;
+    } else if (rawMsg) {
+      const safeSnippet = rawMsg
+        .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[REDACTED]")
+        .slice(0, 140);
+      diagnostic = `خطا در سرویس Gemini Embedding 2: ${safeSnippet}`;
+    }
     return {
       ok: false,
       vectors: [],
       actualDimensions: 0,
       latencyMs: Date.now() - startedAt,
       providerLabel: `Gemini (${model})`,
-      error: "خطا در ارتباط با سرویس Gemini Embedding 2.",
+      error: diagnostic,
     };
   }
 }

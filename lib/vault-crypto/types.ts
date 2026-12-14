@@ -43,7 +43,14 @@ export type SecurityAuditEventType =
   | "recovery_exported"
   | "step_up_verified"
   | "workspace_deleted"
-  | "local_cache_wiped";
+  | "local_cache_wiped"
+  | "global_folder_policy_changed"
+  | "global_file_uploaded"
+  | "global_file_trashed"
+  | "global_file_restored"
+  | "global_file_purged"
+  | "global_dek_rotated"
+  | "workspace_global_toggle";
 
 export type SecurityAuditSeverity = "info" | "warning" | "critical";
 

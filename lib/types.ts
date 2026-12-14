@@ -76,11 +76,42 @@ export interface ExtractedFact {
   confidence?: number;
 }
 
+export type DocumentOrigin = "workspace" | "global";
+
+export interface DirectoryPolicy {
+  /** Whether direct file uploads, notes, web imports, and file moves are permitted in this directory. */
+  allowUploads?: boolean;
+  /** Freezes this directory against uploads, edits, renames, moves, and deletions. */
+  readOnly?: boolean;
+  /** Legal Hold / delete protection preventing trashing or deletion until explicitly released. */
+  preventDelete?: boolean;
+  /** Optional allowlist of accepted formats; null or empty means all formats are permitted. */
+  allowedFormats?: DocumentFormat[] | null;
+  /** Maximum individual file size in megabytes for this directory; null means unlimited (subject to system cap). */
+  maxFileSizeMb?: number | null;
+  /** Maximum cumulative size in megabytes for files inside this directory; null means unlimited. */
+  maxTotalSizeMb?: number | null;
+  /** Maximum number of files permitted in this directory; null means unlimited. */
+  maxFiles?: number | null;
+  /** When false, files stay in Staging/Draft mode inside Global Library and do not enter workspace chats. Defaults to true. */
+  defaultSharedToWorkspaces?: boolean;
+  /** Propagates readOnly, preventDelete, staging mode, and stricter format/size limits to descendant folders. Defaults to true. */
+  inheritPoliciesToChildren?: boolean;
+}
+
 export interface SourceDocument {
   id: string;
   title: string;
   format: DocumentFormat;
   folderId: string | null;
+  folderPath?: string;
+  origin?: DocumentOrigin;
+  originLabel?: string;
+  contentSha256?: string;
+  preventDelete?: boolean;
+  deletedAt?: string;
+  originalFolderId?: string | null;
+  originalFolderPath?: string;
   status: DocumentStatus;
   progressPercent?: number;
   errorReason?: string;
@@ -109,6 +140,15 @@ export interface FolderItem {
   name: string;
   parentId: string | null;
   description: string;
+  /** Whether direct file uploads, notes, web imports, and file moves are permitted in this directory. Defaults to true. */
+  allowUploads?: boolean;
+  /** Optional advanced directory safety & governance policy (primarily enforced in Global Library). */
+  policy?: DirectoryPolicy;
+  deletedAt?: string;
+  originalParentId?: string | null;
+  originalPath?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface SourceScope {
@@ -119,11 +159,34 @@ export interface SourceScope {
   excludedDocumentIds: string[];
 }
 
+export interface GlobalLibraryWorkspacePolicy {
+  /** Master switch allowing the user to disable Global Library usage inside a specific workspace. */
+  enabled: boolean;
+  /** Fine-grained folder/document scope over shareable Global Library items for this workspace. */
+  scope: SourceScope;
+}
+
+export interface GlobalLibraryState {
+  id: string;
+  name: string;
+  description: string;
+  updatedAt: string;
+  quotaLimitBytes: number;
+  folders: FolderItem[];
+  trashedFolders: FolderItem[];
+  documents: SourceDocument[];
+  trashedDocuments: SourceDocument[];
+}
+
 export interface CitationHit {
   index: number;
   chunkId: string;
   documentId: string;
   documentTitle: string;
+  folderId?: string | null;
+  folderPath?: string;
+  sourceOrigin?: DocumentOrigin;
+  sourceOriginLabel?: string;
   format: DocumentFormat;
   section: string;
   pageLabel: string;
@@ -253,7 +316,10 @@ export interface ResearchMessage {
   thinkingEnabled?: boolean;
   thinkingSummary?: string;
   attachedImageName?: string;
+  mentionedDocIds?: string[];
   mentionedDocTitles?: string[];
+  mentionedFolderIds?: string[];
+  mentionedFolderPaths?: string[];
   citations?: CitationHit[];
   agentSteps?: AgentStep[];
   engineLabel?: string;
@@ -271,6 +337,8 @@ export interface ResearchThread {
   title: string;
   updatedAt: string;
   mode: ResearchMode;
+  /** Optional per-chat override; undefined inherits workspace policy, false excludes Global Library in this thread. */
+  includeGlobalLibrary?: boolean;
   messages: ResearchMessage[];
 }
 
@@ -482,6 +550,8 @@ export interface WorkspaceRecord {
   folders: FolderItem[];
   documents: SourceDocument[];
   scope: SourceScope;
+  /** Controls whether this workspace inherits Global Library documents and which global folders/files are included. */
+  globalLibraryPolicy?: GlobalLibraryWorkspacePolicy;
   threads: ResearchThread[];
   artifacts: StudioArtifact[];
   redlines: RedlineClause[];
@@ -596,4 +666,10 @@ export interface PersianEvalReport {
   slices: PersianEvalSliceResult[];
 }
 
-export type NavSection = "research" | "vault" | "atelier" | "redline" | "privacy";
+export type NavSection =
+  | "research"
+  | "global-library"
+  | "vault"
+  | "atelier"
+  | "redline"
+  | "privacy";

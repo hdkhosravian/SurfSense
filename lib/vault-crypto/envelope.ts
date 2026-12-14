@@ -9,6 +9,7 @@ export const PBKDF2_ITERATIONS = 600_000;
 export const MIN_PBKDF2_ITERATIONS = 100_000;
 export const MIN_PASSPHRASE_LENGTH = 12;
 export const LOCAL_CACHE_DEK_ID = "__local_cache__";
+export const GLOBAL_LIBRARY_DEK_ID = "__global_library__";
 const VAULT_VERIFIER_SENTINEL = "LENZ_ZERO_KNOWLEDGE_VAULT_OK_V1";
 
 const encoder = new TextEncoder();
@@ -383,7 +384,7 @@ export async function createVaultKeyring(params: {
   ]);
 
   const uniqueIds = Array.from(
-    new Set([LOCAL_CACHE_DEK_ID, ...params.workspaceIds])
+    new Set([LOCAL_CACHE_DEK_ID, GLOBAL_LIBRARY_DEK_ID, ...params.workspaceIds])
   );
   const workspaceDeks = new Map<string, CryptoKey>();
   const wrappedWorkspaceDeks: Record<string, WrappedWorkspaceDek> = {};

@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   FileDiff,
+  Globe,
   Loader2,
   PackagePlus,
   Play,
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import {
@@ -52,6 +54,10 @@ interface RedlineStudioProps {
   onConfirmAllSuggestions: () => void;
   jobPacks: JobPack[];
   onImportJobPack: (fileName: string) => void;
+  scopedReadyCount?: number;
+  globalReadyCount?: number;
+  globalLibraryEnabled?: boolean;
+  onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
 }
 
 const DECISION_LABELS: Record<RedlineDecision, string> = {
@@ -71,6 +77,10 @@ export const RedlineStudio = React.memo(function RedlineStudio({
   onConfirmAllSuggestions,
   jobPacks,
   onImportJobPack,
+  scopedReadyCount,
+  globalReadyCount = 0,
+  globalLibraryEnabled = true,
+  onToggleWorkspaceGlobalLibrary,
 }: RedlineStudioProps) {
   const [activeTab, setActiveTab] = useState("redline");
   const [showCleanPreview, setShowCleanPreview] = useState(false);
@@ -156,13 +166,34 @@ export const RedlineStudio = React.memo(function RedlineStudio({
             <h1 className="text-base sm:text-lg font-bold text-foreground mt-0.5">
               وظایف خودکار و اتاق ویرایش اسناد
             </h1>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed persian-nums">
               اجرای بازبینی قراردادهای Word (ردیابی تغییرات) و تکمیل پرسش‌نامه‌های
-              امنیتی Excel مستقیماً بر پایه اسناد مخزن محلی شما.
+              امنیتی Excel مستقیماً بر پایه{" "}
+              {scopedReadyCount !== undefined
+                ? `${toPersianDigits(scopedReadyCount)} منبع فعال (${
+                    globalLibraryEnabled
+                      ? `شامل ${toPersianDigits(globalReadyCount)} سند مخزن سراسری`
+                      : "مخزن سراسری غیرفعال"
+                  })`
+                : "اسناد مخزن محلی شما"}
+              .
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onToggleWorkspaceGlobalLibrary && (
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer whitespace-nowrap pl-1">
+                <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span>مخزن سراسری</span>
+                <Switch
+                  checked={globalLibraryEnabled}
+                  onCheckedChange={(checked) =>
+                    onToggleWorkspaceGlobalLibrary(checked)
+                  }
+                  aria-label="استفاده از مخزن سراسری در وظایف و پرسش‌نامه"
+                />
+              </label>
+            )}
             <input
               ref={packInputRef}
               type="file"

@@ -176,6 +176,7 @@ export async function callConfiguredLlm(
   if (!ai) return null;
 
   const model = sanitizeGeminiModelId(req.endpoint.modelId, "gemini-4-hydrogen");
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const parts: Array<
       | { text: string }
@@ -196,18 +197,24 @@ export async function callConfiguredLlm(
 
     const config: Record<string, unknown> = {
       systemInstruction: req.systemPrompt,
-      maxOutputTokens: req.maxOutputTokens ?? 1024,
+      // ThinkingLevel.LOW shares maxOutputTokens with output; keep safe floor so short JSON responses never truncate
+      maxOutputTokens: Math.max(req.maxOutputTokens ?? 1024, 512),
       thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
     };
     if (req.expectJson) {
       config.responseMimeType = "application/json";
     }
 
-    const response = await ai.models.generateContent({
-      model,
-      contents: [{ role: "user", parts }],
-      config,
-    });
+    const response = await Promise.race([
+      ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts }],
+        config,
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+      }),
+    ]);
     const text = response.text?.trim();
     if (!text) return null;
 
@@ -218,6 +225,8 @@ export async function callConfiguredLlm(
     };
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

@@ -19,6 +19,10 @@ import {
   OperationType,
 } from "@/lib/firebase/firestore-errors";
 import {
+  refreshDocumentFolderPaths,
+  sanitizeFoldersInput,
+} from "@/lib/directory-tree";
+import {
   buildRecordAad,
   decryptJsonWithDek,
   encryptJsonWithDek,
@@ -154,6 +158,7 @@ export async function loadUserWorkspacesFromFirestore(
       description?: string;
       folders?: FolderItem[];
       scope?: WorkspaceRecord["scope"];
+      globalLibraryPolicy?: WorkspaceRecord["globalLibraryPolicy"];
     }>(
       dek,
       wsData.encryptedPayload,
@@ -397,6 +402,7 @@ export async function loadUserWorkspacesFromFirestore(
         const dec = await tryDecryptEnvelope<{
           title?: string;
           summary?: string;
+          folderPath?: string;
           jalaliDate?: string;
           isoDate?: string;
           fiscalPeriod?: string;
@@ -414,6 +420,10 @@ export async function loadUserWorkspacesFromFirestore(
           title: String(dec?.title ?? data.title ?? "سند بدون عنوان"),
           format: data.format,
           folderId: typeof data.folderId === "string" ? data.folderId : null,
+          folderPath:
+            typeof (dec?.folderPath ?? data.folderPath) === "string"
+              ? (dec?.folderPath ?? data.folderPath)
+              : undefined,
           status: data.status ?? "ready",
           sizeBytes: typeof data.sizeBytes === "number" ? data.sizeBytes : 0,
           updatedAt: dek && data.encryptedPayload
@@ -443,17 +453,25 @@ export async function loadUserWorkspacesFromFirestore(
         const threadId = String(data.id ?? d.id);
         const dec = await tryDecryptEnvelope<{
           title?: string;
+          includeGlobalLibrary?: boolean;
           messages?: ResearchMessage[];
         }>(
           dek,
           data.encryptedPayload,
           buildRecordAad(uid, wsId, "threads", threadId)
         );
+        const rawIncludeGlobal =
+          typeof dec?.includeGlobalLibrary === "boolean"
+            ? dec.includeGlobalLibrary
+            : typeof data.includeGlobalLibrary === "boolean"
+              ? data.includeGlobalLibrary
+              : undefined;
         threads.push({
           id: threadId,
           title: String(dec?.title ?? data.title ?? "گفت‌وگوی پژوهشی"),
           updatedAt: dek && data.encryptedPayload ? "رمزنگاری‌شده" : "ذخیره‌شده",
           mode: data.mode === "agentic" ? "agentic" : "grounded",
+          includeGlobalLibrary: rawIncludeGlobal,
           messages: Array.isArray(dec?.messages)
             ? dec.messages
             : Array.isArray(data.messages)
@@ -462,17 +480,22 @@ export async function loadUserWorkspacesFromFirestore(
         });
       }
 
+      const loadedFolders = sanitizeFoldersInput(
+        Array.isArray(decryptedWs?.folders)
+          ? decryptedWs.folders
+          : Array.isArray(wsData.folders)
+            ? wsData.folders
+            : []
+      );
+      const syncedDocs = refreshDocumentFolderPaths(documents, loadedFolders);
+
       workspaces.push({
         id: wsId,
         name: String(decryptedWs?.name ?? wsData.name ?? "فضای کاری"),
         description: String(decryptedWs?.description ?? wsData.description ?? ""),
         updatedAt: dek && wsData.encryptedPayload ? "همگام‌سازی رمزنگاری‌شده" : "همگام‌سازی‌شده",
-        folders: Array.isArray(decryptedWs?.folders)
-          ? decryptedWs.folders
-          : Array.isArray(wsData.folders)
-            ? wsData.folders
-            : [],
-        documents,
+        folders: loadedFolders,
+        documents: syncedDocs,
         scope: decryptedWs?.scope ??
           wsData.scope ?? {
             all: true,
@@ -480,6 +503,18 @@ export async function loadUserWorkspacesFromFirestore(
             excludedFolderIds: [],
             documentIds: [],
             excludedDocumentIds: [],
+          },
+        globalLibraryPolicy:
+          decryptedWs?.globalLibraryPolicy ??
+          wsData.globalLibraryPolicy ?? {
+            enabled: true,
+            scope: {
+              all: true,
+              folderIds: [],
+              excludedFolderIds: [],
+              documentIds: [],
+              excludedDocumentIds: [],
+            },
           },
         threads:
           threads.length > 0
@@ -552,6 +587,16 @@ export async function syncWorkspaceToFirestore(
           documentIds: [],
           excludedDocumentIds: [],
         },
+        globalLibraryPolicy: {
+          enabled: workspace.globalLibraryPolicy?.enabled !== false,
+          scope: {
+            all: true,
+            folderIds: [],
+            excludedFolderIds: [],
+            documentIds: [],
+            excludedDocumentIds: [],
+          },
+        },
         ragConfig,
         encryptedPayload: await encryptJsonWithDek(
           dek,
@@ -560,6 +605,7 @@ export async function syncWorkspaceToFirestore(
             description: (workspace.description || "").slice(0, 1000),
             folders: workspace.folders.slice(0, 100),
             scope: workspace.scope,
+            globalLibraryPolicy: workspace.globalLibraryPolicy,
           },
           buildRecordAad(uid, wsId, "workspaces", wsId),
           keyVersion
@@ -571,6 +617,7 @@ export async function syncWorkspaceToFirestore(
         description: (workspace.description || "").slice(0, 1000),
         folders: workspace.folders.slice(0, 100),
         scope: workspace.scope,
+        globalLibraryPolicy: workspace.globalLibraryPolicy,
         ragConfig,
         updatedAt: serverTimestamp(),
       });
@@ -665,6 +712,7 @@ export async function syncWorkspaceToFirestore(
             {
               title: (d.title || "سند").slice(0, 250),
               summary: (d.summary || "").slice(0, 4000),
+              folderPath: d.folderPath?.slice(0, 400),
               jalaliDate: d.jalaliDate?.slice(0, 32),
               isoDate: d.isoDate?.slice(0, 32),
               fiscalPeriod: d.fiscalPeriod?.slice(0, 64),
@@ -677,6 +725,7 @@ export async function syncWorkspaceToFirestore(
       : {
           title: (d.title || "سند").slice(0, 250),
           folderId: d.folderId ? String(d.folderId).slice(0, 128) : null,
+          folderPath: d.folderPath?.slice(0, 400),
           status: d.status,
           sizeBytes: Math.max(0, Number(d.sizeBytes) || 0),
           summary: (d.summary || "").slice(0, 4000),
@@ -902,11 +951,16 @@ export async function syncWorkspaceToFirestore(
       ? {
           title: ENCRYPTED_PLACEHOLDER,
           mode: th.mode === "agentic" ? "agentic" : "grounded",
+          includeGlobalLibrary:
+            typeof th.includeGlobalLibrary === "boolean"
+              ? th.includeGlobalLibrary
+              : undefined,
           messages: [],
           encryptedPayload: await encryptJsonWithDek(
             dek,
             {
               title: (th.title || "گفت‌وگو").slice(0, 250),
+              includeGlobalLibrary: th.includeGlobalLibrary,
               messages: th.messages.slice(-60),
             },
             buildRecordAad(uid, wsId, "threads", threadId),
@@ -916,6 +970,10 @@ export async function syncWorkspaceToFirestore(
       : {
           title: (th.title || "گفت‌وگو").slice(0, 250),
           mode: th.mode === "agentic" ? "agentic" : "grounded",
+          includeGlobalLibrary:
+            typeof th.includeGlobalLibrary === "boolean"
+              ? th.includeGlobalLibrary
+              : undefined,
           messages: th.messages.slice(-60),
         };
 

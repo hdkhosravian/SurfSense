@@ -18,6 +18,7 @@ import {
 import { toAsciiDigitsOnly } from "./fact-math-engine";
 import { getActiveEmbeddingIndex } from "./index-lifecycle";
 import { callConfiguredLlm, parseLooseJsonObject } from "./llm-client";
+import { expandPersianQueryVariants } from "./query-planner";
 
 /**
  * Zero-normalization Unicode tokenizer matching FTS5 `unicode61` + combining marks (`M*`).
@@ -71,6 +72,15 @@ function isInformativeLexicalToken(token: string): boolean {
   return token.length >= 2 || /^[0-9۰-۹٠-٩]$/.test(token);
 }
 
+function buildTermFrequencyMap(tokens: string[]): Map<string, number> {
+  const tf = new Map<string, number>();
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    tf.set(tok, (tf.get(tok) ?? 0) + 1);
+  }
+  return tf;
+}
+
 function scoreLexicalCandidates(
   docs: SourceDocument[],
   query: string,
@@ -79,46 +89,78 @@ function scoreLexicalCandidates(
   const originalTokens = Array.from(
     new Set(tokenizeUnicodeRaw(query).filter(isInformativeLexicalToken))
   );
+  // Query-side-only orthographic/ZWNJ/digit equivalence groups for original query tokens
+  // (never mutates stored document text, and prevents coverage dilution when corpus uses Arabic ك/ي or ZWNJ)
+  const originalTokenGroups = originalTokens.map((tok) =>
+    Array.from(
+      new Set([
+        tok,
+        ...expandPersianQueryVariants([tok])
+          .flatMap((v) => tokenizeUnicodeRaw(v))
+          .filter(isInformativeLexicalToken),
+      ])
+    )
+  );
   const variantPhrases = queryPlan.lexicalVariants
     .map((v) => v.trim())
     .filter((v) => v.length >= 2 || /^[0-9۰-۹٠-٩]$/.test(v));
-  const variantTokens = Array.from(
+  const rawVariantTokens = Array.from(
     new Set(
       variantPhrases.flatMap((phrase) =>
         tokenizeUnicodeRaw(phrase).filter(isInformativeLexicalToken)
       )
     )
   );
-  const allTerms = Array.from(new Set([...originalTokens, ...variantTokens]));
+  const variantTokenGroups = rawVariantTokens.map((tok) =>
+    Array.from(
+      new Set([
+        tok,
+        ...expandPersianQueryVariants([tok])
+          .flatMap((v) => tokenizeUnicodeRaw(v))
+          .filter(isInformativeLexicalToken),
+      ])
+    )
+  );
+  const allTerms = Array.from(
+    new Set([
+      ...originalTokenGroups.flat(),
+      ...variantTokenGroups.flat(),
+    ])
+  );
 
   const flatChunks: Array<{
     key: string;
     rawLowerAscii: string;
-    textTokens: string[];
-    headingTokens: string[];
-    contextTokens: string[];
-    titleTokens: string[];
+    textTf: Map<string, number>;
+    headingTf: Map<string, number>;
+    contextTf: Map<string, number>;
+    titleTf: Map<string, number>;
+    folderPathTf: Map<string, number>;
     totalLen: number;
   }> = [];
 
   for (const doc of docs) {
-    const titleTokens = tokenizeUnicodeRaw(doc.title);
+    const titleTf = buildTermFrequencyMap(tokenizeUnicodeRaw(doc.title));
+    const folderPathTf = buildTermFrequencyMap(
+      doc.folderPath ? tokenizeUnicodeRaw(doc.folderPath) : []
+    );
     for (const chunk of doc.chunks) {
       const textTokens = tokenizeUnicodeRaw(chunk.text);
       const headingTokens = tokenizeUnicodeRaw(
         `${chunk.headingPath ?? ""} ${chunk.section}`
       );
       const contextTokens = tokenizeUnicodeRaw(chunk.llmContext ?? "");
-      const combinedRaw = `${doc.title}\n${chunk.headingPath ?? ""}\n${chunk.section}\n${chunk.llmContext ?? ""}\n${chunk.text}`
+      const combinedRaw = `${doc.folderPath ?? ""}\n${doc.title}\n${chunk.headingPath ?? ""}\n${chunk.section}\n${chunk.llmContext ?? ""}\n${chunk.text}`
         .replace(/[A-Z]+/g, (m) => m.toLowerCase());
 
       flatChunks.push({
         key: `${doc.id}::${chunk.id}`,
         rawLowerAscii: combinedRaw,
-        textTokens,
-        headingTokens,
-        contextTokens,
-        titleTokens,
+        textTf: buildTermFrequencyMap(textTokens),
+        headingTf: buildTermFrequencyMap(headingTokens),
+        contextTf: buildTermFrequencyMap(contextTokens),
+        titleTf,
+        folderPathTf,
         totalLen: Math.max(1, textTokens.length + contextTokens.length),
       });
     }
@@ -133,10 +175,11 @@ function scoreLexicalCandidates(
     let count = 0;
     for (const item of flatChunks) {
       if (
-        item.textTokens.includes(term) ||
-        item.headingTokens.includes(term) ||
-        item.contextTokens.includes(term) ||
-        item.titleTokens.includes(term)
+        item.textTf.has(term) ||
+        item.headingTf.has(term) ||
+        item.contextTf.has(term) ||
+        item.titleTf.has(term) ||
+        item.folderPathTf.has(term)
       ) {
         count += 1;
       }
@@ -155,29 +198,44 @@ function scoreLexicalCandidates(
 
   for (const item of flatChunks) {
     let bm25 = 0;
-    let matchedOriginal = 0;
-    let matchedVariant = 0;
     let matchedContentTerms = 0;
+    const matchedTerms = new Set<string>();
 
     for (const term of allTerms) {
-      const tfText = item.textTokens.filter((t) => t === term).length;
-      const tfHeading = item.headingTokens.filter((t) => t === term).length;
-      const tfContext = item.contextTokens.filter((t) => t === term).length;
-      const tfTitle = item.titleTokens.filter((t) => t === term).length;
+      const tfText = item.textTf.get(term) ?? 0;
+      const tfHeading = item.headingTf.get(term) ?? 0;
+      const tfContext = item.contextTf.get(term) ?? 0;
+      const tfTitle = item.titleTf.get(term) ?? 0;
+      const tfFolder = item.folderPathTf.get(term) ?? 0;
 
       const weightedTf =
-        tfText * 1.0 + tfHeading * 1.45 + tfContext * 1.3 + tfTitle * 0.7;
+        tfText * 1.0 +
+        tfHeading * 1.45 +
+        tfContext * 1.3 +
+        tfTitle * 0.7 +
+        tfFolder * 0.95;
       if (weightedTf > 0) {
         matchedContentTerms += 1;
+        matchedTerms.add(term);
         const docFreq = df.get(term) ?? 0;
         const idf = Math.log(1 + (N - docFreq + 0.5) / (docFreq + 0.5));
         bm25 +=
           idf *
           ((weightedTf * (k1 + 1)) /
             (weightedTf + k1 * (1 - b + b * (item.totalLen / avgLen))));
+      }
+    }
 
-        if (originalTokens.includes(term)) matchedOriginal += 1;
-        if (variantTokens.includes(term)) matchedVariant += 1;
+    let matchedOriginal = 0;
+    for (const group of originalTokenGroups) {
+      if (group.some((t) => matchedTerms.has(t))) {
+        matchedOriginal += 1;
+      }
+    }
+    let matchedVariant = 0;
+    for (const group of variantTokenGroups) {
+      if (group.some((t) => matchedTerms.has(t))) {
+        matchedVariant += 1;
       }
     }
 
@@ -193,9 +251,9 @@ function scoreLexicalCandidates(
     }
 
     const origCov =
-      originalTokens.length > 0 ? matchedOriginal / originalTokens.length : 0;
+      originalTokenGroups.length > 0 ? matchedOriginal / originalTokenGroups.length : 0;
     const varCov =
-      variantTokens.length > 0 ? matchedVariant / variantTokens.length : 0;
+      variantTokenGroups.length > 0 ? matchedVariant / variantTokenGroups.length : 0;
     const phraseBoost = Math.min(0.25, phraseHits * 0.12);
     const coverage = Math.min(1, Math.max(origCov, varCov * 0.92) + phraseBoost);
 
@@ -319,12 +377,26 @@ export async function rerankCandidates(
                   ? Number((1 / (1 + Math.exp(-v))).toFixed(4))
                   : Number(Math.max(0, Math.min(1, v)).toFixed(4));
 
+              const normalizedScores = new Map<number, number>();
+              let minRankedScore = 1;
+              for (const [idx, val] of rawScored.entries()) {
+                const norm = normalizeScore(val);
+                normalizedScores.set(idx, norm);
+                if (norm < minRankedScore) minRankedScore = norm;
+              }
+              const omittedCeiling = Math.max(0.01, minRankedScore * 0.85);
+
               const reordered = pool
                 .map((cand, idx) => ({
                   ...cand,
-                  rerankScore: rawScored.has(idx)
-                    ? normalizeScore(rawScored.get(idx)!)
-                    : cand.fusedScore,
+                  rerankScore: normalizedScores.has(idx)
+                    ? normalizedScores.get(idx)!
+                    : Number(
+                        Math.min(
+                          omittedCeiling,
+                          Math.max(0.01, cand.fusedScore * 0.5)
+                        ).toFixed(4)
+                      ),
                 }))
                 .sort((a, b) => (b.rerankScore ?? 0) - (a.rerankScore ?? 0));
 
@@ -393,21 +465,33 @@ export async function rerankCandidates(
 
         const ordered: CandidateChunk[] = [];
         const seenSlots = new Set<string>();
+        let lowestRankedScore = 1;
 
-        orderIds.forEach((id, rankIdx) => {
+        orderIds.forEach((id) => {
           const entry = bySlot.get(id) ?? byChunkId.get(id);
           if (entry && !seenSlots.has(entry.slotKey)) {
+            const rankPos = seenSlots.size;
             seenSlots.add(entry.slotKey);
             const listwiseScore = Number(
-              Math.max(0.1, 1 - rankIdx / Math.max(1, pool.length)).toFixed(3)
+              Math.max(0.1, 1 - rankPos / Math.max(1, pool.length)).toFixed(3)
             );
+            if (listwiseScore < lowestRankedScore) {
+              lowestRankedScore = listwiseScore;
+            }
             ordered.push({ ...entry.cand, rerankScore: listwiseScore });
           }
         });
 
+        const omittedCeiling = Math.max(0.01, lowestRankedScore * 0.85);
         for (const entry of keyedPool) {
           if (!seenSlots.has(entry.slotKey)) {
-            ordered.push(entry.cand);
+            const boundedOmitted = Number(
+              Math.min(
+                omittedCeiling,
+                Math.max(0.01, entry.cand.fusedScore * 0.5)
+              ).toFixed(4)
+            );
+            ordered.push({ ...entry.cand, rerankScore: boundedOmitted });
           }
         }
 
@@ -713,9 +797,15 @@ export async function retrieveHybridPersian(params: {
   airGapped: boolean;
   maxHits?: number;
   allowOnDemandEmbedding?: boolean;
+  /** Optional precomputed query vector matching activeIndex dimensions. */
+  precomputedQueryEmbedding?: number[];
+  /** Optional shared per-request chunk vector cache keyed by `${docId}::${chunkId}` to avoid redundant multi-hop re-embedding. */
+  sharedChunkVectorCache?: Map<string, number[]>;
 }): Promise<HybridRetrievalResult> {
-  const { query, queryPlan, docs, config, airGapped } = params;
-  const readyDocs = docs.filter((d) => d.status === "ready" && d.chunks.length > 0);
+  const { query, queryPlan, docs, config, airGapped, sharedChunkVectorCache } = params;
+  const readyDocs = docs.filter(
+    (d) => d.status === "ready" && !d.deletedAt && d.chunks.length > 0
+  );
   const activeIndex: EmbeddingIndexRecord = getActiveEmbeddingIndex(config);
   const topK =
     params.maxHits ??
@@ -763,11 +853,15 @@ export async function retrieveHybridPersian(params: {
 
   let usedVectors = false;
   if (activeIndex && activeIndex.runnerKind !== "local_lexical_fallback") {
-    const queryEmbedRes = await embedTexts([queryPlan.semanticQuery || query], activeIndex, {
-      mode: "query",
-      airGapped,
-      timeoutMs: 8_000,
-    });
+    const queryEmbedRes =
+      Array.isArray(params.precomputedQueryEmbedding) &&
+      params.precomputedQueryEmbedding.length > 0
+        ? { ok: true as const, vectors: [params.precomputedQueryEmbedding] }
+        : await embedTexts([queryPlan.semanticQuery || query], activeIndex, {
+            mode: "query",
+            airGapped,
+            timeoutMs: 8_000,
+          });
 
     if (queryEmbedRes.ok && queryEmbedRes.vectors.length === 1) {
       const queryVec = queryEmbedRes.vectors[0];
@@ -779,9 +873,14 @@ export async function retrieveHybridPersian(params: {
         chunk.embedding.length === targetDim &&
         chunk.embeddingIndexId === activeIndex.id;
 
+      const getCachedVector = (cand: CandidateChunk) => {
+        const cached = sharedChunkVectorCache?.get(`${cand.doc.id}::${cand.chunk.id}`);
+        return cached && cached.length === targetDim ? cached : undefined;
+      };
+
       const missingIndices: number[] = [];
       allCandidates.forEach((cand, idx) => {
-        if (!hasMatchingStoredVector(cand.chunk)) {
+        if (!hasMatchingStoredVector(cand.chunk) && !getCachedVector(cand)) {
           missingIndices.push(idx);
         }
       });
@@ -795,7 +894,9 @@ export async function retrieveHybridPersian(params: {
         const inputs = missingIndices.map((idx) =>
           buildChunkEmbeddingInput(
             allCandidates[idx].chunk,
-            allCandidates[idx].doc.title
+            allCandidates[idx].doc.title,
+            undefined,
+            allCandidates[idx].doc.folderPath
           )
         );
         const chunkEmbedRes = await embedTexts(inputs, activeIndex, {
@@ -806,7 +907,10 @@ export async function retrieveHybridPersian(params: {
         });
         if (chunkEmbedRes.ok && chunkEmbedRes.vectors.length === missingIndices.length) {
           missingIndices.forEach((candIdx, pos) => {
-            ephemeralVectors.set(candIdx, chunkEmbedRes.vectors[pos]);
+            const vec = chunkEmbedRes.vectors[pos];
+            ephemeralVectors.set(candIdx, vec);
+            const c = allCandidates[candIdx];
+            sharedChunkVectorCache?.set(`${c.doc.id}::${c.chunk.id}`, vec);
           });
         }
       }
@@ -815,7 +919,7 @@ export async function retrieveHybridPersian(params: {
       allCandidates.forEach((cand, idx) => {
         const vec = hasMatchingStoredVector(cand.chunk)
           ? cand.chunk.embedding
-          : ephemeralVectors.get(idx);
+          : getCachedVector(cand) ?? ephemeralVectors.get(idx);
         if (vec && vec.length === targetDim) {
           const cos = cosineSimilarity(queryVec, vec);
           cand.rawCosine = Number(cos.toFixed(4));
@@ -952,6 +1056,10 @@ export async function retrieveHybridPersian(params: {
       chunkId: item.chunk.id,
       documentId: item.doc.id,
       documentTitle: item.doc.title,
+      folderId: item.doc.folderId,
+      folderPath: item.doc.folderPath,
+      sourceOrigin: item.doc.origin,
+      sourceOriginLabel: item.doc.originLabel,
       format: item.doc.format,
       section: item.chunk.section,
       headingPath: item.chunk.headingPath ?? item.chunk.section,

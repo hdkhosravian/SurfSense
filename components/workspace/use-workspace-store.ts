@@ -8,6 +8,7 @@ import {
   ApiClientError,
   type EmbedProbeApiResponse,
   fetchSystemStatus,
+  postDirectoryAction,
   postGenerateArtifact,
   postImportWebLink,
   postIngestDocument,
@@ -23,12 +24,40 @@ import {
   type SystemStatusResponse,
 } from "@/lib/api-client";
 import {
+  canUploadToFolder,
+  deleteFolderWithMode,
+  getFolderPath,
+  planRelativePathFolders,
+  refreshDocumentFolderPaths,
+  renameDocumentMetadata,
+  sanitizeFoldersInput,
+  validateAndCreateFolder,
+  validateAndUpdateFolder,
+  type DeleteDirectoryMode,
+} from "@/lib/directory-tree";
+import {
   clearKnownFirestoreDocPaths,
   deleteDocumentFromFirestore,
   deleteWorkspaceFromFirestore,
   loadUserWorkspacesFromFirestore,
   syncWorkspaceToFirestore,
 } from "@/lib/firebase/workspace-repository";
+import {
+  clearKnownGlobalDocPaths,
+  loadGlobalLibraryFromFirestore,
+  syncGlobalLibraryToFirestore,
+} from "@/lib/firebase/global-library-repository";
+import {
+  createDefaultWorkspaceGlobalPolicy,
+  resolveEffectiveKnowledgeCorpus,
+} from "@/lib/global-library/corpus-resolver";
+import {
+  DEFAULT_GLOBAL_QUOTA_BYTES,
+  GLOBAL_LIBRARY_DOC_ID,
+  MAX_GLOBAL_FOLDERS,
+} from "@/lib/global-library/policy-engine";
+import { INITIAL_GLOBAL_LIBRARY } from "@/lib/global-library/seed";
+import { useGlobalLibraryActions } from "@/components/workspace/global-library/use-global-library-actions";
 import {
   decryptLocalCachePayload,
   encryptLocalCachePayload,
@@ -46,9 +75,9 @@ import {
   applyRedlineDecision,
   confirmAllQuestionnaireSuggestions,
   createTransformedDocument,
-  resolveScopedDocuments,
   runSecurityQuestionnaire,
   synthesizeArtifactFromDocs,
+  toggleDocumentInScope,
   toggleFolderInScope,
   toPersianDigits,
 } from "@/lib/research-engine";
@@ -69,6 +98,7 @@ import type {
   EgressHost,
   EmbeddingRunnerKind,
   FolderItem,
+  GlobalLibraryState,
   JobPack,
   ModelSlot,
   PersianEvalReport,
@@ -115,9 +145,22 @@ const LOCKED_PLACEHOLDER_WORKSPACE: WorkspaceRecord = {
   questionnaireRows: [],
 };
 
+const LOCKED_PLACEHOLDER_GLOBAL_LIBRARY: GlobalLibraryState = {
+  id: GLOBAL_LIBRARY_DOC_ID,
+  name: "مخزن سراسری (قفل‌شده)",
+  description: "برای دسترسی به اسناد رمزنگاری‌شده مخزن سراسری، گاوصندوق را باز کنید.",
+  updatedAt: "قفل‌شده",
+  quotaLimitBytes: DEFAULT_GLOBAL_QUOTA_BYTES,
+  folders: [],
+  documents: [],
+  trashedFolders: [],
+  trashedDocuments: [],
+};
+
 interface PersistedWorkspaceSnapshot {
   workspaces: WorkspaceRecord[];
   activeWorkspaceId: string;
+  globalLibrary?: GlobalLibraryState;
   airGapped: boolean;
   reduceMotion: ReduceMotionMode;
   searxUrl: string;
@@ -163,14 +206,22 @@ export function useWorkspaceStore() {
     getLocalCacheDek,
     getVaultEncryptionContext,
     ensureWorkspaceDek,
+    ensureGlobalLibraryDek,
     logSecurityEvent,
     requestStepUp,
     rotateActiveWorkspaceDek,
+    rotateGlobalLibraryDek,
   } = useVault();
   const [darkMode, setDarkMode] = useState(false);
   const [cloudSyncedKey, setCloudSyncedKey] = useState<string | null>(null);
   const [workspaces, setWorkspaces] =
     useState<WorkspaceRecord[]>(INITIAL_WORKSPACES);
+  const [globalLibrary, setGlobalLibrary] = useState<GlobalLibraryState>(
+    INITIAL_GLOBAL_LIBRARY
+  );
+  const [selectedGlobalDocId, setSelectedGlobalDocId] = useState<string | null>(
+    INITIAL_GLOBAL_LIBRARY.documents[0]?.id ?? null
+  );
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
     INITIAL_WORKSPACES[0].id
   );
@@ -228,7 +279,16 @@ export function useWorkspaceStore() {
   const applyParsedSnapshot = useCallback(
     (parsed: Partial<PersistedWorkspaceSnapshot>) => {
       if (Array.isArray(parsed.workspaces)) {
-        const validList = parsed.workspaces.filter(isValidWorkspaceRecord);
+        const validList = parsed.workspaces
+          .filter(isValidWorkspaceRecord)
+          .map((w) => {
+            const normalizedFolders = sanitizeFoldersInput(w.folders);
+            return {
+              ...w,
+              folders: normalizedFolders,
+              documents: refreshDocumentFolderPaths(w.documents, normalizedFolders),
+            };
+          });
         if (validList.length > 0) {
           setWorkspaces(validList);
           const targetWs =
@@ -240,6 +300,53 @@ export function useWorkspaceStore() {
           }
           setSelectedVaultDocId(targetWs.documents[0]?.id ?? null);
         }
+      }
+      if (
+        parsed.globalLibrary &&
+        typeof parsed.globalLibrary === "object" &&
+        Array.isArray(parsed.globalLibrary.documents) &&
+        Array.isArray(parsed.globalLibrary.folders)
+      ) {
+        const normalizedGlobalFolders = sanitizeFoldersInput(
+          parsed.globalLibrary.folders,
+          MAX_GLOBAL_FOLDERS
+        );
+        const normalizedTrashedFolders = sanitizeFoldersInput(
+          Array.isArray(parsed.globalLibrary.trashedFolders)
+            ? parsed.globalLibrary.trashedFolders
+            : [],
+          MAX_GLOBAL_FOLDERS
+        );
+        const hydratedGlobal: GlobalLibraryState = {
+          id: GLOBAL_LIBRARY_DOC_ID,
+          name: parsed.globalLibrary.name || "مخزن سراسری",
+          description: parsed.globalLibrary.description || "",
+          updatedAt: parsed.globalLibrary.updatedAt || "هم‌اکنون",
+          quotaLimitBytes:
+            typeof parsed.globalLibrary.quotaLimitBytes === "number" &&
+            parsed.globalLibrary.quotaLimitBytes > 0
+              ? parsed.globalLibrary.quotaLimitBytes
+              : DEFAULT_GLOBAL_QUOTA_BYTES,
+          folders: normalizedGlobalFolders,
+          trashedFolders: normalizedTrashedFolders,
+          documents: refreshDocumentFolderPaths(
+            parsed.globalLibrary.documents.map((d) => ({
+              ...d,
+              origin: "global",
+              originLabel: "مخزن سراسری",
+            })),
+            normalizedGlobalFolders
+          ),
+          trashedDocuments: Array.isArray(parsed.globalLibrary.trashedDocuments)
+            ? parsed.globalLibrary.trashedDocuments.map((d) => ({
+                ...d,
+                origin: "global",
+                originLabel: "مخزن سراسری",
+              }))
+            : [],
+        };
+        setGlobalLibrary(hydratedGlobal);
+        setSelectedGlobalDocId(hydratedGlobal.documents[0]?.id ?? null);
       }
       if (typeof parsed.airGapped === "boolean") {
         setAirGapped(parsed.airGapped);
@@ -321,6 +428,8 @@ export function useWorkspaceStore() {
       setActiveWorkspaceId(LOCKED_PLACEHOLDER_WORKSPACE.id);
       setActiveThreadId(LOCKED_PLACEHOLDER_WORKSPACE.threads[0].id);
       setSelectedVaultDocId(null);
+      setGlobalLibrary(LOCKED_PLACEHOLDER_GLOBAL_LIBRARY);
+      setSelectedGlobalDocId(null);
       return;
     }
 
@@ -348,12 +457,16 @@ export function useWorkspaceStore() {
             setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
             setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
             setSelectedVaultDocId(INITIAL_WORKSPACES[0].documents[0]?.id ?? null);
+            setGlobalLibrary(INITIAL_GLOBAL_LIBRARY);
+            setSelectedGlobalDocId(INITIAL_GLOBAL_LIBRARY.documents[0]?.id ?? null);
           }
         } catch {
           if (!cancelled && !user) {
             setWorkspaces(INITIAL_WORKSPACES);
             setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
             setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
+            setGlobalLibrary(INITIAL_GLOBAL_LIBRARY);
+            setSelectedGlobalDocId(INITIAL_GLOBAL_LIBRARY.documents[0]?.id ?? null);
           }
         }
       };
@@ -369,26 +482,35 @@ export function useWorkspaceStore() {
     if (!hydrated || vaultStatus === "locked") return;
     if (workspaces[0]?.id === LOCKED_PLACEHOLDER_WORKSPACE.id) return;
     const timer = window.setTimeout(() => {
+      const compactDoc = (d: SourceDocument): SourceDocument => ({
+        ...d,
+        chunks: d.chunks.map((c) => {
+          const copy = { ...c };
+          delete copy.embedding;
+          return copy;
+        }),
+        extractedTables: d.extractedTables?.map((t) => ({
+          ...t,
+          rows: t.rows.slice(0, 500),
+        })),
+        extractedFacts: d.extractedFacts?.slice(0, 400),
+      });
+
       const compactWorkspaces = workspaces.map((ws) => ({
         ...ws,
-        documents: ws.documents.map((d) => ({
-          ...d,
-          chunks: d.chunks.map((c) => {
-            const copy = { ...c };
-            delete copy.embedding;
-            return copy;
-          }),
-          extractedTables: d.extractedTables?.map((t) => ({
-            ...t,
-            rows: t.rows.slice(0, 500),
-          })),
-          extractedFacts: d.extractedFacts?.slice(0, 400),
-        })),
+        documents: ws.documents.map(compactDoc),
       }));
+
+      const compactGlobalLibrary: GlobalLibraryState = {
+        ...globalLibrary,
+        documents: globalLibrary.documents.map(compactDoc),
+        trashedDocuments: globalLibrary.trashedDocuments.map(compactDoc),
+      };
 
       const snapshot: PersistedWorkspaceSnapshot = {
         workspaces: compactWorkspaces,
         activeWorkspaceId,
+        globalLibrary: compactGlobalLibrary,
         airGapped,
         reduceMotion,
         searxUrl,
@@ -426,6 +548,7 @@ export function useWorkspaceStore() {
     vaultKeyVersion,
     getLocalCacheDek,
     workspaces,
+    globalLibrary,
     activeWorkspaceId,
     airGapped,
     reduceMotion,
@@ -453,11 +576,14 @@ export function useWorkspaceStore() {
       researchAbortRef.current?.abort();
       researchAbortRef.current = null;
       clearKnownFirestoreDocPaths();
+      clearKnownGlobalDocPaths();
       setCloudSyncedKey(null);
       setWorkspaces(INITIAL_WORKSPACES);
       setActiveWorkspaceId(INITIAL_WORKSPACES[0].id);
       setActiveThreadId(INITIAL_WORKSPACES[0].threads[0].id);
       setSelectedVaultDocId(INITIAL_WORKSPACES[0].documents[0]?.id ?? null);
+      setGlobalLibrary(INITIAL_GLOBAL_LIBRARY);
+      setSelectedGlobalDocId(INITIAL_GLOBAL_LIBRARY.documents[0]?.id ?? null);
       setRagConfig(INITIAL_PERSIAN_RAG_CONFIG);
       try {
         window.localStorage.removeItem(STORAGE_KEY);
@@ -474,8 +600,12 @@ export function useWorkspaceStore() {
     if (cloudSyncedKey === targetSyncKey) return;
 
     let cancelled = false;
-    loadUserWorkspacesFromFirestore(uid, getVaultEncryptionContext())
-      .then((res) => {
+    const vaultCtx = getVaultEncryptionContext();
+    Promise.all([
+      loadUserWorkspacesFromFirestore(uid, vaultCtx),
+      loadGlobalLibraryFromFirestore(uid, vaultCtx).catch(() => null),
+    ])
+      .then(([res, loadedGlobal]) => {
         if (cancelled) return;
         setCloudSyncedKey(targetSyncKey);
         if (res.workspaces.length > 0) {
@@ -494,6 +624,14 @@ export function useWorkspaceStore() {
             setSelectedVaultDocId(INITIAL_WORKSPACES[0].documents[0]?.id ?? null);
             return INITIAL_WORKSPACES;
           });
+        }
+        if (loadedGlobal) {
+          setGlobalLibrary(loadedGlobal);
+          setSelectedGlobalDocId(loadedGlobal.documents[0]?.id ?? null);
+        } else {
+          setGlobalLibrary((prev) =>
+            prev.updatedAt === "قفل‌شده" ? INITIAL_GLOBAL_LIBRARY : prev
+          );
         }
       })
       .catch(() => {
@@ -548,6 +686,40 @@ export function useWorkspaceStore() {
     ragConfig,
   ]);
 
+  // Debounced Firestore persistence for Global Library using the dedicated `__global_library__` DEK
+  useEffect(() => {
+    if (!authReady || !uid || !hydrated || vaultStatus === "locked") return;
+    if (globalLibrary.updatedAt === "قفل‌شده") return;
+    const expectedKey = `${uid}:${vaultStatus}:${vaultKeyVersion}`;
+    if (cloudSyncedKey !== expectedKey) return;
+
+    const timer = window.setTimeout(() => {
+      const runGlobalSync = async () => {
+        if (vaultStatus === "unlocked") {
+          await ensureGlobalLibraryDek();
+        }
+        await syncGlobalLibraryToFirestore(
+          globalLibrary,
+          getVaultEncryptionContext()
+        );
+      };
+      void runGlobalSync().catch(() => {
+        // Structured error already logged via handleFirestoreError
+      });
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    uid,
+    cloudSyncedKey,
+    hydrated,
+    vaultStatus,
+    vaultKeyVersion,
+    ensureGlobalLibraryDek,
+    getVaultEncryptionContext,
+    globalLibrary,
+  ]);
+
   const activeWorkspaceIdRef = useRef(activeWorkspace.id);
   activeWorkspaceIdRef.current = activeWorkspace.id;
 
@@ -561,22 +733,66 @@ export function useWorkspaceStore() {
     []
   );
 
-  const resolvedScope = useMemo(
-    () =>
-      resolveScopedDocuments(
-        activeWorkspace.documents,
-        activeWorkspace.folders,
-        activeWorkspace.scope
-      ),
-    [activeWorkspace.documents, activeWorkspace.folders, activeWorkspace.scope]
-  );
-
   const effectiveThreadId = useMemo(() => {
     if (activeWorkspace.threads.some((t) => t.id === activeThreadId)) {
       return activeThreadId;
     }
     return activeWorkspace.threads[0]?.id ?? "";
   }, [activeWorkspace.threads, activeThreadId]);
+
+  const activeThread = useMemo(
+    () =>
+      activeWorkspace.threads.find((t) => t.id === effectiveThreadId) ??
+      activeWorkspace.threads[0],
+    [activeWorkspace.threads, effectiveThreadId]
+  );
+
+  const effectiveCorpus = useMemo(
+    () =>
+      resolveEffectiveKnowledgeCorpus({
+        workspace: activeWorkspace,
+        globalLibrary,
+        thread: activeThread,
+      }),
+    [activeWorkspace, globalLibrary, activeThread]
+  );
+
+  const resolvedScope = useMemo(() => {
+    const excludedStagingCount = Math.max(
+      0,
+      globalLibrary.documents.filter((d) => !d.deletedAt).length -
+        effectiveCorpus.allGlobalShareableDocs.length
+    );
+    return {
+      docs: effectiveCorpus.readyDocs,
+      readyDocs: effectiveCorpus.readyDocs,
+      pendingCount: effectiveCorpus.counts.indexing,
+      counts: effectiveCorpus.counts,
+      workspaceDocs: effectiveCorpus.workspaceReadyDocs,
+      workspaceReadyDocs: effectiveCorpus.workspaceReadyDocs,
+      globalDocs: effectiveCorpus.globalReadyDocs,
+      globalReadyDocs: effectiveCorpus.globalReadyDocs,
+      globalEnabledInWorkspace: effectiveCorpus.globalEnabledForWorkspace,
+      globalEnabledInThread: effectiveCorpus.globalEnabledForThread,
+      excludedStagingCount,
+    };
+  }, [effectiveCorpus, globalLibrary.documents]);
+
+  const globalActions = useGlobalLibraryActions({
+    globalLibrary,
+    setGlobalLibrary,
+    selectedGlobalDocId,
+    setSelectedGlobalDocId,
+    activeWorkspace,
+    airGapped,
+    ragConfig,
+    uid,
+    vaultStatus,
+    getVaultEncryptionContext,
+    logSecurityEvent,
+    requestStepUp,
+    rotateGlobalLibraryDek,
+  });
 
   const toggleTheme = useCallback(() => {
     setDarkMode((prev) => {
@@ -762,31 +978,10 @@ export function useWorkspaceStore() {
   // Scope handlers
   const toggleDocumentScope = useCallback(
     (docId: string) => {
-      updateActiveWorkspace((ws) => {
-        const prev = ws.scope;
-        if (prev.all) {
-          const alreadyExcluded = prev.excludedDocumentIds.includes(docId);
-          return {
-            ...ws,
-            scope: {
-              ...prev,
-              excludedDocumentIds: alreadyExcluded
-                ? prev.excludedDocumentIds.filter((id) => id !== docId)
-                : [...prev.excludedDocumentIds, docId],
-            },
-          };
-        }
-        const alreadyIncluded = prev.documentIds.includes(docId);
-        return {
-          ...ws,
-          scope: {
-            ...prev,
-            documentIds: alreadyIncluded
-              ? prev.documentIds.filter((id) => id !== docId)
-              : [...prev.documentIds, docId],
-          },
-        };
-      });
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        scope: toggleDocumentInScope(ws.scope, docId, ws.documents, ws.folders),
+      }));
     },
     [updateActiveWorkspace]
   );
@@ -833,6 +1028,128 @@ export function useWorkspaceStore() {
           excludedDocumentIds: [],
         },
       }));
+    },
+    [updateActiveWorkspace]
+  );
+
+  // Workspace & Thread Global Library Access Policies
+  const toggleWorkspaceGlobalLibrary = useCallback(
+    (enabled: boolean) => {
+      const wsName = activeWorkspace.name;
+      updateActiveWorkspace((ws) => {
+        const current =
+          ws.globalLibraryPolicy ?? createDefaultWorkspaceGlobalPolicy();
+        return {
+          ...ws,
+          globalLibraryPolicy: {
+            ...current,
+            enabled,
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+      void logSecurityEvent(
+        "workspace_global_toggle",
+        "info",
+        enabled
+          ? `استفاده از مخزن سراسری در فضای کاری «${wsName}» فعال شد.`
+          : `استفاده از مخزن سراسری در فضای کاری «${wsName}» غیرفعال شد.`
+      );
+      toast.info(
+        enabled
+          ? `مخزن سراسری برای فضای کاری «${wsName}» فعال شد.`
+          : `مخزن سراسری برای فضای کاری «${wsName}» غیرفعال شد؛ چت‌ها و ابزارها فقط از اسناد این فضا استفاده می‌کنند.`
+      );
+    },
+    [activeWorkspace.name, logSecurityEvent, updateActiveWorkspace]
+  );
+
+  const toggleWorkspaceGlobalScopeAll = useCallback(() => {
+    updateActiveWorkspace((ws) => {
+      const current =
+        ws.globalLibraryPolicy ?? createDefaultWorkspaceGlobalPolicy();
+      const prev = current.scope;
+      const allActive =
+        prev.all &&
+        prev.excludedDocumentIds.length === 0 &&
+        prev.excludedFolderIds.length === 0;
+      return {
+        ...ws,
+        globalLibraryPolicy: {
+          ...current,
+          enabled: true,
+          scope: {
+            all: !allActive,
+            folderIds: [],
+            excludedFolderIds: [],
+            documentIds: [],
+            excludedDocumentIds: [],
+          },
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    });
+  }, [updateActiveWorkspace]);
+
+  const toggleWorkspaceGlobalFolderScope = useCallback(
+    (folderId: string) => {
+      updateActiveWorkspace((ws) => {
+        const current =
+          ws.globalLibraryPolicy ?? createDefaultWorkspaceGlobalPolicy();
+        return {
+          ...ws,
+          globalLibraryPolicy: {
+            ...current,
+            scope: toggleFolderInScope(
+              current.scope,
+              folderId,
+              globalLibrary.documents,
+              globalLibrary.folders
+            ),
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [globalLibrary.documents, globalLibrary.folders, updateActiveWorkspace]
+  );
+
+  const toggleWorkspaceGlobalDocScope = useCallback(
+    (docId: string) => {
+      updateActiveWorkspace((ws) => {
+        const current =
+          ws.globalLibraryPolicy ?? createDefaultWorkspaceGlobalPolicy();
+        return {
+          ...ws,
+          globalLibraryPolicy: {
+            ...current,
+            scope: toggleDocumentInScope(
+              current.scope,
+              docId,
+              globalLibrary.documents,
+              globalLibrary.folders
+            ),
+            updatedAt: new Date().toISOString(),
+          },
+        };
+      });
+    },
+    [globalLibrary.documents, globalLibrary.folders, updateActiveWorkspace]
+  );
+
+  const toggleThreadGlobalLibrary = useCallback(
+    (threadId: string, includeGlobal: boolean) => {
+      updateActiveWorkspace((ws) => ({
+        ...ws,
+        threads: ws.threads.map((t) =>
+          t.id === threadId ? { ...t, includeGlobalLibrary: includeGlobal } : t
+        ),
+      }));
+      toast.info(
+        includeGlobal
+          ? "اسناد مخزن سراسری در این گفت‌وگو فعال شد."
+          : "اسناد مخزن سراسری فقط در این گفت‌وگو غیرفعال شد."
+      );
     },
     [updateActiveWorkspace]
   );
@@ -890,7 +1207,10 @@ export function useWorkspaceStore() {
         mode: ResearchMode;
         thinkingEnabled: boolean;
         attachedImageName?: string;
+        mentionedDocIds?: string[];
         mentionedDocTitles?: string[];
+        mentionedFolderIds?: string[];
+        mentionedFolderPaths?: string[];
       }
     ) => {
       researchAbortRef.current?.abort();
@@ -920,7 +1240,10 @@ export function useWorkspaceStore() {
         content: query,
         createdAt: nowTime,
         attachedImageName: options.attachedImageName,
+        mentionedDocIds: options.mentionedDocIds,
         mentionedDocTitles: options.mentionedDocTitles,
+        mentionedFolderIds: options.mentionedFolderIds,
+        mentionedFolderPaths: options.mentionedFolderPaths,
       };
 
       updateActiveWorkspace((ws) => ({
@@ -951,7 +1274,13 @@ export function useWorkspaceStore() {
             useRemoteModel,
             airGapped,
             attachedImageName: options.attachedImageName,
+            mentionedDocIds: options.mentionedDocIds,
             mentionedDocTitles: options.mentionedDocTitles,
+            mentionedFolderIds: options.mentionedFolderIds,
+            folders: [
+              ...activeWorkspace.folders,
+              ...(resolvedScope.globalEnabledInThread ? globalLibrary.folders : []),
+            ],
             documents: resolvedScope.readyDocs,
             history: priorMessages,
             ragConfig,
@@ -1011,10 +1340,13 @@ export function useWorkspaceStore() {
     },
     [
       activeWorkspace.threads,
+      activeWorkspace.folders,
+      globalLibrary.folders,
       effectiveThreadId,
       airGapped,
       selectedModelsBySlot.text_gen,
       resolvedScope.readyDocs,
+      resolvedScope.globalEnabledInThread,
       ragConfig,
       updateActiveWorkspace,
     ]
@@ -1039,6 +1371,11 @@ export function useWorkspaceStore() {
     await sendMessage(lastUser.content, {
       mode: thread.mode,
       thinkingEnabled: true,
+      attachedImageName: lastUser.attachedImageName,
+      mentionedDocIds: lastUser.mentionedDocIds,
+      mentionedDocTitles: lastUser.mentionedDocTitles,
+      mentionedFolderIds: lastUser.mentionedFolderIds,
+      mentionedFolderPaths: lastUser.mentionedFolderPaths,
     });
   }, [activeWorkspace.threads, effectiveThreadId, sendMessage]);
 
@@ -1070,7 +1407,23 @@ export function useWorkspaceStore() {
 
   // Vault handlers (Zero-Normalization Structure-Aware Chunking + Async Contextual Enrichment)
   const addNote = useCallback(
-    (title: string, content: string, folderId: string | null) => {
+    (
+      title: string,
+      content: string,
+      folderId: string | null
+    ): { ok: boolean; error?: string } => {
+      const targetFolderId =
+        folderId && folderId !== "__root__" ? folderId : null;
+      const policy = canUploadToFolder(targetFolderId, activeWorkspace.folders);
+      if (!policy.allowed) {
+        const reason =
+          policy.reason ?? "بارگذاری یا ثبت سند در این پوشه غیرفعال است.";
+        toast.error(reason);
+        return { ok: false, error: reason };
+      }
+
+      const folderPath =
+        getFolderPath(targetFolderId, activeWorkspace.folders) || undefined;
       const docId = `doc-note-${Date.now()}`;
       const structuredChunks = chunkPersianDocument(content, {
         documentId: docId,
@@ -1080,7 +1433,8 @@ export function useWorkspaceStore() {
         id: docId,
         title,
         format: "note",
-        folderId,
+        folderId: targetFolderId,
+        folderPath,
         status: "ready",
         sizeBytes: new Blob([content]).size,
         updatedAt: "هم‌اکنون",
@@ -1111,7 +1465,8 @@ export function useWorkspaceStore() {
         title,
         format: "note",
         rawText: content,
-        folderId,
+        folderId: targetFolderId,
+        folders: activeWorkspace.folders,
         ragConfig,
         airGapped,
       })
@@ -1123,6 +1478,9 @@ export function useWorkspaceStore() {
                 ? {
                     ...res.document,
                     id: docId,
+                    folderPath:
+                      res.document.folderPath ??
+                      (getFolderPath(d.folderId, ws.folders) || undefined),
                   }
                 : d
             ),
@@ -1131,13 +1489,16 @@ export function useWorkspaceStore() {
         .catch(() => {
           // Local structured chunks are already indexed & ready
         });
+
+      return { ok: true };
     },
-    [airGapped, ragConfig, updateActiveWorkspace]
+    [activeWorkspace.folders, airGapped, ragConfig, updateActiveWorkspace]
   );
 
   const editNote = useCallback(
     (docId: string, title: string, content: string) => {
       const editStamp = `هم‌اکنون · ویرایش‌شده`;
+      const existing = activeWorkspace.documents.find((d) => d.id === docId);
       const structuredChunks = chunkPersianDocument(content, {
         documentId: docId,
         documentTitle: title,
@@ -1175,6 +1536,8 @@ export function useWorkspaceStore() {
         title,
         format: "note",
         rawText: content,
+        folderId: existing?.folderId ?? null,
+        folders: activeWorkspace.folders,
         ragConfig,
         airGapped,
       })
@@ -1187,6 +1550,7 @@ export function useWorkspaceStore() {
                     ...res.document,
                     id: docId,
                     folderId: d.folderId,
+                    folderPath: d.folderPath,
                     updatedAt: editStamp,
                   }
                 : d
@@ -1197,15 +1561,23 @@ export function useWorkspaceStore() {
           // Local structured chunks are already applied
         });
     },
-    [airGapped, ragConfig, updateActiveWorkspace]
+    [
+      activeWorkspace.documents,
+      activeWorkspace.folders,
+      airGapped,
+      ragConfig,
+      updateActiveWorkspace,
+    ]
   );
 
   const renameDocument = useCallback(
     (docId: string, newTitle: string) => {
+      const cleaned = newTitle.trim();
+      if (!cleaned) return;
       updateActiveWorkspace((ws) => ({
         ...ws,
         documents: ws.documents.map((d) =>
-          d.id === docId ? { ...d, title: newTitle } : d
+          d.id === docId ? renameDocumentMetadata(d, cleaned) : d
         ),
       }));
     },
@@ -1213,15 +1585,32 @@ export function useWorkspaceStore() {
   );
 
   const moveDocumentToFolder = useCallback(
-    (docId: string, folderId: string | null) => {
+    (
+      docId: string,
+      folderId: string | null
+    ): { ok: boolean; error?: string } => {
+      const targetFolderId =
+        folderId && folderId !== "__root__" ? folderId : null;
+      const policy = canUploadToFolder(targetFolderId, activeWorkspace.folders);
+      if (!policy.allowed) {
+        const reason =
+          policy.reason ??
+          "انتقال سند به این پوشه مجاز نیست زیرا بارگذاری در آن غیرفعال است.";
+        toast.error(reason);
+        return { ok: false, error: reason };
+      }
       updateActiveWorkspace((ws) => ({
         ...ws,
-        documents: ws.documents.map((d) =>
-          d.id === docId ? { ...d, folderId } : d
+        documents: refreshDocumentFolderPaths(
+          ws.documents.map((d) =>
+            d.id === docId ? { ...d, folderId: targetFolderId } : d
+          ),
+          ws.folders
         ),
       }));
+      return { ok: true };
     },
-    [updateActiveWorkspace]
+    [activeWorkspace.folders, updateActiveWorkspace]
   );
 
   const retryOrCompleteDocument = useCallback(
@@ -1246,40 +1635,98 @@ export function useWorkspaceStore() {
   const importWebLinkViaApi = useCallback(
     async (
       url: string,
-      customTitle?: string
+      customTitle?: string,
+      folderId: string | null = null
     ): Promise<{ ok: boolean; error?: string }> => {
+      const targetFolderId =
+        folderId && folderId !== "__root__" ? folderId : null;
+      const policy = canUploadToFolder(targetFolderId, activeWorkspace.folders);
+      if (!policy.allowed) {
+        const reason =
+          policy.reason ?? "بارگذاری منبع وب در این پوشه غیرفعال است.";
+        return { ok: false, error: reason };
+      }
+
       try {
         const res = await postImportWebLink({
           url,
           title: customTitle,
           airGapped,
+          folderId: targetFolderId,
+          folders: activeWorkspace.folders,
+        });
+        const folderPath =
+          getFolderPath(targetFolderId, activeWorkspace.folders) || undefined;
+        const docId = `doc-web-${Date.now()}`;
+        const rawBody = `${res.title}\nنشانی منبع: ${res.url}\n\n${res.summary}`;
+        const structuredChunks = chunkPersianDocument(rawBody, {
+          documentId: docId,
+          documentTitle: folderPath ? `${folderPath} / ${res.title}` : res.title,
         });
         const newDoc: SourceDocument = {
-          id: `doc-web-${Date.now()}`,
+          id: docId,
           title: res.title,
           format: "web",
-          folderId: activeWorkspace.folders[0]?.id ?? null,
+          folderId: targetFolderId,
+          folderPath,
           status: "ready",
-          sizeBytes: 42_000,
+          sizeBytes: Math.max(4096, new Blob([rawBody]).size),
           updatedAt: "هم‌اکنون",
           sourceUrl: res.url,
           summary: res.summary,
-          chunks: [
-            {
-              id: `ch-web-${Date.now()}`,
-              section: res.isYouTube
-                ? "رونوشت استخراج‌شده ویدیو"
-                : "بخش اصلی منبع وب",
-              pageLabel: "منبع وب",
-              text: `${res.summary} این منبع پس از بررسی امنیتی نشانی در نمایه محلی ثبت شد.`,
-            },
-          ],
+          parseStrategy: "text_layer",
+          chunkingPolicyVersion: PERSIAN_CHUNKING_POLICY_VERSION,
+          chunks:
+            structuredChunks.length > 0
+              ? structuredChunks
+              : [
+                  {
+                    id: `ch-web-${Date.now()}`,
+                    position: 0,
+                    section: res.isYouTube
+                      ? "رونوشت استخراج‌شده ویدیو"
+                      : "بخش اصلی منبع وب",
+                    pageLabel: "منبع وب",
+                    text: rawBody,
+                  },
+                ],
         };
         updateActiveWorkspace((ws) => ({
           ...ws,
           documents: [newDoc, ...ws.documents],
         }));
         setSelectedVaultDocId(newDoc.id);
+
+        // Background contextual enrichment + active-index vector embedding for the imported web page
+        void postIngestDocument({
+          title: res.title,
+          format: "web",
+          rawText: rawBody,
+          folderId: targetFolderId,
+          folders: activeWorkspace.folders,
+          ragConfig,
+          airGapped,
+        })
+          .then((ingestRes) => {
+            updateActiveWorkspace((ws) => ({
+              ...ws,
+              documents: ws.documents.map((d) =>
+                d.id === docId
+                  ? {
+                      ...ingestRes.document,
+                      id: docId,
+                      sourceUrl: res.url,
+                      folderId: d.folderId,
+                      folderPath: d.folderPath,
+                    }
+                  : d
+              ),
+            }));
+          })
+          .catch(() => {
+            // Structured local chunks remain ready immediately
+          });
+
         return { ok: true };
       } catch (err) {
         const msg =
@@ -1289,7 +1736,7 @@ export function useWorkspaceStore() {
         return { ok: false, error: msg };
       }
     },
-    [airGapped, activeWorkspace.folders, updateActiveWorkspace]
+    [airGapped, activeWorkspace.folders, ragConfig, updateActiveWorkspace]
   );
 
   const searchSearxViaApi = useCallback(
@@ -1300,34 +1747,300 @@ export function useWorkspaceStore() {
   );
 
   const addFolder = useCallback(
-    (name: string, description: string) => {
-      const newFolder: FolderItem = {
-        id: `folder-${Date.now()}`,
-        name,
-        parentId: null,
-        description,
-      };
+    async (input: {
+      name: string;
+      parentId?: string | null;
+      description?: string;
+      allowUploads?: boolean;
+    }): Promise<{ ok: boolean; error?: string; folder?: FolderItem }> => {
+      const parentId =
+        input.parentId && input.parentId !== "__root__" ? input.parentId : null;
+      const localCheck = validateAndCreateFolder(activeWorkspace.folders, {
+        name: input.name,
+        parentId,
+        description: input.description,
+        allowUploads: input.allowUploads ?? true,
+      });
+      if (!localCheck.ok) {
+        return { ok: false, error: localCheck.error };
+      }
+
+      try {
+        const res = await postDirectoryAction({
+          action: "create",
+          folders: activeWorkspace.folders,
+          name: input.name,
+          parentId,
+          description: input.description ?? "",
+          allowUploads: input.allowUploads ?? true,
+        });
+        const nextFolders = res.folders ?? localCheck.data.folders;
+        const created = res.folder ?? localCheck.data.folder;
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          folders: nextFolders,
+          documents: refreshDocumentFolderPaths(ws.documents, nextFolders),
+        }));
+        return { ok: true, folder: created };
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status >= 400 && err.status < 500) {
+          return { ok: false, error: err.message };
+        }
+        // Fallback cleanly to locally validated state when offline
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          folders: localCheck.data.folders,
+          documents: refreshDocumentFolderPaths(
+            ws.documents,
+            localCheck.data.folders
+          ),
+        }));
+        return { ok: true, folder: localCheck.data.folder };
+      }
+    },
+    [activeWorkspace.folders, updateActiveWorkspace]
+  );
+
+  const updateFolder = useCallback(
+    async (input: {
+      folderId: string;
+      name?: string;
+      description?: string;
+      parentId?: string | null;
+      allowUploads?: boolean;
+    }): Promise<{ ok: boolean; error?: string; folder?: FolderItem }> => {
+      const normalizedParent =
+        input.parentId === undefined
+          ? undefined
+          : input.parentId && input.parentId !== "__root__"
+            ? input.parentId
+            : null;
+      const localCheck = validateAndUpdateFolder(activeWorkspace.folders, {
+        folderId: input.folderId,
+        name: input.name,
+        description: input.description,
+        parentId: normalizedParent,
+        allowUploads: input.allowUploads,
+      });
+      if (!localCheck.ok) {
+        return { ok: false, error: localCheck.error };
+      }
+
+      try {
+        const res = await postDirectoryAction({
+          action: "update",
+          folders: activeWorkspace.folders,
+          folderId: input.folderId,
+          name: input.name,
+          description: input.description,
+          parentId: normalizedParent,
+          allowUploads: input.allowUploads,
+        });
+        const nextFolders = res.folders ?? localCheck.data.folders;
+        const updated = res.folder ?? localCheck.data.folder;
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          folders: nextFolders,
+          documents: refreshDocumentFolderPaths(ws.documents, nextFolders),
+        }));
+        return { ok: true, folder: updated };
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status >= 400 && err.status < 500) {
+          return { ok: false, error: err.message };
+        }
+        updateActiveWorkspace((ws) => ({
+          ...ws,
+          folders: localCheck.data.folders,
+          documents: refreshDocumentFolderPaths(
+            ws.documents,
+            localCheck.data.folders
+          ),
+        }));
+        return { ok: true, folder: localCheck.data.folder };
+      }
+    },
+    [activeWorkspace.folders, updateActiveWorkspace]
+  );
+
+  const toggleFolderUploadPolicy = useCallback(
+    async (folderId: string): Promise<{ ok: boolean; error?: string }> => {
+      const target = activeWorkspace.folders.find((f) => f.id === folderId);
+      if (!target) {
+        return { ok: false, error: "پوشه مورد نظر یافت نشد." };
+      }
+      const nextAllow = target.allowUploads === false ? true : false;
+      const res = await updateFolder({ folderId, allowUploads: nextAllow });
+      if (res.ok) {
+        toast.success(
+          nextAllow
+            ? `بارگذاری فایل در پوشه «${target.name}» فعال شد.`
+            : `بارگذاری فایل در پوشه «${target.name}» قفل شد (ایجاد زیرپوشه همچنان مجاز است).`
+        );
+      } else if (res.error) {
+        toast.error(res.error);
+      }
+      return res;
+    },
+    [activeWorkspace.folders, updateFolder]
+  );
+
+  const deleteFolder = useCallback(
+    async (
+      folderId: string,
+      mode: DeleteDirectoryMode
+    ): Promise<{
+      ok: boolean;
+      error?: string;
+      removedFolderIds?: string[];
+      removedDocumentIds?: string[];
+    }> => {
+      const localRes = deleteFolderWithMode(
+        activeWorkspace.folders,
+        activeWorkspace.documents,
+        activeWorkspace.scope,
+        folderId,
+        mode
+      );
+      if (!localRes.ok) {
+        return { ok: false, error: localRes.error };
+      }
+
+      try {
+        await postDirectoryAction({
+          action: "delete",
+          folders: activeWorkspace.folders,
+          documents: activeWorkspace.documents,
+          scope: activeWorkspace.scope,
+          folderId,
+          deleteMode: mode,
+        });
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status >= 400 && err.status < 500) {
+          return { ok: false, error: err.message };
+        }
+      }
+
+      const {
+        folders: nextFolders,
+        documents: nextDocuments,
+        scope: nextScope,
+        removedFolderIds,
+        removedDocumentIds,
+      } = localRes.data;
+
       updateActiveWorkspace((ws) => ({
         ...ws,
-        folders: [...ws.folders, newFolder],
+        folders: nextFolders,
+        documents: nextDocuments,
+        scope: nextScope,
       }));
+
+      if (
+        selectedVaultDocId &&
+        removedDocumentIds.includes(selectedVaultDocId)
+      ) {
+        setSelectedVaultDocId(nextDocuments[0]?.id ?? null);
+      }
+
+      if (user && removedDocumentIds.length > 0) {
+        removedDocumentIds.forEach((docId) => {
+          void deleteDocumentFromFirestore(activeWorkspace.id, docId).catch(
+            () => {
+              // Non-fatal cleanup
+            }
+          );
+        });
+      }
+
+      return { ok: true, removedFolderIds, removedDocumentIds };
     },
-    [updateActiveWorkspace]
+    [
+      activeWorkspace.documents,
+      activeWorkspace.folders,
+      activeWorkspace.id,
+      activeWorkspace.scope,
+      selectedVaultDocId,
+      updateActiveWorkspace,
+      user,
+    ]
   );
 
   const uploadFiles = useCallback(
-    (files: FileList) => {
+    (files: FileList, targetFolderId: string | null = null) => {
       const fileArray = Array.from(files);
-      fileArray.forEach((file) => {
+      if (fileArray.length === 0) return;
+
+      const normalizedTarget =
+        targetFolderId && targetFolderId !== "__root__" ? targetFolderId : null;
+
+      // Detect OS directory import (webkitRelativePath with nested segments)
+      const relativePaths = fileArray.map(
+        (f) => (f as File & { webkitRelativePath?: string }).webkitRelativePath ?? ""
+      );
+      const hasRelativeHierarchy = relativePaths.some(
+        (p) => p.includes("/") && p.split("/").filter(Boolean).length > 1
+      );
+
+      let workingFolders = activeWorkspace.folders;
+      let folderIdPerFile: (string | null)[] = fileArray.map(() => normalizedTarget);
+
+      if (hasRelativeHierarchy) {
+        const planned = planRelativePathFolders(
+          activeWorkspace.folders,
+          normalizedTarget,
+          relativePaths
+        );
+        workingFolders = planned.folders;
+        folderIdPerFile = relativePaths.map(
+          (rel) => planned.pathToFolderId.get(rel) ?? normalizedTarget
+        );
+        if (planned.createdFolders.length > 0) {
+          updateActiveWorkspace((ws) => ({
+            ...ws,
+            folders: workingFolders,
+            documents: refreshDocumentFolderPaths(ws.documents, workingFolders),
+          }));
+          toast.info(
+            `${toPersianDigits(planned.createdFolders.length)} زیرپوشه مطابق ساختار پوشه محلی ساخته شد.`
+          );
+        }
+        if (planned.warnings.length > 0) {
+          toast.warning(planned.warnings[0]);
+        }
+      } else {
+        // Direct file upload into normalizedTarget: check upload policy before inserting placeholders
+        const policy = canUploadToFolder(normalizedTarget, workingFolders);
+        if (!policy.allowed) {
+          toast.error(
+            policy.reason ??
+              "بارگذاری فایل در این پوشه غیرفعال است؛ زیرپوشه‌ای مجاز انتخاب کنید."
+          );
+          return;
+        }
+      }
+
+      let blockedCount = 0;
+
+      fileArray.forEach((file, index) => {
+        const destFolderId = folderIdPerFile[index] ?? null;
+        const policy = canUploadToFolder(destFolderId, workingFolders);
+        if (!policy.allowed) {
+          blockedCount += 1;
+          return;
+        }
+
         const format = guessFormat(file.name);
-        const placeholderId = `doc-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const placeholderId = `doc-up-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`;
+        const destFolderPath =
+          getFolderPath(destFolderId, workingFolders) || undefined;
 
         // Insert immediate indexing indicator while server parses binary Excel/CSV/DOCX/PDF/Image natively
         const pendingDoc: SourceDocument = {
           id: placeholderId,
           title: file.name,
           format,
-          folderId: null,
+          folderId: destFolderId,
+          folderPath: destFolderPath,
           status: "indexing",
           progressPercent: 35,
           sizeBytes: file.size || 1024,
@@ -1345,7 +2058,8 @@ export function useWorkspaceStore() {
 
         void postUploadBinaryFile({
           file,
-          folderId: null,
+          folderId: destFolderId,
+          folders: workingFolders,
           ragConfig,
           airGapped,
         })
@@ -1354,7 +2068,14 @@ export function useWorkspaceStore() {
               ...ws,
               documents: ws.documents.map((d) =>
                 d.id === placeholderId
-                  ? { ...res.document, id: placeholderId }
+                  ? {
+                      ...res.document,
+                      id: placeholderId,
+                      folderId: destFolderId,
+                      folderPath:
+                        res.document.folderPath ??
+                        (getFolderPath(destFolderId, ws.folders) || undefined),
+                    }
                   : d
               ),
             }));
@@ -1374,6 +2095,15 @@ export function useWorkspaceStore() {
               err instanceof ApiClientError
                 ? err.message
                 : `خطا در پارس فایل «${file.name}».`;
+            if (err instanceof ApiClientError && err.status === 403) {
+              // Remove rejected placeholder if server blocked upload policy
+              updateActiveWorkspace((ws) => ({
+                ...ws,
+                documents: ws.documents.filter((d) => d.id !== placeholderId),
+              }));
+              toast.error(msg);
+              return;
+            }
             updateActiveWorkspace((ws) => ({
               ...ws,
               documents: ws.documents.map((d) =>
@@ -1390,8 +2120,14 @@ export function useWorkspaceStore() {
             toast.error(msg);
           });
       });
+
+      if (blockedCount > 0) {
+        toast.error(
+          `${toPersianDigits(blockedCount)} فایل به دلیل قفل بودن بارگذاری در پوشه مقصد رد شد.`
+        );
+      }
     },
-    [airGapped, ragConfig, updateActiveWorkspace]
+    [activeWorkspace.folders, airGapped, ragConfig, updateActiveWorkspace]
   );
 
   // API-backed PDF / Office Transform
@@ -1412,6 +2148,21 @@ export function useWorkspaceStore() {
         return false;
       }
 
+      const normalizeTransformedDoc = (
+        doc: SourceDocument,
+        wsFolders: FolderItem[]
+      ): SourceDocument => {
+        const safeFolderId =
+          doc.folderId && canUploadToFolder(doc.folderId, wsFolders).allowed
+            ? doc.folderId
+            : null;
+        const [refreshed] = refreshDocumentFolderPaths(
+          [{ ...doc, folderId: safeFolderId, origin: "workspace" }],
+          wsFolders
+        );
+        return refreshed;
+      };
+
       setIsTransformingDoc(true);
       try {
         const res = await postTransformDocuments({
@@ -1421,7 +2172,7 @@ export function useWorkspaceStore() {
         });
         updateActiveWorkspace((ws) => ({
           ...ws,
-          documents: [res.document, ...ws.documents],
+          documents: [normalizeTransformedDoc(res.document, ws.folders), ...ws.documents],
         }));
         setSelectedVaultDocId(res.document.id);
         return true;
@@ -1433,7 +2184,7 @@ export function useWorkspaceStore() {
         );
         updateActiveWorkspace((ws) => ({
           ...ws,
-          documents: [fallback, ...ws.documents],
+          documents: [normalizeTransformedDoc(fallback, ws.folders), ...ws.documents],
         }));
         setSelectedVaultDocId(fallback.id);
         return true;
@@ -1795,15 +2546,18 @@ export function useWorkspaceStore() {
       };
 
       try {
+        const allWorkspaceDocs = workspaces.flatMap((ws) => ws.documents);
+        const combinedDocs: SourceDocument[] = [
+          ...allWorkspaceDocs,
+          ...globalLibrary.documents,
+        ];
+
         if (draft.runnerKind === "local_lexical_fallback") {
           setRagConfig((prev) =>
             promoteIndexAtomically(
               prev,
               createdIndexId,
-              activeWorkspace.documents.reduce(
-                (acc, d) => acc + d.chunks.length,
-                0
-              )
+              combinedDocs.reduce((acc, d) => acc + d.chunks.length, 0)
             )
           );
           toast.success("ایندکس واژگانی بدون بردار فعال شد.");
@@ -1811,15 +2565,31 @@ export function useWorkspaceStore() {
         }
 
         const res = await postReembedWorkspace({
-          documents: activeWorkspace.documents,
+          documents: combinedDocs,
           targetIndex: newIndex,
           airGapped,
         });
 
         if (res.ok) {
-          updateActiveWorkspace((ws) => ({
-            ...ws,
-            documents: res.documents,
+          const updatedById = new Map(res.documents.map((doc) => [doc.id, doc]));
+          setWorkspaces((prev) =>
+            prev.map((ws) => ({
+              ...ws,
+              documents: ws.documents.map((d) => updatedById.get(d.id) ?? d),
+            }))
+          );
+          setGlobalLibrary((prev) => ({
+            ...prev,
+            documents: prev.documents.map((d) => {
+              const updated = updatedById.get(d.id);
+              return updated
+                ? {
+                    ...updated,
+                    origin: "global",
+                    originLabel: "مخزن سراسری",
+                  }
+                : d;
+            }),
           }));
           setRagConfig((prev) =>
             promoteIndexAtomically(
@@ -1836,7 +2606,7 @@ export function useWorkspaceStore() {
             )
           );
           toast.success(
-            `ایندکس جدید (${toPersianDigits(res.actualDimensions)} بُعدی) با ${toPersianDigits(res.embeddedChunkCount)} قطعه ساخته و بدون قطعی فعال شد.`
+            `ایندکس جدید (${toPersianDigits(res.actualDimensions)} بُعدی) با ${toPersianDigits(res.embeddedChunkCount)} قطعه (تمام فضاهای کاری + مخزن سراسری) ساخته و بدون قطعی فعال شد.`
           );
         } else {
           rollbackBuildingIndex();
@@ -1856,7 +2626,12 @@ export function useWorkspaceStore() {
         setIsReembedding(false);
       }
     },
-    [activeWorkspace.documents, airGapped, ragConfig, updateActiveWorkspace]
+    [
+      airGapped,
+      globalLibrary.documents,
+      ragConfig,
+      workspaces,
+    ]
   );
 
   const activateExistingEmbeddingIndex = useCallback((indexId: string) => {
@@ -1890,11 +2665,15 @@ export function useWorkspaceStore() {
     toggleTheme,
     workspaces,
     activeWorkspace,
+    globalLibrary,
+    selectedGlobalDocId,
+    setSelectedGlobalDocId,
     effectiveThreadId,
     setActiveThreadId,
     selectedVaultDocId,
     setSelectedVaultDocId,
     resolvedScope,
+    effectiveCorpus,
     systemStatus,
     // Async pending flags
     isSending,
@@ -1945,11 +2724,18 @@ export function useWorkspaceStore() {
     deleteWorkspace,
     rotateActiveWorkspaceEncryptionKey,
     wipeEncryptedLocalCache,
-    // Scope
+    // Scope & Global Workspace Policy
     toggleDocumentScope,
     toggleFolderScope,
     toggleAllScope,
     focusScopeOnDocument,
+    toggleWorkspaceGlobalLibrary,
+    toggleWorkspaceGlobalScopeAll,
+    toggleWorkspaceGlobalFolderScope,
+    toggleWorkspaceGlobalDocScope,
+    toggleThreadGlobalLibrary,
+    // Global Library Actions
+    ...globalActions,
     // Research
     createThread,
     renameThread,
@@ -1967,6 +2753,9 @@ export function useWorkspaceStore() {
     importWebLinkViaApi,
     searchSearxViaApi,
     addFolder,
+    updateFolder,
+    toggleFolderUploadPolicy,
+    deleteFolder,
     uploadFiles,
     runTransform,
     deleteDocument,

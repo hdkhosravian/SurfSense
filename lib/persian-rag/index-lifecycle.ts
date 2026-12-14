@@ -34,7 +34,12 @@ export async function reembedDocumentsForIndex(
       flatRefs.push({
         docIdx,
         chunkIdx,
-        inputText: buildChunkEmbeddingInput(chunk, doc.title),
+        inputText: buildChunkEmbeddingInput(
+          chunk,
+          doc.title,
+          undefined,
+          doc.folderPath
+        ),
       });
     });
   });

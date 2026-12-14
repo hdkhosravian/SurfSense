@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeFoldersInput } from "@/lib/directory-tree";
+import {
+  evaluateGlobalUploadPolicy,
+  MAX_GLOBAL_FOLDERS,
+} from "@/lib/global-library/policy-engine";
 import { API_LIMITS, sanitizeBoundedText } from "@/lib/security";
 import {
   authorizeApiRequest,
@@ -64,7 +69,9 @@ export async function POST(req: NextRequest) {
       query?: unknown;
       searxUrl?: unknown;
       airGapped?: unknown;
-    }>(req, 32 * 1024);
+      folderId?: unknown;
+      folders?: unknown;
+    }>(req, 256 * 1024);
     if (!parsedBody.ok) {
       return NextResponse.json(
         { error: parsedBody.error },
@@ -99,7 +106,36 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Default action: direct URL / YouTube import with strict SSRF, DNS & air-gap validation
+    // Default action: direct URL / YouTube import with strict SSRF, DNS, directory-policy & air-gap validation
+    const folderId =
+      typeof body.folderId === "string" && body.folderId.trim()
+        ? sanitizeBoundedText(body.folderId, 128)
+        : null;
+    const folders = sanitizeFoldersInput(body.folders, MAX_GLOBAL_FOLDERS);
+    if (folderId && folders.length > 0) {
+      const safeVirtualName =
+        typeof body.title === "string" && body.title.trim()
+          ? body.title.trim().replace(/[\\/]+/g, "-").replace(/\.\.+/g, ".")
+          : "web-source.html";
+      const policy = evaluateGlobalUploadPolicy({
+        folderId,
+        folders,
+        existingDocuments: [],
+        fileName: safeVirtualName,
+        format: "web",
+        sizeBytes: 32_000,
+      });
+      if (!policy.allowed) {
+        return NextResponse.json(
+          {
+            error: policy.reason ?? "ورود منبع وب به این پوشه غیرفعال است.",
+            code: policy.code ?? "DIRECTORY_UPLOAD_DISABLED",
+          },
+          { status: policy.status }
+        );
+      }
+    }
+
     if (airGapped) {
       return NextResponse.json(
         {

@@ -60,7 +60,7 @@
         },
         "folders": {
           "type": "array",
-          "description": "Bounded list of folder items (max 100)."
+          "description": "Bounded list of hierarchical folder items (max 100, max depth 6) with id, name, parentId, description, allowUploads, and timestamps."
         },
         "scope": {
           "type": "object",
@@ -69,6 +69,10 @@
         "ragConfig": {
           "type": "object",
           "description": "Provider-agnostic URL/model/dimension RAG configuration without secrets."
+        },
+        "globalLibraryPolicy": {
+          "type": "object",
+          "description": "Workspace-level master toggle and independent 3-state scope over Global Library folders and documents."
         },
         "encryptedPayload": {
           "type": "object",
@@ -118,6 +122,10 @@
         "folderId": {
           "type": "string",
           "maxLength": 128
+        },
+        "folderPath": {
+          "type": "string",
+          "maxLength": 400
         },
         "status": {
           "type": "string",
@@ -484,6 +492,10 @@
           "type": "array",
           "description": "Bounded conversation messages (max 100)."
         },
+        "includeGlobalLibrary": {
+          "type": "boolean",
+          "description": "Optional per-chat override to exclude Global Library files when workspace global usage is enabled."
+        },
         "encryptedPayload": {
           "type": "object",
           "description": "Optional AES-256-GCM authenticated ciphertext envelope when Zero-Knowledge Vault is active."
@@ -603,7 +615,14 @@
             "recovery_exported",
             "step_up_verified",
             "workspace_deleted",
-            "local_cache_wiped"
+            "local_cache_wiped",
+            "global_folder_policy_changed",
+            "global_file_uploaded",
+            "global_file_trashed",
+            "global_file_restored",
+            "global_file_purged",
+            "global_dek_rotated",
+            "workspace_global_toggle"
           ]
         },
         "severity": {
@@ -644,6 +663,148 @@
         "clientTimestampIso",
         "createdAt"
       ]
+    },
+    "GlobalLibrary": {
+      "title": "GlobalLibrary",
+      "description": "Owner-scoped Global Library root ('main') holding hierarchical governed directories, Recycle Bin folders, quota limit, and optional AES-256-GCM ciphertext envelope.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["main"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "quotaLimitBytes": { "type": "number", "minimum": 1048576 },
+        "folders": { "type": "array", "description": "Active Global Library folders with hierarchical DirectoryPolicy rules (max 150)." },
+        "trashedFolders": { "type": "array", "description": "Soft-deleted Global Library folders awaiting restore or purge (max 150)." },
+        "encryptedPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "quotaLimitBytes", "createdAt", "updatedAt"]
+    },
+    "GlobalDocumentRecord": {
+      "title": "GlobalDocumentRecord",
+      "description": "Global Library document metadata with SHA-256 content hash, Legal Hold flag, and soft-delete Recycle Bin fields.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "libraryId": { "type": "string", "enum": ["main"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "format": {
+          "type": "string",
+          "enum": ["pdf", "docx", "xlsx", "pptx", "csv", "image", "epub", "note", "audio", "web", "markdown"],
+          "maxLength": 32
+        },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "folderPath": { "type": "string", "maxLength": 400 },
+        "contentSha256": { "type": "string", "maxLength": 128 },
+        "preventDelete": { "type": "boolean" },
+        "deletedAt": { "type": "string", "maxLength": 64 },
+        "originalFolderId": { "type": "string", "maxLength": 128 },
+        "originalFolderPath": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["ready", "indexing", "transcribing", "failed"], "maxLength": 32 },
+        "sizeBytes": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "parseStrategy": { "type": "string", "maxLength": 64 },
+        "chunkingPolicyVersion": { "type": "string", "maxLength": 64 },
+        "embeddingIndexId": { "type": "string", "maxLength": 128 },
+        "bidiWarning": { "type": "boolean" },
+        "triageScore": { "type": "number" },
+        "jalaliDate": { "type": "string", "maxLength": 32 },
+        "isoDate": { "type": "string", "maxLength": 32 },
+        "fiscalPeriod": { "type": "string", "maxLength": 64 },
+        "documentCategory": { "type": "string", "maxLength": 64 },
+        "supersedesDocId": { "type": "string", "maxLength": 128 },
+        "chunkCount": { "type": "number" },
+        "tableCount": { "type": "number" },
+        "factCount": { "type": "number" },
+        "encryptedPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "libraryId", "title", "format", "status", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "GlobalChunkRecord": {
+      "title": "GlobalChunkRecord",
+      "description": "Structure-aware chunk belonging to a Global Library document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "libraryId": { "type": "string", "enum": ["main"] },
+        "documentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "section": { "type": "string", "maxLength": 300 },
+        "pageLabel": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "position": { "type": "number" },
+        "startLine": { "type": "number" },
+        "endLine": { "type": "number" },
+        "headingPath": { "type": "string", "maxLength": 600 },
+        "llmContext": { "type": "string", "maxLength": 1200 },
+        "embeddingIndexId": { "type": "string", "maxLength": 128 },
+        "embedding": { "type": "array" },
+        "isTable": { "type": "boolean" },
+        "crossReferences": { "type": "array" },
+        "encryptedPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "libraryId", "documentId", "section", "pageLabel", "text", "createdAt", "updatedAt"]
+    },
+    "GlobalTableRecord": {
+      "title": "GlobalTableRecord",
+      "description": "Structured table extracted from a Global Library document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "libraryId": { "type": "string", "enum": ["main"] },
+        "documentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentTitle": { "type": "string", "maxLength": 250 },
+        "sheetName": { "type": "string", "maxLength": 200 },
+        "headers": { "type": "array" },
+        "rows": { "type": "array" },
+        "rowCount": { "type": "number" },
+        "truncatedRows": { "type": "number" },
+        "parentTableId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shardIndex": { "type": "number" },
+        "shardCount": { "type": "number" },
+        "currencyUnit": { "type": "string", "maxLength": 64 },
+        "jalaliDate": { "type": "string", "maxLength": 32 },
+        "isoDate": { "type": "string", "maxLength": 32 },
+        "encryptedPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "libraryId", "documentId", "documentTitle", "headers", "rowCount", "createdAt", "updatedAt"]
+    },
+    "GlobalFactRecord": {
+      "title": "GlobalFactRecord",
+      "description": "Extracted numeric fact belonging to a Global Library document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "libraryId": { "type": "string", "enum": ["main"] },
+        "documentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "documentTitle": { "type": "string", "maxLength": 250 },
+        "chunkId": { "type": "string", "maxLength": 128 },
+        "metric": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "entity": { "type": "string", "maxLength": 200 },
+        "numericValue": { "type": "number" },
+        "rawValueText": { "type": "string", "maxLength": 200 },
+        "unit": { "type": "string", "maxLength": 64 },
+        "currency": { "type": "string", "maxLength": 32 },
+        "jalaliDate": { "type": "string", "maxLength": 32 },
+        "isoDate": { "type": "string", "maxLength": 32 },
+        "fiscalPeriod": { "type": "string", "maxLength": 64 },
+        "confidence": { "type": "number" },
+        "encryptedPayload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "libraryId", "documentId", "documentTitle", "metric", "numericValue", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -658,6 +819,26 @@
     "/users/{userId}/securityAuditLogs/{eventId}": {
       "schema": { "$ref": "#/entities/SecurityAuditEvent" },
       "description": "Append-only SHA-256 hash-chained security audit trail."
+    },
+    "/users/{userId}/globalLibrary/{libraryId}": {
+      "schema": { "$ref": "#/entities/GlobalLibrary" },
+      "description": "Owner-scoped Global Library root ('main') with governed folders and soft-deleted folder metadata."
+    },
+    "/users/{userId}/globalLibrary/{libraryId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/GlobalDocumentRecord" },
+      "description": "Active and trashed Global Library documents encrypted with the dedicated Global DEK."
+    },
+    "/users/{userId}/globalLibrary/{libraryId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/GlobalChunkRecord" },
+      "description": "Structure-aware raw chunks for Global Library documents."
+    },
+    "/users/{userId}/globalLibrary/{libraryId}/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/GlobalTableRecord" },
+      "description": "Extracted structured tables for Global Library documents."
+    },
+    "/users/{userId}/globalLibrary/{libraryId}/facts/{factId}": {
+      "schema": { "$ref": "#/entities/GlobalFactRecord" },
+      "description": "Extracted numeric facts for Global Library documents."
     },
     "/users/{userId}/workspaces/{workspaceId}": {
       "schema": { "$ref": "#/entities/Workspace" },

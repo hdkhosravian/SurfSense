@@ -27,7 +27,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { NAV_ITEMS } from "@/components/workspace/nav-config";
+import {
+  MOBILE_BOTTOM_NAV_ITEMS,
+  NAV_ITEMS,
+} from "@/components/workspace/nav-config";
 import { NavigationRail } from "@/components/workspace/navigation-rail";
 import { ResearchDesk } from "@/components/workspace/research-desk";
 import { useWorkspaceStore } from "@/components/workspace/use-workspace-store";
@@ -80,6 +83,14 @@ const PrivacySettings = dynamic(
   () =>
     import("@/components/workspace/privacy-settings").then(
       (mod) => mod.PrivacySettings
+    ),
+  { loading: ViewLoadingSkeleton }
+);
+
+const GlobalLibraryView = dynamic(
+  () =>
+    import("@/components/workspace/global-library/global-library-view").then(
+      (mod) => mod.GlobalLibraryView
     ),
   { loading: ViewLoadingSkeleton }
 );
@@ -148,6 +159,14 @@ export function LenzShell() {
     (docId: string) => {
       store.setSelectedVaultDocId(docId);
       setActiveNav("vault");
+    },
+    [store]
+  );
+
+  const handleInspectGlobalDocument = useCallback(
+    (docId: string) => {
+      store.setSelectedGlobalDocId(docId);
+      setActiveNav("global-library");
     },
     [store]
   );
@@ -254,6 +273,7 @@ export function LenzShell() {
               darkMode={store.darkMode}
               onToggleTheme={store.toggleTheme}
               airGapped={store.airGapped}
+              globalDocCount={store.globalLibrary.documents.length}
             />
           </aside>
 
@@ -285,6 +305,7 @@ export function LenzShell() {
                     darkMode={store.darkMode}
                     onToggleTheme={store.toggleTheme}
                     airGapped={store.airGapped}
+                    globalDocCount={store.globalLibrary.documents.length}
                     onCloseMobileMenu={() => setMobileMenuOpen(false)}
                   />
                 </motion.div>
@@ -329,13 +350,17 @@ export function LenzShell() {
                     /
                   </span>
                   <span className="text-[11px] sm:text-xs text-muted-foreground leading-tight truncate max-w-[140px] sm:max-w-[240px]">
-                    {store.activeWorkspace.name}
+                    {activeNav === "global-library"
+                      ? "سراسری در تمام فضاهای کاری"
+                      : store.activeWorkspace.name}
                   </span>
                 </div>
               </div>
 
               <div className="hidden md:flex items-center gap-2 text-xs text-muted-foreground persian-nums whitespace-nowrap shrink-0">
-                <span>
+                <span
+                  title={`${toPersianDigits(store.resolvedScope.workspaceReadyDocs.length)} سند فضای کاری + ${toPersianDigits(store.resolvedScope.globalReadyDocs.length)} سند مخزن سراسری`}
+                >
                   {toPersianDigits(store.resolvedScope.counts.ready)} منبع فعال
                 </span>
                 <span aria-hidden="true">·</span>
@@ -444,6 +469,34 @@ export function LenzShell() {
                     onInspectDocumentInVault={handleInspectDocumentInVault}
                     ragProfile={store.ragConfig.profile}
                     onChangeRagProfile={store.setRagProfile}
+                    globalDocuments={store.globalLibrary.documents}
+                    globalFolders={store.globalLibrary.folders}
+                    globalLibraryPolicy={store.activeWorkspace.globalLibraryPolicy}
+                    globalEnabledInWorkspace={
+                      store.resolvedScope.globalEnabledInWorkspace
+                    }
+                    globalEnabledInThread={
+                      store.resolvedScope.globalEnabledInThread
+                    }
+                    globalReadyCount={store.resolvedScope.globalReadyDocs.length}
+                    excludedStagingCount={
+                      store.resolvedScope.excludedStagingCount
+                    }
+                    onToggleWorkspaceGlobalLibrary={
+                      store.toggleWorkspaceGlobalLibrary
+                    }
+                    onToggleWorkspaceGlobalScopeAll={
+                      store.toggleWorkspaceGlobalScopeAll
+                    }
+                    onToggleWorkspaceGlobalFolderScope={
+                      store.toggleWorkspaceGlobalFolderScope
+                    }
+                    onToggleWorkspaceGlobalDocScope={
+                      store.toggleWorkspaceGlobalDocScope
+                    }
+                    onToggleThreadGlobalLibrary={store.toggleThreadGlobalLibrary}
+                    onInspectGlobalDocument={handleInspectGlobalDocument}
+                    onOpenGlobalLibrary={() => setActiveNav("global-library")}
                   />
                 )}
 
@@ -463,12 +516,25 @@ export function LenzShell() {
                     onImportWebLink={store.importWebLinkViaApi}
                     onSearchSearx={store.searchSearxViaApi}
                     onAddFolder={store.addFolder}
+                    onUpdateFolder={store.updateFolder}
+                    onToggleFolderUploadPolicy={store.toggleFolderUploadPolicy}
+                    onDeleteFolder={store.deleteFolder}
                     onUploadFiles={store.uploadFiles}
                     onRunTransform={store.runTransform}
                     isTransforming={store.isTransformingDoc}
                     onDeleteDocument={store.deleteDocument}
                     onAskAboutDocument={handleAskAboutDocument}
                     openNewNoteSignal={newNoteSignal}
+                    globalLibraryEnabled={
+                      store.resolvedScope.globalEnabledInWorkspace
+                    }
+                    globalReadyCount={store.resolvedScope.globalReadyDocs.length}
+                    globalFolders={store.globalLibrary.folders}
+                    onToggleWorkspaceGlobalLibrary={
+                      store.toggleWorkspaceGlobalLibrary
+                    }
+                    onOpenGlobalLibrary={() => setActiveNav("global-library")}
+                    onPromoteDocToGlobal={store.promoteWorkspaceDocToGlobal}
                   />
                 )}
 
@@ -476,6 +542,16 @@ export function LenzShell() {
                   <ArtifactAtelier
                     artifacts={store.activeWorkspace.artifacts}
                     scopedReadyCount={store.resolvedScope.counts.ready}
+                    workspaceReadyCount={
+                      store.resolvedScope.workspaceReadyDocs.length
+                    }
+                    globalReadyCount={store.resolvedScope.globalReadyDocs.length}
+                    globalLibraryEnabled={
+                      store.resolvedScope.globalEnabledInWorkspace
+                    }
+                    onToggleWorkspaceGlobalLibrary={
+                      store.toggleWorkspaceGlobalLibrary
+                    }
                     onGenerateArtifact={store.generateArtifact}
                     onRegenerateArtifact={store.regenerateArtifact}
                     isGenerating={store.isGeneratingArtifact}
@@ -497,6 +573,50 @@ export function LenzShell() {
                     onConfirmAllSuggestions={store.confirmAllSuggestions}
                     jobPacks={store.jobPacks}
                     onImportJobPack={store.importJobPack}
+                    scopedReadyCount={store.resolvedScope.counts.ready}
+                    globalReadyCount={store.resolvedScope.globalReadyDocs.length}
+                    globalLibraryEnabled={
+                      store.resolvedScope.globalEnabledInWorkspace
+                    }
+                    onToggleWorkspaceGlobalLibrary={
+                      store.toggleWorkspaceGlobalLibrary
+                    }
+                  />
+                )}
+
+                {activeNav === "global-library" && (
+                  <GlobalLibraryView
+                    globalLibrary={store.globalLibrary}
+                    workspaces={store.workspaces}
+                    activeWorkspaceId={store.activeWorkspace.id}
+                    selectedDocId={store.selectedGlobalDocId}
+                    vaultStatus={vault.status}
+                    pendingDuplicateUpload={store.pendingDuplicateUpload}
+                    onSelectDoc={store.setSelectedGlobalDocId}
+                    onAddGlobalFolder={store.addGlobalFolder}
+                    onUpdateGlobalFolder={store.updateGlobalFolder}
+                    onTrashGlobalFolder={store.trashGlobalFolder}
+                    onRestoreGlobalFolder={store.restoreGlobalFolder}
+                    onUploadGlobalFiles={store.uploadGlobalFiles}
+                    onResolveDuplicate={store.resolvePendingDuplicateUpload}
+                    onCancelDuplicate={store.cancelPendingDuplicateUpload}
+                    onAddGlobalNote={store.addGlobalNote}
+                    onImportGlobalWebLink={store.importGlobalWebLink}
+                    onRenameGlobalDocument={store.renameGlobalDocument}
+                    onMoveGlobalDocument={store.moveGlobalDocument}
+                    onBulkMoveGlobalDocuments={store.bulkMoveGlobalDocuments}
+                    onToggleGlobalDocumentLegalHold={
+                      store.toggleGlobalDocumentLegalHold
+                    }
+                    onTrashGlobalDocument={store.trashGlobalDocument}
+                    onBulkTrashGlobalDocuments={store.bulkTrashGlobalDocuments}
+                    onRestoreGlobalDocument={store.restoreGlobalDocument}
+                    onPurgeGlobalDocument={store.purgeGlobalDocument}
+                    onEmptyGlobalTrash={store.emptyGlobalTrash}
+                    onRotateGlobalDek={store.rotateGlobalLibraryEncryptionKey}
+                    onToggleWorkspaceGlobalLibrary={
+                      store.toggleWorkspaceGlobalLibrary
+                    }
                   />
                 )}
 
@@ -543,6 +663,9 @@ export function LenzShell() {
                     onRotateActiveWorkspaceDek={
                       store.rotateActiveWorkspaceEncryptionKey
                     }
+                    onRotateGlobalLibraryDek={
+                      store.rotateGlobalLibraryEncryptionKey
+                    }
                     onWipeEncryptedLocalCache={store.wipeEncryptedLocalCache}
                   />
                 )}
@@ -556,7 +679,7 @@ export function LenzShell() {
             className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-safe"
           >
             <div className="grid h-14 grid-cols-5 px-1">
-              {NAV_ITEMS.map((item) => {
+              {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeNav === item.id;
                 return (

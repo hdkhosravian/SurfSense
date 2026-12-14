@@ -25,6 +25,7 @@ interface NavigationRailProps {
   onSelectNav: (nav: NavSection) => void;
   workspaces: WorkspaceRecord[];
   activeWorkspace: WorkspaceRecord;
+  globalDocCount?: number;
   onSelectWorkspace: (wsId: string) => void;
   onOpenCreateWorkspace: () => void;
   onOpenRenameWorkspace: () => void;
@@ -40,6 +41,7 @@ export const NavigationRail = React.memo(function NavigationRail({
   onSelectNav,
   workspaces,
   activeWorkspace,
+  globalDocCount = 0,
   onSelectWorkspace,
   onOpenCreateWorkspace,
   onOpenRenameWorkspace,
@@ -184,42 +186,60 @@ export const NavigationRail = React.memo(function NavigationRail({
           )}
         </div>
 
-        {/* Workspace Navigation Links */}
-        <nav aria-label="ناوبری اصلی فضای کاری" className="space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeNav === item.id;
+        {/* Workspace & System Navigation Links */}
+        <nav aria-label="ناوبری اصلی فضای کاری" className="space-y-3">
+          {(["workspace", "system"] as const).map((groupKey) => {
+            const items = NAV_ITEMS.filter((i) => i.group === groupKey);
             return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => {
-                  onSelectNav(item.id);
-                  onCloseMobileMenu?.();
-                }}
-                className={`group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-right transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  active
-                    ? "bg-primary/12 text-primary font-semibold"
-                    : "text-foreground/80 hover:bg-secondary/75 hover:text-foreground"
-                }`}
-              >
-                <Icon
-                  className={`h-4 w-4 shrink-0 transition-colors ${
-                    active
-                      ? "text-primary"
-                      : "text-muted-foreground group-hover:text-foreground"
-                  }`}
-                />
-                <div className="min-w-0 flex-1">
-                  <span className="block text-sm leading-tight whitespace-nowrap truncate">
-                    {item.label}
-                  </span>
-                  <span className="block text-[11px] font-normal text-muted-foreground mt-0.5 truncate">
-                    {item.caption}
-                  </span>
-                </div>
-              </button>
+              <div key={groupKey} className="space-y-1">
+                {groupKey === "system" && <Separator className="my-2.5" />}
+                <p className="px-3 text-[10.5px] font-semibold text-muted-foreground">
+                  {groupKey === "workspace" ? "فضای کاری فعال" : "سراسری و امنیت"}
+                </p>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeNav === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => {
+                        onSelectNav(item.id);
+                        onCloseMobileMenu?.();
+                      }}
+                      className={`group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-right transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active
+                          ? "bg-primary/12 text-primary font-semibold"
+                          : "text-foreground/80 hover:bg-secondary/75 hover:text-foreground"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 shrink-0 transition-colors ${
+                          active
+                            ? "text-primary"
+                            : "text-muted-foreground group-hover:text-foreground"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="block text-sm leading-tight whitespace-nowrap truncate">
+                            {item.label}
+                          </span>
+                          {item.id === "global-library" && globalDocCount > 0 && (
+                            <span className="text-[11px] font-normal text-muted-foreground persian-nums tabular-nums shrink-0">
+                              {toPersianDigits(globalDocCount)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="block text-[11px] font-normal text-muted-foreground mt-0.5 truncate">
+                          {item.caption}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>

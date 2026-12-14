@@ -28,6 +28,7 @@ import { toPersianDigits } from "@/lib/research-engine";
 import { verifyAuditChain } from "@/lib/vault-crypto/audit-chain";
 import {
   createVaultKeyring,
+  GLOBAL_LIBRARY_DEK_ID,
   LOCAL_CACHE_DEK_ID,
   provisionWorkspaceDek,
   rotateVaultPassphrase,
@@ -81,10 +82,15 @@ interface VaultContextValue {
   ) => Promise<void>;
   lockVault: (reason?: "manual" | "idle") => void;
   ensureWorkspaceDek: (workspaceId: string) => Promise<CryptoKey | null>;
+  ensureGlobalLibraryDek: () => Promise<CryptoKey | null>;
   rotatePassphrase: (newPassphrase: string) => Promise<string>;
   rotateActiveWorkspaceDek: (
     workspaceId: string
   ) => Promise<{ newDek: CryptoKey; newDekVersion: number } | null>;
+  rotateGlobalLibraryDek: () => Promise<{
+    newDek: CryptoKey;
+    newDekVersion: number;
+  } | null>;
   revealRecoveryKey: () => Promise<string | null>;
   updateIdleTimeout: (minutes: IdleTimeoutOption) => Promise<void>;
   requestStepUp: (actionLabel: string) => Promise<boolean>;
@@ -645,6 +651,48 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     [keyring, status, requestStepUp, ownerId, persistKeyring, logSecurityEvent]
   );
 
+  const ensureGlobalLibraryDek = useCallback(async (): Promise<CryptoKey | null> => {
+    return ensureWorkspaceDek(GLOBAL_LIBRARY_DEK_ID);
+  }, [ensureWorkspaceDek]);
+
+  const rotateGlobalLibraryDek = useCallback(async (): Promise<{
+    newDek: CryptoKey;
+    newDekVersion: number;
+  } | null> => {
+    if (!keyring || status !== "unlocked") return null;
+    if (!kekRef.current || !recoveryKekRef.current) {
+      throw new Error(
+        "برای چرخش کلید مخزن سراسری، ابتدا عبارت عبور جدید خود را تنظیم کنید."
+      );
+    }
+    const authorized = await requestStepUp("چرخش کلید اختصاصی مخزن سراسری");
+    if (!authorized) return null;
+
+    setIsVaultBusy(true);
+    try {
+      const rotated = await rotateWorkspaceDek({
+        uid: ownerId,
+        keyring,
+        workspaceId: GLOBAL_LIBRARY_DEK_ID,
+        kek: kekRef.current,
+        recoveryKek: recoveryKekRef.current,
+      });
+      workspaceDeksRef.current.set(GLOBAL_LIBRARY_DEK_ID, rotated.newDek);
+      await persistKeyring(rotated.keyring);
+      await logSecurityEvent(
+        "global_dek_rotated",
+        "warning",
+        `کلید رمزنگاری اختصاصی مخزن سراسری (Global DEK) به نسخه ${toPersianDigits(rotated.newDekVersion)} چرخش یافت.`
+      );
+      return {
+        newDek: rotated.newDek,
+        newDekVersion: rotated.newDekVersion,
+      };
+    } finally {
+      setIsVaultBusy(false);
+    }
+  }, [keyring, status, requestStepUp, ownerId, persistKeyring, logSecurityEvent]);
+
   const revealRecoveryKey = useCallback(async (): Promise<string | null> => {
     if (status !== "unlocked") return null;
     const authorized = await requestStepUp("مشاهده و پشتیبان‌گیری کلید بازیابی");
@@ -720,8 +768,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       unlockVault,
       lockVault,
       ensureWorkspaceDek,
+      ensureGlobalLibraryDek,
       rotatePassphrase,
       rotateActiveWorkspaceDek,
+      rotateGlobalLibraryDek,
       revealRecoveryKey,
       updateIdleTimeout,
       requestStepUp,
@@ -757,8 +807,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       unlockVault,
       lockVault,
       ensureWorkspaceDek,
+      ensureGlobalLibraryDek,
       rotatePassphrase,
       rotateActiveWorkspaceDek,
+      rotateGlobalLibraryDek,
       revealRecoveryKey,
       updateIdleTimeout,
       requestStepUp,

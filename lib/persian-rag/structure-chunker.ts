@@ -128,23 +128,32 @@ function detectDelimitedTableAt(
  */
 export function extractCrossReferences(rawText: string): string[] {
   if (!rawText) return [];
-  const refs = new Set<string>();
+  const refs = new Map<string, string>();
   const patterns = [
-    /(?:یادداشت\s*توضیحی|ماده|تبصره|بند|پیوست|جدول|یادداشت|الحاقیه|اصلاحیه|متمم|فصل|بخش|شماره\s*سند|سند\s*شماره)\s+(?:واحده|[۰-۹0-9]+(?:[./-][۰-۹0-9]+)?|الف|ب|پ|ت|ج|د|اول|دوم|سوم|چهارم|پنجم)/g,
+    /(?:یادداشت\s*توضیحی|ماده|تبصره|بند|پیوست|جدول|یادداشت|الحاقیه|اصلاحیه|متمم|فصل|بخش|شماره\s*سند|سند\s*شماره)\s+(?:واحده|[۰-۹0-9٠-٩]+(?:[./-][۰-۹0-9٠-٩]+)?|الف|ب|پ|ت|ج|د|اول|دوم|سوم|چهارم|پنجم)/g,
     /(?:Article|Clause|Section|Appendix|Note|Table|Annex)\s+[0-9]+(?:\.[0-9]+)?/gi,
   ];
+  const canonicalizeRefKey = (val: string) =>
+    val
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .toLowerCase();
+
   for (const re of patterns) {
     let match: RegExpExecArray | null;
     while ((match = re.exec(rawText)) !== null) {
       const cleaned = match[0].replace(/\s+/g, " ").trim();
       if (cleaned.length >= 3 && cleaned.length <= 48) {
-        refs.add(cleaned);
+        const key = canonicalizeRefKey(cleaned);
+        if (!refs.has(key)) {
+          refs.set(key, cleaned);
+        }
         if (refs.size >= 16) break;
       }
     }
     if (refs.size >= 16) break;
   }
-  return Array.from(refs);
+  return Array.from(refs.values());
 }
 
 /**
@@ -294,13 +303,17 @@ function splitOversizedTable(
   for (let idx = 0; idx < dataRows.length; idx += 1) {
     const row = dataRows[idx];
     const inTrailingFooter = idx >= footerStartIdx;
-    const candidate = [...currentRows, row].join("\n");
     const budget = inTrailingFooter ? Math.round(maxTokens * 1.24) : maxTokens;
+    // Allow wide tables whose header alone meets/exceeds maxTokens to still split across row groups
+    const effectiveBudget =
+      headerTokens < maxTokens
+        ? budget
+        : Math.max(budget, headerTokens + Math.max(120, Math.floor(maxTokens * 0.6)));
+    const candidate = [...currentRows, row].join("\n");
 
     if (
       currentRows.length > headerCount &&
-      estimateMultilingualTokens(candidate) > budget &&
-      headerTokens < maxTokens
+      estimateMultilingualTokens(candidate) > effectiveBudget
     ) {
       out.push({
         text: currentRows.join("\n"),
@@ -381,6 +394,81 @@ export function splitBySentenceBoundaries(text: string): string[] {
   return sentences.length > 0 ? sentences : [text.trim()];
 }
 
+/**
+ * Splits a single unspaced oversized token (e.g., long URL, base64, unspaced string)
+ * at Unicode code-point boundaries with bounded overlap and zero character mutation.
+ */
+function splitOversizedToken(
+  token: string,
+  maxTokens: number,
+  overlapRatio: number
+): string[] {
+  const codePoints = Array.from(token);
+  const out: string[] = [];
+  let start = 0;
+
+  while (start < codePoints.length) {
+    // Initial conservative slice (~3.2 chars/token) then refine to stay <= maxTokens
+    let end = Math.min(codePoints.length, start + Math.max(24, Math.floor(maxTokens * 3)));
+    let slice = codePoints.slice(start, end).join("");
+    while (end > start + 1 && estimateMultilingualTokens(slice) > maxTokens) {
+      end = Math.max(start + 1, Math.floor(start + (end - start) * 0.85));
+      slice = codePoints.slice(start, end).join("");
+    }
+    while (end < codePoints.length) {
+      const nextEnd = Math.min(codePoints.length, end + 16);
+      const nextSlice = codePoints.slice(start, nextEnd).join("");
+      if (estimateMultilingualTokens(nextSlice) <= maxTokens) {
+        end = nextEnd;
+        slice = nextSlice;
+      } else {
+        break;
+      }
+    }
+    out.push(slice);
+    if (end >= codePoints.length) break;
+    const stepLen = end - start;
+    const overlapChars = Math.min(
+      Math.max(0, stepLen - 1),
+      Math.max(8, Math.floor(stepLen * overlapRatio))
+    );
+    start = Math.max(start + 1, end - overlapChars);
+  }
+  return out;
+}
+
+interface SentenceUnit {
+  text: string;
+  /** Separator that preceded this sentence in the original text (`\n` or ` `). */
+  joinerBefore: "\n" | " ";
+}
+
+function splitSentenceUnitsWithJoiners(text: string): SentenceUnit[] {
+  const lines = text.split("\n");
+  const units: SentenceUnit[] = [];
+  lines.forEach((line, lineIdx) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const lineSentences = splitBySentenceBoundaries(trimmed);
+    lineSentences.forEach((s, sIdx) => {
+      units.push({
+        text: s,
+        joinerBefore: sIdx === 0 && lineIdx > 0 ? "\n" : " ",
+      });
+    });
+  });
+  return units.length > 0 ? units : [{ text: text.trim(), joinerBefore: " " }];
+}
+
+function joinSentenceUnits(units: SentenceUnit[]): string {
+  let out = "";
+  for (let i = 0; i < units.length; i += 1) {
+    if (i > 0) out += units[i].joinerBefore;
+    out += units[i].text;
+  }
+  return out;
+}
+
 function splitOversizedText(
   text: string,
   maxTokens: number,
@@ -390,19 +478,28 @@ function splitOversizedText(
     return [text];
   }
 
-  const sentences = splitBySentenceBoundaries(text);
+  const units = splitSentenceUnitsWithJoiners(text);
   const chunks: string[] = [];
-  let current: string[] = [];
+  let current: SentenceUnit[] = [];
 
-  for (const sentence of sentences) {
+  for (const unit of units) {
+    const sentence = unit.text;
     if (estimateMultilingualTokens(sentence) > maxTokens) {
       if (current.length > 0) {
-        chunks.push(current.join(" "));
+        chunks.push(joinSentenceUnits(current));
         current = [];
       }
       const words = sentence.split(/\s+/);
       let wordBuf: string[] = [];
       for (const word of words) {
+        if (estimateMultilingualTokens(word) > maxTokens) {
+          if (wordBuf.length > 0) {
+            chunks.push(wordBuf.join(" "));
+            wordBuf = [];
+          }
+          chunks.push(...splitOversizedToken(word, maxTokens, overlapRatio));
+          continue;
+        }
         const candidate = [...wordBuf, word].join(" ");
         if (wordBuf.length > 0 && estimateMultilingualTokens(candidate) > maxTokens) {
           chunks.push(wordBuf.join(" "));
@@ -425,32 +522,32 @@ function splitOversizedText(
       continue;
     }
 
-    const candidate = [...current, sentence].join(" ");
+    const candidate = joinSentenceUnits([...current, unit]);
     if (current.length > 0 && estimateMultilingualTokens(candidate) > maxTokens) {
-      chunks.push(current.join(" "));
+      chunks.push(joinSentenceUnits(current));
       const targetOverlapTokens = Math.max(20, Math.floor(maxTokens * overlapRatio));
-      const overlapSentences: string[] = [];
+      const overlapUnits: SentenceUnit[] = [];
       let accTokens = 0;
       for (let j = current.length - 1; j >= 0; j -= 1) {
-        const sTokens = estimateMultilingualTokens(current[j]);
+        const sTokens = estimateMultilingualTokens(current[j].text);
         if (accTokens + sTokens > targetOverlapTokens) {
           break;
         }
-        const nextWithOverlap = [...overlapSentences, current[j], sentence].join(" ");
+        const nextWithOverlap = joinSentenceUnits([...overlapUnits, current[j], unit]);
         if (estimateMultilingualTokens(nextWithOverlap) > maxTokens) {
           break;
         }
-        overlapSentences.unshift(current[j]);
+        overlapUnits.unshift(current[j]);
         accTokens += sTokens;
       }
-      current = [...overlapSentences, sentence];
+      current = [...overlapUnits, unit];
     } else {
-      current.push(sentence);
+      current.push(unit);
     }
   }
 
   if (current.length > 0) {
-    chunks.push(current.join(" "));
+    chunks.push(joinSentenceUnits(current));
   }
   return chunks;
 }
@@ -524,13 +621,19 @@ export function chunkPersianDocument(
 
       for (let pIdx = 0; pIdx < parts.length; pIdx += 1) {
         const part = parts[pIdx];
-        const firstAnchor = part.slice(0, Math.min(36, part.length)).trim();
-        const lastAnchor = part.slice(Math.max(0, part.length - 36)).trim();
+        const partLines = part.split("\n").map((l) => l.trim()).filter(Boolean);
+        const firstLine = partLines[0] ?? part;
+        const lastLine = partLines[partLines.length - 1] ?? part;
+        const firstAnchor = firstLine.slice(0, Math.min(36, firstLine.length)).trim();
+        const firstShortAnchor = firstLine.split(/\s+/).slice(0, 4).join(" ").trim();
+        const lastAnchor = lastLine.slice(Math.max(0, lastLine.length - 36)).trim();
+        const lastShortAnchor = lastLine.split(/\s+/).slice(-4).join(" ").trim();
 
         let relStart = -1;
-        if (firstAnchor) {
+        for (const anchor of [firstAnchor, firstShortAnchor]) {
+          if (!anchor || relStart !== -1) continue;
           for (let li = searchFromLine; li < bufLines.length; li += 1) {
-            if (bufLines[li].includes(firstAnchor)) {
+            if (bufLines[li].includes(anchor)) {
               relStart = li;
               break;
             }
@@ -540,18 +643,23 @@ export function chunkPersianDocument(
           relStart = Math.floor((pIdx / parts.length) * Math.max(1, bufLines.length));
         }
 
-        let relEnd = relStart;
-        if (lastAnchor) {
+        let relEnd = -1;
+        for (const anchor of [lastAnchor, lastShortAnchor]) {
+          if (!anchor || relEnd !== -1) continue;
           for (let li = relStart; li < bufLines.length; li += 1) {
-            if (bufLines[li].includes(lastAnchor)) {
+            if (bufLines[li].includes(anchor)) {
               relEnd = li;
               break;
             }
           }
-        } else {
-          relEnd = Math.min(
-            bufLines.length - 1,
-            Math.floor(((pIdx + 1) / parts.length) * bufLines.length)
+        }
+        if (relEnd === -1) {
+          relEnd = Math.max(
+            relStart,
+            Math.min(
+              bufLines.length - 1,
+              Math.floor(((pIdx + 1) / parts.length) * bufLines.length) - 1
+            )
           );
         }
 

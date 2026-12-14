@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  getFolderPath,
+  sanitizeFoldersInput,
+} from "@/lib/directory-tree";
+import {
+  computeSha256Hex,
+  evaluateGlobalUploadPolicy,
+  MAX_GLOBAL_FOLDERS,
+} from "@/lib/global-library/policy-engine";
+import {
   inferFormatFromFileName,
   parseBinaryDocument,
 } from "@/lib/persian-rag/binary-parser";
@@ -48,9 +57,11 @@ interface IngestRequestBody {
   rawText?: unknown;
   imageDataUrl?: unknown;
   folderId?: unknown;
+  folders?: unknown;
   supersedesDocId?: unknown;
   ragConfig?: unknown;
   airGapped?: unknown;
+  isGlobal?: unknown;
   documents?: unknown;
   targetIndex?: unknown;
 }
@@ -75,7 +86,9 @@ async function runUnifiedIngestPipeline(params: {
   format: DocumentFormat;
   workingText: string;
   sizeBytes: number;
+  contentSha256?: string;
   folderId: string | null;
+  folderPath?: string;
   supersedesDocId?: string;
   parseStrategy: SourceDocument["parseStrategy"];
   triage: PersianTriageReport;
@@ -83,6 +96,7 @@ async function runUnifiedIngestPipeline(params: {
   preExtractedTables: ExtractedTable[];
   ragConfig: PersianRagConfig;
   airGapped: boolean;
+  isGlobal?: boolean;
 }) {
   const {
     docId,
@@ -90,7 +104,9 @@ async function runUnifiedIngestPipeline(params: {
     format,
     workingText,
     sizeBytes,
+    contentSha256,
     folderId,
+    folderPath,
     supersedesDocId,
     parseStrategy,
     triage,
@@ -98,6 +114,7 @@ async function runUnifiedIngestPipeline(params: {
     preExtractedTables,
     ragConfig,
     airGapped,
+    isGlobal,
   } = params;
 
   const activeIndex = getActiveEmbeddingIndex(ragConfig);
@@ -106,7 +123,7 @@ async function runUnifiedIngestPipeline(params: {
 
   const rawChunks = chunkPersianDocument(workingText, {
     documentId: docId,
-    documentTitle: title,
+    documentTitle: folderPath ? `${folderPath} / ${title}` : title,
     maxTokens: Math.min(540, Math.floor((activeIndex?.maxTokens ?? 2048) * 0.45)),
     overlapRatio: 0.12,
   });
@@ -134,7 +151,7 @@ async function runUnifiedIngestPipeline(params: {
     "سند نمایه‌سازی‌شده با موتور ساختارمحور فارسی";
 
   const enriched = await enrichChunksWithLlmContext({
-    documentTitle: title,
+    documentTitle: folderPath ? `${title} (پوشه: ${folderPath})` : title,
     documentSummary: summary,
     chunks: rawChunks,
     utilityLlm: ragConfig.utilityLlm,
@@ -151,7 +168,7 @@ async function runUnifiedIngestPipeline(params: {
     finalChunks.length > 0
   ) {
     const embedInputs = finalChunks.map((chunk) =>
-      buildChunkEmbeddingInput(chunk, title)
+      buildChunkEmbeddingInput(chunk, title, undefined, folderPath)
     );
     const embedRes = await embedTexts(embedInputs, activeIndex, {
       mode: "document",
@@ -174,6 +191,10 @@ async function runUnifiedIngestPipeline(params: {
     title,
     format,
     folderId,
+    folderPath: folderPath || undefined,
+    origin: isGlobal ? "global" : "workspace",
+    originLabel: isGlobal ? "مخزن سراسری" : undefined,
+    contentSha256,
     status: "ready",
     sizeBytes: Math.max(512, sizeBytes),
     updatedAt: "هم‌اکنون",
@@ -263,6 +284,61 @@ export async function POST(req: NextRequest) {
         typeof folderIdRaw === "string" && folderIdRaw.trim()
           ? sanitizeBoundedText(folderIdRaw, 128)
           : null;
+      const rawFoldersStr = formData.get("folders");
+      let parsedFolders: unknown = undefined;
+      if (typeof rawFoldersStr === "string") {
+        try {
+          parsedFolders = JSON.parse(rawFoldersStr);
+        } catch {
+          parsedFolders = undefined;
+        }
+      }
+      const folders = sanitizeFoldersInput(parsedFolders, MAX_GLOBAL_FOLDERS);
+      const format = inferFormatFromFileName(file.name, file.type);
+      const title =
+        sanitizeBoundedText(
+          (formData.get("title") as string | null) || file.name,
+          API_LIMITS.maxTitleLength
+        ) || "سند بارگذاری‌شده";
+
+      const rawQuota = formData.get("quotaLimitBytes");
+      const parsedQuota =
+        typeof rawQuota === "string" && rawQuota.trim()
+          ? Number(rawQuota.trim())
+          : undefined;
+      const quotaLimitBytes =
+        typeof parsedQuota === "number" && Number.isFinite(parsedQuota) && parsedQuota > 0
+          ? parsedQuota
+          : undefined;
+
+      const isGlobal = formData.get("isGlobal") === "true";
+      const policyFolderId = folderId && folders.length > 0 ? folderId : null;
+      const policy = evaluateGlobalUploadPolicy({
+        folderId: policyFolderId,
+        folders: policyFolderId ? folders : [],
+        existingDocuments: [],
+        fileName: file.name,
+        format,
+        sizeBytes: file.size || 0,
+        quotaLimitBytes,
+      });
+      if (!policy.allowed) {
+        const responseCode =
+          !policyFolderId && policy.code === "GLOBAL_QUOTA_EXCEEDED"
+            ? "QUOTA_EXCEEDED"
+            : (policy.code ?? "DIRECTORY_UPLOAD_DISABLED");
+        return NextResponse.json(
+          {
+            error: policy.reason ?? "بارگذاری فایل در این پوشه غیرفعال است.",
+            code: responseCode,
+          },
+          { status: policy.status }
+        );
+      }
+      const resolvedFolderPath = policyFolderId
+        ? getFolderPath(policyFolderId, folders) || undefined
+        : undefined;
+
       const supersedesRaw = formData.get("supersedesDocId");
       const supersedesDocId =
         typeof supersedesRaw === "string" && supersedesRaw.trim()
@@ -270,25 +346,36 @@ export async function POST(req: NextRequest) {
           : undefined;
 
       const docId = `doc-bin-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const title =
-        sanitizeBoundedText(
-          (formData.get("title") as string | null) || file.name,
-          API_LIMITS.maxTitleLength
-        ) || "سند بارگذاری‌شده";
-      const format = inferFormatFromFileName(file.name, file.type);
       const arrayBuf = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuf);
+      const contentSha256 = await computeSha256Hex(new Uint8Array(arrayBuf));
 
-      const parsed = await parseBinaryDocument({
-        fileName: file.name,
-        mimeType: file.type,
-        format,
-        buffer,
-        documentId: docId,
-        documentTitle: title,
-        visionParseLlm: ragConfig.visionParseLlm,
-        airGapped,
-      });
+      let parsed;
+      try {
+        parsed = await parseBinaryDocument({
+          fileName: file.name,
+          mimeType: file.type,
+          format,
+          buffer,
+          documentId: docId,
+          documentTitle: title,
+          visionParseLlm: ragConfig.visionParseLlm,
+          airGapped,
+        });
+      } catch (parseErr) {
+        const rawMsg = parseErr instanceof Error ? parseErr.message : "";
+        const safeParseError =
+          rawMsg && rawMsg.length <= 240
+            ? rawMsg
+            : "استخراج ساختار و متن این فایل باینری ناموفق بود؛ لطفاً سلامت فایل را بررسی کنید.";
+        return NextResponse.json(
+          {
+            error: safeParseError,
+            code: "BINARY_PARSE_FAILED",
+          },
+          { status: 422 }
+        );
+      }
 
       const result = await runUnifiedIngestPipeline({
         docId,
@@ -296,7 +383,9 @@ export async function POST(req: NextRequest) {
         format: parsed.format,
         workingText: parsed.rawText,
         sizeBytes: file.size || buffer.byteLength,
+        contentSha256,
         folderId,
+        folderPath: resolvedFolderPath,
         supersedesDocId,
         parseStrategy: parsed.parseStrategy,
         triage: parsed.triage,
@@ -304,6 +393,7 @@ export async function POST(req: NextRequest) {
         preExtractedTables: parsed.tables,
         ragConfig,
         airGapped,
+        isGlobal,
       });
 
       return NextResponse.json({
@@ -407,13 +497,49 @@ export async function POST(req: NextRequest) {
         ? sanitizeBoundedText(body.supersedesDocId, 128)
         : undefined;
 
+    const isGlobal = body.isGlobal === true;
+    const targetFolderId =
+      typeof body.folderId === "string" && body.folderId.trim()
+        ? sanitizeBoundedText(body.folderId, 128)
+        : null;
+    const bodyFolders = sanitizeFoldersInput(body.folders, MAX_GLOBAL_FOLDERS);
+    const textSizeBytes = new TextEncoder().encode(workingText).length;
+    let bodyFolderPath: string | undefined;
+    if (targetFolderId && bodyFolders.length > 0) {
+      // Normalize Jalali date slashes in human display titles while preserving policy checks
+      const safeVirtualFileName =
+        title.replace(/[\\/]+/g, "-").replace(/\.\.+/g, ".") || "note.md";
+      const policy = evaluateGlobalUploadPolicy({
+        folderId: targetFolderId,
+        folders: bodyFolders,
+        existingDocuments: [],
+        fileName: safeVirtualFileName,
+        format,
+        sizeBytes: textSizeBytes,
+      });
+      if (!policy.allowed) {
+        return NextResponse.json(
+          {
+            error: policy.reason ?? "بارگذاری فایل در این پوشه غیرفعال است.",
+            code: policy.code ?? "DIRECTORY_UPLOAD_DISABLED",
+          },
+          { status: policy.status }
+        );
+      }
+      bodyFolderPath = getFolderPath(targetFolderId, bodyFolders) || undefined;
+    }
+
+    const contentSha256 = await computeSha256Hex(workingText);
+
     const result = await runUnifiedIngestPipeline({
       docId,
       title,
       format,
       workingText,
-      sizeBytes: new TextEncoder().encode(workingText).length,
-      folderId: typeof body.folderId === "string" ? body.folderId : null,
+      sizeBytes: textSizeBytes,
+      contentSha256,
+      folderId: targetFolderId,
+      folderPath: bodyFolderPath,
       supersedesDocId,
       parseStrategy,
       triage,
@@ -421,6 +547,7 @@ export async function POST(req: NextRequest) {
       preExtractedTables: [],
       ragConfig,
       airGapped,
+      isGlobal,
     });
 
     return NextResponse.json(result);

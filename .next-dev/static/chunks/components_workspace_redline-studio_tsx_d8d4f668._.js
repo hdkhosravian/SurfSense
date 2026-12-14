@@ -14,6 +14,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$re
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$copy$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Copy$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/copy.js [app-client] (ecmascript) <export default as Copy>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$download$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Download$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/download.js [app-client] (ecmascript) <export default as Download>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$file$2d$diff$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__FileDiff$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/file-diff.js [app-client] (ecmascript) <export default as FileDiff>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$globe$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Globe$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/globe.js [app-client] (ecmascript) <export default as Globe>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$loader$2d$circle$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Loader2$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/loader-circle.js [app-client] (ecmascript) <export default as Loader2>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$package$2d$plus$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__PackagePlus$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/package-plus.js [app-client] (ecmascript) <export default as PackagePlus>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$play$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Play$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/play.js [app-client] (ecmascript) <export default as Play>");
@@ -25,6 +26,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/dialog.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$scroll$2d$area$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/scroll-area.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/separator.tsx [app-client] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/switch.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/tabs.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/workspace/filename-label.tsx [app-client] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/research-engine.ts [app-client] (ecmascript)");
@@ -43,13 +45,14 @@ var _s = __turbopack_context__.k.signature();
 ;
 ;
 ;
+;
 const DECISION_LABELS = {
     pending: "در انتظار بررسی",
     accepted: "تأیید شده",
     rejected: "رد شده (متن اصلی)"
 };
 const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["default"].memo(_c = _s(function RedlineStudio(param) {
-    let { clauses, onDecideClause, onResetAll, questionnaireRows, onRunQuestionnaire, isRunningQuestionnaire, onToggleConfirmRow, onConfirmAllSuggestions, jobPacks, onImportJobPack } = param;
+    let { clauses, onDecideClause, onResetAll, questionnaireRows, onRunQuestionnaire, isRunningQuestionnaire, onToggleConfirmRow, onConfirmAllSuggestions, jobPacks, onImportJobPack, scopedReadyCount, globalReadyCount = 0, globalLibraryEnabled = true, onToggleWorkspaceGlobalLibrary } = param;
     _s();
     const [activeTab, setActiveTab] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])("redline");
     const [showCleanPreview, setShowCleanPreview] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$index$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["useState"])(false);
@@ -175,7 +178,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                         children: "بسته‌های وظایف خودکار (Jobs) · پردازش غیرمخرب روی نسخه کپی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 153,
+                                        lineNumber: 163,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
@@ -183,26 +186,63 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                         children: "وظایف خودکار و اتاق ویرایش اسناد"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 156,
+                                        lineNumber: 166,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                                        className: "text-xs text-muted-foreground mt-1 leading-relaxed",
-                                        children: "اجرای بازبینی قراردادهای Word (ردیابی تغییرات) و تکمیل پرسش‌نامه‌های امنیتی Excel مستقیماً بر پایه اسناد مخزن محلی شما."
-                                    }, void 0, false, {
+                                        className: "text-xs text-muted-foreground mt-1 leading-relaxed persian-nums",
+                                        children: [
+                                            "اجرای بازبینی قراردادهای Word (ردیابی تغییرات) و تکمیل پرسش‌نامه‌های امنیتی Excel مستقیماً بر پایه",
+                                            " ",
+                                            scopedReadyCount !== undefined ? "".concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(scopedReadyCount), " منبع فعال (").concat(globalLibraryEnabled ? "شامل ".concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(globalReadyCount), " سند مخزن سراسری") : "مخزن سراسری غیرفعال", ")") : "اسناد مخزن محلی شما",
+                                            "."
+                                        ]
+                                    }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 159,
+                                        lineNumber: 169,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 152,
+                                lineNumber: 162,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                className: "flex flex-wrap items-center gap-2",
+                                className: "flex flex-wrap items-center gap-2.5",
                                 children: [
+                                    onToggleWorkspaceGlobalLibrary && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                        className: "inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer whitespace-nowrap pl-1",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$globe$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Globe$3e$__["Globe"], {
+                                                className: "h-3.5 w-3.5 text-primary shrink-0"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/redline-studio.tsx",
+                                                lineNumber: 186,
+                                                columnNumber: 17
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                children: "مخزن سراسری"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/redline-studio.tsx",
+                                                lineNumber: 187,
+                                                columnNumber: 17
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
+                                                checked: globalLibraryEnabled,
+                                                onCheckedChange: (checked)=>onToggleWorkspaceGlobalLibrary(checked),
+                                                "aria-label": "استفاده از مخزن سراسری در وظایف و پرسش‌نامه"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/redline-studio.tsx",
+                                                lineNumber: 188,
+                                                columnNumber: 17
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/redline-studio.tsx",
+                                        lineNumber: 185,
+                                        columnNumber: 15
+                                    }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("input", {
                                         ref: packInputRef,
                                         type: "file",
@@ -219,7 +259,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                         }
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 166,
+                                        lineNumber: 197,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -236,20 +276,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 className: "h-4 w-4"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 187,
+                                                lineNumber: 218,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "نصب بسته (ZIP)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 188,
+                                                lineNumber: 219,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 180,
+                                        lineNumber: 211,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -263,32 +303,32 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 className: "h-4 w-4"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 197,
+                                                lineNumber: 228,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "تنظیمات بسته‌ها"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 198,
+                                                lineNumber: 229,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 190,
+                                        lineNumber: 221,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 165,
+                                lineNumber: 183,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                        lineNumber: 151,
+                        lineNumber: 161,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Tabs"], {
@@ -305,20 +345,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                             className: "h-3.5 w-3.5 shrink-0"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 206,
+                                            lineNumber: 237,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "بازبینی قرارداد"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 207,
+                                            lineNumber: 238,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 205,
+                                    lineNumber: 236,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$tabs$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["TabsTrigger"], {
@@ -329,37 +369,37 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                             className: "h-3.5 w-3.5 shrink-0"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 210,
+                                            lineNumber: 241,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "پرسش‌نامه امنیتی"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 211,
+                                            lineNumber: 242,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 209,
+                                    lineNumber: 240,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                            lineNumber: 204,
+                            lineNumber: 235,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                        lineNumber: 203,
+                        lineNumber: 234,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                lineNumber: 150,
+                lineNumber: 160,
                 columnNumber: 7
             }, this),
             activeTab === "redline" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -379,7 +419,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 className: "text-sm font-bold text-foreground"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 223,
+                                                lineNumber: 254,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -387,13 +427,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "شیوه‌نامه مرجع: گزارش ممیزی امنیت و استاندارد قراردادهای سازمانی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 227,
+                                                lineNumber: 258,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 222,
+                                        lineNumber: 253,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -410,20 +450,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-4 w-4"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 240,
+                                                        lineNumber: 271,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: showCleanPreview ? "نمای ردیابی" : "پیش‌نمایش نسخه پاک"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 241,
+                                                        lineNumber: 272,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 233,
+                                                lineNumber: 264,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -440,20 +480,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-4 w-4"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 255,
+                                                        lineNumber: 286,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "بازنشانی"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 256,
+                                                        lineNumber: 287,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 245,
+                                                lineNumber: 276,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -466,37 +506,37 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-4 w-4"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 264,
+                                                        lineNumber: 295,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "دریافت نسخه پاک"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 265,
+                                                        lineNumber: 296,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 258,
+                                                lineNumber: 289,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 232,
+                                        lineNumber: 263,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 221,
+                                lineNumber: 252,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 270,
+                                lineNumber: 301,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -509,7 +549,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "کل بندهای پیشنهادی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 274,
+                                                lineNumber: 305,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -517,13 +557,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(redlineStats.total)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 275,
+                                                lineNumber: 306,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 273,
+                                        lineNumber: 304,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -533,7 +573,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "در انتظار تصمیم"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 280,
+                                                lineNumber: 311,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -541,13 +581,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(redlineStats.pending)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 281,
+                                                lineNumber: 312,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 279,
+                                        lineNumber: 310,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -557,7 +597,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "تأییدشده"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 286,
+                                                lineNumber: 317,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -565,13 +605,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(redlineStats.accepted)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 287,
+                                                lineNumber: 318,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 285,
+                                        lineNumber: 316,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -581,7 +621,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "حفظ‌شده (اصلی)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 292,
+                                                lineNumber: 323,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -589,25 +629,25 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(redlineStats.rejected)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 293,
+                                                lineNumber: 324,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 291,
+                                        lineNumber: 322,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 272,
+                                lineNumber: 303,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                        lineNumber: 220,
+                        lineNumber: 251,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$scroll$2d$area$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ScrollArea"], {
@@ -619,7 +659,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                 children: "در این فضای کاری بند قراردادی برای بازبینی ثبت نشده است."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 303,
+                                lineNumber: 334,
                                 columnNumber: 17
                             }, this) : showCleanPreview ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "mx-auto max-w-3xl space-y-4",
@@ -632,7 +672,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "پیش‌نمایش متن نهایی ترکیب‌شده"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 309,
+                                                lineNumber: 340,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -649,26 +689,26 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-3.5 w-3.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 321,
+                                                        lineNumber: 352,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "کپی متن"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 322,
+                                                        lineNumber: 353,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 312,
+                                                lineNumber: 343,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 308,
+                                        lineNumber: 339,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("pre", {
@@ -676,13 +716,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                         children: compiledText
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 325,
+                                        lineNumber: 356,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 307,
+                                lineNumber: 338,
                                 columnNumber: 17
                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "mx-auto max-w-4xl space-y-4 sm:space-y-5",
@@ -705,7 +745,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 339,
+                                                                        lineNumber: 370,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -713,7 +753,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         children: "·"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 342,
+                                                                        lineNumber: 373,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -723,7 +763,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 343,
+                                                                        lineNumber: 374,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -731,14 +771,14 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         children: "·"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 344,
+                                                                        lineNumber: 375,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                         children: clause.playbookRef
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 345,
+                                                                        lineNumber: 376,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -746,7 +786,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         children: "·"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 346,
+                                                                        lineNumber: 377,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -754,13 +794,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         children: DECISION_LABELS[clause.decision]
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 347,
+                                                                        lineNumber: 378,
                                                                         columnNumber: 29
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 338,
+                                                                lineNumber: 369,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
@@ -768,13 +808,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: clause.heading
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 359,
+                                                                lineNumber: 390,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 337,
+                                                        lineNumber: 368,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -794,20 +834,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         className: "h-3.5 w-3.5"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 377,
+                                                                        lineNumber: 408,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                         children: "تأیید اصلاح"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 378,
+                                                                        lineNumber: 409,
                                                                         columnNumber: 29
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 365,
+                                                                lineNumber: 396,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -824,32 +864,32 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                         className: "h-3.5 w-3.5"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 392,
+                                                                        lineNumber: 423,
                                                                         columnNumber: 29
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                         children: "حفظ اصلی"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                        lineNumber: 393,
+                                                                        lineNumber: 424,
                                                                         columnNumber: 29
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 380,
+                                                                lineNumber: 411,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 364,
+                                                        lineNumber: 395,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 336,
+                                                lineNumber: 367,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -863,7 +903,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: "متن فعلی سند"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 400,
+                                                                lineNumber: 431,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -871,13 +911,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: clause.originalText
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 403,
+                                                                lineNumber: 434,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 399,
+                                                        lineNumber: 430,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -888,7 +928,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: "پیشنهاد اصلاحی مستند"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 415,
+                                                                lineNumber: 446,
                                                                 columnNumber: 27
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -896,19 +936,19 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: clause.proposedText
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 418,
+                                                                lineNumber: 449,
                                                                 columnNumber: 27
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 414,
+                                                        lineNumber: 445,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 398,
+                                                lineNumber: 429,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -922,14 +962,14 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: "حاشیه طرف مقابل: "
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 426,
+                                                                lineNumber: 457,
                                                                 columnNumber: 27
                                                             }, this),
                                                             clause.comment
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 425,
+                                                        lineNumber: 456,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -940,47 +980,47 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: "یادداشت داخلی (محرمانه): "
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 430,
+                                                                lineNumber: 461,
                                                                 columnNumber: 27
                                                             }, this),
                                                             clause.internalNote
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 429,
+                                                        lineNumber: 460,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 424,
+                                                lineNumber: 455,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, clause.id, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 332,
+                                        lineNumber: 363,
                                         columnNumber: 21
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 330,
+                                lineNumber: 361,
                                 columnNumber: 17
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                            lineNumber: 301,
+                            lineNumber: 332,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                        lineNumber: 300,
+                        lineNumber: 331,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                lineNumber: 219,
+                lineNumber: 250,
                 columnNumber: 9
             }, this),
             activeTab === "questionnaire" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -999,7 +1039,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 children: "پرسش‌نامه ارزیابی امنیت و حریم خصوصی تأمین‌کنندگان (Excel)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 449,
+                                                lineNumber: 480,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1016,13 +1056,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 452,
+                                                lineNumber: 483,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 448,
+                                        lineNumber: 479,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1043,26 +1083,26 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-3.5 w-3.5 animate-spin"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 472,
+                                                        lineNumber: 503,
                                                         columnNumber: 21
                                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$play$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Play$3e$__["Play"], {
                                                         className: "h-3.5 w-3.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 474,
+                                                        lineNumber: 505,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "اجرای مجدد روی اسناد"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 476,
+                                                        lineNumber: 507,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 460,
+                                                lineNumber: 491,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1078,20 +1118,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-4 w-4"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 487,
+                                                        lineNumber: 518,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "تأیید یکجای پیشنهادها"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 488,
+                                                        lineNumber: 519,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 478,
+                                                lineNumber: 509,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1105,32 +1145,32 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         className: "h-4 w-4"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 497,
+                                                        lineNumber: 528,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "خروجی Excel/CSV"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 498,
+                                                        lineNumber: 529,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 490,
+                                                lineNumber: 521,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 459,
+                                        lineNumber: 490,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 447,
+                                lineNumber: 478,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1155,18 +1195,18 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                         children: f.label
                                     }, f.id, false, {
                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                        lineNumber: 511,
+                                        lineNumber: 542,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 503,
+                                lineNumber: 534,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                        lineNumber: 446,
+                        lineNumber: 477,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$scroll$2d$area$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["ScrollArea"], {
@@ -1178,7 +1218,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                 children: "ردیفی با این فیلتر در پرسش‌نامه وجود ندارد."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 530,
+                                lineNumber: 561,
                                 columnNumber: 17
                             }, this) : filteredQRows.map((row)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("article", {
                                     className: "rounded-xl border border-border bg-background/60 p-4 sm:p-5 space-y-3",
@@ -1200,7 +1240,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 542,
+                                                                    lineNumber: 573,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1208,14 +1248,14 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     children: "·"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 545,
+                                                                    lineNumber: 576,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                     children: row.category
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 546,
+                                                                    lineNumber: 577,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1223,7 +1263,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     children: "·"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 547,
+                                                                    lineNumber: 578,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1233,7 +1273,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 548,
+                                                                    lineNumber: 579,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1241,7 +1281,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     children: "·"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 549,
+                                                                    lineNumber: 580,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1249,13 +1289,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     children: row.confirmed ? "تأییدشده" : row.needsReview ? "نیاز به بررسی" : "پیشنهادی"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 550,
+                                                                    lineNumber: 581,
                                                                     columnNumber: 27
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                            lineNumber: 541,
+                                                            lineNumber: 572,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -1263,13 +1303,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                             children: row.question
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                            lineNumber: 566,
+                                                            lineNumber: 597,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                    lineNumber: 540,
+                                                    lineNumber: 571,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1283,7 +1323,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                            lineNumber: 572,
+                                                            lineNumber: 603,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1297,32 +1337,32 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                     className: "h-3.5 w-3.5"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 582,
+                                                                    lineNumber: 613,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                     children: row.confirmed ? "لغو تأیید" : "تأیید پاسخ"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                    lineNumber: 583,
+                                                                    lineNumber: 614,
                                                                     columnNumber: 27
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                            lineNumber: 575,
+                                                            lineNumber: 606,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                    lineNumber: 571,
+                                                    lineNumber: 602,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 539,
+                                            lineNumber: 570,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1330,7 +1370,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                             children: row.detail
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 588,
+                                            lineNumber: 619,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("blockquote", {
@@ -1346,13 +1386,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                             showExtension: false
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                            lineNumber: 593,
+                                                            lineNumber: 624,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                    lineNumber: 591,
+                                                    lineNumber: 622,
                                                     columnNumber: 23
                                                 }, this),
                                                 "«",
@@ -1361,29 +1401,29 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 590,
+                                            lineNumber: 621,
                                             columnNumber: 21
                                         }, this)
                                     ]
                                 }, row.id, true, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 535,
+                                    lineNumber: 566,
                                     columnNumber: 19
                                 }, this))
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                            lineNumber: 528,
+                            lineNumber: 559,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                        lineNumber: 527,
+                        lineNumber: 558,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                lineNumber: 445,
+                lineNumber: 476,
                 columnNumber: 9
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Dialog"], {
@@ -1398,20 +1438,20 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                     children: "بسته‌های وظیفه نصب‌شده و مدل بازبین"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 609,
+                                    lineNumber: 640,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogDescription"], {
                                     children: "مدیریت بسته‌های بازبینی قرارداد و پرسش‌نامه امنیتی و انتخاب مدل راستی‌آزمایی پیش از ذخیره خروجی."
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 610,
+                                    lineNumber: 641,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                            lineNumber: 608,
+                            lineNumber: 639,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1429,7 +1469,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 617,
+                                            lineNumber: 648,
                                             columnNumber: 15
                                         }, this),
                                         jobPacks.map((pack)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1443,7 +1483,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 children: pack.name
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 626,
+                                                                lineNumber: 657,
                                                                 columnNumber: 21
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1454,13 +1494,13 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                                lineNumber: 627,
+                                                                lineNumber: 658,
                                                                 columnNumber: 21
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 625,
+                                                        lineNumber: 656,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1468,7 +1508,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         children: pack.description
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 629,
+                                                        lineNumber: 660,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1481,24 +1521,24 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                        lineNumber: 632,
+                                                        lineNumber: 663,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, pack.id, true, {
                                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                lineNumber: 621,
+                                                lineNumber: 652,
                                                 columnNumber: 17
                                             }, this))
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 616,
+                                    lineNumber: 647,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 639,
+                                    lineNumber: 670,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1509,7 +1549,7 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                             children: "مدل بازبین خودکار (Checker Model)"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 642,
+                                            lineNumber: 673,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1524,24 +1564,24 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                                     children: opt
                                                 }, opt, false, {
                                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                                    lineNumber: 647,
+                                                    lineNumber: 678,
                                                     columnNumber: 19
                                                 }, this))
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                                            lineNumber: 645,
+                                            lineNumber: 676,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                                    lineNumber: 641,
+                                    lineNumber: 672,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                            lineNumber: 615,
+                            lineNumber: 646,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["DialogFooter"], {
@@ -1554,29 +1594,29 @@ const RedlineStudio = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$projec
                                 children: "ذخیره تنظیمات"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                                lineNumber: 664,
+                                lineNumber: 695,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/redline-studio.tsx",
-                            lineNumber: 663,
+                            lineNumber: 694,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/redline-studio.tsx",
-                    lineNumber: 607,
+                    lineNumber: 638,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/workspace/redline-studio.tsx",
-                lineNumber: 606,
+                lineNumber: 637,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/workspace/redline-studio.tsx",
-        lineNumber: 148,
+        lineNumber: 158,
         columnNumber: 5
     }, this);
 }, "doIRqmhAnE/T94Auv1ltA678Cjw=")), "doIRqmhAnE/T94Auv1ltA678Cjw=");

@@ -13,10 +13,14 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronUp,
   Compass,
   Copy,
+  EyeOff,
   Folder,
+  FolderLock,
+  Globe,
   Image as ImageIcon,
   MessageSquarePlus,
   Mic,
@@ -44,10 +48,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { FormatIcon } from "@/components/workspace/format-icon";
+import {
+  buildFolderTree,
+  filterMentionableFolders,
+  getFolderPath,
+  type FolderTreeNode,
+} from "@/lib/directory-tree";
+import { createDefaultWorkspaceGlobalPolicy } from "@/lib/global-library/corpus-resolver";
+import { isGlobalFolderSharedToWorkspaces } from "@/lib/global-library/policy-engine";
 import {
   filterMentionableDocuments,
   formatFilenameParts,
@@ -59,6 +72,7 @@ import type {
   AgentStepStatus,
   CitationHit,
   FolderItem,
+  GlobalLibraryWorkspacePolicy,
   RagProfile,
   ResearchMode,
   ResearchThread,
@@ -70,7 +84,10 @@ interface SendMessageOptions {
   mode: ResearchMode;
   thinkingEnabled: boolean;
   attachedImageName?: string;
+  mentionedDocIds?: string[];
   mentionedDocTitles?: string[];
+  mentionedFolderIds?: string[];
+  mentionedFolderPaths?: string[];
 }
 
 interface ResearchDeskProps {
@@ -99,6 +116,20 @@ interface ResearchDeskProps {
   onInspectDocumentInVault: (docId: string) => void;
   ragProfile?: RagProfile;
   onChangeRagProfile?: (profile: RagProfile) => void;
+  globalDocuments?: SourceDocument[];
+  globalFolders?: FolderItem[];
+  globalLibraryPolicy?: GlobalLibraryWorkspacePolicy;
+  globalEnabledInWorkspace?: boolean;
+  globalEnabledInThread?: boolean;
+  globalReadyCount?: number;
+  excludedStagingCount?: number;
+  onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
+  onToggleWorkspaceGlobalScopeAll?: () => void;
+  onToggleWorkspaceGlobalFolderScope?: (folderId: string) => void;
+  onToggleWorkspaceGlobalDocScope?: (docId: string) => void;
+  onToggleThreadGlobalLibrary?: (threadId: string, includeGlobal: boolean) => void;
+  onInspectGlobalDocument?: (docId: string) => void;
+  onOpenGlobalLibrary?: () => void;
 }
 
 const STARTER_PROMPTS = [
@@ -129,6 +160,20 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   onInspectDocumentInVault,
   ragProfile = "balanced",
   onChangeRagProfile,
+  globalDocuments = [],
+  globalFolders = [],
+  globalLibraryPolicy,
+  globalEnabledInWorkspace = true,
+  globalEnabledInThread = true,
+  globalReadyCount = 0,
+  excludedStagingCount = 0,
+  onToggleWorkspaceGlobalLibrary,
+  onToggleWorkspaceGlobalScopeAll,
+  onToggleWorkspaceGlobalFolderScope,
+  onToggleWorkspaceGlobalDocScope,
+  onToggleThreadGlobalLibrary,
+  onInspectGlobalDocument,
+  onOpenGlobalLibrary,
 }: ResearchDeskProps) {
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) ?? threads[0],
@@ -161,9 +206,13 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   const [thinkingEnabled, setThinkingEnabled] = useState(true);
   const [attachedImageName, setAttachedImageName] = useState<string | null>(null);
   const [mentionedDocs, setMentionedDocs] = useState<SourceDocument[]>([]);
+  const [mentionedFolders, setMentionedFolders] = useState<FolderItem[]>([]);
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [isDictating, setIsDictating] = useState(false);
+  const [collapsedScopeFolders, setCollapsedScopeFolders] = useState<
+    Record<string, boolean>
+  >({});
 
   const [expandedThinking, setExpandedThinking] = useState<Record<string, boolean>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -186,9 +235,125 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     }
   }, [msgCount]);
 
-  const mentionableDocs = useMemo(
-    () => filterMentionableDocuments(documents, mentionQuery),
-    [documents, mentionQuery]
+  const effectiveGlobalPolicy = useMemo(
+    () => globalLibraryPolicy ?? createDefaultWorkspaceGlobalPolicy(),
+    [globalLibraryPolicy]
+  );
+
+  const shareableGlobalFolders = useMemo(
+    () =>
+      globalFolders.filter((f) =>
+        isGlobalFolderSharedToWorkspaces(f.id, globalFolders)
+      ),
+    [globalFolders]
+  );
+
+  const shareableGlobalDocs = useMemo(
+    () =>
+      globalDocuments.filter(
+        (d) =>
+          !d.folderId ||
+          isGlobalFolderSharedToWorkspaces(d.folderId, globalFolders)
+      ),
+    [globalDocuments, globalFolders]
+  );
+
+  const combinedFoldersForPaths = useMemo(
+    () => [...folders, ...globalFolders],
+    [folders, globalFolders]
+  );
+
+  const inScopeWorkspaceDocs = useMemo(
+    () =>
+      documents.filter(
+        (d) => d.status === "ready" && isDocumentInScope(d, folders, scope)
+      ),
+    [documents, folders, scope]
+  );
+
+  const inScopeGlobalDocs = useMemo(
+    () =>
+      globalEnabledInThread
+        ? shareableGlobalDocs.filter(
+            (d) =>
+              d.status === "ready" &&
+              isDocumentInScope(d, globalFolders, effectiveGlobalPolicy.scope)
+          )
+        : [],
+    [
+      globalEnabledInThread,
+      shareableGlobalDocs,
+      globalFolders,
+      effectiveGlobalPolicy.scope,
+    ]
+  );
+
+  const mentionableDocs = useMemo(() => {
+    const pool = [...inScopeWorkspaceDocs, ...inScopeGlobalDocs];
+    return filterMentionableDocuments(pool, mentionQuery);
+  }, [inScopeWorkspaceDocs, inScopeGlobalDocs, mentionQuery]);
+
+  const mentionableFolders = useMemo(() => {
+    const activeWorkspaceFolders = folders.filter(
+      (f) => getFolderScopeState(f.id, documents, folders, scope) !== "unchecked"
+    );
+    const activeGlobalFolders = globalEnabledInThread
+      ? shareableGlobalFolders.filter(
+          (f) =>
+            getFolderScopeState(
+              f.id,
+              shareableGlobalDocs,
+              globalFolders,
+              effectiveGlobalPolicy.scope
+            ) !== "unchecked"
+        )
+      : [];
+    const folderPool = [...activeWorkspaceFolders, ...activeGlobalFolders];
+    const docPool = [...inScopeWorkspaceDocs, ...inScopeGlobalDocs];
+    return filterMentionableFolders(folderPool, docPool, mentionQuery);
+  }, [
+    folders,
+    documents,
+    scope,
+    globalEnabledInThread,
+    shareableGlobalFolders,
+    shareableGlobalDocs,
+    globalFolders,
+    effectiveGlobalPolicy.scope,
+    inScopeWorkspaceDocs,
+    inScopeGlobalDocs,
+    mentionQuery,
+  ]);
+
+  const globalFolderIdSet = useMemo(
+    () => new Set(globalFolders.map((f) => f.id)),
+    [globalFolders]
+  );
+
+  // Auto-prune stale Global Library @mention chips if user disables Global Library for this workspace or thread
+  React.useEffect(() => {
+    if (!globalEnabledInThread) {
+      setMentionedDocs((prev) =>
+        prev.some((d) => d.origin === "global")
+          ? prev.filter((d) => d.origin !== "global")
+          : prev
+      );
+      setMentionedFolders((prev) =>
+        prev.some((f) => globalFolderIdSet.has(f.id))
+          ? prev.filter((f) => !globalFolderIdSet.has(f.id))
+          : prev
+      );
+    }
+  }, [globalEnabledInThread, globalFolderIdSet]);
+
+  const scopeFolderTree = useMemo(
+    () => buildFolderTree(folders, documents),
+    [folders, documents]
+  );
+
+  const globalScopeFolderTree = useMemo(
+    () => buildFolderTree(shareableGlobalFolders, shareableGlobalDocs),
+    [shareableGlobalFolders, shareableGlobalDocs]
   );
 
   const activeCitation = useMemo(() => {
@@ -222,6 +387,18 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     setComposerText((prev) => {
       const cleaned = prev.replace(/@[^\s@]*$/, "").trimEnd();
       return `${cleaned ? `${cleaned} ` : ""}@${cleanName} `;
+    });
+    setMentionPickerOpen(false);
+    setMentionQuery("");
+  };
+
+  const handleInsertFolderMention = (folder: FolderItem) => {
+    if (!mentionedFolders.some((f) => f.id === folder.id)) {
+      setMentionedFolders((prev) => [...prev, folder]);
+    }
+    setComposerText((prev) => {
+      const cleaned = prev.replace(/@[^\s@]*$/, "").trimEnd();
+      return `${cleaned ? `${cleaned} ` : ""}@${folder.name} `;
     });
     setMentionPickerOpen(false);
     setMentionQuery("");
@@ -267,16 +444,33 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     }
     setFormError(null);
     const imageToSend = attachedImageName ?? undefined;
-    const mentionTitles = mentionedDocs.map((d) => formatFilenameParts(d.title).base);
+    const activeMentionDocs = globalEnabledInThread
+      ? mentionedDocs
+      : mentionedDocs.filter((d) => d.origin !== "global");
+    const activeMentionFolders = globalEnabledInThread
+      ? mentionedFolders
+      : mentionedFolders.filter((f) => !globalFolderIdSet.has(f.id));
+    const mentionDocIds = activeMentionDocs.map((d) => d.id);
+    const mentionTitles = activeMentionDocs.map(
+      (d) => formatFilenameParts(d.title).base
+    );
+    const folderIds = activeMentionFolders.map((f) => f.id);
+    const folderPaths = activeMentionFolders.map(
+      (f) => getFolderPath(f.id, combinedFoldersForPaths) || f.name
+    );
     setComposerText("");
     setAttachedImageName(null);
     setMentionedDocs([]);
+    setMentionedFolders([]);
     setMentionPickerOpen(false);
     await onSendMessage(trimmed, {
       mode,
       thinkingEnabled,
       attachedImageName: imageToSend,
+      mentionedDocIds: mentionDocIds.length > 0 ? mentionDocIds : undefined,
       mentionedDocTitles: mentionTitles.length > 0 ? mentionTitles : undefined,
+      mentionedFolderIds: folderIds.length > 0 ? folderIds : undefined,
+      mentionedFolderPaths: folderPaths.length > 0 ? folderPaths : undefined,
     });
   };
 
@@ -350,15 +544,33 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             <h2 className="text-sm sm:text-base font-bold text-foreground leading-snug">
               <FilenameLabel title={activeCitation.documentTitle} />
             </h2>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              {activeCitation.sourceOrigin === "global" && (
+                <span className="inline-flex items-center gap-1 font-medium text-primary">
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                  <span>مخزن سراسری</span>
+                </span>
+              )}
+              {activeCitation.sourceOrigin === "global" && activeCitation.folderPath && (
+                <span aria-hidden="true">·</span>
+              )}
+              {activeCitation.folderPath && (
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Folder className="h-3.5 w-3.5 text-primary/80 shrink-0" />
+                  <span className="truncate">{activeCitation.folderPath}</span>
+                </span>
+              )}
+            </div>
             {(activeCitation.jalaliDate || activeCitation.isoDate) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground persian-nums">
                 {activeCitation.jalaliDate && (
-                  <span className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 font-medium text-foreground/85">
-                    تاریخ شمسی: {toPersianDigits(activeCitation.jalaliDate)}
-                  </span>
+                  <span>تاریخ شمسی: {toPersianDigits(activeCitation.jalaliDate)}</span>
+                )}
+                {activeCitation.jalaliDate && activeCitation.isoDate && (
+                  <span aria-hidden="true">·</span>
                 )}
                 {activeCitation.isoDate && (
-                  <span className="inline-flex items-center rounded-md bg-secondary/70 px-2 py-0.5 font-mono text-[10.5px]" dir="ltr">
+                  <span className="font-mono text-[10.5px]" dir="ltr">
                     {activeCitation.isoDate}
                   </span>
                 )}
@@ -422,12 +634,23 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               variant="outline"
               size="sm"
               className="min-h-10"
-              onClick={() =>
-                onInspectDocumentInVault(activeCitation.documentId)
-              }
+              onClick={() => {
+                if (
+                  activeCitation.sourceOrigin === "global" &&
+                  onInspectGlobalDocument
+                ) {
+                  onInspectGlobalDocument(activeCitation.documentId);
+                } else {
+                  onInspectDocumentInVault(activeCitation.documentId);
+                }
+              }}
             >
               <BookOpen className="h-3.5 w-3.5" />
-              <span>مطالعه کامل سند</span>
+              <span>
+                {activeCitation.sourceOrigin === "global"
+                  ? "مشاهده در مخزن سراسری"
+                  : "مطالعه کامل سند"}
+              </span>
             </Button>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground persian-nums">
               <span>
@@ -477,6 +700,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground truncate">
                         <FilenameLabel title={hit.documentTitle} showExtension={false} />
+                        {hit.sourceOrigin === "global" ? " · مخزن سراسری" : ""}
+                        {hit.folderPath ? ` · ${hit.folderPath}` : ""}
                         {hit.jalaliDate ? ` · ${toPersianDigits(hit.jalaliDate)}` : ""}
                         {hit.supersededByTitle ? " · (دارای الحاقیه)" : ""}
                       </p>
@@ -502,134 +727,445 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     </div>
   );
 
-  const renderScopeContent = () => (
-    <div className="p-4 sm:p-5 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            دامنه جست‌وجوی این میز پژوهش
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            تیک زدن هر پوشه، تمام اسناد درون آن را یکجا تغییر می‌دهد.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-9 shrink-0"
-          onClick={onToggleAllScope}
+  const renderScopeTreeNode = (node: FolderTreeNode): React.ReactNode => {
+    const { folder, children, depth, recursiveDocCount } = node;
+    const directDocs = documents.filter((d) => d.folderId === folder.id);
+    if (recursiveDocCount === 0 && children.length === 0) return null;
+
+    const folderState = getFolderScopeState(
+      folder.id,
+      documents,
+      folders,
+      scope
+    );
+    const isCollapsed = Boolean(collapsedScopeFolders[folder.id]);
+    const hasExpandableContent = children.length > 0 || directDocs.length > 0;
+    const isLocked = folder.allowUploads === false;
+    const indentLevel = Math.max(0, depth - 1);
+
+    return (
+      <div key={folder.id} className="space-y-1.5">
+        <div
+          className="flex items-center gap-1.5 rounded-xl bg-secondary/45 px-2.5 py-2 min-h-10 text-xs font-semibold text-foreground transition-colors"
+          style={{ marginRight: `${indentLevel * 12}px` }}
         >
-          {scope.all &&
-          scope.excludedDocumentIds.length === 0 &&
-          scope.excludedFolderIds.length === 0
-            ? "لغو همه"
-            : "انتخاب همه"}
-        </Button>
-      </div>
+          {hasExpandableContent ? (
+            <button
+              type="button"
+              onClick={() =>
+                setCollapsedScopeFolders((prev) => ({
+                  ...prev,
+                  [folder.id]: !prev[folder.id],
+                }))
+              }
+              aria-label={
+                isCollapsed
+                  ? `باز کردن زیرمجموعه‌های ${folder.name}`
+                  : `بستن زیرمجموعه‌های ${folder.name}`
+              }
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+            >
+              {isCollapsed ? (
+                <ChevronLeft className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          ) : (
+            <span className="h-6 w-4 shrink-0" aria-hidden="true" />
+          )}
 
-      <Separator />
+          <label className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={
+                folderState === "indeterminate"
+                  ? "indeterminate"
+                  : folderState === "checked"
+              }
+              onCheckedChange={() => onToggleFolderScope(folder.id)}
+              aria-label={`انتخاب پوشه ${folder.name}`}
+            />
+            {isLocked ? (
+              <FolderLock className="h-3.5 w-3.5 text-saffron shrink-0" />
+            ) : (
+              <Folder className="h-3.5 w-3.5 text-primary shrink-0" />
+            )}
+            <span className="truncate flex-1">{folder.name}</span>
+            <span className="text-[11px] font-normal text-muted-foreground persian-nums shrink-0">
+              ({toPersianDigits(recursiveDocCount)})
+            </span>
+          </label>
+        </div>
 
-      <div className="space-y-4">
-        {folders.map((folder) => {
-          const folderDocs = documents.filter((d) => d.folderId === folder.id);
-          if (folderDocs.length === 0) return null;
-          const folderState = getFolderScopeState(
-            folder.id,
-            documents,
-            folders,
-            scope
-          );
-
-          return (
-            <div key={folder.id} className="space-y-2">
-              <label className="flex items-center gap-2.5 rounded-xl bg-secondary/45 px-3 py-2.5 min-h-11 text-xs font-semibold text-foreground cursor-pointer active:bg-secondary/70 transition-colors">
-                <Checkbox
-                  checked={
-                    folderState === "indeterminate"
-                      ? "indeterminate"
-                      : folderState === "checked"
-                  }
-                  onCheckedChange={() => onToggleFolderScope(folder.id)}
-                  aria-label={`انتخاب پوشه ${folder.name}`}
-                />
-                <Folder className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="truncate flex-1">{folder.name}</span>
-                <span className="text-[11px] font-normal text-muted-foreground persian-nums">
-                  ({toPersianDigits(folderDocs.length)})
-                </span>
-              </label>
-
-              <div className="space-y-1 pr-2 sm:pr-3">
-                {folderDocs.map((doc) => {
-                  const checked = isDocumentInScope(doc, folders, scope);
-                  return (
-                    <label
-                      key={doc.id}
-                      className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
-                    >
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={() => onToggleDocumentScope(doc.id)}
-                        aria-label={`انتخاب منبع ${doc.title}`}
-                        className="mt-0.5"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <FormatIcon format={doc.format} />
-                          <FilenameLabel
-                            title={doc.title}
-                            className="text-xs font-medium text-foreground"
-                          />
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                          {doc.updatedAt} · {toPersianDigits(doc.chunks.length)} قطعه نمایه
-                        </p>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-
-        {documents.some((d) => d.folderId === null) && (
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground">
-              سایر اسناد کتابخانه
-            </p>
-            <div className="space-y-1 pr-1">
-              {documents
-                .filter((d) => d.folderId === null)
-                .map((doc) => (
-                  <label
-                    key={doc.id}
-                    className="flex items-start gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
-                  >
-                    <Checkbox
-                      checked={isDocumentInScope(doc, folders, scope)}
-                      onCheckedChange={() => onToggleDocumentScope(doc.id)}
-                      aria-label={`انتخاب منبع ${doc.title}`}
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0 flex-1">
+        {!isCollapsed && (
+          <div className="space-y-1">
+            {directDocs.map((doc) => {
+              const checked = isDocumentInScope(doc, folders, scope);
+              return (
+                <label
+                  key={doc.id}
+                  style={{ marginRight: `${(indentLevel + 1) * 12}px` }}
+                  className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 min-h-10 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={() => onToggleDocumentScope(doc.id)}
+                    aria-label={`انتخاب منبع ${doc.title}`}
+                    className="mt-0.5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <FormatIcon format={doc.format} />
                       <FilenameLabel
                         title={doc.title}
                         className="text-xs font-medium text-foreground"
                       />
-                      <span className="block text-[11px] text-muted-foreground">
-                        {doc.updatedAt}
-                      </span>
                     </div>
-                  </label>
-                ))}
-            </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                      {doc.updatedAt} · {toPersianDigits(doc.chunks.length)} قطعه نمایه
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
+            {children.map((child) => renderScopeTreeNode(child))}
           </div>
         )}
       </div>
-    </div>
-  );
+    );
+  };
+
+  const renderGlobalScopeTreeNode = (node: FolderTreeNode): React.ReactNode => {
+    const { folder, children, depth, recursiveDocCount } = node;
+    const directDocs = shareableGlobalDocs.filter((d) => d.folderId === folder.id);
+    if (recursiveDocCount === 0 && children.length === 0) return null;
+
+    const folderState = getFolderScopeState(
+      folder.id,
+      shareableGlobalDocs,
+      shareableGlobalFolders,
+      effectiveGlobalPolicy.scope
+    );
+    const collapseKey = `global:${folder.id}`;
+    const isCollapsed = Boolean(collapsedScopeFolders[collapseKey]);
+    const hasExpandableContent = children.length > 0 || directDocs.length > 0;
+    const isLocked =
+      folder.allowUploads === false || Boolean(folder.policy?.readOnly);
+    const indentLevel = Math.max(0, depth - 1);
+
+    return (
+      <div key={folder.id} className="space-y-1.5">
+        <div
+          className="flex items-center gap-1.5 rounded-xl bg-secondary/45 px-2.5 py-2 min-h-10 text-xs font-semibold text-foreground transition-colors"
+          style={{ marginRight: `${indentLevel * 12}px` }}
+        >
+          {hasExpandableContent ? (
+            <button
+              type="button"
+              onClick={() =>
+                setCollapsedScopeFolders((prev) => ({
+                  ...prev,
+                  [collapseKey]: !prev[collapseKey],
+                }))
+              }
+              aria-label={
+                isCollapsed
+                  ? `باز کردن زیرمجموعه‌های سراسری ${folder.name}`
+                  : `بستن زیرمجموعه‌های سراسری ${folder.name}`
+              }
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+            >
+              {isCollapsed ? (
+                <ChevronLeft className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          ) : (
+            <span className="h-6 w-4 shrink-0" aria-hidden="true" />
+          )}
+
+          <label className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={
+                folderState === "indeterminate"
+                  ? "indeterminate"
+                  : folderState === "checked"
+              }
+              onCheckedChange={() =>
+                onToggleWorkspaceGlobalFolderScope?.(folder.id)
+              }
+              aria-label={`انتخاب پوشه سراسری ${folder.name}`}
+            />
+            {isLocked ? (
+              <FolderLock className="h-3.5 w-3.5 text-saffron shrink-0" />
+            ) : (
+              <Folder className="h-3.5 w-3.5 text-primary shrink-0" />
+            )}
+            <span className="truncate flex-1">{folder.name}</span>
+            <span className="text-[11px] font-normal text-muted-foreground persian-nums shrink-0">
+              ({toPersianDigits(recursiveDocCount)})
+            </span>
+          </label>
+        </div>
+
+        {!isCollapsed && (
+          <div className="space-y-1">
+            {directDocs.map((doc) => {
+              const checked = isDocumentInScope(
+                doc,
+                shareableGlobalFolders,
+                effectiveGlobalPolicy.scope
+              );
+              return (
+                <label
+                  key={doc.id}
+                  style={{ marginRight: `${(indentLevel + 1) * 12}px` }}
+                  className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 min-h-10 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
+                >
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={() => onToggleWorkspaceGlobalDocScope?.(doc.id)}
+                    aria-label={`انتخاب سند سراسری ${doc.title}`}
+                    className="mt-0.5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <FormatIcon format={doc.format} />
+                      <FilenameLabel
+                        title={doc.title}
+                        className="text-xs font-medium text-foreground"
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                      مخزن سراسری · {toPersianDigits(doc.chunks.length)} قطعه نمایه
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
+            {children.map((child) => renderGlobalScopeTreeNode(child))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderScopeContent = () => {
+    const allGlobalSelected =
+      effectiveGlobalPolicy.scope.all &&
+      effectiveGlobalPolicy.scope.excludedDocumentIds.length === 0 &&
+      effectiveGlobalPolicy.scope.excludedFolderIds.length === 0;
+
+    return (
+      <div className="p-4 sm:p-5 space-y-5">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">
+                اسناد این فضای کاری
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                تیک زدن هر پوشه، تمام زیرپوشه‌ها و اسناد درون آن را یکجا تغییر می‌دهد.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9 shrink-0"
+              onClick={onToggleAllScope}
+            >
+              {scope.all &&
+              scope.excludedDocumentIds.length === 0 &&
+              scope.excludedFolderIds.length === 0
+                ? "لغو همه"
+                : "انتخاب همه"}
+            </Button>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-3">
+            {scopeFolderTree.map((node) => renderScopeTreeNode(node))}
+
+            {documents.some((d) => d.folderId === null) && (
+              <div className="space-y-2 pt-1">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  سایر اسناد کتابخانه (ریشه)
+                </p>
+                <div className="space-y-1 pr-1">
+                  {documents
+                    .filter((d) => d.folderId === null)
+                    .map((doc) => (
+                      <label
+                        key={doc.id}
+                        className="flex items-start gap-3 rounded-xl px-2.5 py-2 min-h-10 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
+                      >
+                        <Checkbox
+                          checked={isDocumentInScope(doc, folders, scope)}
+                          onCheckedChange={() => onToggleDocumentScope(doc.id)}
+                          aria-label={`انتخاب منبع ${doc.title}`}
+                          className="mt-0.5"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <FilenameLabel
+                            title={doc.title}
+                            className="text-xs font-medium text-foreground"
+                          />
+                          <span className="block text-[11px] text-muted-foreground">
+                            {doc.updatedAt}
+                          </span>
+                        </div>
+                      </label>
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Workspace-level Global Library Master Switch & Granular Scope */}
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Globe className="h-4 w-4 text-primary shrink-0" />
+                <h2 className="text-sm font-semibold text-foreground">
+                  مخزن سراسری در این فضای کاری
+                </h2>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5 persian-nums">
+                {globalEnabledInWorkspace
+                  ? `${toPersianDigits(globalReadyCount)} سند سراسری فعال در این فضا`
+                  : "در این فضای کاری غیرفعال است"}
+              </p>
+            </div>
+            {onToggleWorkspaceGlobalLibrary && (
+              <Switch
+                checked={globalEnabledInWorkspace}
+                onCheckedChange={(checked) =>
+                  onToggleWorkspaceGlobalLibrary(checked)
+                }
+                aria-label="استفاده از مخزن سراسری در این فضای کاری"
+              />
+            )}
+          </div>
+
+          {globalEnabledInWorkspace ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                {onOpenGlobalLibrary ? (
+                  <button
+                    type="button"
+                    onClick={onOpenGlobalLibrary}
+                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    مدیریت مخزن سراسری
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {onToggleWorkspaceGlobalScopeAll && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-8 text-xs shrink-0"
+                    onClick={onToggleWorkspaceGlobalScopeAll}
+                  >
+                    {allGlobalSelected ? "لغو همه سراسری" : "انتخاب همه سراسری"}
+                  </Button>
+                )}
+              </div>
+
+              {!globalEnabledInThread && (
+                <div className="rounded-xl border border-saffron/35 bg-saffron/10 px-3 py-2 text-[11px] text-foreground leading-relaxed">
+                  توجه: استفاده از مخزن سراسری برای گفت‌وگوی فعلی خاموش شده است؛
+                  از نوار پایین کادر پرسش می‌توانید دوباره فعالش کنید.
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                {globalScopeFolderTree.map((node) =>
+                  renderGlobalScopeTreeNode(node)
+                )}
+
+                {shareableGlobalDocs.some((d) => d.folderId === null) && (
+                  <div className="space-y-1.5 pt-1">
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      اسناد ریشه مخزن سراسری
+                    </p>
+                    <div className="space-y-1 pr-1">
+                      {shareableGlobalDocs
+                        .filter((d) => d.folderId === null)
+                        .map((doc) => (
+                          <label
+                            key={doc.id}
+                            className="flex items-start gap-2.5 rounded-xl px-2.5 py-2 min-h-10 hover:bg-muted/60 active:bg-muted/80 transition-colors cursor-pointer"
+                          >
+                            <Checkbox
+                              checked={isDocumentInScope(
+                                doc,
+                                shareableGlobalFolders,
+                                effectiveGlobalPolicy.scope
+                              )}
+                              onCheckedChange={() =>
+                                onToggleWorkspaceGlobalDocScope?.(doc.id)
+                              }
+                              aria-label={`انتخاب سند سراسری ${doc.title}`}
+                              className="mt-0.5"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <FilenameLabel
+                                title={doc.title}
+                                className="text-xs font-medium text-foreground"
+                              />
+                              <span className="block text-[11px] text-muted-foreground">
+                                مخزن سراسری · {doc.updatedAt}
+                              </span>
+                            </div>
+                          </label>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {excludedStagingCount > 0 && (
+                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground persian-nums">
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {toPersianDigits(excludedStagingCount)} سند در پوشه‌های
+                    پیش‌نویس/آزمایشی به‌صورت خودکار از اشتراک مستثنی هستند.
+                  </span>
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-2 text-xs text-muted-foreground">
+              <p className="leading-relaxed">
+                مخزن سراسری در این فضای کاری غیرفعال است. گفت‌وگوها، کارگاه
+                تولید و ابزارهای این فضا فقط از اسناد اختصاصی همین فضای کاری
+                استفاده می‌کنند.
+              </p>
+              {onOpenGlobalLibrary && (
+                <button
+                  type="button"
+                  onClick={onOpenGlobalLibrary}
+                  className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                >
+                  مشاهده مخزن سراسری
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const renderThreadsContent = () => (
     <div className="p-4 sm:p-5 space-y-4">
@@ -861,6 +1397,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
 
                     {isUser &&
                       (msg.attachedImageName ||
+                        (msg.mentionedFolderPaths &&
+                          msg.mentionedFolderPaths.length > 0) ||
                         (msg.mentionedDocTitles &&
                           msg.mentionedDocTitles.length > 0)) && (
                         <div className="flex flex-wrap items-center gap-2 text-xs text-primary">
@@ -872,6 +1410,17 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                               </span>
                             </span>
                           )}
+                          {msg.mentionedFolderPaths?.map((folderPath) => (
+                            <span
+                              key={folderPath}
+                              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5"
+                            >
+                              <Folder className="h-3 w-3 shrink-0" />
+                              <span className="truncate max-w-[240px]">
+                                {folderPath}
+                              </span>
+                            </span>
+                          ))}
                           {msg.mentionedDocTitles?.map((title) => (
                             <span
                               key={title}
@@ -1098,11 +1647,19 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                             key={`${hit.chunkId}-${hit.index}`}
                             type="button"
                             onClick={() => handleCitationClick(hit)}
-                            className="inline-flex items-center gap-1.5 text-primary hover:underline cursor-pointer max-w-[240px]"
+                            title={
+                              hit.folderPath
+                                ? `${hit.folderPath} / ${hit.documentTitle}`
+                                : hit.documentTitle
+                            }
+                            className="inline-flex items-center gap-1.5 text-primary hover:underline cursor-pointer max-w-[280px]"
                           >
                             <span className="font-semibold persian-nums shrink-0">
                               [{toPersianDigits(hit.index)}]
                             </span>
+                            {hit.sourceOrigin === "global" && (
+                              <Globe className="h-3 w-3 shrink-0 text-primary/80" />
+                            )}
                             <FilenameLabel title={hit.documentTitle} showExtension={false} />
                           </button>
                         ))}
@@ -1152,11 +1709,11 @@ export const ResearchDesk = React.memo(function ResearchDesk({
           onSubmit={handleSubmit}
           className="relative shrink-0 border-t border-border bg-background/70 p-3 sm:p-4 space-y-2.5"
         >
-          {/* @ Source Mention Autocomplete Popover */}
+          {/* @ Folder & Document Mention Autocomplete Popover */}
           {mentionPickerOpen && (
-            <div className="rounded-xl border border-border bg-popover p-2 shadow-lg space-y-1">
+            <div className="rounded-xl border border-border bg-popover p-2 shadow-lg space-y-2 max-h-[260px] overflow-y-auto">
               <div className="flex items-center justify-between px-2 py-1 text-[11px] text-muted-foreground">
-                <span>انتخاب منبع با @ برای تمرکز مستقیم</span>
+                <span>انتخاب پوشه یا سند با @ برای تمرکز مستقیم جست‌وجو</span>
                 <button
                   type="button"
                   onClick={() => setMentionPickerOpen(false)}
@@ -1166,22 +1723,75 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-              {mentionableDocs.length === 0 ? (
+
+              {mentionableFolders.length > 0 && (
+                <div className="space-y-0.5">
+                  <p className="px-2 pt-0.5 text-[10.5px] font-semibold text-muted-foreground">
+                    پوشه‌ها و زیرپوشه‌ها
+                  </p>
+                  {mentionableFolders.map(({ folder, path, readyDocCount }) => {
+                    const isGlobalFolder = globalFolders.some(
+                      (gf) => gf.id === folder.id
+                    );
+                    return (
+                      <button
+                        key={folder.id}
+                        type="button"
+                        onClick={() => handleInsertFolderMention(folder)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          {folder.allowUploads === false ? (
+                            <FolderLock className="h-3.5 w-3.5 text-saffron shrink-0" />
+                          ) : isGlobalFolder ? (
+                            <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
+                          ) : (
+                            <Folder className="h-3.5 w-3.5 text-primary shrink-0" />
+                          )}
+                          <span className="truncate font-medium text-foreground">
+                            {path}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[11px] text-muted-foreground persian-nums">
+                          {isGlobalFolder ? "سراسری · " : ""}
+                          {toPersianDigits(readyDocCount)} سند
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {mentionableDocs.length > 0 && (
+                <div className="space-y-0.5">
+                  <p className="px-2 pt-0.5 text-[10.5px] font-semibold text-muted-foreground">
+                    اسناد آماده
+                  </p>
+                  {mentionableDocs.map((doc) => (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => handleInsertMention(doc)}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <FormatIcon format={doc.format} />
+                        <FilenameLabel title={doc.title} className="text-foreground" />
+                      </span>
+                      {doc.origin === "global" && (
+                        <span className="shrink-0 text-[10.5px] text-primary">
+                          مخزن سراسری
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {mentionableFolders.length === 0 && mentionableDocs.length === 0 && (
                 <p className="px-2 py-2 text-xs text-muted-foreground">
-                  سند آماده‌ای با این نام یافت نشد.
+                  پوشه یا سند آماده‌ای با این نام یافت نشد.
                 </p>
-              ) : (
-                mentionableDocs.map((doc) => (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() => handleInsertMention(doc)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-right text-xs hover:bg-secondary/80 cursor-pointer"
-                  >
-                    <FormatIcon format={doc.format} />
-                    <FilenameLabel title={doc.title} className="text-foreground" />
-                  </button>
-                ))
               )}
             </div>
           )}
@@ -1265,6 +1875,44 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                   ))}
                 </div>
               )}
+
+              {activeThread && onToggleThreadGlobalLibrary && (
+                <button
+                  type="button"
+                  disabled={!globalEnabledInWorkspace}
+                  aria-pressed={globalEnabledInThread}
+                  title={
+                    !globalEnabledInWorkspace
+                      ? "مخزن سراسری در تنظیمات این فضای کاری غیرفعال شده است"
+                      : globalEnabledInThread
+                        ? "خاموش کردن اسناد مخزن سراسری فقط برای این گفت‌وگو"
+                        : "روشن کردن اسناد مخزن سراسری برای این گفت‌وگو"
+                  }
+                  onClick={() =>
+                    onToggleThreadGlobalLibrary(
+                      activeThread.id,
+                      !(activeThread.includeGlobalLibrary ?? true)
+                    )
+                  }
+                  className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    !globalEnabledInWorkspace
+                      ? "border-border/60 bg-muted/40 text-muted-foreground/60 cursor-not-allowed"
+                      : globalEnabledInThread
+                        ? "border-primary/40 bg-primary/10 text-primary cursor-pointer"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground cursor-pointer"
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">سراسری</span>
+                  <span className="hidden sm:inline">
+                    {!globalEnabledInWorkspace
+                      ? "سراسری غیرفعال"
+                      : globalEnabledInThread
+                        ? "مخزن سراسری"
+                        : "بدون سراسری"}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Quick Composer Tools: @mention, image attach, voice dictation */}
@@ -1327,8 +1975,10 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             </div>
           </div>
 
-          {/* Attached Image / Mentioned Docs Indicator */}
-          {(attachedImageName || mentionedDocs.length > 0) && (
+          {/* Attached Image / Mentioned Folders & Docs Indicator */}
+          {(attachedImageName ||
+            mentionedFolders.length > 0 ||
+            mentionedDocs.length > 0) && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {attachedImageName && (
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-foreground">
@@ -1344,6 +1994,31 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                   </button>
                 </span>
               )}
+              {mentionedFolders.map((folder) => {
+                const pathLabel =
+                  getFolderPath(folder.id, combinedFoldersForPaths) || folder.name;
+                return (
+                  <span
+                    key={folder.id}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1 text-primary"
+                  >
+                    <Folder className="h-3 w-3 shrink-0" />
+                    <span className="truncate max-w-[200px]">{pathLabel}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMentionedFolders((prev) =>
+                          prev.filter((f) => f.id !== folder.id)
+                        )
+                      }
+                      aria-label={`حذف ارجاع پوشه ${folder.name}`}
+                      className="hover:text-destructive cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                );
+              })}
               {mentionedDocs.map((doc) => (
                 <span
                   key={doc.id}

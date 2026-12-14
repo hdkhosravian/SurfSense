@@ -3,6 +3,7 @@ import {
   Compass,
   FileDiff,
   FolderArchive,
+  Globe,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -14,6 +15,7 @@ export interface NavItemConfig {
   shortLabel: string;
   caption: string;
   icon: React.ComponentType<{ className?: string }>;
+  group: "workspace" | "system";
 }
 
 export const NAV_ITEMS: NavItemConfig[] = [
@@ -23,6 +25,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
     shortLabel: "پژوهش",
     caption: "پرسش مستند و لنز شواهد",
     icon: Compass,
+    group: "workspace",
   },
   {
     id: "vault",
@@ -30,6 +33,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
     shortLabel: "اسناد",
     caption: "فایل‌ها، پوشه‌ها و ابزار PDF",
     icon: FolderArchive,
+    group: "workspace",
   },
   {
     id: "atelier",
@@ -37,6 +41,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
     shortLabel: "کارگاه",
     caption: "پادکست، نقشه ذهنی و وب",
     icon: Sparkles,
+    group: "workspace",
   },
   {
     id: "redline",
@@ -44,6 +49,15 @@ export const NAV_ITEMS: NavItemConfig[] = [
     shortLabel: "وظایف",
     caption: "اصلاح قرارداد و پرسش‌نامه",
     icon: FileDiff,
+    group: "workspace",
+  },
+  {
+    id: "global-library",
+    label: "مخزن سراسری",
+    shortLabel: "سراسری",
+    caption: "فایل‌ها و پوشه‌های مشترک کل سیستم",
+    icon: Globe,
+    group: "system",
   },
   {
     id: "privacy",
@@ -51,5 +65,11 @@ export const NAV_ITEMS: NavItemConfig[] = [
     shortLabel: "تنظیمات",
     caption: "مدل‌ها، اتصال‌ها و MCP",
     icon: ShieldCheck,
+    group: "system",
   },
 ];
+
+/** Five primary thumb-zone tabs for compact mobile viewports; all 6 live in the slide-out drawer. */
+export const MOBILE_BOTTOM_NAV_ITEMS: NavItemConfig[] = NAV_ITEMS.filter(
+  (item) => item.id !== "privacy"
+);

@@ -3,9 +3,11 @@ import type {
   ApiConnection,
   ArtifactKind,
   CitationHit,
+  DirectoryPolicy,
   DocumentFormat,
   EmbeddingIndexRecord,
   EmbeddingRunnerKind,
+  FolderItem,
   MathComputationResult,
   MultiHopTraceStep,
   NumericAuditReport,
@@ -17,6 +19,7 @@ import type {
   RagProfile,
   ResearchMode,
   SourceDocument,
+  SourceScope,
   StudioArtifact,
   TransformOperation,
 } from "./types";
@@ -120,7 +123,10 @@ export function postResearchQuery(
     useRemoteModel: boolean;
     airGapped: boolean;
     attachedImageName?: string;
+    mentionedDocIds?: string[];
     mentionedDocTitles?: string[];
+    mentionedFolderIds?: string[];
+    folders?: FolderItem[];
     documents: SourceDocument[];
     history?: Array<{ role: "user" | "assistant"; content: string }>;
     ragConfig?: PersianRagConfig;
@@ -132,6 +138,42 @@ export function postResearchQuery(
     body: JSON.stringify(payload),
     signal,
     timeoutMs: 30_000,
+  });
+}
+
+export function postDirectoryAction(payload: {
+  action: "create" | "update" | "delete" | "validate_upload";
+  isGlobal?: boolean;
+  folders: FolderItem[];
+  documents?: SourceDocument[];
+  scope?: SourceScope;
+  folderId?: string | null;
+  parentId?: string | null;
+  name?: string;
+  description?: string;
+  allowUploads?: boolean;
+  policy?: DirectoryPolicy;
+  deleteMode?: "move_up" | "cascade";
+  fileName?: string;
+  format?: DocumentFormat;
+  sizeBytes?: number;
+  quotaLimitBytes?: number;
+}): Promise<{
+  allowed?: boolean;
+  folder?: FolderItem;
+  folders?: FolderItem[];
+  documents?: SourceDocument[];
+  scope?: SourceScope;
+  folderPath?: string | null;
+  removedFolderIds?: string[];
+  removedDocumentIds?: string[];
+  movedSubfolderCount?: number;
+  movedDocumentCount?: number;
+}> {
+  return requestJson("/api/directories", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    timeoutMs: 15_000,
   });
 }
 
@@ -171,9 +213,11 @@ export function postIngestDocument(payload: {
   rawText: string;
   imageDataUrl?: string;
   folderId?: string | null;
+  folders?: FolderItem[];
   supersedesDocId?: string;
   ragConfig: PersianRagConfig;
   airGapped: boolean;
+  isGlobal?: boolean;
 }): Promise<{
   document: SourceDocument;
   triage: PersianTriageReport;
@@ -193,8 +237,12 @@ export function postIngestDocument(payload: {
 export async function postUploadBinaryFile(payload: {
   file: File;
   folderId?: string | null;
+  folders?: FolderItem[];
+  supersedesDocId?: string;
   ragConfig: PersianRagConfig;
   airGapped: boolean;
+  isGlobal?: boolean;
+  quotaLimitBytes?: number;
 }): Promise<{
   document: SourceDocument;
   triage: PersianTriageReport;
@@ -210,6 +258,18 @@ export async function postUploadBinaryFile(payload: {
   form.append("file", payload.file);
   form.append("title", payload.file.name);
   if (payload.folderId) form.append("folderId", payload.folderId);
+  if (payload.folders && payload.folders.length > 0) {
+    form.append("folders", JSON.stringify(payload.folders));
+  }
+  if (payload.supersedesDocId) {
+    form.append("supersedesDocId", payload.supersedesDocId);
+  }
+  if (payload.isGlobal) {
+    form.append("isGlobal", "true");
+  }
+  if (payload.quotaLimitBytes !== undefined) {
+    form.append("quotaLimitBytes", String(payload.quotaLimitBytes));
+  }
   form.append("airGapped", String(payload.airGapped));
   form.append("ragConfig", JSON.stringify(payload.ragConfig));
 
@@ -293,6 +353,8 @@ export function postTransformDocuments(payload: {
 export function postImportWebLink(payload: {
   url: string;
   title?: string;
+  folderId?: string | null;
+  folders?: FolderItem[];
   airGapped: boolean;
 }): Promise<{ title: string; url: string; summary: string; isYouTube: boolean }> {
   return requestJson("/api/documents/web-import", {

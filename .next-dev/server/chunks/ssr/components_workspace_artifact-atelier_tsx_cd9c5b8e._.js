@@ -39,10 +39,12 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/input.tsx [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$scroll$2d$area$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/scroll-area.tsx [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/separator.tsx [app-ssr] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/ui/switch.tsx [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/workspace/filename-label.tsx [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/research-engine.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/security.ts [app-ssr] (ecmascript)");
 "use client";
+;
 ;
 ;
 ;
@@ -104,7 +106,7 @@ const ARTIFACT_META = {
         icon: __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$file$2d$text$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__FileText$3e$__["FileText"]
     }
 };
-const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"].memo(function ArtifactAtelier({ artifacts, scopedReadyCount, onGenerateArtifact, onRegenerateArtifact, isGenerating, onRenameArtifact, onDeleteArtifact, openGenerateSignal }) {
+const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"].memo(function ArtifactAtelier({ artifacts, scopedReadyCount, onGenerateArtifact, onRegenerateArtifact, isGenerating, onRenameArtifact, onDeleteArtifact, openGenerateSignal, workspaceReadyCount, globalReadyCount = 0, globalLibraryEnabled = true, onToggleWorkspaceGlobalLibrary }) {
     const [selectedId, setSelectedId] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(artifacts[0]?.id ?? "");
     const [generateOpen, setGenerateOpen] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     const [newKind, setNewKind] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])("flashcards");
@@ -186,7 +188,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: "هسته مرکزی نقشه ذهنی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 202,
+                                        lineNumber: 211,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -194,26 +196,26 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: artifact.mindmap.root
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 203,
+                                        lineNumber: 212,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 201,
+                                lineNumber: 210,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "h-5 w-px bg-border"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 207,
+                                lineNumber: 216,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 200,
+                        lineNumber: 209,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -237,7 +239,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 225,
+                                                lineNumber: 234,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -248,13 +250,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 228,
+                                                lineNumber: 237,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 224,
+                                        lineNumber: 233,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -262,7 +264,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: branch.detail
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 232,
+                                        lineNumber: 241,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -274,43 +276,43 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         className: "h-1.5 w-1.5 rounded-full bg-primary shrink-0"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 241,
+                                                        lineNumber: 250,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: child
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 242,
+                                                        lineNumber: 251,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, child, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 237,
+                                                lineNumber: 246,
                                                 columnNumber: 23
                                             }, this))
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 235,
+                                        lineNumber: 244,
                                         columnNumber: 19
                                     }, this)
                                 ]
                             }, branch.id, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 214,
+                                lineNumber: 223,
                                 columnNumber: 17
                             }, this);
                         })
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 210,
+                        lineNumber: 219,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 199,
+                lineNumber: 208,
                 columnNumber: 9
             }, this);
         }
@@ -334,12 +336,12 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                     className: "object-cover"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 262,
+                                    lineNumber: 271,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 261,
+                                lineNumber: 270,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -352,7 +354,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 children: artifact.podcast.voiceModel ?? "صداگذاری محلی · دو گوینده فارسی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 274,
+                                                lineNumber: 283,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -360,7 +362,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 children: artifact.title
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 277,
+                                                lineNumber: 286,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -377,13 +379,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 280,
+                                                lineNumber: 289,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 273,
+                                        lineNumber: 282,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -400,14 +402,14 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                             className: "h-4 w-4"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 296,
+                                                            lineNumber: 305,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             children: "توقف پخش"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 297,
+                                                            lineNumber: 306,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
@@ -417,21 +419,21 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                             className: "h-4 w-4"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 301,
+                                                            lineNumber: 310,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             children: "پخش گفت‌وگو"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 302,
+                                                            lineNumber: 311,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 288,
+                                                lineNumber: 297,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -448,38 +450,38 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         className: "h-3.5 w-3.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 316,
+                                                        lineNumber: 325,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "شروع مجدد"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 317,
+                                                        lineNumber: 326,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 306,
+                                                lineNumber: 315,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 287,
+                                        lineNumber: 296,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 272,
+                                lineNumber: 281,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 260,
+                        lineNumber: 269,
                         columnNumber: 11
                     }, this),
                     currentLine && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -490,7 +492,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: "متن زمان‌بندی‌شده گفت‌وگو (برای پرش به هر بخش کلیک کنید)"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 325,
+                                lineNumber: 334,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -510,7 +512,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         children: line.speaker
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 343,
+                                                        lineNumber: 352,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -518,13 +520,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         children: line.timestamp
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 346,
+                                                        lineNumber: 355,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 342,
+                                                lineNumber: 351,
                                                 columnNumber: 23
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -532,31 +534,31 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 children: line.text
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 350,
+                                                lineNumber: 359,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, line.id, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 332,
+                                        lineNumber: 341,
                                         columnNumber: 21
                                     }, this);
                                 })
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 328,
+                                lineNumber: 337,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 324,
+                        lineNumber: 333,
                         columnNumber: 13
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 259,
+                lineNumber: 268,
                 columnNumber: 9
             }, this);
         }
@@ -577,20 +579,20 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             className: "h-3.5 w-3.5 text-primary"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 370,
+                                            lineNumber: 379,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "پیش‌نمایش زنده صفحه وب (HTML ایزوله)"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 371,
+                                            lineNumber: 380,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 369,
+                                    lineNumber: 378,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -620,26 +622,26 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             className: "h-3.5 w-3.5"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 397,
+                                            lineNumber: 406,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "دریافت HTML"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 398,
+                                            lineNumber: 407,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 373,
+                                    lineNumber: 382,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 368,
+                            lineNumber: 377,
                             columnNumber: 13
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -653,7 +655,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             children: wp.htmlTitle
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 404,
+                                            lineNumber: 413,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -661,13 +663,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             children: wp.tagline
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 407,
+                                            lineNumber: 416,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 403,
+                                    lineNumber: 412,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -680,7 +682,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     children: kpi.label
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 418,
+                                                    lineNumber: 427,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -688,18 +690,18 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     children: kpi.value
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 419,
+                                                    lineNumber: 428,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, kpi.label, true, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 414,
+                                            lineNumber: 423,
                                             columnNumber: 19
                                         }, this))
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 412,
+                                    lineNumber: 421,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -712,7 +714,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     children: sec.heading
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 430,
+                                                    lineNumber: 439,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -720,35 +722,35 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     children: sec.body
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 431,
+                                                    lineNumber: 440,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, sec.heading, true, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 426,
+                                            lineNumber: 435,
                                             columnNumber: 19
                                         }, this))
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 424,
+                                    lineNumber: 433,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 402,
+                            lineNumber: 411,
                             columnNumber: 13
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                    lineNumber: 367,
+                    lineNumber: 376,
                     columnNumber: 11
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 366,
+                lineNumber: 375,
                 columnNumber: 9
             }, this);
         }
@@ -765,7 +767,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: "اینفوگرافیک تصویری مستند"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 448,
+                                lineNumber: 457,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -773,7 +775,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: info.headline
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 449,
+                                lineNumber: 458,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -781,13 +783,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: info.subtitle
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 452,
+                                lineNumber: 461,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 447,
+                        lineNumber: 456,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -800,7 +802,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: pt.metric
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 460,
+                                        lineNumber: 469,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -808,7 +810,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: pt.title
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 461,
+                                        lineNumber: 470,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -816,24 +818,24 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: pt.detail
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 462,
+                                        lineNumber: 471,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, pt.metric, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 456,
+                                lineNumber: 465,
                                 columnNumber: 15
                             }, this))
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 454,
+                        lineNumber: 463,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 446,
+                lineNumber: 455,
                 columnNumber: 9
             }, this);
         }
@@ -853,7 +855,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: docOut.version
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 476,
+                                        lineNumber: 485,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$filename$2d$label$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["FilenameLabel"], {
@@ -861,13 +863,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         className: "text-sm font-bold text-foreground"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 477,
+                                        lineNumber: 486,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 475,
+                                lineNumber: 484,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -892,26 +894,26 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 498,
+                                        lineNumber: 507,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "دانلود سند"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 499,
+                                        lineNumber: 508,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 482,
+                                lineNumber: 491,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 474,
+                        lineNumber: 483,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("pre", {
@@ -919,13 +921,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                         children: docOut.previewText
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 502,
+                        lineNumber: 511,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 473,
+                lineNumber: 482,
                 columnNumber: 9
             }, this);
         }
@@ -950,7 +952,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 518,
+                                lineNumber: 527,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -963,13 +965,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 522,
+                                lineNumber: 531,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 517,
+                        lineNumber: 526,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$motion$2f$dist$2f$es$2f$react$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$locals$3e$__["motion"].button, {
@@ -993,7 +995,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: isFlipped ? "پاسخ مستند" : "پرسش مرور · برای مشاهده پاسخ کلیک کنید"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 541,
+                                lineNumber: 550,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1001,7 +1003,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: isFlipped ? card.back : card.front
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 544,
+                                lineNumber: 553,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1013,19 +1015,19 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         showExtension: false
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 548,
+                                        lineNumber: 557,
                                         columnNumber: 21
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 547,
+                                lineNumber: 556,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, `${card.id}-${isFlipped ? "back" : "front"}`, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 528,
+                        lineNumber: 537,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1049,20 +1051,20 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 className: "h-4 w-4"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 565,
+                                                lineNumber: 574,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "قبلی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 566,
+                                                lineNumber: 575,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 554,
+                                        lineNumber: 563,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1080,26 +1082,26 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 children: "بعدی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 579,
+                                                lineNumber: 588,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$left$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronLeft$3e$__["ChevronLeft"], {
                                                 className: "h-4 w-4"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 580,
+                                                lineNumber: 589,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 568,
+                                        lineNumber: 577,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 553,
+                                lineNumber: 562,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1116,32 +1118,32 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 596,
+                                        lineNumber: 605,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: masteredIds[card.id] ? "یادگرفته‌شده" : "یاد گرفتم"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 597,
+                                        lineNumber: 606,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 584,
+                                lineNumber: 593,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 552,
+                        lineNumber: 561,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 516,
+                lineNumber: 525,
                 columnNumber: 9
             }, this);
         }
@@ -1168,7 +1170,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 618,
+                                lineNumber: 627,
                                 columnNumber: 13
                             }, this),
                             answeredCount > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1181,26 +1183,26 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         className: "h-3.5 w-3.5"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 630,
+                                        lineNumber: 639,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "آزمون مجدد"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 631,
+                                        lineNumber: 640,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 624,
+                                lineNumber: 633,
                                 columnNumber: 15
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 617,
+                        lineNumber: 626,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1219,7 +1221,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 644,
+                                        lineNumber: 653,
                                         columnNumber: 19
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1245,13 +1247,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 children: opt
                                             }, oIdx, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 663,
+                                                lineNumber: 672,
                                                 columnNumber: 25
                                             }, this);
                                         })
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 647,
+                                        lineNumber: 656,
                                         columnNumber: 19
                                     }, this),
                                     picked !== undefined && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1262,32 +1264,32 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 children: picked === q.correctIndex ? "پاسخ صحیح: " : "توضیح مستند: "
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 678,
+                                                lineNumber: 687,
                                                 columnNumber: 23
                                             }, this),
                                             q.explanation
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 677,
+                                        lineNumber: 686,
                                         columnNumber: 21
                                     }, this)
                                 ]
                             }, q.id, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 640,
+                                lineNumber: 649,
                                 columnNumber: 17
                             }, this);
                         })
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 636,
+                        lineNumber: 645,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 616,
+                lineNumber: 625,
                 columnNumber: 9
             }, this);
         }
@@ -1309,7 +1311,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: slide.subtitle
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 701,
+                                        lineNumber: 710,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -1317,13 +1319,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: slide.title
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 702,
+                                        lineNumber: 711,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 700,
+                                lineNumber: 709,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("ul", {
@@ -1335,25 +1337,25 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                 className: "mt-2.5 h-1.5 w-1.5 rounded-full bg-[#E5A93C] shrink-0"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 709,
+                                                lineNumber: 718,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: bullet
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 710,
+                                                lineNumber: 719,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, idx, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 708,
+                                        lineNumber: 717,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 706,
+                                lineNumber: 715,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1364,13 +1366,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 714,
+                                lineNumber: 723,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 699,
+                        lineNumber: 708,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1388,20 +1390,20 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 728,
+                                        lineNumber: 737,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "قبلی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 729,
+                                        lineNumber: 738,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 720,
+                                lineNumber: 729,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1415,7 +1417,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 731,
+                                lineNumber: 740,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1430,32 +1432,32 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: "بعدی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 745,
+                                        lineNumber: 754,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$left$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronLeft$3e$__["ChevronLeft"], {
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 746,
+                                        lineNumber: 755,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 735,
+                                lineNumber: 744,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 719,
+                        lineNumber: 728,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 698,
+                lineNumber: 707,
                 columnNumber: 9
             }, this);
         }
@@ -1479,25 +1481,25 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                     className: "h-3.5 w-3.5"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 769,
+                                    lineNumber: 778,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                     children: "کپی متن گزارش"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 770,
+                                    lineNumber: 779,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 760,
+                            lineNumber: 769,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 759,
+                        lineNumber: 768,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1510,7 +1512,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: sec.heading
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 779,
+                                        lineNumber: 788,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1518,24 +1520,24 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                         children: sec.body
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 782,
+                                        lineNumber: 791,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, i, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 775,
+                                lineNumber: 784,
                                 columnNumber: 15
                             }, this))
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 773,
+                        lineNumber: 782,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 758,
+                lineNumber: 767,
                 columnNumber: 9
             }, this);
         }
@@ -1545,65 +1547,125 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
         className: "flex flex-col lg:h-full lg:min-h-0 gap-4 lg:gap-5",
         children: [
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-2xl border border-border bg-card p-4 sm:p-5",
-                children: [
-                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                        children: [
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
-                                className: "text-base sm:text-lg font-bold text-foreground",
-                                children: "کارگاه تولید خروجی‌های تعاملی (Studio)"
-                            }, void 0, false, {
-                                fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 800,
-                                columnNumber: 11
-                            }, this),
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                                className: "text-xs text-muted-foreground mt-1 persian-nums leading-relaxed",
-                                children: [
-                                    "تبدیل مستقیم ",
-                                    (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(scopedReadyCount),
-                                    " منبع فعال به نقشه ذهنی، پادکست فارسی، صفحه وب، اینفوگرافیک، سند اداری، فلش‌کارت، آزمون و اسلاید"
-                                ]
-                            }, void 0, true, {
-                                fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 803,
-                                columnNumber: 11
-                            }, this)
-                        ]
-                    }, void 0, true, {
-                        fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 799,
-                        columnNumber: 9
-                    }, this),
-                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
-                        type: "button",
-                        className: "min-h-11 sm:min-h-10 shrink-0",
-                        onClick: ()=>setGenerateOpen(true),
-                        children: [
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$plus$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Plus$3e$__["Plus"], {
-                                className: "h-4 w-4"
-                            }, void 0, false, {
-                                fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 813,
-                                columnNumber: 11
-                            }, this),
-                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                children: "تولید خروجی جدید"
-                            }, void 0, false, {
-                                fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 814,
-                                columnNumber: 11
-                            }, this)
-                        ]
-                    }, void 0, true, {
-                        fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 808,
-                        columnNumber: 9
-                    }, this)
-                ]
-            }, void 0, true, {
+                className: "flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:p-5",
+                children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                    className: "flex flex-col sm:flex-row sm:items-center justify-between gap-3.5",
+                    children: [
+                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                            children: [
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h1", {
+                                    className: "text-base sm:text-lg font-bold text-foreground",
+                                    children: "کارگاه تولید خروجی‌های تعاملی (Studio)"
+                                }, void 0, false, {
+                                    fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                    lineNumber: 810,
+                                    columnNumber: 13
+                                }, this),
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                    className: "text-xs text-muted-foreground mt-1 persian-nums leading-relaxed",
+                                    children: [
+                                        "تبدیل مستقیم ",
+                                        (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(scopedReadyCount),
+                                        " منبع فعال",
+                                        workspaceReadyCount !== undefined && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Fragment"], {
+                                            children: [
+                                                " ",
+                                                "(",
+                                                (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(workspaceReadyCount),
+                                                " سند فضای کاری",
+                                                globalLibraryEnabled ? ` · ${(0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(globalReadyCount)} سند مخزن سراسری` : " · مخزن سراسری غیرفعال",
+                                                ")"
+                                            ]
+                                        }, void 0, true),
+                                        " ",
+                                        "به نقشه ذهنی، پادکست فارسی، صفحه وب، اینفوگرافیک، سند اداری، فلش‌کارت، آزمون و اسلاید"
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                    lineNumber: 813,
+                                    columnNumber: 13
+                                }, this)
+                            ]
+                        }, void 0, true, {
+                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                            lineNumber: 809,
+                            columnNumber: 11
+                        }, this),
+                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                            className: "flex flex-wrap items-center gap-3 shrink-0",
+                            children: [
+                                onToggleWorkspaceGlobalLibrary && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                    className: "inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer whitespace-nowrap",
+                                    children: [
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$globe$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Globe$3e$__["Globe"], {
+                                            className: "h-3.5 w-3.5 text-primary shrink-0"
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                            lineNumber: 832,
+                                            columnNumber: 17
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                            children: "مخزن سراسری"
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                            lineNumber: 833,
+                                            columnNumber: 17
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Switch"], {
+                                            checked: globalLibraryEnabled,
+                                            onCheckedChange: (checked)=>onToggleWorkspaceGlobalLibrary(checked),
+                                            "aria-label": "استفاده از مخزن سراسری در کارگاه تولید"
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                            lineNumber: 834,
+                                            columnNumber: 17
+                                        }, this)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                    lineNumber: 831,
+                                    columnNumber: 15
+                                }, this),
+                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
+                                    type: "button",
+                                    className: "min-h-11 sm:min-h-10 shrink-0",
+                                    onClick: ()=>setGenerateOpen(true),
+                                    children: [
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$plus$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Plus$3e$__["Plus"], {
+                                            className: "h-4 w-4"
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                            lineNumber: 848,
+                                            columnNumber: 15
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                            children: "تولید خروجی جدید"
+                                        }, void 0, false, {
+                                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                            lineNumber: 849,
+                                            columnNumber: 15
+                                        }, this)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                                    lineNumber: 843,
+                                    columnNumber: 13
+                                }, this)
+                            ]
+                        }, void 0, true, {
+                            fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                            lineNumber: 829,
+                            columnNumber: 11
+                        }, this)
+                    ]
+                }, void 0, true, {
+                    fileName: "[project]/components/workspace/artifact-atelier.tsx",
+                    lineNumber: 808,
+                    columnNumber: 9
+                }, this)
+            }, void 0, false, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 798,
+                lineNumber: 807,
                 columnNumber: 7
             }, this),
             artifacts.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1621,7 +1683,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 className: "h-4 w-4 text-primary shrink-0"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 836,
+                                lineNumber: 873,
                                 columnNumber: 17
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1629,19 +1691,19 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: art.title
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 837,
+                                lineNumber: 874,
                                 columnNumber: 17
                             }, this)
                         ]
                     }, art.id, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 826,
+                        lineNumber: 863,
                         columnNumber: 15
                     }, this);
                 })
             }, void 0, false, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 820,
+                lineNumber: 857,
                 columnNumber: 9
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1659,7 +1721,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 847,
+                                lineNumber: 884,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$scroll$2d$area$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["ScrollArea"], {
@@ -1683,12 +1745,12 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                             className: "h-4 w-4"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 869,
+                                                            lineNumber: 906,
                                                             columnNumber: 25
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 868,
+                                                        lineNumber: 905,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1699,7 +1761,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                                 children: art.title
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                lineNumber: 872,
+                                                                lineNumber: 909,
                                                                 columnNumber: 25
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1709,7 +1771,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                                         children: meta.label
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                        lineNumber: 876,
+                                                                        lineNumber: 913,
                                                                         columnNumber: 27
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1717,7 +1779,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                                         children: "·"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                        lineNumber: 877,
+                                                                        lineNumber: 914,
                                                                         columnNumber: 27
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1727,7 +1789,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                                         ]
                                                                     }, void 0, true, {
                                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                        lineNumber: 878,
+                                                                        lineNumber: 915,
                                                                         columnNumber: 27
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1735,54 +1797,54 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                                         children: "·"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                        lineNumber: 879,
+                                                                        lineNumber: 916,
                                                                         columnNumber: 27
                                                                     }, this),
                                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                         children: art.createdAt
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                        lineNumber: 880,
+                                                                        lineNumber: 917,
                                                                         columnNumber: 27
                                                                     }, this)
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                lineNumber: 875,
+                                                                lineNumber: 912,
                                                                 columnNumber: 25
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 871,
+                                                        lineNumber: 908,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 867,
+                                                lineNumber: 904,
                                                 columnNumber: 21
                                             }, this)
                                         }, art.id, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 857,
+                                            lineNumber: 894,
                                             columnNumber: 19
                                         }, this);
                                     })
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 851,
+                                    lineNumber: 888,
                                     columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 850,
+                                lineNumber: 887,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 846,
+                        lineNumber: 883,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1809,7 +1871,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 897,
+                                                        lineNumber: 934,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
@@ -1817,7 +1879,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         children: activeArtifact.title
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 901,
+                                                        lineNumber: 938,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1825,13 +1887,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                         children: activeArtifact.summary
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 904,
+                                                        lineNumber: 941,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 896,
+                                                lineNumber: 933,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1852,26 +1914,26 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                                 className: "h-3.5 w-3.5 animate-spin"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                lineNumber: 922,
+                                                                lineNumber: 959,
                                                                 columnNumber: 25
                                                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$refresh$2d$cw$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__RefreshCw$3e$__["RefreshCw"], {
                                                                 className: "h-3.5 w-3.5"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                lineNumber: 924,
+                                                                lineNumber: 961,
                                                                 columnNumber: 25
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                 children: "بازتولید"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                                lineNumber: 926,
+                                                                lineNumber: 963,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 910,
+                                                        lineNumber: 947,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1887,12 +1949,12 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                             className: "h-4 w-4"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 938,
+                                                            lineNumber: 975,
                                                             columnNumber: 23
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 928,
+                                                        lineNumber: 965,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1909,41 +1971,41 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                             className: "h-4 w-4"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                            lineNumber: 951,
+                                                            lineNumber: 988,
                                                             columnNumber: 23
                                                         }, this)
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                        lineNumber: 940,
+                                                        lineNumber: 977,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                lineNumber: 909,
+                                                lineNumber: 946,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 895,
+                                        lineNumber: 932,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                        lineNumber: 956,
+                                        lineNumber: 993,
                                         columnNumber: 17
                                     }, this),
                                     renderViewer(activeArtifact)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 894,
+                                lineNumber: 931,
                                 columnNumber: 15
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 893,
+                            lineNumber: 930,
                             columnNumber: 13
                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                             className: "flex h-full min-h-[240px] flex-col items-center justify-center gap-3 p-8 text-center",
@@ -1953,7 +2015,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                     children: "هنوز خروجی در این فضای کاری ساخته نشده است"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 963,
+                                    lineNumber: 1000,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -1965,37 +2027,37 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             className: "h-4 w-4"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 967,
+                                            lineNumber: 1004,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "ساخت نخستین خروجی"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 968,
+                                            lineNumber: 1005,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 966,
+                                    lineNumber: 1003,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 962,
+                            lineNumber: 999,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                        lineNumber: 891,
+                        lineNumber: 928,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 845,
+                lineNumber: 882,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Dialog"], {
@@ -2010,7 +2072,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                     children: "تولید خروجی جدید از اسناد فعال"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 979,
+                                    lineNumber: 1016,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["DialogDescription"], {
@@ -2022,13 +2084,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 980,
+                                    lineNumber: 1017,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 978,
+                            lineNumber: 1015,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -2050,7 +2112,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     className: "h-4 w-4 text-primary"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 1002,
+                                                    lineNumber: 1039,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2058,7 +2120,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     children: meta.label
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 1003,
+                                                    lineNumber: 1040,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2066,19 +2128,19 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     children: meta.description
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 1006,
+                                                    lineNumber: 1043,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, kind, true, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 992,
+                                            lineNumber: 1029,
                                             columnNumber: 19
                                         }, this);
                                     })
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 986,
+                                    lineNumber: 1023,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2090,7 +2152,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             children: "عنوان خروجی (اختیاری)"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 1015,
+                                            lineNumber: 1052,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Input"], {
@@ -2100,13 +2162,13 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             placeholder: `مثلاً: ${ARTIFACT_META[newKind].label} جلسه هیئت‌مدیره`
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 1018,
+                                            lineNumber: 1055,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 1014,
+                                    lineNumber: 1051,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["DialogFooter"], {
@@ -2118,7 +2180,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             children: "انصراف"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 1027,
+                                            lineNumber: 1064,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -2129,43 +2191,43 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                                     className: "h-4 w-4 animate-spin"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 1031,
+                                                    lineNumber: 1068,
                                                     columnNumber: 34
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                     children: "تولید خروجی"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                                    lineNumber: 1032,
+                                                    lineNumber: 1069,
                                                     columnNumber: 17
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 1030,
+                                            lineNumber: 1067,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 1026,
+                                    lineNumber: 1063,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 985,
+                            lineNumber: 1022,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                    lineNumber: 977,
+                    lineNumber: 1014,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 976,
+                lineNumber: 1013,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Dialog"], {
@@ -2178,12 +2240,12 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                 children: "تغییر نام خروجی"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                lineNumber: 1046,
+                                lineNumber: 1083,
                                 columnNumber: 13
                             }, this)
                         }, void 0, false, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 1045,
+                            lineNumber: 1082,
                             columnNumber: 11
                         }, this),
                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("form", {
@@ -2203,7 +2265,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                     placeholder: "عنوان تازه خروجی…"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 1059,
+                                    lineNumber: 1096,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$dialog$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["DialogFooter"], {
@@ -2215,7 +2277,7 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             children: "انصراف"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 1065,
+                                            lineNumber: 1102,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -2223,36 +2285,36 @@ const ArtifactAtelier = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project
                                             children: "ذخیره عنوان"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                            lineNumber: 1068,
+                                            lineNumber: 1105,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                                    lineNumber: 1064,
+                                    lineNumber: 1101,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                            lineNumber: 1048,
+                            lineNumber: 1085,
                             columnNumber: 11
                         }, this)
                     ]
                 }, void 0, true, {
                     fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                    lineNumber: 1044,
+                    lineNumber: 1081,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/components/workspace/artifact-atelier.tsx",
-                lineNumber: 1040,
+                lineNumber: 1077,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/workspace/artifact-atelier.tsx",
-        lineNumber: 796,
+        lineNumber: 805,
         columnNumber: 5
     }, this);
 });

@@ -33,6 +33,7 @@ import type { SecurityAuditEventType } from "@/lib/vault-crypto/types";
 interface SecurityCenterPanelProps {
   activeWorkspaceName: string;
   onRotateActiveWorkspaceDek: () => Promise<boolean>;
+  onRotateGlobalLibraryDek?: () => Promise<boolean>;
   onWipeEncryptedLocalCache: () => Promise<void>;
 }
 
@@ -58,6 +59,13 @@ const EVENT_TYPE_LABELS: Record<SecurityAuditEventType, string> = {
   step_up_verified: "تأیید هویت مجدد",
   workspace_deleted: "حذف فضای کاری",
   local_cache_wiped: "پاک‌سازی حافظه محلی",
+  global_folder_policy_changed: "تغییر سیاست پوشه سراسری",
+  global_file_uploaded: "بارگذاری سند سراسری",
+  global_file_trashed: "انتقال سند سراسری به سطل بازیافت",
+  global_file_restored: "بازیابی از سطل بازیافت سراسری",
+  global_file_purged: "حذف دائمی از مخزن سراسری",
+  global_dek_rotated: "چرخش کلید مخزن سراسری",
+  workspace_global_toggle: "تغییر اتصال مخزن سراسری",
 };
 
 function formatPersianTimestamp(iso: string): string {
@@ -98,6 +106,7 @@ function downloadRecoveryKeyTxt(key: string, label: string) {
 export function SecurityCenterPanel({
   activeWorkspaceName,
   onRotateActiveWorkspaceDek,
+  onRotateGlobalLibraryDek,
   onWipeEncryptedLocalCache,
 }: SecurityCenterPanelProps) {
   const {
@@ -114,6 +123,7 @@ export function SecurityCenterPanel({
   const [rotateError, setRotateError] = useState<string | null>(null);
   const [isRotatingPassphrase, setIsRotatingPassphrase] = useState(false);
   const [isRotatingDek, setIsRotatingDek] = useState(false);
+  const [isRotatingGlobalDek, setIsRotatingGlobalDek] = useState(false);
   const [revealedRecoveryKey, setRevealedRecoveryKey] = useState<string | null>(
     null
   );
@@ -611,6 +621,45 @@ export function SecurityCenterPanel({
                   )}
                 </Button>
               </div>
+
+              {onRotateGlobalLibraryDek && (
+                <div className="space-y-2 border-t border-border pt-3">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    چرخش کلید اختصاصی مخزن سراسری (Global DEK)
+                  </h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    کلید مستقل AES-256-GCM مخزن سراسری را بازتولید کرده و تمام اسناد مشترک سیستم را مجدداً رمزنگاری می‌کند.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      isRotatingGlobalDek || vault.needsPassphraseResetAfterRecovery
+                    }
+                    onClick={async () => {
+                      setIsRotatingGlobalDek(true);
+                      try {
+                        await onRotateGlobalLibraryDek();
+                      } finally {
+                        setIsRotatingGlobalDek(false);
+                      }
+                    }}
+                  >
+                    {isRotatingGlobalDek ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>در حال بازرمزنگاری مخزن سراسری…</span>
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>چرخش کلید مخزن سراسری</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
 
               {revealedRecoveryKey && (
                 <div className="rounded-xl border border-border bg-background/80 p-3.5 space-y-2.5">

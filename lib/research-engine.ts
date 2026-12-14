@@ -1,3 +1,4 @@
+import { getFolderPath, getSubtreeFolderIds } from "./directory-tree";
 import type {
   AgentStep,
   ArtifactKind,
@@ -202,11 +203,18 @@ export function getFolderScopeState(
   folders: FolderItem[],
   scope: SourceScope
 ): FolderCheckState {
-  const folderDocs = documents.filter((d) => d.folderId === folderId);
+  const subtreeFolderIds = new Set(getSubtreeFolderIds(folderId, folders));
+  const folderDocs = documents.filter(
+    (d) => d.folderId !== null && subtreeFolderIds.has(d.folderId)
+  );
   if (folderDocs.length === 0) {
-    if (scope.excludedFolderIds.includes(folderId)) return "unchecked";
-    if (scope.folderIds.includes(folderId) || scope.all) return "checked";
-    return "unchecked";
+    const folderMap = new Map(folders.map((f) => [f.id, f]));
+    const ancestors = collectFolderAncestors(folderId, folderMap);
+    for (const ancestorId of ancestors) {
+      if (scope.excludedFolderIds.includes(ancestorId)) return "unchecked";
+      if (scope.folderIds.includes(ancestorId)) return "checked";
+    }
+    return scope.all ? "checked" : "unchecked";
   }
   let selectedCount = 0;
   for (const doc of folderDocs) {
@@ -226,31 +234,124 @@ export function toggleFolderInScope(
   folders: FolderItem[]
 ): SourceScope {
   const currentState = getFolderScopeState(folderId, documents, folders, scope);
+  const subtreeFolderIds = new Set(getSubtreeFolderIds(folderId, folders));
   const folderDocIds = new Set(
-    documents.filter((d) => d.folderId === folderId).map((d) => d.id)
+    documents
+      .filter((d) => d.folderId !== null && subtreeFolderIds.has(d.folderId))
+      .map((d) => d.id)
   );
   const shouldInclude = currentState !== "checked";
+  const folderMap = new Map(folders.map((f) => [f.id, f]));
+  const ancestors = collectFolderAncestors(folderId, folderMap).slice(1);
+  const hasExcludedAncestor = ancestors.some((id) =>
+    scope.excludedFolderIds.includes(id)
+  );
 
   if (shouldInclude) {
+    const nextFolderIds =
+      scope.all && !hasExcludedAncestor
+        ? scope.folderIds.filter((id) => !subtreeFolderIds.has(id))
+        : Array.from(
+            new Set([
+              ...scope.folderIds.filter((id) => !subtreeFolderIds.has(id)),
+              folderId,
+            ])
+          );
+
     return {
       ...scope,
-      folderIds: scope.all
-        ? scope.folderIds
-        : Array.from(new Set([...scope.folderIds, folderId])),
-      excludedFolderIds: scope.excludedFolderIds.filter((id) => id !== folderId),
+      folderIds: nextFolderIds,
+      excludedFolderIds: scope.excludedFolderIds.filter(
+        (id) => !subtreeFolderIds.has(id)
+      ),
       excludedDocumentIds: scope.excludedDocumentIds.filter(
         (id) => !folderDocIds.has(id)
       ),
     };
   }
 
+  const hasIncludedAncestor = ancestors.some((id) =>
+    scope.folderIds.includes(id)
+  );
+
   return {
     ...scope,
-    folderIds: scope.folderIds.filter((id) => id !== folderId),
-    excludedFolderIds: scope.all
-      ? Array.from(new Set([...scope.excludedFolderIds, folderId]))
-      : scope.excludedFolderIds,
+    folderIds: scope.folderIds.filter((id) => !subtreeFolderIds.has(id)),
+    excludedFolderIds:
+      scope.all || hasIncludedAncestor
+        ? Array.from(
+            new Set([
+              ...scope.excludedFolderIds.filter(
+                (id) => !subtreeFolderIds.has(id)
+              ),
+              folderId,
+            ])
+          )
+        : scope.excludedFolderIds.filter((id) => !subtreeFolderIds.has(id)),
     documentIds: scope.documentIds.filter((id) => !folderDocIds.has(id)),
+  };
+}
+
+/**
+ * Toggles a single document in or out of a SourceScope while respecting nested folder
+ * inclusions (`folderIds`) and exclusions (`excludedFolderIds`), supporting both
+ * cherry-picking a document inside an excluded folder and excluding a single document
+ * inside an included folder.
+ */
+export function toggleDocumentInScope(
+  scope: SourceScope,
+  docId: string,
+  documents: SourceDocument[],
+  folders: FolderItem[]
+): SourceScope {
+  const doc = documents.find((d) => d.id === docId);
+  const currentlyIncluded = doc
+    ? isDocumentInScope(doc, folders, scope)
+    : scope.all
+      ? !scope.excludedDocumentIds.includes(docId)
+      : scope.documentIds.includes(docId);
+
+  const folderMap = new Map(folders.map((f) => [f.id, f]));
+  const ancestors = doc?.folderId
+    ? collectFolderAncestors(doc.folderId, folderMap)
+    : [];
+
+  // Mirror exact nearest-ancestor precedence of isDocumentInScope (ignoring doc-level overrides)
+  let includedByFolderRule = scope.all;
+  for (const ancestorId of ancestors) {
+    if (scope.excludedFolderIds.includes(ancestorId)) {
+      includedByFolderRule = false;
+      break;
+    }
+    if (scope.folderIds.includes(ancestorId)) {
+      includedByFolderRule = true;
+      break;
+    }
+  }
+
+  const withoutDocIncluded = scope.documentIds.filter((id) => id !== docId);
+  const withoutDocExcluded = scope.excludedDocumentIds.filter(
+    (id) => id !== docId
+  );
+
+  if (currentlyIncluded) {
+    // Transition to EXCLUDED
+    return {
+      ...scope,
+      documentIds: withoutDocIncluded,
+      excludedDocumentIds: includedByFolderRule
+        ? [...withoutDocExcluded, docId]
+        : withoutDocExcluded,
+    };
+  }
+
+  // Transition to INCLUDED
+  return {
+    ...scope,
+    documentIds: includedByFolderRule
+      ? withoutDocIncluded
+      : [...withoutDocIncluded, docId],
+    excludedDocumentIds: withoutDocExcluded,
   };
 }
 
@@ -266,12 +367,20 @@ export function filterMentionableDocuments(
     .slice(0, 6);
 }
 
+function foldDigitsForSearch(text: string): string {
+  return text
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
+
 export function retrievePassages(
   query: string,
   documents: SourceDocument[],
-  maxHits = 4
+  maxHits = 4,
+  options: { allowFallback?: boolean } = {}
 ): CitationHit[] {
-  const normalizedQuery = normalizePersianText(query);
+  const allowFallback = options.allowFallback !== false;
+  const normalizedQuery = foldDigitsForSearch(normalizePersianText(query));
   const tokens = normalizedQuery
     .split(" ")
     .filter((token) => token.length >= 2 && !PERSIAN_STOPWORDS.has(token));
@@ -283,11 +392,21 @@ export function retrievePassages(
   }[] = [];
 
   for (const doc of documents) {
-    if (doc.status !== "ready") continue;
-    const normTitle = normalizePersianText(doc.title);
+    if (doc.status !== "ready" || doc.deletedAt) continue;
+    const normTitle = foldDigitsForSearch(normalizePersianText(doc.title));
+    const normFolderPath = foldDigitsForSearch(
+      normalizePersianText(doc.folderPath ?? "")
+    );
 
     doc.chunks.forEach((chunk, chunkIndex) => {
-      const normText = normalizePersianText(`${chunk.section} ${chunk.text}`);
+      const normText = foldDigitsForSearch(
+        normalizePersianText(`${chunk.section} ${chunk.text}`)
+      );
+      const normMeta = foldDigitsForSearch(
+        normalizePersianText(
+          `${chunk.headingPath ?? ""} ${chunk.llmContext ?? ""}`
+        )
+      );
       let score = 0;
 
       if (normalizedQuery.length > 3 && normText.includes(normalizedQuery)) {
@@ -300,8 +419,14 @@ export function retrievePassages(
         } else if (token.length >= 4 && normText.includes(token.slice(0, -1))) {
           score += 1.5;
         }
+        if (normMeta && normMeta.includes(token)) {
+          score += 1.5;
+        }
         if (normTitle.includes(token)) {
           score += 2;
+        }
+        if (normFolderPath && normFolderPath.includes(token)) {
+          score += 1.25;
         }
       }
 
@@ -316,10 +441,15 @@ export function retrievePassages(
   const selected =
     scored.length > 0
       ? scored.slice(0, maxHits)
-      : documents
-          .filter((d) => d.status === "ready" && d.chunks.length > 0)
-          .slice(0, Math.min(2, maxHits))
-          .map((doc) => ({ doc, chunkIndex: 0, score: 1 }));
+      : allowFallback
+        ? documents
+            .filter(
+              (d) =>
+                d.status === "ready" && !d.deletedAt && d.chunks.length > 0
+            )
+            .slice(0, Math.min(2, maxHits))
+            .map((doc) => ({ doc, chunkIndex: 0, score: 1 }))
+        : [];
 
   return selected.map(({ doc, chunkIndex, score }, idx) => {
     const chunk = doc.chunks[chunkIndex];
@@ -330,6 +460,10 @@ export function retrievePassages(
       chunkId: chunk.id,
       documentId: doc.id,
       documentTitle: doc.title,
+      folderId: doc.folderId,
+      folderPath: doc.folderPath,
+      sourceOrigin: doc.origin,
+      sourceOriginLabel: doc.originLabel,
       format: doc.format,
       section: chunk.section,
       pageLabel: chunk.pageLabel,
@@ -449,13 +583,17 @@ export function runSecurityQuestionnaire(
   rows: QuestionnaireRow[],
   scopedDocs: SourceDocument[]
 ): QuestionnaireRow[] {
-  const readyDocs = scopedDocs.filter((d) => d.status === "ready");
+  const readyDocs = scopedDocs.filter((d) => d.status === "ready" && !d.deletedAt);
   return rows.map((row) => {
-    const hits = retrievePassages(row.question, readyDocs, 1);
+    const hits = retrievePassages(row.question, readyDocs, 1, {
+      allowFallback: false,
+    });
     if (hits.length === 0) {
       return {
         ...row,
         answer: "نیاز به بررسی",
+        quote: "",
+        sourceTitle: "",
         confidence: "نیاز به بازبینی",
         needsReview: true,
         confirmed: false,
@@ -465,7 +603,11 @@ export function runSecurityQuestionnaire(
     const strongMatch = top.score >= 5;
     return {
       ...row,
-      answer: strongMatch ? row.answer === "نیاز به بررسی" ? "بله" : row.answer : "نیاز به بررسی",
+      answer: strongMatch
+        ? row.answer === "نیاز به بررسی"
+          ? "بله"
+          : row.answer
+        : "نیاز به بررسی",
       quote: top.excerpt,
       sourceTitle: top.documentTitle,
       confidence: strongMatch ? "بالا" : "متوسط",
@@ -542,11 +684,15 @@ export function createTransformedDocument(
       .map((d) => `${formatFilenameParts(d.title).base}: ${d.summary}`)
       .join(" | ") || "تبدیل محلی با موفقیت انجام شد.";
 
+  const isGlobalFirst = first?.origin === "global";
+
   return {
     id,
     title: chosen.title,
     format: chosen.format,
-    folderId: first?.folderId ?? null,
+    folderId: isGlobalFirst ? null : (first?.folderId ?? null),
+    folderPath: isGlobalFirst ? undefined : first?.folderPath,
+    origin: "workspace",
     status: "ready",
     sizeBytes: Math.max(128_000, sourceDocs.reduce((acc, d) => acc + d.sizeBytes, 0)),
     updatedAt: "هم‌اکنون",
@@ -567,14 +713,26 @@ export function filterVaultDocuments(
   query: string,
   formatFilter: DocumentFormat | "all",
   activeFolderId: string | null,
-  folders: FolderItem[] = []
+  folders: FolderItem[] = [],
+  includeSubfolders = true
 ): SourceDocument[] {
   const normQuery = normalizePersianText(query);
-  const folderNameMap = new Map(folders.map((f) => [f.id, f.name]));
+  const allowedSubtreeIds =
+    activeFolderId && activeFolderId !== "__root__"
+      ? new Set(
+          includeSubfolders
+            ? getSubtreeFolderIds(activeFolderId, folders)
+            : [activeFolderId]
+        )
+      : null;
 
   return documents.filter((doc) => {
-    if (activeFolderId !== null && doc.folderId !== activeFolderId) {
-      return false;
+    if (activeFolderId === "__root__") {
+      if (doc.folderId !== null) return false;
+    } else if (allowedSubtreeIds !== null) {
+      if (!doc.folderId || !allowedSubtreeIds.has(doc.folderId)) {
+        return false;
+      }
     }
     if (formatFilter !== "all" && doc.format !== formatFilter) {
       return false;
@@ -582,7 +740,7 @@ export function filterVaultDocuments(
     if (!normQuery) {
       return true;
     }
-    const folderLabel = doc.folderId ? folderNameMap.get(doc.folderId) ?? "" : "";
+    const folderLabel = doc.folderPath || getFolderPath(doc.folderId, folders);
     const haystack = normalizePersianText(
       `${doc.title} ${doc.summary} ${folderLabel} ${doc.chunks
         .map((c) => `${c.section} ${c.text}`)

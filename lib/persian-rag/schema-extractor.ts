@@ -3,6 +3,7 @@ import type {
   DefinedTermEntry,
   DocumentChunk,
   DocumentSection,
+  DomainProfileConfig,
   ExtractedEntity,
   ExtractedTable,
   ExtractedTemporalSpan,
@@ -30,6 +31,36 @@ const VALID_ENTITY_TYPES = new Set<UniversalEntityType>([
   "clause",
   "event",
   "product",
+  "patient",
+  "physician",
+  "diagnosis",
+  "lab_result",
+  "vital_sign",
+  "allergy",
+  "procedure",
+  "symptom",
+  "visit",
+  "care_plan",
+  "employee",
+  "department",
+  "committee",
+  "resolution",
+  "policy",
+  "regulation",
+  "obligation",
+  "account",
+  "cost_center",
+  "tax_item",
+  "kpi",
+  "objective",
+  "project",
+  "milestone",
+  "stakeholder",
+  "risk",
+  "party",
+  "monetary_amount",
+  "metric",
+  "date",
   "other",
 ]);
 
@@ -49,6 +80,8 @@ const VALID_SENSITIVITY_FLAGS = new Set<SensitivityFlag>([
   "pii",
   "financial_confidential",
   "privileged_legal",
+  "hr_confidential",
+  "board_confidential",
   "none",
 ]);
 
@@ -211,6 +244,24 @@ export function detectSensitivityFlags(text: string): SensitivityFlag[] {
     flags.add("privileged_legal");
   }
 
+  // HR confidential
+  if (
+    /(?:فیش\s*حقوقی|حقوق\s*و\s*دستمزد|پرونده\s*پرسنلی|ارزیابی\s*عملکرد\s*کارکنان|تخلف\s*انضباطی|قرارداد\s*کار|HR\s*Confidential|Payroll|Salary|Compensation)/i.test(
+      ascii
+    )
+  ) {
+    flags.add("hr_confidential");
+  }
+
+  // Board / corporate governance confidential
+  if (
+    /(?:مصوبه\s*هیئت[‌\s]*مدیره|صورت[‌\s]*جلسه\s*هیئت[‌\s]*مدیره|کمیته\s*حسابرسی|تعارض\s*منافع|سهامداران|مجمع\s*عمومی|Board\s*Resolution|Corporate\s*Governance|Audit\s*Committee)/i.test(
+      ascii
+    )
+  ) {
+    flags.add("board_confidential");
+  }
+
   return Array.from(flags);
 }
 
@@ -226,17 +277,38 @@ export function redactSensitiveIdentifiersForCloud(text: string): string {
   );
 }
 
-/** Multi-label domain detector supporting finance, legal, health, narrative, technical, academic, corporate. */
+/** Multi-label domain detector supporting finance, governance, hr, management, legal, health, narrative, technical, academic. */
 export function detectSectionDomainsDeterministic(text: string): string[] {
   const sample = text.slice(0, 6000);
   const domains: string[] = [];
 
   if (
-    /(?:ترازنامه|سود\s*و\s*زیان|جریان\s*وجوه\s*نقد|بدهکار|بستانکار|مالیات|ارزش\s*افزوده|فاکتور|درآمد|هزینه|ریال|تومان|EBITDA|revenue|balance\s*sheet|cash\s*flow|invoice|fiscal)/i.test(
+    /(?:ترازنامه|سود\s*و\s*زیان|جریان\s*وجوه\s*نقد|بدهکار|بستانکار|مالیات|ارزش\s*افزوده|فاکتور|درآمد|هزینه|ریال|تومان|بودجه|حسابرسی|EBITDA|revenue|balance\s*sheet|cash\s*flow|invoice|fiscal|ledger)/i.test(
       sample
     )
   ) {
     domains.push("finance");
+  }
+  if (
+    /(?:حاکمیت\s*شرکتی|هیئت[‌\s]*مدیره|مجمع\s*عمومی|کمیته\s*حسابرسی|کمیته\s*ریسک|تعارض\s*منافع|مصوبه|سهامدار|آیین[‌\s]*نامه\s*داخلی|corporate\s*governance|board\s*of\s*directors|bylaws|audit\s*committee|compliance)/i.test(
+      sample
+    )
+  ) {
+    domains.push("corporate_governance");
+  }
+  if (
+    /(?:منابع\s*انسانی|کارکنان|پرسنل|حقوق\s*و\s*مزایا|قانون\s*کار|مرخصی|بیمه\s*تامین\s*اجتماعی|جذب\s*و\s*استخدام|ارزیابی\s*عملکرد|\bHR\b|human\s*resources|payroll|onboarding|labor\s*law)/i.test(
+      sample
+    )
+  ) {
+    domains.push("hr");
+  }
+  if (
+    /(?:OKR|KPI|شاخص\s*کلیدی|برنامه\s*راهبردی|مدیریت\s*پروژه|عملیات|فرایند|دستورالعمل\s*اجرایی|SOP|نقشه\s*راه|roadmap|strategy|quarterly\s*review|milestone)/i.test(
+      sample
+    )
+  ) {
+    domains.push("management");
   }
   if (
     /(?:قرارداد|ماده\s+[۰-۹0-9]|تبصره|فسخ|تعهدات|محرمانگی|داوری|الحاقیه|متمم|جریمه\s*تأخیر|مالکیت\s*فکری|article\s+\d+|clause\s+\d+|indemnity|governing\s*law|termination|contract|agreement)/i.test(
@@ -246,7 +318,7 @@ export function detectSectionDomainsDeterministic(text: string): string[] {
     domains.push("legal");
   }
   if (
-    /(?:آزمایش|بیمار|تشخیص|دارو|دوز|پزشک|پاتولوژی|سونوگرافی|رادیولوژی|خون|HbA1c|FBS|mg\/dL|patient|clinical|diagnosis|dosage|contraindication|symptom|therapy|pathology)/i.test(
+    /(?:آزمایش|بیمار|تشخیص|دارو|دوز|پزشک|پاتولوژی|سونوگرافی|رادیولوژی|خون|ویزیت|نسخه|حساسیت\s*دارویی|SOAP|HbA1c|FBS|mg\/dL|patient|clinical|diagnosis|dosage|contraindication|symptom|therapy|pathology)/i.test(
       sample
     )
   ) {
@@ -274,7 +346,7 @@ export function detectSectionDomainsDeterministic(text: string): string[] {
     domains.push("academic");
   }
 
-  return domains.length > 0 ? domains.slice(0, 4) : ["general"];
+  return domains.length > 0 ? domains.slice(0, 5) : ["general"];
 }
 
 function extractDefinedTermsDeterministic(text: string): DefinedTermEntry[] {
@@ -544,6 +616,8 @@ export interface ExtractSectionsParams {
   privacyCloudGate?: PrivacyCloudGateMode;
   /** Optional subset of section IDs to retry (leaving already-extracted sections intact). */
   onlySectionIds?: Set<string>;
+  domainProfile?: Partial<DomainProfileConfig>;
+  systemPromptOverride?: string;
 }
 
 export interface ExtractSectionsResult {
@@ -568,6 +642,8 @@ export async function extractAllSectionSchemas(
     enabled,
     privacyCloudGate = "warn",
     onlySectionIds,
+    domainProfile,
+    systemPromptOverride,
   } = params;
 
   if (sections.length === 0) {
@@ -598,20 +674,28 @@ export async function extractAllSectionSchemas(
     utilityLlm.providerKind === "gemini" ||
     !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(utilityLlm.baseUrl);
 
-  const systemPrompt = [
-    "You are a universal bilingual (Persian + English) structured metadata extractor for a high-precision research system.",
-    "You work on ANY genre: finance, legal, healthcare, stories/fiction/narratives, technical documentation, academic papers, or hybrid multi-domain documents.",
-    "Extract structured JSON strictly matching the schema for this parent section:",
-    "1. domains: 1-4 concise lowercase tags describing this specific section (e.g. finance, legal, health, narrative, technical, academic, corporate, general).",
-    "2. sectionSummary: 2 concise sentences in Persian (including key English/colloquial synonyms) explaining context, actors, time, and purpose.",
-    "3. entities: key people, fictional characters, organizations, places, medications, biomarkers, financial metrics, legal clauses, or events with type & optional role/aliases.",
-    "4. temporalSpans: every date, reporting period, lab date, validity window (validFrom/validTo), or narrative timeframe in this section.",
-    "5. definedTerms: explicit definitions, acronyms, legal defined terms, or world-building/concept definitions introduced here.",
-    "6. keyClaimsOrEvents: 3-8 atomic self-contained facts, obligations, thresholds, clinical findings, or narrative plot beats.",
-    "7. adaptiveAttributes: genre-specific structured key-value attributes (e.g., for stories: pov/setting/tone; legal: governingLaw/penaltyCap; health: dosage/referenceRange; finance: currency/scale/fiscalPeriod).",
-    "8. sensitivityFlags: include any of phi, pii, financial_confidential, privileged_legal if applicable.",
-    "CRITICAL ACCURACY RULE: Never alter, round, or hallucinate any number, monetary value, medication dosage, reference range, date, or clause number.",
-  ].join("\n");
+  const domainEntityHint = domainProfile?.entityTypes?.length
+    ? `Prioritize domain entity types: ${domainProfile.entityTypes.join(", ")}.`
+    : "";
+  const systemPrompt =
+    systemPromptOverride?.trim() ||
+    [
+      "You are a universal bilingual (Persian + English) structured metadata extractor for a high-precision multi-domain research system.",
+      domainProfile?.name ? `Active Workspace Domain: ${domainProfile.name} (${domainProfile.domainKey || ""}).` : "",
+      domainEntityHint,
+      "Extract structured JSON strictly matching the schema for this parent section:",
+      "1. domains: 1-5 concise lowercase tags describing this specific section (e.g. finance, corporate_governance, hr, management, legal, health, technical, academic, general).",
+      "2. sectionSummary: 2 concise sentences in Persian (including key English/colloquial synonyms) explaining context, actors, time, and purpose.",
+      "3. entities: key people, patients, departments, committees, board resolutions, HR policies, KPIs/OKRs, accounts, tax items, medications, biomarkers, financial metrics, legal clauses, or events with type & optional role/aliases.",
+      "4. temporalSpans: every date, reporting period, lab date, validity window (validFrom/validTo), or review timeframe in this section.",
+      "5. definedTerms: explicit definitions, acronyms, legal/governance terms, or clinical/financial definitions introduced here.",
+      "6. keyClaimsOrEvents: 3-8 atomic self-contained facts, obligations, thresholds, clinical findings, HR rules, or governance resolutions.",
+      "7. adaptiveAttributes: domain-specific structured key-value attributes.",
+      "8. sensitivityFlags: include any of phi, pii, financial_confidential, privileged_legal, hr_confidential, board_confidential if applicable.",
+      "CRITICAL ACCURACY RULE: Never alter, round, or hallucinate any number, monetary value, medication dosage, reference range, date, or clause number.",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
   const updated = [...baseSections];
   const targetIndices = updated
@@ -786,6 +870,8 @@ export async function extractAllTableSchemas(params: {
   airGapped: boolean;
   enabled: boolean;
   privacyCloudGate?: PrivacyCloudGateMode;
+  domainProfile?: Partial<DomainProfileConfig>;
+  systemPromptOverride?: string;
 }): Promise<{ tables: ExtractedTable[]; llmExtractedCount: number }> {
   const {
     documentTitle,
@@ -795,6 +881,8 @@ export async function extractAllTableSchemas(params: {
     airGapped,
     enabled,
     privacyCloudGate = "warn",
+    domainProfile,
+    systemPromptOverride,
   } = params;
 
   if (tables.length === 0) {
@@ -816,14 +904,19 @@ export async function extractAllTableSchemas(params: {
     utilityLlm.providerKind === "gemini" ||
     !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(utilityLlm.baseUrl);
 
-  const systemPrompt = [
-    "You are a precision bilingual (Persian + English) table schema analyst.",
-    "Given table headers, sample rows (first 12 and last 4 rows), and document context, extract:",
-    "1. tablePurpose: concise Persian description of the table's role.",
-    "2. columnSemantics: for each header, its semantic role (entity_label, temporal, currency_metric, numeric_metric, percentage, status, reference_range, attribute), unit, currency, and numeric scale (e.g. میلیون ریال, billions USD) if present.",
-    "3. footnotes: any unit/currency/caveat notes implied by headers or summary rows.",
-    "4. keyTakeaways: 1-3 verifiable observations quoting exact values without rounding.",
-  ].join("\n");
+  const systemPrompt =
+    systemPromptOverride?.trim() ||
+    [
+      "You are a precision bilingual (Persian + English) table schema analyst.",
+      domainProfile?.name ? `Active Workspace Domain: ${domainProfile.name}.` : "",
+      "Given table headers, sample rows (first 12 and last 4 rows), and document context, extract:",
+      "1. tablePurpose: concise Persian description of the table's role.",
+      "2. columnSemantics: for each header, its semantic role (entity_label, temporal, currency_metric, numeric_metric, percentage, status, reference_range, attribute), unit, currency, and numeric scale (e.g. میلیون ریال, billions USD) if present.",
+      "3. footnotes: any unit/currency/caveat notes implied by headers or summary rows.",
+      "4. keyTakeaways: 1-3 verifiable observations quoting exact values without rounding.",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
   const updated = [...baseTables];
   let llmExtractedCount = 0;

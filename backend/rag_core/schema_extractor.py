@@ -21,7 +21,10 @@ _DEFINED_TERM_RE = re.compile(
     re.IGNORECASE,
 )
 _ORG_ENTITY_RE = re.compile(
-    r"(?:شرکت|سازمان|بانک|وزارت|مؤسسه|بیمارستان|دانشگاه|صندوق)\s+[\u0600-\u06FF\u200c]+(?:\s+[\u0600-\u06FF\u200c]+){0,3}"
+    r"(?:شرکت|سازمان|بانک|وزارت|مؤسسه|بیمارستان|کلینیک|دانشگاه|صندوق|کمیته|دپارتمان|واحد|هیئت‌مدیره|هیئت\s+مدیره)\s+[\u0600-\u06FF\u200c]+(?:\s+[\u0600-\u06FF\u200c]+){0,3}"
+)
+_CLINICAL_PERSON_RE = re.compile(
+    r"(?:بیمار|دکتر|پزشک)\s+[\u0600-\u06FF\u200c]+(?:\s+[\u0600-\u06FF\u200c]+){0,2}"
 )
 _ORG_STOP_WORDS = frozenset(
     {
@@ -219,7 +222,11 @@ def sanitize_table_schema(parsed: dict[str, Any], fallback: dict[str, Any]) -> d
     }
 
 
-def extract_section_schema_heuristic(section: ChunkSection) -> dict[str, Any]:
+def extract_section_schema_heuristic(
+    section: ChunkSection,
+    *,
+    domain_profile: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Fast deterministic schema extractor covering entities, relations, formulas, glossary, cross-refs, and domains."""
     text = section.text
     temporal = extract_temporal_markers(text)
@@ -233,7 +240,7 @@ def extract_section_schema_heuristic(section: ChunkSection) -> dict[str, Any]:
         if len(defined_terms) >= 16:
             break
 
-    # Deterministic entity & alias extraction (organizations + contract role aliases like «شرکت الف (پیمانکار)»).
+    # Deterministic entity & alias extraction across corporate, governance, HR, and clinical texts.
     entities_map: dict[str, dict[str, Any]] = {}
     for m in _ROLE_ALIAS_RE.finditer(text):
         full_name = m.group(0).split("(")[0].strip()[:120]
@@ -245,8 +252,16 @@ def extract_section_schema_heuristic(section: ChunkSection) -> dict[str, Any]:
     for m in _ORG_ENTITY_RE.finditer(text):
         name = _clean_org_entity(m.group(0))
         if name and name not in entities_map:
-            entities_map[name] = {"name": name, "type": "organization", "aliases": []}
+            etype = "committee" if name.startswith(("کمیته", "هیئت")) else ("department" if name.startswith(("دپارتمان", "واحد")) else "organization")
+            entities_map[name] = {"name": name, "type": etype, "aliases": []}
         if len(entities_map) >= 20:
+            break
+    for m in _CLINICAL_PERSON_RE.finditer(text):
+        name = _clean_org_entity(m.group(0))
+        if name and name not in entities_map:
+            etype = "patient" if name.startswith("بیمار") else "physician"
+            entities_map[name] = {"name": name, "type": etype, "aliases": []}
+        if len(entities_map) >= 24:
             break
 
     relations: list[dict[str, str]] = []
@@ -278,22 +293,40 @@ def extract_section_schema_heuristic(section: ChunkSection) -> dict[str, Any]:
     domains: list[str] = []
     if any(k in lower for k in ("ماده", "قرارداد", "پیمانکار", "فسخ", "تعهد", "clause", "indemnity", "تبصره")):
         domains.append("legal")
-    if any(k in lower for k in ("ریال", "تومان", "دلار", "درآمد", "سود", "ترازنامه", "حسابداری", "بدهکار", "بستانکار", "revenue", "ebitda", "ifrs")):
+    if any(k in lower for k in ("ریال", "تومان", "دلار", "درآمد", "سود", "ترازنامه", "حسابداری", "حسابرسی", "مالیات", "بودجه", "بدهکار", "بستانکار", "revenue", "ebitda", "ifrs")):
         domains.append("finance")
-    if any(k in lower for k in ("بیمار", "دوز", "آزمایش", "درمان", "تشخیص", "دارو", "نسخه", "پزشک")) or _MEDICAL_ASCII_RE.search(text):
+    if any(k in lower for k in ("حاکمیت شرکتی", "هیئت‌مدیره", "هیئت مدیره", "کمیته حسابرسی", "کمیته ریسک", "مصوبه", "تعارض منافع", "اشخاص وابسته", "اساسنامه", "governance", "board")):
+        domains.append("corporate_governance")
+    if any(k in lower for k in ("منابع انسانی", "پرسنل", "کارمند", "قرارداد کار", "حقوق و دستمزد", "مرخصی", "آیین‌نامه انضباطی", "قانون کار", "hr", "payroll", "employee")):
+        domains.append("hr")
+    if any(k in lower for k in ("kpi", "okr", "sla", "مدیریتی", "راهبردی", "بهره‌وری", "پروژه", "sop", "raci", "management", "strategy")):
+        domains.append("management")
+    if any(k in lower for k in ("بیمار", "دوز", "آزمایش", "درمان", "تشخیص", "دارو", "نسخه", "پزشک", "آلرژی", "فشار خون", "ویزیت", "شرح حال")) or _MEDICAL_ASCII_RE.search(text):
         domains.append("medical")
     if formulas or any(k in lower for k in ("قضیه", "لم ", "اثبات", "برهان", "انتگرال", "مشتق", "ماتریس", "theorem", "lemma", "proof", "\\frac", "\\sum")):
         domains.append("math")
+
+    if isinstance(domain_profile, dict):
+        p_key = str(domain_profile.get("domainKey") or "").strip().lower()
+        p_terms = [str(t).lower() for t in (domain_profile.get("terminology") or []) if t]
+        if p_key and p_key != "general" and (any(term in lower for term in p_terms) or not domains):
+            if p_key not in domains:
+                domains.append(p_key)
+
     if not domains:
         domains.append("general")
 
     sensitivity: list[str] = []
-    if "medical" in domains:
+    if "medical" in domains or "clinical_patient" in domains:
         sensitivity.append("phi")
     if "legal" in domains and ("محرمانه" in text or "confidential" in lower):
         sensitivity.append("privileged_legal")
-    if "finance" in domains and ("حسابرسی" in text or "محرمانه" in text):
+    if "finance" in domains and ("حسابرسی" in text or "محرمانه" in text or "مالیات" in text):
         sensitivity.append("financial_confidential")
+    if "hr" in domains and ("حقوق" in text or "پرسنل" in text or "محرمانه" in text):
+        sensitivity.append("hr_confidential")
+    if "corporate_governance" in domains and ("هیئت‌مدیره" in text or "هیئت مدیره" in text or "محرمانه" in text):
+        sensitivity.append("board_confidential")
 
     adaptive_attrs: dict[str, str] = {}
     if temporal.get("jalali_year"):
@@ -326,26 +359,43 @@ async def extract_section_schema(
     document_title: str,
     rag_config: dict[str, Any] | None = None,
     air_gapped: bool = True,
+    domain_profile: dict[str, Any] | None = None,
+    system_prompt_override: str | None = None,
 ) -> tuple[dict[str, Any], bool]:
     """Extract structured entity/relation/formula/bitemporal/glossary/cross-ref JSON schema for one parent section."""
-    heuristic = extract_section_schema_heuristic(section)
+    heuristic = extract_section_schema_heuristic(section, domain_profile=domain_profile)
     windowed_text = _build_windowed_section_view(section.text, max_chars=7200)
-    prompt = (
-        "Analyze the following document section and return STRICT JSON with keys:\n"
-        "sectionSummary (string), domains (list from legal/finance/medical/math/technical/narrative), "
-        "entities (list of {name, type, aliases}), "
-        "relations (list of {source, relation, target, valid_from, valid_to} capturing who owns/pays/amends/proves/treats what), "
+    domain_name = str((domain_profile or {}).get("name") or "عمومی")
+    entity_types = ", ".join(
+        str(e)
+        for e in ((domain_profile or {}).get("entityTypes") or [
+            "organization", "person", "committee", "employee", "account", "kpi", "patient", "medication", "diagnosis", "clause"
+        ])
+    )
+    sensitivity_list = "/".join(
+        str(s)
+        for s in ((domain_profile or {}).get("sensitivityFlags") or [
+            "phi", "pii", "privileged_legal", "financial_confidential", "hr_confidential", "board_confidential"
+        ])
+    )
+    default_instruction = (
+        f"Analyze the document section in domain '{domain_name}' and return STRICT JSON with keys:\n"
+        "sectionSummary (string), domains (list from financial/accounting/management/corporate_governance/hr/legal/clinical_patient/medical/math/technical/general), "
+        f"entities (list of {{name, type, aliases}} prioritizing types: {entity_types}), "
+        "relations (list of {source, relation, target, valid_from, valid_to} capturing ownership, approval, reporting, obligations, prescriptions, or dependencies), "
         "formulas (list of key LaTeX equations or theorems if present), "
         "temporalSpans (list of {iso_date, jalali_date, valid_from, valid_to, role}), "
         "definedTerms (list of {term, definition}), keyClaimsOrEvents (list of strings), "
-        "crossReferences (list of explicit references like ماده ۷ / جدول ۳ / قضیه ۲.۱ / Note 12), "
+        "crossReferences (list of explicit references like ماده ۷ / جدول ۳ / مصوبه ۴ / آزمایش ۵), "
         "adaptiveAttributes (object of key->string), "
-        "sensitivityFlags (list from phi/pii/privileged_legal/financial_confidential).\n"
-        f"Document: {document_title}\nHeading: {section.heading_path}\nText:\n{windowed_text}"
+        f"sensitivityFlags (list from {sensitivity_list})."
     )
+    system_inst = (system_prompt_override or "").strip() or default_instruction
+    prompt = f"Document: {document_title}\nHeading: {section.heading_path}\nText:\n{windowed_text}"
     try:
         raw = await generate_text(
             prompt=prompt,
+            system_instruction=system_inst,
             rag_config=rag_config,
             air_gapped=air_gapped,
             expect_json=True,
@@ -367,6 +417,8 @@ async def extract_sections_bounded(
     rag_config: dict[str, Any] | None = None,
     air_gapped: bool = True,
     max_concurrency: int = 4,
+    domain_profile: dict[str, Any] | None = None,
+    system_prompt_override: str | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """Run bounded-parallel LLM extraction across all sections, returning (schemas_by_id, failed_ids)."""
     sem = asyncio.Semaphore(max(1, max_concurrency))
@@ -380,6 +432,8 @@ async def extract_sections_bounded(
                 document_title=document_title,
                 rag_config=rag_config,
                 air_gapped=air_gapped,
+                domain_profile=domain_profile,
+                system_prompt_override=system_prompt_override,
             )
             schemas[sec.section_id] = schema
             if not used_llm and not air_gapped:
@@ -397,6 +451,8 @@ async def extract_table_schema(
     document_title: str,
     rag_config: dict[str, Any] | None = None,
     air_gapped: bool = True,
+    domain_profile: dict[str, Any] | None = None,
+    system_prompt_override: str | None = None,
 ) -> dict[str, Any]:
     """Extract tablePurpose, columnSemantics, currencies, units, footnotes, and keyTakeaways."""
     fallback = {
@@ -407,16 +463,21 @@ async def extract_table_schema(
         "footnotes": [],
         "keyTakeaways": [],
     }
-    prompt = (
-        "Inspect this table schema and sample rows. Return STRICT JSON with keys: "
+    domain_name = str((domain_profile or {}).get("name") or "عمومی")
+    metric_hints = "، ".join(str(m) for m in ((domain_profile or {}).get("metricKeywords") or [])[:12])
+    default_instruction = (
+        f"Inspect this table schema in domain '{domain_name}'. "
+        + (f"Expected metrics/indicators: {metric_hints}. " if metric_hints else "")
+        + "Return STRICT JSON with keys: "
         "tablePurpose (string), columnSemantics (list of {column, role, unit, currency}), "
-        "currencies (list), units (list), footnotes (list), keyTakeaways (list).\n"
-        f"Document: {document_title} | Sheet: {sheet_name}\n"
-        f"Headers: {headers}\nSample rows: {sample_rows[:8]}"
+        "currencies (list), units (list), footnotes (list), keyTakeaways (list)."
     )
+    system_inst = (system_prompt_override or "").strip() or default_instruction
+    prompt = f"Document: {document_title} | Sheet: {sheet_name}\nHeaders: {headers}\nSample rows: {sample_rows[:8]}"
     try:
         raw = await generate_text(
             prompt=prompt,
+            system_instruction=system_inst,
             rag_config=rag_config,
             air_gapped=air_gapped,
             expect_json=True,

@@ -1,6 +1,7 @@
 import type {
   ApiConnection,
   ArtifactKind,
+  DomainProfileConfig,
   EgressHost,
   EmbeddingRunnerKind,
   GlobalLibraryState,
@@ -9,11 +10,14 @@ import type {
   PersianEvalReport,
   PersianRagConfig,
   PluginServer,
+  PromptStage,
+  PromptStageDefinition,
   QuestionnaireRow,
   RedlineClause,
   RedlineDecision,
   ReduceMotionMode,
   ResearchMessage,
+  ResolvedPromptView,
   SourceDocument,
   StudioArtifact,
   TransformOperation,
@@ -434,7 +438,9 @@ export const v2Client = {
 
   // Workspaces & Directories
   listWorkspaces: () => v2Fetch<{ workspaces: Array<WorkspaceRecord & { accessRole?: string }> }>("/workspaces"),
-  createWorkspace: (body: Partial<WorkspaceRecord> & { name: string }) =>
+  createWorkspace: (
+    body: Partial<WorkspaceRecord> & { name: string; scaffoldDefaultFolders?: boolean }
+  ) =>
     v2Fetch<{ workspace: WorkspaceRecord & { accessRole?: string } }>("/workspaces", {
       method: "POST",
       body,
@@ -787,5 +793,84 @@ export const v2Client = {
     v2Fetch<{ grant: V2AccessGrant; redeemed: boolean }>("/access/share-links/redeem", {
       method: "POST",
       body: { token, password: password || "" },
+    }),
+
+  // Dynamic Domain Profiles & Layered Prompt Templates
+  listDomainProfiles: () =>
+    v2Fetch<{ profiles: DomainProfileConfig[]; stages: PromptStageDefinition[] }>(
+      "/domains/profiles"
+    ),
+  createDomainProfile: (body: Partial<DomainProfileConfig> & { name: string; baseDomainKey?: string }) =>
+    v2Fetch<{ profile: DomainProfileConfig }>("/domains/profiles", {
+      method: "POST",
+      body,
+    }),
+  updateDomainProfile: (profileId: string, body: Partial<DomainProfileConfig>) =>
+    v2Fetch<{ profile: DomainProfileConfig }>(
+      `/domains/profiles/${encodeURIComponent(profileId)}`,
+      { method: "PATCH", body }
+    ),
+  deleteDomainProfile: (profileId: string) =>
+    v2Fetch<{ deleted: boolean; id: string }>(
+      `/domains/profiles/${encodeURIComponent(profileId)}`,
+      { method: "DELETE" }
+    ),
+  listWorkspacePrompts: (params: { workspaceId?: string; domainKey?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.workspaceId) qs.set("workspaceId", params.workspaceId);
+    if (params.domainKey) qs.set("domainKey", params.domainKey);
+    return v2Fetch<{
+      domainKey: string;
+      profile: DomainProfileConfig;
+      prompts: ResolvedPromptView[];
+      stages: PromptStageDefinition[];
+    }>(`/domains/prompts?${qs.toString()}`);
+  },
+  savePromptTemplate: (
+    stage: PromptStage,
+    body: {
+      workspaceId?: string | null;
+      domainKey?: string;
+      systemPrompt: string;
+      userTemplate: string;
+    }
+  ) =>
+    v2Fetch<{
+      template: Record<string, unknown>;
+      resolved: ResolvedPromptView;
+    }>(`/domains/prompts/${encodeURIComponent(stage)}`, {
+      method: "PUT",
+      body,
+    }),
+  resetPromptTemplate: (
+    stage: PromptStage,
+    params: { workspaceId?: string; domainKey?: string }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.workspaceId) qs.set("workspaceId", params.workspaceId);
+    if (params.domainKey) qs.set("domainKey", params.domainKey);
+    return v2Fetch<{ reset: boolean; stage: PromptStage; resolved: ResolvedPromptView }>(
+      `/domains/prompts/${encodeURIComponent(stage)}?${qs.toString()}`,
+      { method: "DELETE" }
+    );
+  },
+  previewPromptTemplate: (body: {
+    stage: PromptStage;
+    workspaceId?: string | null;
+    domainKey?: string;
+    systemPrompt?: string;
+    userTemplate?: string;
+    sampleVariables?: Record<string, string>;
+  }) =>
+    v2Fetch<{
+      stage: PromptStage;
+      source: string;
+      version: number;
+      systemRendered: string;
+      userRendered: string;
+      variables: Record<string, string>;
+    }>("/domains/prompts/preview", {
+      method: "POST",
+      body,
     }),
 };

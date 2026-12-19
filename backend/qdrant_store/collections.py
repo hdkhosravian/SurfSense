@@ -56,10 +56,15 @@ COMMON_PAYLOAD_INDEXES: tuple[PayloadIndexSpec, ...] = (
     PayloadIndexSpec("format", "keyword"),
     PayloadIndexSpec("heading_path", "text"),
     PayloadIndexSpec("cross_references", "keyword"),
-    # 3. Domain & Glossary
+    # 3. Domain & Glossary (Dynamic Multi-Domain Support)
+    PayloadIndexSpec("workspace_domain", "keyword"),
+    PayloadIndexSpec("domain_profile_id", "keyword"),
     PayloadIndexSpec("document_category", "keyword"),
     PayloadIndexSpec("domains", "keyword"),
     PayloadIndexSpec("detected_genres", "keyword"),
+    PayloadIndexSpec("record_subject", "keyword"),
+    PayloadIndexSpec("custom_tags", "keyword"),
+    PayloadIndexSpec("compliance_tags", "keyword"),
     PayloadIndexSpec("has_defined_terms", "bool"),
     PayloadIndexSpec("defined_term_names", "keyword"),
     # 4. Entity & Adaptive Graph

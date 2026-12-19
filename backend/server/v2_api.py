@@ -20,6 +20,7 @@ from blob_store.settings import BlobStoreSettings
 from connections.router import router as connections_router
 from db.engine import create_database_pool
 from db.settings import DatabaseSettings
+from domain_profiles.router import router as domain_profiles_router
 from eval.router import router as eval_router
 from global_library.router import router as global_library_router
 from ingestion.router import router as ingestion_router
@@ -126,6 +127,7 @@ def v2_api() -> APIRouter:
     router.include_router(eval_router)
     router.include_router(connections_router)
     router.include_router(settings_router)
+    router.include_router(domain_profiles_router)
     router.include_router(job_packs_router)
     router.include_router(mcp_router)
     return router

@@ -14,6 +14,7 @@ import {
   Play,
   RotateCcw,
   Settings2,
+  ShieldAlert,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ import {
 } from "@/lib/research-engine";
 import { escapeCsvCell } from "@/lib/security";
 import type {
+  DomainProfileConfig,
   JobPack,
   QuestionnaireRow,
   RedlineClause,
@@ -63,6 +65,7 @@ interface RedlineStudioProps {
   globalReadyCount?: number;
   globalLibraryEnabled?: boolean;
   onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
+  domainProfile?: DomainProfileConfig;
 }
 
 const DECISION_LABELS: Record<RedlineDecision, string> = {
@@ -89,7 +92,14 @@ export const RedlineStudio = React.memo(function RedlineStudio({
   globalReadyCount = 0,
   globalLibraryEnabled = true,
   onToggleWorkspaceGlobalLibrary,
+  domainProfile,
 }: RedlineStudioProps) {
+  const reviewTabTitle = domainProfile?.uiLabels.reviewTabTitle || "بازبینی تخصصی سند";
+  const checklistTabTitle = domainProfile?.uiLabels.checklistTabTitle || "چک‌لیست انطباق و ممیزی";
+  const reviewButtonLabel = domainProfile?.uiLabels.reviewButtonLabel || "تحلیل و بازبینی سند";
+  const checklistExportBase =
+    domainProfile?.uiLabels.checklistExportFilename || "domain-checklist-filled";
+  const reviewDocLabel = domainProfile?.uiLabels.reviewDocumentLabel || "سند منتخب برای بازبینی";
   const [activeTab, setActiveTab] = useState("redline");
   const [showCleanPreview, setShowCleanPreview] = useState(false);
   const [qFilter, setQFilter] = useState<"all" | "confirmed" | "review">("all");
@@ -165,14 +175,14 @@ export const RedlineStudio = React.memo(function RedlineStudio({
         r.sourceTitle,
         r.confirmed ? "تأییدشده" : "پیشنهادی",
       ]);
-      const blob = await buildXlsxBlob("پرسش‌نامه امنیتی", headers, rows);
+      const blob = await buildXlsxBlob(checklistTabTitle, headers, rows);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "security-questionnaire-filled.xlsx";
+      link.download = `${checklistExportBase}.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
-      toast.success("فایل استاندارد Excel (XLSX) پرسش‌نامه ذخیره شد.");
+      toast.success(`فایل استاندارد Excel (XLSX) «${checklistTabTitle}» ذخیره شد.`);
     } catch {
       toast.error("ساخت فایل Excel ناموفق بود.");
     }
@@ -199,10 +209,10 @@ export const RedlineStudio = React.memo(function RedlineStudio({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "security-questionnaire-filled.csv";
+    link.download = `${checklistExportBase}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    toast.success("فایل CSV پرسش‌نامه ذخیره شد.");
+    toast.success(`فایل CSV «${checklistTabTitle}» ذخیره شد.`);
   };
 
   return (
@@ -212,14 +222,13 @@ export const RedlineStudio = React.memo(function RedlineStudio({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
           <div>
             <p className="text-xs font-medium text-primary">
-              بسته‌های وظایف خودکار (Jobs) · پردازش غیرمخرب روی نسخه کپی
+              بسته‌های وظایف خودکار · {domainProfile?.name || "پردازش غیرمخرب روی نسخه کپی"}
             </p>
             <h1 className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-              وظایف خودکار و اتاق ویرایش اسناد
+              {domainProfile?.uiLabels.reviewNavTitle || "وظایف خودکار و اتاق بازبینی اسناد"}
             </h1>
             <p className="text-xs text-muted-foreground mt-1 leading-relaxed persian-nums">
-              اجرای بازبینی قراردادهای Word (ردیابی تغییرات) و تکمیل پرسش‌نامه‌های
-              امنیتی Excel مستقیماً بر پایه{" "}
+              اجرای {reviewTabTitle} و تکمیل {checklistTabTitle} مستقیماً بر پایه{" "}
               {scopedReadyCount !== undefined
                 ? `${toPersianDigits(scopedReadyCount)} منبع فعال (${
                     globalLibraryEnabled
@@ -290,33 +299,37 @@ export const RedlineStudio = React.memo(function RedlineStudio({
           <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-2">
             <TabsTrigger value="redline" className="min-h-10 px-2 sm:px-3">
               <FileDiff className="h-3.5 w-3.5 shrink-0" />
-              <span>بازبینی قرارداد</span>
+              <span>{reviewTabTitle}</span>
             </TabsTrigger>
             <TabsTrigger value="questionnaire" className="min-h-10 px-2 sm:px-3">
               <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
-              <span>پرسش‌نامه امنیتی</span>
+              <span>{checklistTabTitle}</span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
+
+        {domainProfile?.safetyNotice && (
+          <div className="flex items-start gap-2 rounded-xl border border-saffron/35 bg-accent/50 px-3 py-2 text-[11.5px] text-foreground">
+            <ShieldAlert className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            <p className="leading-relaxed">{domainProfile.safetyNotice}</p>
+          </div>
+        )}
       </div>
 
-      {/* Tab 1: Contract Redline (word-clauses/1) */}
+      {/* Tab 1: Domain Document Review (word-clauses/1) */}
       {activeTab === "redline" && (
         <div className="flex flex-col flex-1 lg:min-h-0 gap-4">
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-2">
                 <FilenameLabel
-                  title={
-                    activeDocForRedline?.title ??
-                    "قرارداد توسعه سامانه هوش مصنوعی سازمانی ۱۴۰۵.docx"
-                  }
+                  title={activeDocForRedline?.title ?? reviewDocLabel}
                   className="text-sm font-bold text-foreground"
                 />
                 {readyDocs.length > 0 && onAnalyzeRedline && (
                   <div className="flex flex-wrap items-center gap-2">
                     <select
-                      aria-label="انتخاب سند برای تحلیل قراردادی"
+                      aria-label={reviewDocLabel}
                       value={activeDocForRedline?.id ?? ""}
                       onChange={(e) => setSelectedDocId(e.target.value)}
                       className="h-9 max-w-[260px] rounded-lg border border-border bg-background px-2.5 text-xs text-foreground"
@@ -331,7 +344,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                       type="text"
                       value={playbookHint}
                       onChange={(e) => setPlaybookHint(e.target.value)}
-                      placeholder="معیارهای کتابچه حقوقی (اختیاری)…"
+                      placeholder={`معیارهای ${reviewTabTitle} (اختیاری)…`}
                       className="h-9 min-w-[180px] flex-1 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground"
                     />
                     <Button
@@ -351,7 +364,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                       ) : (
                         <Play className="h-3.5 w-3.5" />
                       )}
-                      <span>تحلیل بندهای سند</span>
+                      <span>{reviewButtonLabel}</span>
                     </Button>
                   </div>
                 )}
@@ -745,7 +758,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
           <DialogHeader>
             <DialogTitle>بسته‌های وظیفه نصب‌شده و مدل بازبین</DialogTitle>
             <DialogDescription>
-              مدیریت بسته‌های بازبینی قرارداد و پرسش‌نامه امنیتی و انتخاب مدل
+              مدیریت بسته‌های {reviewTabTitle} و {checklistTabTitle} و انتخاب مدل
               راستی‌آزمایی پیش از ذخیره خروجی.
             </DialogDescription>
           </DialogHeader>

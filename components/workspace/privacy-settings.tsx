@@ -10,6 +10,7 @@ import {
   GlobeLock,
   HardDrive,
   KeyRound,
+  Layers,
   Loader2,
   Lock,
   Plug,
@@ -36,6 +37,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DomainPromptStudio } from "@/components/workspace/domain-prompt-studio";
 import { PersianRagSettings } from "@/components/workspace/persian-rag-settings";
 import { SecurityCenterPanel } from "@/components/workspace/security-center-panel";
 import type {
@@ -47,6 +49,7 @@ import { toPersianDigits } from "@/lib/research-engine";
 import { validateSafeHttpUrl } from "@/lib/security";
 import type {
   ApiConnection,
+  DomainProfileConfig,
   EgressHost,
   EmbeddingRunnerKind,
   ModelOption,
@@ -54,7 +57,9 @@ import type {
   PersianEvalReport,
   PersianRagConfig,
   PluginServer,
+  PromptStage,
   ReduceMotionMode,
+  ResolvedPromptView,
 } from "@/lib/types";
 
 interface PrivacySettingsProps {
@@ -126,6 +131,37 @@ interface PrivacySettingsProps {
   onRotateActiveWorkspaceDek: () => Promise<boolean>;
   onRotateGlobalLibraryDek?: () => Promise<boolean>;
   onWipeEncryptedLocalCache: () => Promise<void>;
+  initialTab?: string;
+  activeDomainProfile: DomainProfileConfig;
+  domainProfiles: DomainProfileConfig[];
+  resolvedPrompts: ResolvedPromptView[];
+  isLoadingPrompts: boolean;
+  onUpdateWorkspaceDomain: (
+    domainKey: string,
+    options?: {
+      domainProfile?: Partial<DomainProfileConfig>;
+      scaffoldDefaultFolders?: boolean;
+    }
+  ) => Promise<void>;
+  onCreateCustomDomainProfile: (
+    body: Partial<DomainProfileConfig> & { name: string; baseDomainKey?: string }
+  ) => Promise<DomainProfileConfig | null>;
+  onDeleteCustomDomainProfile: (profileId: string) => Promise<void>;
+  onSavePromptTemplate: (
+    stage: PromptStage,
+    systemPrompt: string,
+    userTemplate: string
+  ) => Promise<void>;
+  onResetPromptTemplate: (stage: PromptStage) => Promise<void>;
+  onPreviewPromptTemplate: (
+    stage: PromptStage,
+    systemPrompt: string,
+    userTemplate: string
+  ) => Promise<{
+    systemRendered: string;
+    userRendered: string;
+    source: string;
+  } | null>;
 }
 
 const SLOT_LABELS: Record<ModelSlot, { title: string; subtitle: string }> = {
@@ -201,7 +237,19 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   onRotateActiveWorkspaceDek,
   onRotateGlobalLibraryDek,
   onWipeEncryptedLocalCache,
+  initialTab = "domains",
+  activeDomainProfile,
+  domainProfiles,
+  resolvedPrompts,
+  isLoadingPrompts,
+  onUpdateWorkspaceDomain,
+  onCreateCustomDomainProfile,
+  onDeleteCustomDomainProfile,
+  onSavePromptTemplate,
+  onResetPromptTemplate,
+  onPreviewPromptTemplate,
 }: PrivacySettingsProps) {
+  const [activeSettingsTab, setActiveSettingsTab] = useState(initialTab);
   const [connDialogOpen, setConnDialogOpen] = useState(false);
   const [connName, setConnName] = useState("");
   const [connUrl, setConnUrl] = useState("http://127.0.0.1:1234/v1");
@@ -221,6 +269,10 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   const [searxError, setSearxError] = useState<string | null>(null);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+
+  React.useEffect(() => {
+    if (initialTab) setActiveSettingsTab(initialTab);
+  }, [initialTab]);
 
   return (
     <ScrollArea className="lg:h-full lg:min-h-0">
@@ -265,9 +317,13 @@ export const PrivacySettings = React.memo(function PrivacySettings({
           </div>
         </section>
 
-        {/* Organized 6-Tab Settings Suite */}
-        <Tabs defaultValue="security_center" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 h-auto gap-1">
+        {/* Organized 7-Tab Settings Suite */}
+        <Tabs value={activeSettingsTab} onValueChange={setActiveSettingsTab} className="space-y-4">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 h-auto gap-1">
+            <TabsTrigger value="domains" className="min-h-11 sm:min-h-10">
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span>دامنه و پرامپت‌ها</span>
+            </TabsTrigger>
             <TabsTrigger value="security_center" className="min-h-11 sm:min-h-10">
               <KeyRound className="h-3.5 w-3.5 shrink-0" />
               <span>مرکز امنیت</span>
@@ -293,6 +349,24 @@ export const PrivacySettings = React.memo(function PrivacySettings({
               <span>عمومی و منابع</span>
             </TabsTrigger>
           </TabsList>
+
+          {/* TAB: Dynamic Domain Profiles & 10-Stage Prompt Studio */}
+          <TabsContent value="domains" className="mt-0">
+            <DomainPromptStudio
+              activeWorkspaceId={activeWorkspaceId}
+              activeWorkspaceName={activeWorkspaceName}
+              activeDomainProfile={activeDomainProfile}
+              domainProfiles={domainProfiles}
+              resolvedPrompts={resolvedPrompts}
+              isLoadingPrompts={isLoadingPrompts}
+              onUpdateWorkspaceDomain={onUpdateWorkspaceDomain}
+              onCreateCustomDomainProfile={onCreateCustomDomainProfile}
+              onDeleteCustomDomainProfile={onDeleteCustomDomainProfile}
+              onSavePromptTemplate={onSavePromptTemplate}
+              onResetPromptTemplate={onResetPromptTemplate}
+              onPreviewPromptTemplate={onPreviewPromptTemplate}
+            />
+          </TabsContent>
 
           {/* TAB 0: Security Center, Zero-Knowledge Vault, Key Rotation & Audit Log */}
           <TabsContent value="security_center" className="mt-0">

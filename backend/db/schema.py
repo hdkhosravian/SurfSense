@@ -148,6 +148,9 @@ class WorkspaceRow(Base):
     )
     name: Mapped[str] = mapped_column(String(240), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    domain_key: Mapped[str] = mapped_column(String(64), nullable=False, default="general", index=True)
+    domain_profile: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    prompt_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     air_gapped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     vault_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     vault_server_indexing_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -202,6 +205,9 @@ class DocumentRow(Base):
     content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     raw_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    domain_key: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
+    subject_ref: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    custom_tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     triage_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
@@ -726,3 +732,47 @@ class UserConnectionRow(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+# --- 9. Dynamic Domain Profiles & Layered Prompt Templates ---
+
+
+class DomainProfileRow(Base):
+    __tablename__ = "domain_profiles"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("users.uid", ondelete="CASCADE"), nullable=False, index=True
+    )
+    domain_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    english_name: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    config_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PromptTemplateRow(Base):
+    __tablename__ = "prompt_templates"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("users.uid", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    domain_key: Mapped[str] = mapped_column(String(64), nullable=False, default="general")
+    stage: Mapped[str] = mapped_column(String(64), nullable=False)
+    system_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    user_template: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+

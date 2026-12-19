@@ -46,7 +46,7 @@ import { FilenameLabel } from "@/components/workspace/filename-label";
 import { buildDocxBlob } from "@/lib/export-builders";
 import { toPersianDigits } from "@/lib/research-engine";
 import { escapeHtml } from "@/lib/security";
-import type { ArtifactKind, StudioArtifact } from "@/lib/types";
+import type { ArtifactKind, DomainProfileConfig, StudioArtifact } from "@/lib/types";
 
 interface ArtifactAtelierProps {
   artifacts: StudioArtifact[];
@@ -61,6 +61,7 @@ interface ArtifactAtelierProps {
   globalReadyCount?: number;
   globalLibraryEnabled?: boolean;
   onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
+  domainProfile?: DomainProfileConfig;
 }
 
 const ARTIFACT_META: Record<
@@ -131,6 +132,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
   globalReadyCount = 0,
   globalLibraryEnabled = true,
   onToggleWorkspaceGlobalLibrary,
+  domainProfile,
 }: ArtifactAtelierProps) {
   const [selectedId, setSelectedId] = useState<string>(artifacts[0]?.id ?? "");
   const [generateOpen, setGenerateOpen] = useState(false);
@@ -1128,7 +1130,10 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                 id="artifact-title-input"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder={`مثلاً: ${ARTIFACT_META[newKind].label} جلسه هیئت‌مدیره`}
+                placeholder={
+                  domainProfile?.uiLabels.studioPlaceholder ||
+                  `مثلاً: ${ARTIFACT_META[newKind].label} فضای کاری`
+                }
               />
             </div>
 

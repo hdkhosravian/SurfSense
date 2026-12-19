@@ -13,8 +13,11 @@ import {
   type PreviewWorkspaceGate,
 } from "@/lib/v2-preview-runtime/access-gate";
 import { retrievePassages } from "@/lib/research-engine";
+import { resolvePreviewWorkspaceContext } from "@/lib/v2-preview-runtime/domain-profiles";
+import { resolveStagePrompt } from "@/lib/domain-profiles/prompt-resolver";
 import type {
   ArtifactKind,
+  DomainProfileConfig,
   PersianEvalReport,
   QuestionnaireRow,
   RedlineClause,
@@ -133,9 +136,12 @@ function buildGroundedAnswer(
   options?: {
     mode?: string;
     history?: Array<{ role?: string; content?: string }>;
+    profile?: DomainProfileConfig;
+    promptSource?: string;
   }
 ) {
   const mode = options?.mode === "agentic" ? "agentic" : "grounded";
+  const profile = options?.profile;
   const history = Array.isArray(options?.history) ? options!.history : [];
   let effectiveQuery = query;
   if (query.length < 36 && history.length > 0) {
@@ -148,17 +154,18 @@ function buildGroundedAnswer(
   const citations = retrievePassages(effectiveQuery, docs, 6);
   const hasHits = citations.length > 0;
   const lines: string[] = [];
+  const domainLabel = profile ? profile.name : "پژوهش مستند";
 
   if (!hasHits) {
     lines.push(
-      "در اسناد فعال این فضای کاری، شواهد مستقیم و کافی برای پاسخ قطعی به این پرسش یافت نشد (دروازه مستندسازی فعال است)."
+      `در اسناد فعال فضای کاری «${domainLabel}»، شواهد مستقیم و کافی برای پاسخ قطعی به این پرسش یافت نشد (دروازه مستندسازی فعال است).`
     );
     lines.push("پیشنهاد: دامنه اسناد یا کتابخانه سراسری را بررسی کرده یا سند مرتبط را بارگذاری کنید.");
   } else {
     lines.push(
       mode === "agentic"
-        ? `گزارش تحلیل عاملی مستند بر پایه ${citations.length} بخش مرتبط از اسناد منتخب:`
-        : `بر اساس تحلیل مستند ${citations.length} بخش مرتبط از اسناد منتخب:`
+        ? `گزارش تحلیل عاملی در دامنه «${domainLabel}» بر پایه ${citations.length} بخش مرتبط از اسناد منتخب:`
+        : `بر اساس تحلیل مستند در دامنه «${domainLabel}» (${citations.length} بخش مرتبط از اسناد منتخب):`
     );
     lines.push("");
     citations.slice(0, 4).forEach((hit, idx) => {
@@ -172,6 +179,11 @@ function buildGroundedAnswer(
     );
   }
 
+  if (profile?.safetyNotice) {
+    lines.push("");
+    lines.push(`> ${profile.safetyNotice}`);
+  }
+
   const content = lines.join("\n");
   const numericAudit = auditNumericGroundingPreview(content, citations);
   const agentSteps = [
@@ -180,7 +192,7 @@ function buildGroundedAnswer(
           {
             id: "agent_plan_1",
             toolName: "HybridRetriever",
-            summary: `بازیابی و رتبه‌بندی ${citations.length} شاهد مستند برای پرسش در حالت عاملی`,
+            summary: `بازیابی و رتبه‌بندی ${citations.length} شاهد مستند برای دامنه «${domainLabel}»`,
             status: "done" as const,
           },
         ]
@@ -198,7 +210,10 @@ function buildGroundedAnswer(
     citations,
     abstained: !hasHits,
     abstentionReason: hasHits ? undefined : "شواهد مستقیم کافی در اسناد منتخب یافت نشد.",
-    engineLabel: `Lenz V2 Hybrid RAG (${mode === "agentic" ? "Agentic" : "Grounded"}) · ${modelName}`,
+    engineLabel: `Lenz V2 Hybrid RAG · ${profile?.uiLabels.workspaceBadge || "عمومی"} (${mode === "agentic" ? "Agentic" : "Grounded"}) · ${modelName}`,
+    domainKey: profile?.domainKey || "general",
+    domainName: domainLabel,
+    promptSource: options?.promptSource || "domain_preset",
     agentSteps,
     numericAudit,
   };
@@ -406,7 +421,16 @@ export async function handlePreviewResearchAndStudioRoute(
     const history = Array.isArray(body.history)
       ? (body.history as Array<{ role?: string; content?: string }>)
       : [];
-    const result = buildGroundedAnswer(query, docs, enabledMcps, activeModel, { mode, history });
+    const domainCtx = resolvePreviewWorkspaceContext(auth.user.uid, workspaceId);
+    const resolvedPrompt = resolveStagePrompt("research_synthesis", domainCtx.promptInput, {
+      question: query,
+    });
+    const result = buildGroundedAnswer(query, docs, enabledMcps, activeModel, {
+      mode,
+      history,
+      profile: domainCtx.profile,
+      promptSource: resolvedPrompt.source,
+    });
 
     const appendToThread = () => {
       if (!threadId) return;
@@ -631,21 +655,34 @@ export async function handlePreviewResearchAndStudioRoute(
     const contractDocId = String(body.contractDocId || body.contract_doc_id || "");
     const contractDoc = accessibleDocs.find((d) => d.id === contractDocId) || accessibleDocs[0];
     const settings = state.settingsByUser[auth.user.uid];
-    const activePacks = (settings?.jobPacks || []).filter(
-      (jp) => jp.enabled && jp.kind === "word-clauses/1"
-    );
+    const domainCtx = resolvePreviewWorkspaceContext(auth.user.uid, wsId);
+    const domainProfile = domainCtx.profile;
+    const activePacks = (settings?.jobPacks || []).filter((jp) => {
+      if (!jp.enabled || jp.kind !== "word-clauses/1") return false;
+      const domains = jp.domains || (jp.domainKey ? [jp.domainKey] : []);
+      if (domains.length === 0) return true;
+      return domains.includes(domainProfile.domainKey) || domains.includes("general");
+    });
 
     const clauses: RedlineClause[] = [];
-    const docChunks = contractDoc?.chunks && contractDoc.chunks.length > 0
-      ? contractDoc.chunks
-      : [
-          {
-            id: "fallback_c1",
-            section: "ماده ۱",
-            pageLabel: "صفحه ۱",
-            text: "طرف دوم مسئولیت کامل و نامحدود خسارات ناشی از اجرا را بر عهده دارد.",
-          },
-        ];
+    const docChunks =
+      contractDoc?.chunks && contractDoc.chunks.length > 0
+        ? contractDoc.chunks
+        : [
+            {
+              id: "fallback_c1",
+              section: "بخش ۱",
+              pageLabel: "صفحه ۱",
+              text:
+                domainProfile.domainKey === "clinical_patient"
+                  ? "در پرونده بیمار خلاصه آزمایش‌ها و داروهای مصرفی ثبت شده و نیازمند بررسی تداخل و پیگیری دوره‌ای است."
+                  : domainProfile.domainKey === "financial"
+                    ? "انحراف هزینه عملیاتی نسبت به بودجه مصوب نیازمند مستندسازی و تطبیق در یادداشت‌های صورت مالی است."
+                    : domainProfile.domainKey === "management"
+                      ? "شاخص کلیدی عملکرد واحد عملیاتی بدون مالک مشخص و تاریخ بازبینی فصلی ثبت شده است."
+                      : "بندهای کلیدی سند نیازمند انطباق با معیارهای حاکمیتی و استانداردهای سازمان است.",
+            },
+          ];
 
     const findMatchingChunk = (rule: Record<string, unknown>, fallbackIdx: number) => {
       const pattern = typeof rule.pattern === "string" ? rule.pattern.trim() : "";
@@ -679,40 +716,50 @@ export async function handlePreviewResearchAndStudioRoute(
     };
 
     activePacks.forEach((pack, pIdx) => {
-      const rules = pack.rules.length > 0 ? pack.rules : [{ title: pack.name, severity: "متوسط", guidance: pack.description }];
+      const rules =
+        pack.rules.length > 0
+          ? pack.rules
+          : [{ title: pack.name, severity: "متوسط", guidance: pack.description }];
       rules.slice(0, 3).forEach((rule, rIdx) => {
         const matchedChunk = findMatchingChunk(rule, pIdx * 3 + rIdx);
         const excerpt = matchedChunk.text.trim();
         clauses.push({
           id: randomId("rl"),
-          clauseNumber: matchedChunk.section || `ماده ${pIdx * 3 + rIdx + 1}`,
-          heading: String(rule.title || "بند قراردادی"),
+          clauseNumber: matchedChunk.section || `بخش ${pIdx * 3 + rIdx + 1}`,
+          heading: String(rule.title || domainProfile.uiLabels.reviewTabTitle),
           originalText: excerpt.slice(0, 260),
-          proposedText: `${excerpt.slice(0, 140)} — اصلاح پیشنهادی: ${String(rule.guidance || "تطبیق با استانداردهای حقوقی سازمان.")}`,
-          rationale: String(rule.guidance || "پیشنهاد اصلاح بر اساس بسته کاری فعال."),
+          proposedText: `${excerpt.slice(0, 140)} — اقدام پیشنهادی: ${String(rule.guidance || `تطبیق با معیارهای دامنه ${domainProfile.name}.`)}`,
+          rationale: String(rule.guidance || `پیشنهاد اصلاح بر اساس بسته کاری فعال (${domainProfile.name}).`),
           playbookRef: `${pack.name} (v${pack.version})`,
           riskLevel: rule.severity === "بالا" ? "بالا" : rule.severity === "کم" ? "کم" : "متوسط",
-          comment: `تولیدشده از قوانین فعال پک «${pack.name}»`,
-          internalNote: contractDoc ? `سند مبنا: ${contractDoc.title} (${matchedChunk.pageLabel || "صفحه ۱"})` : "",
+          comment: `تولیدشده از قوانین فعال پک «${pack.name}» در دامنه ${domainProfile.name}`,
+          internalNote: contractDoc
+            ? `سند مبنا: ${contractDoc.title} (${matchedChunk.pageLabel || "صفحه ۱"})`
+            : "",
           decision: "pending",
         });
       });
     });
 
     if (clauses.length === 0) {
-      const baseText = docChunks[0].text;
-      clauses.push({
-        id: randomId("rl"),
-        clauseNumber: docChunks[0].section || "ماده ۱",
-        heading: "تعدیل سقف مسئولیت و محرمانگی",
-        originalText: baseText.slice(0, 260),
-        proposedText: "سقف مسئولیت کل طرفین محدود به ۱۰۰٪ مبلغ قرارداد بوده و محرمانگی به مدت ۳ سال معتبر است.",
-        rationale: "کاهش ریسک حقوقی نامتناسب در قراردادهای سازمانی.",
-        playbookRef: "دستورالعمل استاندارد لنز",
-        riskLevel: "بالا",
-        comment: "توصیه می‌شود پیش از امضا تایید حقوقی شود.",
-        internalNote: contractDoc ? `سند مبنا: ${contractDoc.title}` : "",
-        decision: "pending",
+      const criteria = domainProfile.reviewCriteria.length > 0
+        ? domainProfile.reviewCriteria.slice(0, 2)
+        : [`انطباق با معیارهای کلیدی ${domainProfile.name}`];
+      criteria.forEach((criterion, idx) => {
+        const chunk = docChunks[idx % docChunks.length];
+        clauses.push({
+          id: randomId("rl"),
+          clauseNumber: chunk.section || `بخش ${idx + 1}`,
+          heading: criterion.slice(0, 96),
+          originalText: chunk.text.slice(0, 260),
+          proposedText: `پیشنهاد تکمیل و بازبینی بر اساس معیار «${criterion}» در دامنه ${domainProfile.name}.`,
+          rationale: `بررسی تخصصی بر پایه پروفایل فعال «${domainProfile.name}» (${domainProfile.persona.slice(0, 90)}).`,
+          playbookRef: `معیارهای دامنه ${domainProfile.name}`,
+          riskLevel: idx === 0 ? "بالا" : "متوسط",
+          comment: domainProfile.safetyNotice || `توصیه می‌شود پیش از نهایی‌سازی توسط مسئول دامنه ${domainProfile.name} تایید شود.`,
+          internalNote: contractDoc ? `سند مبنا: ${contractDoc.title}` : "",
+          decision: "pending",
+        });
       });
     }
 
@@ -721,6 +768,7 @@ export async function handlePreviewResearchAndStudioRoute(
     persistPreviewState();
     return NextResponse.json({
       clauses,
+      domainKey: domainProfile.domainKey,
       appliedJobPacks: activePacks.map((p) => ({ id: p.id, name: p.name, version: p.version })),
     });
   }
@@ -744,8 +792,12 @@ export async function handlePreviewResearchAndStudioRoute(
     const ws = state.workspaces[wsId];
     const gate = getWorkspaceGateForUser(wsId, auth.user.uid, auth.user.email);
     if (!ws || !gate) return NextResponse.json({ detail: "فضای کاری یافت نشد." }, { status: 404 });
+    const domainCtx = resolvePreviewWorkspaceContext(auth.user.uid, wsId);
+    const profile = domainCtx.profile;
     const md = [
-      `# گزارش بازبینی و ویرایش قرارداد — ${ws.name}`,
+      `# ${profile.uiLabels.reviewTabTitle} — ${ws.name}`,
+      `**دامنه تخصصی:** ${profile.name}`,
+      ...(profile.safetyNotice ? ["", `> ${profile.safetyNotice}`] : []),
       "",
       ...ws.redlines.map(
         (c) =>
@@ -755,7 +807,7 @@ export async function handlePreviewResearchAndStudioRoute(
     return new Response(md, {
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Disposition": `attachment; filename="redline-${ws.id}.md"`,
+        "Content-Disposition": `attachment; filename="${profile.uiLabels.reviewExportPrefix || "review"}-${ws.id}.md"`,
         "Cache-Control": "no-store",
       },
     });
@@ -797,18 +849,26 @@ export async function handlePreviewResearchAndStudioRoute(
     if (gate.role === "viewer") {
       return NextResponse.json({ detail: "دسترسی اجرای پرسشنامه در این فضای کاری را ندارید." }, { status: 403 });
     }
-    const questions = Array.isArray(body.questions)
-      ? (body.questions as Array<{ category?: string; question: string }>)
-      : ws.questionnaireRows.map((r) => ({ category: r.category, question: r.question }));
+    const domainCtx = resolvePreviewWorkspaceContext(auth.user.uid, wsId);
+    const domainProfile = domainCtx.profile;
+    const rawQuestions =
+      Array.isArray(body.questions) && body.questions.length > 0
+        ? (body.questions as Array<{ category?: string; question: string }>)
+        : ws.questionnaireRows.length > 0
+          ? ws.questionnaireRows.map((r) => ({ category: r.category, question: r.question }))
+          : domainProfile.defaultChecklistQuestions.map((q) => ({
+              category: domainProfile.uiLabels.workspaceBadge,
+              question: q,
+            }));
     const docs = collectWorkspaceDocs(auth.user.uid, auth.user.email, wsId, true);
 
-    const rows: QuestionnaireRow[] = questions.map((item, idx) => {
+    const rows: QuestionnaireRow[] = rawQuestions.map((item, idx) => {
       const hits = retrievePassages(item.question, docs, 2);
       const top = hits[0];
       return {
         id: randomId("qrow"),
         rowNumber: idx + 1,
-        category: item.category || "انطباق و امنیت",
+        category: item.category || domainProfile.uiLabels.workspaceBadge,
         question: item.question,
         answer: top ? "بله" : "نیاز به بررسی",
         detail: top ? top.excerpt.slice(0, 220) : "شاهد مستقیمی در اسناد فعلی یافت نشد.",
@@ -822,7 +882,7 @@ export async function handlePreviewResearchAndStudioRoute(
     ws.questionnaireRows = rows;
     ws.updatedAt = new Date().toISOString();
     persistPreviewState();
-    return NextResponse.json({ rows });
+    return NextResponse.json({ rows, domainKey: domainProfile.domainKey });
   }
 
   const qWsMatch = subPath.match(/^\/questionnaires\/workspaces\/([^/]+)$/);

@@ -23,6 +23,8 @@ from db.schema import (
     IngestionJobRow,
     VectorSyncOutboxRow,
 )
+from domain_profiles.prompt_resolver import resolve_stage_prompt
+from domain_profiles.router import load_workspace_prompt_context
 from qdrant_store.client import QdrantVectorStore
 from qdrant_store.collections import CHUNKS_ALIAS, SECTIONS_ALIAS, TABLES_ALIAS
 from qdrant_store.point_id import deterministic_point_id
@@ -195,9 +197,35 @@ async def run_seven_stage_ingestion(
     tables_col = (target_collections or {}).get("tables") or TABLES_ALIAS
 
     try:
-        # Stage 1 [10%]: Load binary blob or raw text override.
+        # Stage 1 [10%]: Load workspace domain/prompt context and binary blob or raw text override.
         await _checkpoint(session_factory, owner_id, job_id, "blob_loaded", 10)
         await _publish_stage(redis_client, job_id, "blob_loaded", 10)
+
+        domain_profile: dict[str, Any] | None = None
+        workspace_domain_key = "general"
+        domain_profile_id = "builtin_general"
+        compliance_tags: list[str] = []
+        vlm_prompt_override: str | None = None
+        schema_prompt_override: str | None = None
+        table_schema_prompt_override: str | None = None
+        contextual_prompt_override: str | None = None
+        try:
+            async with tenant_session(session_factory, owner_id) as p_session:
+                prompt_ctx = await load_workspace_prompt_context(
+                    p_session,
+                    owner_id=owner_id,
+                    workspace_id=container_id if container_type == "workspace" else None,
+                )
+            domain_profile = prompt_ctx.domain_profile
+            workspace_domain_key = str(prompt_ctx.domain_key or "general")
+            domain_profile_id = str(domain_profile.get("id") or f"builtin_{workspace_domain_key}")
+            compliance_tags = [str(t) for t in (domain_profile.get("complianceTags") or []) if str(t).strip()]
+            vlm_prompt_override = resolve_stage_prompt("vlm_ocr", prompt_ctx).system_prompt or None
+            schema_prompt_override = resolve_stage_prompt("schema_extraction", prompt_ctx).system_prompt or None
+            table_schema_prompt_override = resolve_stage_prompt("table_schema_extraction", prompt_ctx).system_prompt or None
+            contextual_prompt_override = resolve_stage_prompt("contextual_enrichment", prompt_ctx).system_prompt or None
+        except Exception as dp_exc:
+            logger.warning("Failed to resolve workspace domain/prompt context for ingestion (doc=%s): %s", document_id, dp_exc)
 
         data_bytes = b""
         if raw_text_override is None and storage_key and storage_driver:
@@ -230,6 +258,7 @@ async def run_seven_stage_ingestion(
                     png_bytes=png,
                     rag_config=rag_config,
                     air_gapped=air_gapped,
+                    prompt_override=vlm_prompt_override,
                 )
 
             # Local loopback VLM servers are allowed even when air_gapped=True; repair_pdf_page_with_vlm enforces SSRF/Air-Gap.
@@ -296,6 +325,8 @@ async def run_seven_stage_ingestion(
             document_title=filename,
             rag_config=rag_config,
             air_gapped=air_gapped,
+            domain_profile=domain_profile,
+            system_prompt_override=schema_prompt_override,
         )
 
         table_schemas: list[dict[str, Any]] = []
@@ -307,6 +338,8 @@ async def run_seven_stage_ingestion(
                 document_title=filename,
                 rag_config=rag_config,
                 air_gapped=air_gapped,
+                domain_profile=domain_profile,
+                system_prompt_override=table_schema_prompt_override,
             )
             table_schemas.append(t_schema)
 
@@ -327,6 +360,8 @@ async def run_seven_stage_ingestion(
             rag_config=rag_config,
             air_gapped=air_gapped,
             use_llm=bool(rag_config.get("enableContextualLlm", False)),
+            domain_profile=domain_profile,
+            system_prompt_override=contextual_prompt_override,
         )
 
         # Stage 5 [80%]: Multi-Representation Embeddings + 6-Field Weighted Sparse Vectors.
@@ -488,6 +523,11 @@ async def run_seven_stage_ingestion(
                 raise RuntimeError("Document record disappeared during ingestion.")
 
             doc.raw_text = parse_result.raw_text
+            if not doc.domain_key:
+                doc.domain_key = workspace_domain_key
+            effective_doc_domain = doc.domain_key or workspace_domain_key
+            doc_subject_ref = doc.subject_ref or ""
+            doc_custom_tags = list(doc.custom_tags or [])
             doc.summary = (section_summary_texts[0] if section_summary_texts else parse_result.raw_text[:280])[:800]
             doc.triage_report = {
                 "overallScore": parse_result.triage.overall_score,
@@ -534,6 +574,11 @@ async def run_seven_stage_ingestion(
                 "kgEdgeCount": len(kg_artifacts.edges),
                 "kgCrossRefCount": len(kg_artifacts.cross_refs),
                 "documentCategory": document_category,
+                "workspaceDomain": effective_doc_domain,
+                "domainProfileId": domain_profile_id,
+                "complianceTags": compliance_tags,
+                "subjectRef": doc_subject_ref or None,
+                "customTags": doc_custom_tags,
                 "detectedGenres": detected_genres,
                 "domains": all_domains,
                 "definedTermNames": all_defined_terms[:60],
@@ -623,6 +668,11 @@ async def run_seven_stage_ingestion(
                             "heading_path": sec.heading_path,
                             "summary": sec_summary[:600],
                             "document_category": document_category,
+                            "workspace_domain": effective_doc_domain,
+                            "domain_profile_id": domain_profile_id,
+                            "record_subject": doc_subject_ref,
+                            "custom_tags": doc_custom_tags,
+                            "compliance_tags": compliance_tags,
                             "domains": sec_schema.get("domains") or [],
                             "detected_genres": detected_genres,
                             "adaptive_attribute_keys": attr_keys,
@@ -734,6 +784,11 @@ async def run_seven_stage_ingestion(
                             "text_preview": chk.text[:480],
                             "llm_context": llm_ctx[:520],
                             "document_category": document_category,
+                            "workspace_domain": effective_doc_domain,
+                            "domain_profile_id": domain_profile_id,
+                            "record_subject": doc_subject_ref,
+                            "custom_tags": doc_custom_tags,
+                            "compliance_tags": compliance_tags,
                             "domains": sec_schema.get("domains") or [],
                             "detected_genres": detected_genres,
                             "adaptive_attribute_keys": attr_keys,
@@ -931,6 +986,11 @@ async def run_seven_stage_ingestion(
                             "default_shared_to_workspaces": doc.default_shared_to_workspaces,
                             "tier": "tables",
                             "document_category": document_category,
+                            "workspace_domain": effective_doc_domain,
+                            "domain_profile_id": domain_profile_id,
+                            "record_subject": doc_subject_ref,
+                            "custom_tags": doc_custom_tags,
+                            "compliance_tags": compliance_tags,
                             "detected_genres": detected_genres,
                             "sheet_name": tbl.sheet_name,
                             "headers": tbl.headers,

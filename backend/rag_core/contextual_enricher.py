@@ -123,6 +123,8 @@ async def enrich_chunks_contextual(
     use_llm: bool = False,
     max_llm_chunks: int = 40,
     max_concurrency: int = 4,
+    domain_profile: dict[str, Any] | None = None,
+    system_prompt_override: str | None = None,
 ) -> dict[str, str]:
     """Produce chunk-specific contextual headers (deterministic always, optional LLM situational prefix)."""
     doc_glossary = collect_document_glossary(section_schemas)
@@ -141,22 +143,25 @@ async def enrich_chunks_contextual(
     if not use_llm or not chunks:
         return contexts
 
+    domain_name = str((domain_profile or {}).get("name") or "عمومی")
+    default_sys = (
+        f"Write ONE concise Persian sentence (max 35 words) situating this chunk inside the document for domain '{domain_name}' "
+        "(mention who/what entity, period, committee/HR/KPI/account/clause/patient panel it belongs to, plus key synonyms). "
+        "Do NOT repeat the chunk text verbatim. Output only the single context sentence."
+    )
+    sys_instruction = (system_prompt_override or "").strip() or default_sys
+
     sem = asyncio.Semaphore(max(1, max_concurrency))
     target_chunks = chunks[: max(0, max_llm_chunks)]
 
     async def _enrich_one(chk: ChildChunk) -> None:
         base_ctx = contexts[chk.chunk_id]
-        prompt = (
-            "Write ONE concise Persian sentence (max 35 words) situating this chunk inside the document "
-            "(mention who/what entity, fiscal period, legal clause, theorem, or clinical panel it belongs to, plus key synonyms). "
-            "Do NOT repeat the chunk text verbatim. Output only the single context sentence.\n"
-            f"Metadata: {base_ctx}\n"
-            f"Chunk:\n{chk.text[:900]}"
-        )
+        prompt = f"Metadata: {base_ctx}\nChunk:\n{chk.text[:900]}"
         async with sem:
             try:
                 generated = await generate_text(
                     prompt=prompt,
+                    system_instruction=sys_instruction,
                     rag_config=rag_config,
                     air_gapped=air_gapped,
                     expect_json=False,

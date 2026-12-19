@@ -25,14 +25,21 @@ _GROUP_BY_COLUMN_MAP: dict[str, str] = {
 }
 
 _GROUP_BY_CUES: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"به\s+تفکیک\s+(?:شعبه|شرکت|مشتری|بخش|کالا|محصول|واحد|طرف|حساب|سرفصل)|by\s+(?:entity|branch|account|department|item|company)", re.IGNORECASE), "entity"),
-    (re.compile(r"به\s+تفکیک\s+(?:سال|ماه|فصل|دوره)|by\s+(?:year|month|quarter|period)", re.IGNORECASE), "period"),
-    (re.compile(r"به\s+تفکیک\s+(?:شاخص|ردیف|شرح|سرفصل)|by\s+metric", re.IGNORECASE), "metric"),
+    (
+        re.compile(
+            r"به\s+تفکیک\s+(?:شعبه|شرکت|مشتری|بخش|کالا|محصول|واحد|طرف|حساب|سرفصل|دپارتمان|پروژه|کمیته|بیمار|پزشک|دارو|آزمایش|رده\s+شغلی|کارمند)"
+            r"|by\s+(?:entity|branch|account|department|item|company|project|committee|patient|physician|drug|test|employee)",
+            re.IGNORECASE,
+        ),
+        "entity",
+    ),
+    (re.compile(r"به\s+تفکیک\s+(?:سال|ماه|فصل|دوره|ویزیت|تاریخ)|by\s+(?:year|month|quarter|period|visit|date)", re.IGNORECASE), "period"),
+    (re.compile(r"به\s+تفکیک\s+(?:شاخص|ردیف|شرح|سرفصل|پارامتر)|by\s+metric", re.IGNORECASE), "metric"),
     (re.compile(r"به\s+تفکیک\s+ارز|by\s+currency", re.IGNORECASE), "currency"),
 )
 _TOP_N_RE = re.compile(r"(?:بیشترین|بالاترین|کمترین|پایین‌ترین|برترین|top|bottom)\s*([0-9۰-۹]+)?", re.IGNORECASE)
 _TOP_N_BEFORE_RE = re.compile(
-    r"([0-9۰-۹]+)\s*(?:مورد|ردیف|شعبه|قلم|سرفصل|شرکت|بخش|محصول|مشتری)?\s*(?:با\s+|دارای\s+)?(?:بیشترین|بالاترین|کمترین|پایین‌ترین|برترین|بزرگ‌ترین)",
+    r"([0-9۰-۹]+)\s*(?:مورد|ردیف|شعبه|قلم|سرفصل|شرکت|بخش|محصول|مشتری|واحد|پروژه|کارمند|بیمار|آزمایش)?\s*(?:با\s+|دارای\s+)?(?:بیشترین|بالاترین|کمترین|پایین‌ترین|برترین|بزرگ‌ترین)",
     re.IGNORECASE,
 )
 _RATIO_RE = re.compile(r"(?:نسبت|حاشیه|margin|ratio)\s+([^\n؟?]{2,40}?)\s+(?:به|بر|to|over|/)\s+([^\n؟?]{2,40})", re.IGNORECASE)
@@ -42,13 +49,17 @@ _TRAILING_CLAUSE_RE = re.compile(
     re.IGNORECASE,
 )
 _KNOWN_METRICS: tuple[str, ...] = (
+    # Financial & Accounting
     "سود خالص",
     "سود عملیاتی",
     "سود ناخالص",
     "بهای تمام‌شده",
     "بهای تمام شده",
     "جریان نقدی",
+    "جریان نقد",
     "حاشیه سود",
+    "انحراف بودجه",
+    "ذخیره مالیاتی",
     "درآمد عملیاتی",
     "هزینه عملیاتی",
     "هزینه فروش",
@@ -63,8 +74,51 @@ _KNOWN_METRICS: tuple[str, ...] = (
     "سرمایه",
     "مالیات",
     "نقدینگی",
-    "حقوق",
+    "بودجه",
     "تورم",
+    # HR & Corporate Governance
+    "حقوق و دستمزد",
+    "تعداد پرسنل",
+    "نرخ ریزش",
+    "اضافه‌کار",
+    "مرخصی",
+    "پاداش",
+    "حقوق",
+    "نصاب",
+    "سهام",
+    "عدم انطباق",
+    # Management & Strategy
+    "درصد تحقق",
+    "بهره‌وری",
+    "رضایت مشتری",
+    "زمان تحویل",
+    "kpi",
+    "okr",
+    "sla",
+    "nps",
+    "roi",
+    # Clinical & Patient Management
+    "فشار خون",
+    "قند خون",
+    "کلسترول",
+    "تری‌گلیسیرید",
+    "کراتینین",
+    "هموگلوبین",
+    "ضربان قلب",
+    "اکسیژن خون",
+    "دوز دارو",
+    "دوز",
+    "وزن",
+    "hba1c",
+    "fbs",
+    "glucose",
+    "ldl",
+    "hdl",
+    "gfr",
+    "tsh",
+    "bmi",
+    "spo2",
+    # English Financial/HR/Management
     "net profit",
     "operating profit",
     "gross profit",
@@ -77,11 +131,13 @@ _KNOWN_METRICS: tuple[str, ...] = (
     "asset",
     "liability",
     "tax",
-    "hba1c",
-    "glucose",
+    "payroll",
+    "headcount",
+    "attrition",
+    "budget",
 )
 _ENTITY_EXTRACT_RE = re.compile(
-    r"(?:شعبه|شرکت|واحد|بخش|مشتری|حساب|branch|company|department)\s+([\u0600-\u06FFa-zA-Z0-9\u200c\-]{2,32})",
+    r"(?:شعبه|شرکت|واحد|بخش|دپارتمان|پروژه|کمیته|مشتری|حساب|بیمار|پزشک|کارمند|branch|company|department|project|committee|patient|employee)\s+([\u0600-\u06FFa-zA-Z0-9\u200c\-]{2,32})",
     re.IGNORECASE,
 )
 _MIN_THRESHOLD_RE = re.compile(
@@ -158,12 +214,14 @@ def _extract_metric_entity_thresholds(
     query: str,
     metric_keyword: str | None,
     entity_keyword: str | None,
+    extra_metrics: tuple[str, ...] = (),
 ) -> tuple[str | None, str | None, Decimal | None, Decimal | None]:
     low = query.lower()
     eff_metric = metric_keyword
     if not eff_metric:
-        for known in _KNOWN_METRICS:
-            if known in low:
+        for known in (*extra_metrics, *_KNOWN_METRICS):
+            k_clean = known.strip().lower()
+            if k_clean and k_clean in low:
                 eff_metric = known
                 break
     eff_entity = entity_keyword
@@ -244,14 +302,17 @@ def infer_analytics_spec_from_query(
     jalali_year: int | None = None,
     metric_keyword: str | None = None,
     entity_keyword: str | None = None,
+    extra_metrics: tuple[str, ...] = (),
 ) -> AnalyticsQuerySpec | None:
-    """Detect structured financial/tabular analytical intent (GROUP BY, Top-N, Ratio, Growth, Median/StdDev, Thresholds, Aggregations)."""
+    """Detect structured financial/HR/management/clinical tabular analytical intent."""
     q = (query or "").strip()
     if not q:
         return None
     low = q.lower()
     period_str = str(jalali_year) if jalali_year is not None else None
-    eff_metric, eff_entity, min_val, max_val = _extract_metric_entity_thresholds(q, metric_keyword, entity_keyword)
+    eff_metric, eff_entity, min_val, max_val = _extract_metric_entity_thresholds(
+        q, metric_keyword, entity_keyword, extra_metrics=extra_metrics
+    )
 
     # 1. Ratio / Margin queries (e.g., "نسبت سود خالص به درآمد سال ۱۴۰۳")
     ratio_m = _RATIO_RE.search(q)

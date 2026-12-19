@@ -1,9 +1,11 @@
 import type {
   CitationHit,
+  DomainProfileConfig,
   MathComputationResult,
   MultiHopTraceStep,
   NumericAuditReport,
   PersianRagConfig,
+  PromptStage,
   QueryPlanResult,
   ResearchMode,
   SourceDocument,
@@ -31,6 +33,8 @@ export interface DeepResearchOrchestrationParams {
   mode: ResearchMode;
   history?: ConversationTurn[];
   airGapped: boolean;
+  domainProfile?: Partial<DomainProfileConfig>;
+  promptOverrides?: Partial<Record<PromptStage, string>>;
 }
 
 export interface DeepResearchOrchestrationResult {
@@ -57,7 +61,7 @@ export interface DeepResearchOrchestrationResult {
 export async function orchestrateDeepPersianResearch(
   params: DeepResearchOrchestrationParams
 ): Promise<DeepResearchOrchestrationResult> {
-  const { query, docs, ragConfig, mode, history, airGapped } = params;
+  const { query, docs, ragConfig, mode, history, airGapped, domainProfile, promptOverrides } = params;
   const trace: MultiHopTraceStep[] = [];
 
   // Step 1: Plan query & decompose complex multi-hop questions
@@ -67,6 +71,8 @@ export async function orchestrateDeepPersianResearch(
     profile: ragConfig.profile,
     utilityLlm: ragConfig.utilityLlm,
     airGapped,
+    domainProfile,
+    systemPromptOverride: promptOverrides?.query_planner,
   });
 
   trace.push({

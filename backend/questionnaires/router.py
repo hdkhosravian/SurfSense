@@ -15,6 +15,7 @@ from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
 from db.rls import tenant_session
 from db.schema import QuestionnaireRowModel, WorkspaceRow
+from domain_profiles.presets import merge_domain_profile
 from research.orchestrator import execute_research_pipeline
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
@@ -139,18 +140,35 @@ async def run_questionnaire_batch(
     if pool is None:
         raise HTTPException(status_code=503, detail="Database is not configured.")
     ws_id = validate_safe_id(body.workspace_id, "workspace_id")
-    effective_questions = list(body.questions) or [
-        QuestionInput(row_number=num, category=cat, question=q)
-        for num, cat, q in _DEFAULT_SECURITY_QUESTIONS
-    ]
-    if len(effective_questions) > 50:
-        raise HTTPException(status_code=400, detail="Provide at most 50 questions per batch.")
 
     async with tenant_session(pool.session_factory, user.uid) as session:
         ws = await require_workspace_write_access(session, ws_id, user.uid)
         ws_owner_id = ws.owner_id
         ws_cfg = dict(ws.rag_config or {})
         ws_air_gapped = ws.air_gapped
+        ws_profile = merge_domain_profile(ws.domain_key, ws.domain_profile or {})
+
+    if body.questions:
+        effective_questions = list(body.questions)
+    else:
+        domain_questions = ws_profile.get("defaultChecklistQuestions") or []
+        if isinstance(domain_questions, list) and domain_questions:
+            effective_questions = [
+                QuestionInput(
+                    row_number=idx,
+                    category=str(q.get("category") or "عمومی"),
+                    question=str(q.get("question") or ""),
+                )
+                for idx, q in enumerate(domain_questions, start=1)
+                if isinstance(q, dict) and q.get("question")
+            ]
+        else:
+            effective_questions = [
+                QuestionInput(row_number=num, category=cat, question=q)
+                for num, cat, q in _DEFAULT_SECURITY_QUESTIONS
+            ]
+    if len(effective_questions) > 50:
+        raise HTTPException(status_code=400, detail="Provide at most 50 questions per batch.")
 
     effective_air_gapped = ws_air_gapped if body.air_gapped is None else (body.air_gapped or ws_air_gapped)
     sem = asyncio.Semaphore(3)

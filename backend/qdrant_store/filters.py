@@ -33,7 +33,14 @@ class SearchScopeFilter:
     global_excluded_folder_ids: tuple[str, ...] = ()
     global_excluded_doc_ids: tuple[str, ...] = ()
     domains: tuple[str, ...] = ()
+    workspace_domains: tuple[str, ...] = ()
+    document_categories: tuple[str, ...] = ()
     entity_names: tuple[str, ...] = ()
+    entity_types: tuple[str, ...] = ()
+    record_subjects: tuple[str, ...] = ()
+    custom_tags: tuple[str, ...] = ()
+    compliance_tags: tuple[str, ...] = ()
+    adaptive_attribute_pairs: tuple[str, ...] = ()
     jalali_year: int | None = None
     strict_jalali_year: bool = False
     iso_from: str | None = None
@@ -170,8 +177,24 @@ def build_filter_spec(scope: SearchScopeFilter) -> dict[str, Any]:
 
     if scope.domains:
         must.append({"key": "domains", "match": {"any": list(scope.domains)}})
+    if scope.workspace_domains:
+        must.append({"key": "workspace_domain", "match": {"any": list(scope.workspace_domains)}})
+    if scope.document_categories:
+        must.append({"key": "document_category", "match": {"any": list(scope.document_categories)}})
     if scope.entity_names:
         must.append({"key": "entity_names", "match": {"any": list(scope.entity_names)}})
+    if scope.entity_types:
+        must.append({"key": "entity_types", "match": {"any": list(scope.entity_types)}})
+    if scope.record_subjects:
+        must.append({"key": "record_subject", "match": {"any": list(scope.record_subjects)}})
+    if scope.custom_tags:
+        must.append({"key": "custom_tags", "match": {"any": list(scope.custom_tags)}})
+    if scope.compliance_tags:
+        must.append({"key": "compliance_tags", "match": {"any": list(scope.compliance_tags)}})
+    if scope.adaptive_attribute_pairs:
+        must.append(
+            {"key": "adaptive_attribute_pairs", "match": {"any": list(scope.adaptive_attribute_pairs)}}
+        )
     if scope.jalali_year is not None and scope.strict_jalali_year:
         must.append(
             {

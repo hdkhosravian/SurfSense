@@ -1270,6 +1270,14 @@
     height: 100%;
   }
 
+  .max-h-40 {
+    max-height: calc(var(--spacing) * 40);
+  }
+
+  .max-h-48 {
+    max-height: calc(var(--spacing) * 48);
+  }
+
   .max-h-56 {
     max-height: calc(var(--spacing) * 56);
   }
@@ -2277,6 +2285,26 @@
 
   .bg-accent {
     background-color: var(--accent);
+  }
+
+  .bg-accent\/45 {
+    background-color: var(--accent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-accent\/45 {
+      background-color: color-mix(in oklab, var(--accent) 45%, transparent);
+    }
+  }
+
+  .bg-accent\/50 {
+    background-color: var(--accent);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-accent\/50 {
+      background-color: color-mix(in oklab, var(--accent) 50%, transparent);
+    }
   }
 
   .bg-accent\/55 {
@@ -3882,13 +3910,23 @@
   }
 
   @media (hover: hover) {
-    .hover\:border-primary\/25:hover {
+    .hover\:border-primary:hover, .hover\:border-primary\/25:hover {
       border-color: var(--primary);
     }
 
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:border-primary\/25:hover {
         border-color: color-mix(in oklab, var(--primary) 25%, transparent);
+      }
+    }
+
+    .hover\:border-primary\/35:hover {
+      border-color: var(--primary);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:border-primary\/35:hover {
+        border-color: color-mix(in oklab, var(--primary) 35%, transparent);
       }
     }
 
@@ -3989,6 +4027,16 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-primary\/5:hover {
         background-color: color-mix(in oklab, var(--primary) 5%, transparent);
+      }
+    }
+
+    .hover\:bg-primary\/8:hover {
+      background-color: var(--primary);
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-primary\/8:hover {
+        background-color: color-mix(in oklab, var(--primary) 8%, transparent);
       }
     }
 
@@ -4775,8 +4823,8 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .lg\:grid-cols-6 {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+    .lg\:grid-cols-7 {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
     }
 
     .lg\:grid-cols-12 {

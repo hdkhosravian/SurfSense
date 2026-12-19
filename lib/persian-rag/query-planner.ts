@@ -1,4 +1,5 @@
 import type {
+  DomainProfileConfig,
   QueryIntent,
   QueryPlanResult,
   RagEndpointConfig,
@@ -24,6 +25,8 @@ export interface PlanPersianQueryParams {
   utilityLlm: RagEndpointConfig;
   airGapped: boolean;
   defaultSemanticWeight?: number;
+  domainProfile?: Partial<DomainProfileConfig>;
+  systemPromptOverride?: string;
 }
 
 const INTENT_SEMANTIC_WEIGHTS: Record<QueryIntent, number> = {
@@ -345,22 +348,32 @@ export async function planPersianQuery(
     };
   }
 
-  const systemPrompt = [
-    "شما برنامه‌ریز جست‌وجو (Query Planner) برای یک سامانه RAG پیشرفته فارسی (حسابداری، حقوقی، پزشکی و مدیریتی) هستید.",
-    "بدون نرمال‌سازی قاعده‌ای متن، شکاف بین محاوره/رسمی، نیم‌فاصله، ک/ي و اصطلاحات دوزبانه را با هوش زبانی پر کنید.",
-    "خروجی باید دقیقاً یک شیء JSON معتبر با این کلیدها باشد:",
-    "{",
-    '  "semantic_query": "پرسش بازنویسی‌شده شفاف با رفع ارجاع ضمایر از تاریخچه گفت‌وگو",',
-    '  "lexical_variants": ["۴ تا ۱۰ عبارت یا کلیدواژه دقیق شامل شکل رسمی، محاوره‌ای، با/بدون نیم‌فاصله، ارقام فارسی/لاتین و معادل انگلیسی"],',
-    '  "sub_queries": ["در صورت پیچیده یا چندسندی بودن پرسش، ۲ تا ۳ زیرپرسش متمایز؛ در غیر این صورت آرایه خالی"],',
-    '  "query_intent": "exact_lookup | analytical | analytical_computation | temporal_trend | multi_hop | bilingual | general"',
-    "}",
-    "قوانین:",
-    "- اگر پرسش نیازمند جمع، میانگین، شمارش، تراز، درصد تغییر یا بیشترین/کمترین روی داده‌هاست، query_intent را analytical_computation بگذارید.",
-    "- اگر پرسش نیازمند تلفیق چند سند (مثلاً قرارداد + فاکتور یا الحاقیه + نسخه اصلی) است، query_intent را multi_hop بگذارید و sub_queries را پر کنید.",
-    "- اگر پرسش درباره روند زمانی یا تغییر در بازه تاریخ شمسی است، query_intent را temporal_trend بگذارید.",
-    "- هیچ عدد، مبلغ، دوز دارو یا شماره ماده‌ای را تغییر ندهید. فقط JSON برگردانید.",
-  ].join("\n");
+  const domainTerms = params.domainProfile?.terminology?.slice(0, 12).join("، ");
+  const domainHeader = params.domainProfile?.name
+    ? `دامنه تخصصی فعال: ${params.domainProfile.name}${domainTerms ? ` (اصطلاحات کلیدی: ${domainTerms})` : ""}`
+    : "";
+
+  const systemPrompt =
+    params.systemPromptOverride?.trim() ||
+    [
+      "شما برنامه‌ریز جست‌وجو (Query Planner) برای یک سامانه RAG پیشرفته فارسی و چنددامنه هستید.",
+      domainHeader,
+      "بدون نرمال‌سازی قاعده‌ای متن، شکاف بین محاوره/رسمی، نیم‌فاصله، ک/ي و اصطلاحات دوزبانه را با هوش زبانی پر کنید.",
+      "خروجی باید دقیقاً یک شیء JSON معتبر با این کلیدها باشد:",
+      "{",
+      '  "semantic_query": "پرسش بازنویسی‌شده شفاف با رفع ارجاع ضمایر از تاریخچه گفت‌وگو",',
+      '  "lexical_variants": ["۴ تا ۱۰ عبارت یا کلیدواژه دقیق شامل شکل رسمی، محاوره‌ای، با/بدون نیم‌فاصله، ارقام فارسی/لاتین و معادل انگلیسی"],',
+      '  "sub_queries": ["در صورت پیچیده یا چندسندی بودن پرسش، ۲ تا ۳ زیرپرسش متمایز؛ در غیر این صورت آرایه خالی"],',
+      '  "query_intent": "exact_lookup | analytical | analytical_computation | temporal_trend | multi_hop | bilingual | general"',
+      "}",
+      "قوانین:",
+      "- اگر پرسش نیازمند جمع، میانگین، شمارش، تراز، درصد تغییر یا بیشترین/کمترین روی داده‌هاست، query_intent را analytical_computation بگذارید.",
+      "- اگر پرسش نیازمند تلفیق چند سند (مثلاً قرارداد + فاکتور، مصوبه + آیین‌نامه HR، یا آزمایش + نسخه) است، query_intent را multi_hop بگذارید و sub_queries را پر کنید.",
+      "- اگر پرسش درباره روند زمانی یا تغییر در بازه تاریخ شمسی است، query_intent را temporal_trend بگذارید.",
+      "- هیچ عدد، مبلغ، دوز دارو یا شماره ماده‌ای را تغییر ندهید. فقط JSON برگردانید.",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
   const historySnippet = (params.history ?? [])
     .slice(-4)

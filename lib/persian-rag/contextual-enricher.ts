@@ -1,4 +1,4 @@
-import type { DocumentChunk, RagEndpointConfig } from "../types";
+import type { DocumentChunk, DomainProfileConfig, RagEndpointConfig } from "../types";
 import { callConfiguredLlm } from "./llm-client";
 
 export interface EnrichChunksParams {
@@ -9,6 +9,8 @@ export interface EnrichChunksParams {
   airGapped: boolean;
   enabled: boolean;
   maxChunksToEnrichWithLlm?: number;
+  domainProfile?: Partial<DomainProfileConfig>;
+  systemPromptOverride?: string;
 }
 
 export interface EnrichChunksResult {
@@ -63,14 +65,26 @@ export async function enrichChunksWithLlmContext(
 
   // Process full document in bounded batches (default up to 200 chunks instead of truncating at 20)
   const limit = Math.min(chunks.length, params.maxChunksToEnrichWithLlm ?? 200);
-  const systemPrompt = [
-    "شما یک متخصص نمایه‌سازی فارسی (Contextual Retrieval) هستید.",
-    "برای هر قطعه متن از سند، یک توضیح کوتاه ۵۰ تا ۸۰ توکنی برای بهبود بازیابی بنویسید که شامل موارد زیر باشد:",
-    "1. جایگاه قطعه در سند (عنوان سند، تاریخ/دوره، و بخش/ماده/آزمایش).",
-    "2. معادل‌های جست‌وجویی رایج: معادل رسمی و محاوره‌ای فارسی، شکل‌های نوشتاری رایج و معادل انگلیسی اصطلاحات پزشکی، حقوقی، مالی یا فنی موجود در قطعه.",
-    "قانون ایمنی مطلق (پزشکی، مالی و حقوقی): هرگز هیچ عدد، مبلغ، دوز دارو، بازه مرجع آزمایش، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
-    "فقط متن خلاصه زمینه‌ای را در ۲ جمله کوتاه برگردانید.",
-  ].join("\n");
+  const domainLine = params.domainProfile?.name
+    ? `دامنه تخصصی فعال: ${params.domainProfile.name}${
+        params.domainProfile.terminology?.length
+          ? ` (${params.domainProfile.terminology.slice(0, 10).join("، ")})`
+          : ""
+      }`
+    : "";
+  const systemPrompt =
+    params.systemPromptOverride?.trim() ||
+    [
+      "شما یک متخصص نمایه‌سازی فارسی (Contextual Retrieval) هستید.",
+      domainLine,
+      "برای هر قطعه متن از سند، یک توضیح کوتاه ۵۰ تا ۸۰ توکنی برای بهبود بازیابی بنویسید که شامل موارد زیر باشد:",
+      "1. جایگاه قطعه در سند (عنوان سند، تاریخ/دوره، و بخش/ماده/آزمایش/شاخص).",
+      "2. معادل‌های جست‌وجویی رایج: معادل رسمی و محاوره‌ای فارسی، شکل‌های نوشتاری رایج و معادل انگلیسی اصطلاحات تخصصی موجود در قطعه.",
+      "قانون ایمنی مطلق: هرگز هیچ عدد، مبلغ، دوز دارو، بازه مرجع آزمایش، تاریخ یا شماره ماده‌ای را تغییر ندهید، گرد نکنید یا حدس نزنید.",
+      "فقط متن خلاصه زمینه‌ای را در ۲ جمله کوتاه برگردانید.",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
   const updated: DocumentChunk[] = chunks.map((c) => ({ ...c }));
   let enrichedWithLlmCount = 0;

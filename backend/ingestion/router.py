@@ -36,6 +36,8 @@ from db.schema import (
     VectorSyncOutboxRow,
     WorkspaceRow,
 )
+from domain_profiles.prompt_resolver import resolve_stage_prompt
+from domain_profiles.router import load_workspace_prompt_context
 from ingestion.pipeline import run_seven_stage_ingestion
 from qdrant_store.collections import CHUNKS_ALIAS, SECTIONS_ALIAS, TABLES_ALIAS
 from rag_core.embedder import probe_embedding_model
@@ -60,6 +62,9 @@ class TextIngestBody(ApiModel):
     format: str = "txt"
     raw_text: str
     supersedes_doc_id: str | None = None
+    domain_key: str | None = None
+    subject_ref: str | None = None
+    custom_tags: list[str] = []
     rag_config: dict[str, Any] = {}
     air_gapped: bool | None = None
     is_redacted_for_server: bool = False
@@ -219,6 +224,12 @@ async def upload_binary_document(
     isRedactedForServer: bool | None = Form(default=None),
     rag_config: str | None = Form(default=None),
     ragConfig: str | None = Form(default=None),
+    domain_key: str | None = Form(default=None),
+    domainKey: str | None = Form(default=None),
+    subject_ref: str | None = Form(default=None),
+    subjectRef: str | None = Form(default=None),
+    custom_tags: str | None = Form(default=None),
+    customTags: str | None = Form(default=None),
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     """Stream upload to per-tenant BlobStore, persist PG ledger + job, and return 202 Accepted."""
@@ -236,6 +247,17 @@ async def upload_binary_document(
         else (isRedactedForServer if isRedactedForServer is not None else False)
     )
     eff_rag_config_str = rag_config if rag_config is not None else (ragConfig if ragConfig is not None else "{}")
+    eff_domain_key = (domain_key or domainKey or "").strip().lower() or None
+    eff_subject_ref = sanitize_bounded_text((subject_ref or subjectRef or "").strip(), 160) or None
+    raw_tags = custom_tags if custom_tags is not None else (customTags or "")
+    eff_custom_tags: list[str] = []
+    if raw_tags.strip():
+        try:
+            parsed_tags = json.loads(raw_tags)
+            if isinstance(parsed_tags, list):
+                eff_custom_tags = [sanitize_bounded_text(str(t), 64) for t in parsed_tags if str(t).strip()][:24]
+        except json.JSONDecodeError:
+            eff_custom_tags = [sanitize_bounded_text(t.strip(), 64) for t in raw_tags.split(",") if t.strip()][:24]
 
     filename = sanitize_bounded_text(file.filename or "document.bin", 300)
     fmt = filename.rsplit(".", 1)[-1].lower() if "." in filename else "txt"
@@ -280,6 +302,8 @@ async def upload_binary_document(
             await _assert_workspace_write_access(session, ws, user.uid, eff_folder_id, ancestors)
             effective_owner_id = ws.owner_id
             effective_air_gapped = ws.air_gapped if eff_air_gapped_in is None else (eff_air_gapped_in or ws.air_gapped)
+            if not eff_domain_key and ws.domain_key:
+                eff_domain_key = ws.domain_key
             if not parsed_cfg and ws.rag_config:
                 parsed_cfg = dict(ws.rag_config)
 
@@ -368,6 +392,9 @@ async def upload_binary_document(
                 supersedes_doc_id=validated_supersedes,
                 default_shared_to_workspaces=effective_shared,
                 is_redacted_for_server=eff_redacted,
+                domain_key=eff_domain_key,
+                subject_ref=eff_subject_ref,
+                custom_tags=eff_custom_tags,
                 vector_indexing_state="queued",
             )
         )
@@ -444,6 +471,9 @@ async def upload_binary_document(
             "status": "indexing",
             "indexProgress": 15,
             "contentSha256": blob_meta.content_sha256,
+            "domainKey": eff_domain_key,
+            "subjectRef": eff_subject_ref,
+            "customTags": eff_custom_tags,
         },
     }
 
@@ -554,6 +584,8 @@ async def ingest_text_document(
             await _assert_workspace_write_access(session, ws, user.uid, body.folder_id, ancestors)
             effective_owner_id = ws.owner_id
             effective_air_gapped = ws.air_gapped if body.air_gapped is None else (body.air_gapped or ws.air_gapped)
+            if not body.domain_key and ws.domain_key:
+                body.domain_key = ws.domain_key
             if not effective_cfg and ws.rag_config:
                 effective_cfg = dict(ws.rag_config)
 
@@ -593,6 +625,8 @@ async def ingest_text_document(
             validate_safe_id(body.supersedes_doc_id, "supersedes_doc_id") if body.supersedes_doc_id else None
         )
 
+        clean_subject_ref = sanitize_bounded_text(body.subject_ref.strip(), 160) if body.subject_ref else None
+        clean_custom_tags = [sanitize_bounded_text(str(t), 64) for t in (body.custom_tags or []) if str(t).strip()][:24]
         session.add(
             DocumentRow(
                 id=doc_id,
@@ -608,6 +642,9 @@ async def ingest_text_document(
                 supersedes_doc_id=validated_supersedes,
                 default_shared_to_workspaces=effective_shared,
                 is_redacted_for_server=body.is_redacted_for_server,
+                domain_key=(body.domain_key or "").strip().lower() or None,
+                subject_ref=clean_subject_ref,
+                custom_tags=clean_custom_tags,
                 vector_indexing_state="queued",
             )
         )
@@ -683,6 +720,9 @@ async def ingest_text_document(
             "status": "indexing",
             "indexProgress": 15,
             "rawText": body.raw_text,
+            "domainKey": (body.domain_key or "").strip().lower() or None,
+            "subjectRef": clean_subject_ref,
+            "customTags": clean_custom_tags,
         },
     }
 
@@ -994,12 +1034,26 @@ async def retry_failed_sections(
             session, effective_owner_id, st.qdrant_settings.default_index_id
         )
 
+        effective_domain_profile: dict[str, Any] | None = None
+        schema_sys_override: str | None = None
+        if doc.container_type == "workspace":
+            prompt_ctx = await load_workspace_prompt_context(
+                session,
+                owner_id=effective_owner_id,
+                workspace_id=doc.container_id,
+            )
+            effective_domain_profile = prompt_ctx.domain_profile
+            resolved_schema = resolve_stage_prompt("schema_extraction", prompt_ctx)
+            schema_sys_override = resolved_schema.system_prompt
+
     # Phase 2: lock-free LLM schema extraction outside PostgreSQL transactions.
     schemas, failed_ids = await extract_sections_bounded(
         to_run,
         document_title=doc_title,
         rag_config=effective_cfg,
         air_gapped=effective_air_gapped,
+        domain_profile=effective_domain_profile,
+        system_prompt_override=schema_sys_override,
     )
 
     # Phase 3: short write transaction to update sections, child chunk llm_context, and enqueue metadata sync.

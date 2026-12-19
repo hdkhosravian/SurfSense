@@ -10,10 +10,18 @@ import { useResearchSlice } from "@/components/workspace/hooks/use-research-slic
 import { useSettingsSlice } from "@/components/workspace/hooks/use-settings-slice";
 import { useStudioToolsSlice } from "@/components/workspace/hooks/use-studio-tools-slice";
 import { resolveEffectiveKnowledgeCorpus } from "@/lib/global-library/corpus-resolver";
+import { mergeDomainProfile } from "@/lib/domain-profiles/presets";
+import { resolveWorkspacePrompts } from "@/lib/domain-profiles/prompt-resolver";
 import { INITIAL_WORKSPACES } from "@/lib/seed-data";
 import { INITIAL_GLOBAL_LIBRARY } from "@/lib/global-library/seed";
 import { v2Client } from "@/lib/v2-client";
-import type { GlobalLibraryState, WorkspaceRecord } from "@/lib/types";
+import type {
+  DomainProfileConfig,
+  GlobalLibraryState,
+  PromptStage,
+  ResolvedPromptView,
+  WorkspaceRecord,
+} from "@/lib/types";
 
 const DEFAULT_SCOPE: WorkspaceRecord["scope"] = {
   all: true,
@@ -45,6 +53,10 @@ function normalizeWorkspace(raw: Partial<WorkspaceRecord> & { id: string; name?:
     name: raw.name || "فضای کاری",
     description: raw.description || "",
     updatedAt: raw.updatedAt || now,
+    domainKey: raw.domainKey || "general",
+    domainProfile: raw.domainProfile,
+    promptConfig: raw.promptConfig,
+    airGapped: raw.airGapped,
     folders: Array.isArray(raw.folders) ? raw.folders : [],
     documents: Array.isArray(raw.documents) ? raw.documents : [],
     scope: raw.scope && typeof raw.scope === "object"
@@ -274,8 +286,74 @@ export function useWorkspaceStore() {
     [user]
   );
 
-  // Settings, Models, Egress, Job Packs, MCP, Connections, Eval
+  // Settings, Models, Egress, Job Packs, MCP, Connections, Eval, Domain Profiles
   const settings = useSettingsSlice(user?.uid ?? null);
+
+  const activeDomainProfile = useMemo<DomainProfileConfig>(() => {
+    const key = activeWorkspace.domainKey || "general";
+    const matched = settings.domainProfiles.find((p) => p.domainKey === key);
+    return mergeDomainProfile(
+      matched ? matched.domainKey : key,
+      matched
+        ? { ...matched, ...(activeWorkspace.domainProfile || {}) }
+        : activeWorkspace.domainProfile
+    );
+  }, [activeWorkspace.domainKey, activeWorkspace.domainProfile, settings.domainProfiles]);
+
+  const [resolvedPrompts, setResolvedPrompts] = useState<ResolvedPromptView[]>(() =>
+    resolveWorkspacePrompts({
+      workspaceName: INITIAL_WORKSPACES[0].name,
+      domainKey: INITIAL_WORKSPACES[0].domainKey || "corporate_governance",
+    })
+  );
+  const [isLoadingPrompts, setIsLoadingPrompts] = useState(false);
+
+  const refreshWorkspacePrompts = useCallback(
+    async (wsId: string, fallbackProfile: DomainProfileConfig, wsName: string) => {
+      if (!user || !hasHydratedBackend || !wsId || wsId === "ws_empty_placeholder") {
+        setResolvedPrompts(
+          resolveWorkspacePrompts({
+            workspaceName: wsName,
+            domainKey: fallbackProfile.domainKey,
+            domainProfile: fallbackProfile,
+          })
+        );
+        return;
+      }
+      setIsLoadingPrompts(true);
+      try {
+        const res = await v2Client.listWorkspacePrompts({ workspaceId: wsId });
+        if (Array.isArray(res.prompts) && res.prompts.length > 0) {
+          setResolvedPrompts(res.prompts);
+        }
+      } catch {
+        setResolvedPrompts(
+          resolveWorkspacePrompts({
+            workspaceName: wsName,
+            domainKey: fallbackProfile.domainKey,
+            domainProfile: fallbackProfile,
+          })
+        );
+      } finally {
+        setIsLoadingPrompts(false);
+      }
+    },
+    [user, hasHydratedBackend]
+  );
+
+  useEffect(() => {
+    void refreshWorkspacePrompts(
+      activeWorkspace.id,
+      activeDomainProfile,
+      activeWorkspace.name
+    );
+  }, [
+    activeWorkspace.id,
+    activeWorkspace.name,
+    activeWorkspace.domainKey,
+    activeDomainProfile,
+    refreshWorkspacePrompts,
+  ]);
 
   // Resolved document scope (workspace + global library policy)
   const resolvedScope = useMemo(() => {
@@ -312,11 +390,20 @@ export function useWorkspaceStore() {
   );
 
   const createWorkspace = useCallback(
-    (name: string, description: string) => {
+    (
+      name: string,
+      description: string,
+      options?: { domainKey?: string; scaffoldDefaultFolders?: boolean }
+    ) => {
       const cleanName = name.trim();
       if (!cleanName) return;
       void v2Client
-        .createWorkspace({ name: cleanName, description: description.trim() })
+        .createWorkspace({
+          name: cleanName,
+          description: description.trim(),
+          domainKey: options?.domainKey || "general",
+          scaffoldDefaultFolders: options?.scaffoldDefaultFolders ?? true,
+        })
         .then((res) => {
           const created = normalizeWorkspace(res.workspace);
           if (created.threads.length === 0) {
@@ -338,6 +425,107 @@ export function useWorkspaceStore() {
         .catch((err) => toast.error(err instanceof Error ? err.message : "ایجاد فضای کاری ناموفق بود."));
     },
     []
+  );
+
+  const updateWorkspaceDomain = useCallback(
+    async (
+      domainKey: string,
+      options?: {
+        domainProfile?: Partial<DomainProfileConfig>;
+        scaffoldDefaultFolders?: boolean;
+      }
+    ) => {
+      const wsId = activeWorkspace.id;
+      try {
+        const res = await v2Client.updateWorkspace(wsId, {
+          domainKey,
+          ...(options?.domainProfile ? { domainProfile: options.domainProfile } : {}),
+          ...(options?.scaffoldDefaultFolders ? { scaffoldDefaultFolders: true } : {}),
+        });
+        const updated = normalizeWorkspace(res.workspace);
+        setWorkspaces((prev) =>
+          prev.map((ws) => (ws.id === wsId ? { ...ws, ...updated } : ws))
+        );
+        const nextProfile = mergeDomainProfile(
+          updated.domainKey || domainKey,
+          updated.domainProfile || options?.domainProfile
+        );
+        await refreshWorkspacePrompts(wsId, nextProfile, updated.name);
+        toast.success(
+          options?.scaffoldDefaultFolders
+            ? `دامنه «${nextProfile.name}» و پوشه‌های پیش‌فرض آن اعمال شد.`
+            : `پروفایل دامنه «${nextProfile.name}» برای این فضای کاری ذخیره شد.`
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "به‌روزرسانی دامنه فضای کاری ناموفق بود.");
+      }
+    },
+    [activeWorkspace.id, refreshWorkspacePrompts]
+  );
+
+  const saveWorkspacePrompt = useCallback(
+    async (stage: PromptStage, systemPrompt: string, userTemplate: string) => {
+      try {
+        await v2Client.savePromptTemplate(stage, {
+          workspaceId: activeWorkspace.id,
+          domainKey: activeWorkspace.domainKey || "general",
+          systemPrompt,
+          userTemplate,
+        });
+        await refreshWorkspacePrompts(
+          activeWorkspace.id,
+          activeDomainProfile,
+          activeWorkspace.name
+        );
+        toast.success("پرامپت مرحله انتخابی برای این فضای کاری ذخیره و فعال شد.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "ذخیره پرامپت ناموفق بود.");
+      }
+    },
+    [activeWorkspace.id, activeWorkspace.domainKey, activeWorkspace.name, activeDomainProfile, refreshWorkspacePrompts]
+  );
+
+  const resetWorkspacePrompt = useCallback(
+    async (stage: PromptStage) => {
+      try {
+        await v2Client.resetPromptTemplate(stage, {
+          workspaceId: activeWorkspace.id,
+          domainKey: activeWorkspace.domainKey || "general",
+        });
+        await refreshWorkspacePrompts(
+          activeWorkspace.id,
+          activeDomainProfile,
+          activeWorkspace.name
+        );
+        toast.info("پرامپت این مرحله به پیش‌فرض دامنه بازنشانی شد.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "بازنشانی پرامپت ناموفق بود.");
+      }
+    },
+    [activeWorkspace.id, activeWorkspace.domainKey, activeWorkspace.name, activeDomainProfile, refreshWorkspacePrompts]
+  );
+
+  const previewWorkspacePrompt = useCallback(
+    async (stage: PromptStage, systemPrompt: string, userTemplate: string) => {
+      try {
+        const res = await v2Client.previewPromptTemplate({
+          stage,
+          workspaceId: activeWorkspace.id,
+          domainKey: activeWorkspace.domainKey || "general",
+          systemPrompt,
+          userTemplate,
+        });
+        return {
+          systemRendered: res.systemRendered,
+          userRendered: res.userRendered,
+          source: res.source,
+        };
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "پیش‌نمایش پرامپت ناموفق بود.");
+        return null;
+      }
+    },
+    [activeWorkspace.id, activeWorkspace.domainKey]
   );
 
   const renameActiveWorkspace = useCallback(
@@ -634,6 +822,13 @@ export function useWorkspaceStore() {
     toggleWorkspaceGlobalDocScope,
     rotateActiveWorkspaceEncryptionKey,
     wipeEncryptedLocalCache,
+    activeDomainProfile,
+    resolvedPrompts,
+    isLoadingPrompts,
+    updateWorkspaceDomain,
+    saveWorkspacePrompt,
+    resetWorkspacePrompt,
+    previewWorkspacePrompt,
     ...settings,
     ...docsSlice,
     ...researchSlice,

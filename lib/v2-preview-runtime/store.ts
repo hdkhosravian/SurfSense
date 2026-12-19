@@ -13,6 +13,7 @@ import {
 import { INITIAL_GLOBAL_LIBRARY } from "@/lib/global-library/seed";
 import type {
   ApiConnection,
+  DomainProfileConfig,
   EgressHost,
   GlobalLibraryState,
   JobPack,
@@ -20,11 +21,24 @@ import type {
   PersianEvalReport,
   PersianRagConfig,
   PluginServer,
+  PromptStage,
   ReduceMotionMode,
   SourceDocument,
   WorkspaceRecord,
 } from "@/lib/types";
 import type { SecurityAuditEvent, VaultKeyringRecord } from "@/lib/vault-crypto/types";
+
+export interface PreviewPromptTemplateRecord {
+  id: string;
+  workspaceId: string | null;
+  domainKey: string;
+  stage: PromptStage;
+  systemPrompt: string;
+  userTemplate: string;
+  version: number;
+  isActive: boolean;
+  updatedAt: string;
+}
 
 export interface PreviewUserRecord {
   id: string;
@@ -156,6 +170,8 @@ export interface PreviewState {
   shareLinks: Record<string, PreviewShareLink>;
   jobs: Record<string, PreviewIngestionJob>;
   evalReportsByUser: Record<string, PersianEvalReport[]>;
+  customDomainProfilesByUser: Record<string, DomainProfileConfig[]>;
+  promptTemplatesByUser: Record<string, PreviewPromptTemplateRecord[]>;
 }
 
 const STATE_FILE = process.env.LENZ_PREVIEW_STATE_FILE || "/tmp/lenz-v2-preview-state.json";
@@ -177,6 +193,8 @@ function createEmptyState(): PreviewState {
     shareLinks: {},
     jobs: {},
     evalReportsByUser: {},
+    customDomainProfilesByUser: {},
+    promptTemplatesByUser: {},
   };
 }
 
@@ -191,6 +209,8 @@ export function getPreviewState(): PreviewState {
       globalForStore.__lenzV2PreviewState = {
         ...createEmptyState(),
         ...parsed,
+        customDomainProfilesByUser: parsed.customDomainProfilesByUser ?? {},
+        promptTemplatesByUser: parsed.promptTemplatesByUser ?? {},
       };
       return globalForStore.__lenzV2PreviewState;
     }
@@ -265,34 +285,97 @@ export function seedNewUserData(userId: string): void {
           kind: jp.kind,
           version: jp.version,
           description: jp.description,
+          domainKey: jp.domainKey,
+          domains: jp.domains,
         },
         rules:
-          jp.kind === "word-clauses/1"
+          jp.id === "pack-clinical-safety"
             ? [
                 {
                   id: `${jp.id}_r1`,
-                  title: "سقف مسئولیت قراردادی",
+                  title: "کنترل تداخل دارویی و حساسیت بیمار",
                   severity: "بالا",
-                  pattern: "مسئولیت نامحدود|خسارت نامحدود",
-                  guidance: "سقف مسئولیت طرفین را به ارزش کل قرارداد یا ۱۲ ماه حق‌الزحمه محدود کنید.",
+                  pattern: "Metformin|متفورمین|حساسیت|آلرژی|تداخل|Atorvastatin",
+                  guidance: "سوابق حساسیت دارویی و تداخلات احتمالی با عملکرد کلیوی (eGFR/Creatinine) را پیش از تایید نسخه بررسی کنید.",
                 },
                 {
                   id: `${jp.id}_r2`,
-                  title: "محرمانگی و مالکیت فکری",
+                  title: "ثبت پیگیری و بازه تکرار آزمایش‌ها",
                   severity: "متوسط",
-                  pattern: "مالکیت فکری|محرمانگی|NDA",
-                  guidance: "مدت تعهد محرمانگی را به ۳ تا ۵ سال پس از خاتمه قرارداد مشخص کنید.",
+                  pattern: "HbA1c|FBS|هفته|پیگیری|آزمایش",
+                  guidance: "بازه دقیق پیگیری بالینی و هشدار علائم قرمز برای مراجعه فوری بیمار ثبت شود.",
                 },
               ]
-            : [
-                {
-                  id: `${jp.id}_r1`,
-                  title: "الزام پاسخ مستند در پرسشنامه امنیتی",
-                  severity: "متوسط",
-                  pattern: "ISO|رمزنگاری|دسترسی",
-                  guidance: "هر پاسخ «بله» باید همراه با نقل‌قول مستقیم از سند سیاستی باشد.",
-                },
-              ],
+            : jp.id === "pack-financial-audit"
+              ? [
+                  {
+                    id: `${jp.id}_r1`,
+                    title: "کنترل انحراف بودجه و تطبیق صورت‌های مالی",
+                    severity: "بالا",
+                    pattern: "انحراف|بودجه|سود|زیان|بدهکاری|ترازنامه|مالیات",
+                    guidance: "دلیل انحراف بالای ۱۰٪ بین بودجه مصوب و عملکرد واقعی همراه با سند حسابداری مستند شود.",
+                  },
+                  {
+                    id: `${jp.id}_r2`,
+                    title: "افشای ریسک‌های مالیاتی و ذخیره قانونی",
+                    severity: "متوسط",
+                    pattern: "مالیات|ذخیره|حسابرس|ارزش افزوده",
+                    guidance: "مبلغ ذخیره مالیاتی و تعهدات احتمالی در یادداشت‌های توضیحی صورت مالی درج گردد.",
+                  },
+                ]
+              : jp.id === "pack-corp-gov-hr"
+                ? [
+                    {
+                      id: `${jp.id}_r1`,
+                      title: "تفکیک اختیارات هیئت‌مدیره و تعارض منافع",
+                      severity: "بالا",
+                      pattern: "هیئت‌مدیره|مصوبه|تعارض منافع|حد نصاب|کمیته",
+                      guidance: "هرگونه معامله با اشخاص وابسته نیازمند افشای کامل و تصویب بدون رأی ذی‌نفع در کمیته حسابرسی است.",
+                    },
+                    {
+                      id: `${jp.id}_r2`,
+                      title: "انطباق آیین‌نامه HR، حقوق و مزایا و قانون کار",
+                      severity: "متوسط",
+                      pattern: "منابع انسانی|قرارداد کار|حقوق|اضافه‌کاری|مرخصی|کارکنان|HR",
+                      guidance: "تطابق ساعات کار، بیمه، سنوات و ارزیابی عملکرد کارکنان با قانون کار و مصوبات هیئت‌مدیره تایید شود.",
+                    },
+                  ]
+                : jp.id === "pack-management-okr"
+                  ? [
+                      {
+                        id: `${jp.id}_r1`,
+                        title: "شفافیت مالک، شاخص کمی KPI و مهلت اجرا",
+                        severity: "متوسط",
+                        pattern: "KPI|OKR|هدف|شاخص|تاخیر|پروژه|فصل",
+                        guidance: "برای هر هدف راهبردی، مالک پاسخگو، عدد هدف کمی و تاریخ بازبینی فصلی مشخص باشد.",
+                      },
+                    ]
+                  : jp.kind === "word-clauses/1"
+                    ? [
+                        {
+                          id: `${jp.id}_r1`,
+                          title: "سقف مسئولیت قراردادی",
+                          severity: "بالا",
+                          pattern: "مسئولیت نامحدود|خسارت نامحدود|جریمه",
+                          guidance: "سقف مسئولیت طرفین را به ارزش کل قرارداد یا ۱۲ ماه حق‌الزحمه محدود کنید.",
+                        },
+                        {
+                          id: `${jp.id}_r2`,
+                          title: "محرمانگی و مالکیت فکری",
+                          severity: "متوسط",
+                          pattern: "مالکیت فکری|محرمانگی|NDA",
+                          guidance: "مدت تعهد محرمانگی را به ۳ تا ۵ سال پس از خاتمه قرارداد مشخص کنید.",
+                        },
+                      ]
+                    : [
+                        {
+                          id: `${jp.id}_r1`,
+                          title: "الزام پاسخ مستند در چک‌لیست انطباق",
+                          severity: "متوسط",
+                          pattern: "ISO|رمزنگاری|دسترسی|ممیزی|گزارش",
+                          guidance: "هر پاسخ «بله» باید همراه با نقل‌قول مستقیم از سند سیاستی باشد.",
+                        },
+                      ],
       })),
       mcpServers: INITIAL_PLUGINS.map((p) => ({
         ...p,

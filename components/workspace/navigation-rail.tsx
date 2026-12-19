@@ -20,13 +20,14 @@ import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/components/providers/auth-provider";
 import { NAV_ITEMS } from "@/components/workspace/nav-config";
 import { toPersianDigits } from "@/lib/research-engine";
-import type { NavSection, WorkspaceRecord } from "@/lib/types";
+import type { DomainProfileConfig, NavSection, WorkspaceRecord } from "@/lib/types";
 
 interface NavigationRailProps {
   activeNav: NavSection;
   onSelectNav: (nav: NavSection) => void;
   workspaces: WorkspaceRecord[];
   activeWorkspace: WorkspaceRecord;
+  activeDomainProfile?: DomainProfileConfig;
   globalDocCount?: number;
   pendingInviteCount?: number;
   onSelectWorkspace: (wsId: string) => void;
@@ -45,6 +46,7 @@ export const NavigationRail = React.memo(function NavigationRail({
   onSelectNav,
   workspaces,
   activeWorkspace,
+  activeDomainProfile,
   globalDocCount = 0,
   pendingInviteCount = 0,
   onSelectWorkspace,
@@ -107,9 +109,11 @@ export const NavigationRail = React.memo(function NavigationRail({
                 <p className="text-xs font-bold text-foreground truncate">
                   {activeWorkspace.name}
                 </p>
-                <p className="text-[11px] text-muted-foreground persian-nums">
-                  {toPersianDigits(activeWorkspace.documents.length)} سند ·{" "}
-                  {toPersianDigits(workspaces.length)} فضای کاری
+                <p className="text-[11px] text-muted-foreground persian-nums truncate">
+                  {activeDomainProfile?.uiLabels.workspaceBadge
+                    ? `${activeDomainProfile.uiLabels.workspaceBadge} · `
+                    : ""}
+                  {toPersianDigits(activeWorkspace.documents.length)} سند
                 </p>
               </div>
             </div>
@@ -220,6 +224,14 @@ export const NavigationRail = React.memo(function NavigationRail({
                 {items.map((item) => {
                   const Icon = item.icon;
                   const active = activeNav === item.id;
+                  const resolvedLabel =
+                    item.id === "redline" && activeDomainProfile?.uiLabels.reviewNavTitle
+                      ? activeDomainProfile.uiLabels.reviewNavTitle
+                      : item.label;
+                  const resolvedCaption =
+                    item.id === "redline" && activeDomainProfile?.uiLabels.reviewNavCaption
+                      ? activeDomainProfile.uiLabels.reviewNavCaption
+                      : item.caption;
                   return (
                     <button
                       key={item.id}
@@ -245,7 +257,7 @@ export const NavigationRail = React.memo(function NavigationRail({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="block text-sm leading-tight whitespace-nowrap truncate">
-                            {item.label}
+                            {resolvedLabel}
                           </span>
                           {item.id === "global-library" && globalDocCount > 0 && (
                             <span className="text-[11px] font-normal text-muted-foreground persian-nums tabular-nums shrink-0">
@@ -262,7 +274,7 @@ export const NavigationRail = React.memo(function NavigationRail({
                           )}
                         </div>
                         <span className="block text-[11px] font-normal text-muted-foreground mt-0.5 truncate">
-                          {item.caption}
+                          {resolvedCaption}
                         </span>
                       </div>
                     </button>

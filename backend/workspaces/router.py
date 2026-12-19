@@ -53,10 +53,17 @@ from workspaces.policy import (
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
 
+from domain_profiles.presets import merge_domain_profile
+
+
 class WorkspaceCreateBody(ApiModel):
     id: str | None = None
     name: str = Field(min_length=1, max_length=240)
     description: str = Field(default="", max_length=2000)
+    domain_key: str = Field(default="general", max_length=64)
+    domain_profile: dict[str, Any] = Field(default_factory=dict)
+    prompt_config: dict[str, Any] = Field(default_factory=dict)
+    scaffold_default_folders: bool = False
     air_gapped: bool = True
     vault_enabled: bool = False
     vault_server_indexing_opt_in: bool = False
@@ -73,6 +80,9 @@ class WorkspaceUpdateBody(ApiModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=240)
     description: str | None = Field(default=None, max_length=2000)
+    domain_key: str | None = Field(default=None, max_length=64)
+    domain_profile: dict[str, Any] | None = None
+    prompt_config: dict[str, Any] | None = None
     air_gapped: bool | None = None
     folders: list[dict[str, Any]] | None = None
     scope: dict[str, Any] | None = None
@@ -112,12 +122,18 @@ def _db_pool(request: Request) -> Any:
 
 
 def _serialize_workspace(row: WorkspaceRow, access_role: str = "owner") -> dict[str, Any]:
+    domain_key = getattr(row, "domain_key", None) or "general"
+    domain_profile = getattr(row, "domain_profile", None) or {}
+    prompt_config = getattr(row, "prompt_config", None) or {}
     return {
         "id": row.id,
         "ownerId": row.owner_id,
         "accessRole": access_role,
         "name": row.name,
         "description": row.description,
+        "domainKey": domain_key,
+        "domainProfile": domain_profile,
+        "promptConfig": prompt_config,
         "airGapped": row.air_gapped,
         "vaultEnabled": row.vault_enabled,
         "vaultServerIndexingOptIn": row.vault_server_indexing_opt_in,
@@ -234,17 +250,41 @@ async def create_workspace(
 ) -> dict[str, Any]:
     pool = _db_pool(request)
     ws_id = validate_safe_id(body.id, "workspace_id") if body.id else f"ws_{uuid.uuid4().hex[:16]}"
+    resolved_domain = (body.domain_key or "general").strip().lower() or "general"
+    merged_profile = merge_domain_profile(resolved_domain, body.domain_profile or {})
+
+    initial_folders = list(body.folders or [])
+    if body.scaffold_default_folders and not initial_folders:
+        for folder_name in merged_profile.get("defaultFolders") or []:
+            initial_folders.append(
+                {
+                    "id": f"fld_{uuid.uuid4().hex[:10]}",
+                    "name": str(folder_name),
+                    "parentId": None,
+                    "description": "",
+                    "allowUploads": True,
+                }
+            )
+
+    default_privacy = merged_profile.get("defaultPrivacy") or {}
+    air_gapped = body.air_gapped
+    if resolved_domain == "clinical_patient" and "air_gapped" not in body.model_fields_set:
+        air_gapped = bool(default_privacy.get("airGapMode", True))
+
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = WorkspaceRow(
             id=ws_id,
             owner_id=user.uid,
             name=sanitize_bounded_text(body.name, 240),
             description=sanitize_bounded_text(body.description, 2000),
-            air_gapped=body.air_gapped,
+            domain_key=resolved_domain,
+            domain_profile=body.domain_profile or {},
+            prompt_config=body.prompt_config or {},
+            air_gapped=air_gapped,
             vault_enabled=body.vault_enabled,
             vault_server_indexing_opt_in=body.vault_server_indexing_opt_in,
             pii_redaction_mode=body.pii_redaction_mode,
-            folders=body.folders,
+            folders=initial_folders,
             scope=body.scope,
             global_library_policy=body.global_library_policy,
             rag_config=body.rag_config,
@@ -270,7 +310,10 @@ async def update_workspace(
 
         updates = body.model_dump(exclude_unset=True)
         folders_changed = "folders" in updates
+        domain_changed = "domain_key" in updates or "domain_profile" in updates
         for attr, val in updates.items():
+            if attr == "domain_key" and val is not None:
+                val = str(val).strip().lower() or "general"
             setattr(row, attr, val)
 
         await session.flush()
@@ -284,6 +327,37 @@ async def update_workspace(
                 force_sync=True,
             )
             await recompile_all_workspace_gates(session, row)
+        if domain_changed:
+            # Propagate updated workspace domain & compliance tags to all workspace documents in PostgreSQL & Qdrant.
+            merged = merge_domain_profile(row.domain_key, row.domain_profile or {})
+            compliance_tags = list(merged.get("complianceTags") or [])
+            profile_id = str(merged.get("id") or f"preset-{row.domain_key}")
+            docs = (
+                await session.execute(
+                    select(DocumentRow).where(
+                        DocumentRow.container_type == "workspace",
+                        DocumentRow.container_id == ws_id,
+                    )
+                )
+            ).scalars().all()
+            target_collections = await resolve_tenant_qdrant_collections(session, row.owner_id)
+            for doc in docs:
+                doc.domain_key = row.domain_key
+                session.add(
+                    VectorSyncOutboxRow(
+                        owner_id=row.owner_id,
+                        operation="patch_metadata",
+                        entity_id=doc.id,
+                        payload_json={
+                            "patch": {
+                                "workspace_domain": row.domain_key,
+                                "domain_profile_id": profile_id,
+                                "compliance_tags": compliance_tags,
+                            },
+                            "collections": target_collections,
+                        },
+                    )
+                )
         return {"workspace": _serialize_workspace(row, access_role=role or "editor")}
 
 

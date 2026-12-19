@@ -118,6 +118,7 @@ async def repair_pdf_page_with_vlm(
     rag_config: dict[str, Any] | None = None,
     air_gapped: bool = True,
     page_signals: dict[str, Any] | None = None,
+    prompt_override: str | None = None,
 ) -> str:
     """Repair a corrupted, scanned, math-heavy, or chart-heavy PDF page image into verbatim Markdown + LaTeX."""
     sig = page_signals or {}
@@ -136,12 +137,13 @@ async def repair_pdf_page_with_vlm(
             "Reconstruct all bordered and borderless tables as GitHub-Flavored Markdown tables. Flatten merged multi-row headers as 'Parent — Child' and keep unit/scale headers (e.g. ارقام به میلیون ریال) directly above the table."
         )
     extra_block = (" " + " ".join(extra_directives)) if extra_directives else ""
-    prompt = (
+    base_prompt = (
         f"Extract all text, headings, footnotes, equations, and tables from page {page_number} into clean Markdown in true reading order. "
         "Preserve Persian/Arabic script, ZWNJ (نیم‌فاصله), accounting parentheses (e.g. (25,000)), and exact numbers verbatim. "
         "Use LaTeX ($...$ / $$...$$) for mathematical expressions and standard Markdown pipe tables for tabular data."
         f"{extra_block} Output Markdown only without commentary."
     )
+    prompt = f"{prompt_override.strip()}\n\n{base_prompt}" if (prompt_override and prompt_override.strip()) else base_prompt
     cfg = rag_config or {}
     vlm_url = str(
         cfg.get("vlmBaseUrl")

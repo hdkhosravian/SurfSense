@@ -29,7 +29,15 @@ import {
   evaluateGlobalUploadPolicy,
   MAX_GLOBAL_FOLDERS,
 } from "@/lib/global-library/policy-engine";
-import type { DocumentFormat, FolderItem, SourceDocument, WorkspaceRecord } from "@/lib/types";
+import { mergeDomainProfile } from "@/lib/domain-profiles/presets";
+import type {
+  DocumentFormat,
+  DomainProfileConfig,
+  FolderItem,
+  SourceDocument,
+  WorkspacePromptConfig,
+  WorkspaceRecord,
+} from "@/lib/types";
 
 function resolveWorkspaceGate(
   workspaceId: string,
@@ -219,16 +227,58 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     if (!name) return NextResponse.json({ detail: "نام فضای کاری الزامی است." }, { status: 400 });
     const id = typeof body.id === "string" && body.id.trim() ? body.id.trim() : randomId("ws");
     const now = new Date().toISOString();
+    const rawDomainKey =
+      typeof body.domainKey === "string" && body.domainKey.trim()
+        ? body.domainKey.trim()
+        : typeof body.domain_key === "string" && body.domain_key.trim()
+          ? body.domain_key.trim()
+          : "general";
+    const customProfiles = state.customDomainProfilesByUser[auth.user.uid] || [];
+    const customMatch = customProfiles.find((p) => p.domainKey === rawDomainKey || p.id === rawDomainKey);
+    const domainProfilePatch =
+      body.domainProfile && typeof body.domainProfile === "object"
+        ? (body.domainProfile as Partial<DomainProfileConfig>)
+        : body.domain_profile && typeof body.domain_profile === "object"
+          ? (body.domain_profile as Partial<DomainProfileConfig>)
+          : undefined;
+    const resolvedProfile = mergeDomainProfile(
+      customMatch ? customMatch.domainKey : rawDomainKey,
+      customMatch ? { ...customMatch, ...(domainProfilePatch || {}) } : domainProfilePatch
+    );
+    const scaffoldDefaultFolders =
+      body.scaffoldDefaultFolders === true || body.scaffold_default_folders === true;
+    const initialFolders: FolderItem[] = Array.isArray(body.folders) && body.folders.length > 0
+      ? (body.folders as FolderItem[])
+      : scaffoldDefaultFolders
+        ? resolvedProfile.defaultFolders.map((folderName, idx) => ({
+            id: randomId(`fld_${idx}`),
+            name: folderName,
+            parentId: null,
+            description: `پوشه پیش‌فرض دامنه ${resolvedProfile.name}`,
+            allowUploads: true,
+          }))
+        : [];
+    const airGapped =
+      typeof body.airGapped === "boolean"
+        ? body.airGapped
+        : resolvedProfile.defaultPrivacy?.airGapMode !== false;
+
     const ws = {
       id,
       ownerId: auth.user.uid,
       name: name.slice(0, 240),
-      description: String(body.description || "").slice(0, 2000),
+      description: String(body.description || resolvedProfile.description || "").slice(0, 2000),
       updatedAt: now,
-      airGapped: body.airGapped !== false,
+      domainKey: resolvedProfile.domainKey,
+      domainProfile: domainProfilePatch || (customMatch ? customMatch : undefined),
+      promptConfig:
+        body.promptConfig && typeof body.promptConfig === "object"
+          ? (body.promptConfig as WorkspacePromptConfig)
+          : undefined,
+      airGapped,
       vaultServerIndexingOptIn: false,
-      piiRedactionMode: "none",
-      folders: Array.isArray(body.folders) ? (body.folders as FolderItem[]) : [],
+      piiRedactionMode: resolvedProfile.defaultPrivacy?.piiMasking ? "mask_pii" : "none",
+      folders: initialFolders,
       documents: [],
       scope: (body.scope as WorkspaceRecord["scope"]) || {
         all: true,
@@ -250,7 +300,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       threads: [
         {
           id: randomId("thr"),
-          title: "پژوهش اولیه",
+          title: `پژوهش اولیه · ${resolvedProfile.uiLabels.workspaceBadge}`,
           updatedAt: now,
           mode: "grounded" as const,
           messages: [],
@@ -481,6 +531,39 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       if (typeof body.name === "string" && body.name.trim()) ws.name = body.name.trim().slice(0, 240);
       if (typeof body.description === "string") ws.description = body.description.slice(0, 2000);
       if (typeof body.airGapped === "boolean") ws.airGapped = body.airGapped;
+      if (typeof body.domainKey === "string" && body.domainKey.trim()) {
+        ws.domainKey = body.domainKey.trim();
+      } else if (typeof body.domain_key === "string" && body.domain_key.trim()) {
+        ws.domainKey = body.domain_key.trim();
+      }
+      if (body.domainProfile && typeof body.domainProfile === "object") {
+        ws.domainProfile = body.domainProfile as Partial<DomainProfileConfig>;
+      } else if (body.domain_profile && typeof body.domain_profile === "object") {
+        ws.domainProfile = body.domain_profile as Partial<DomainProfileConfig>;
+      }
+      if (body.promptConfig && typeof body.promptConfig === "object") {
+        ws.promptConfig = body.promptConfig as WorkspacePromptConfig;
+      } else if (body.prompt_config && typeof body.prompt_config === "object") {
+        ws.promptConfig = body.prompt_config as WorkspacePromptConfig;
+      }
+      if (body.scaffoldDefaultFolders === true || body.scaffold_default_folders === true) {
+        const customProfiles = state.customDomainProfilesByUser[auth.user.uid] || [];
+        const customMatch = customProfiles.find((p) => p.domainKey === ws.domainKey);
+        const profile = mergeDomainProfile(ws.domainKey || "general", customMatch || ws.domainProfile);
+        const existingNames = new Set(ws.folders.map((f) => f.name.trim()));
+        const additions: FolderItem[] = profile.defaultFolders
+          .filter((name) => !existingNames.has(name.trim()))
+          .map((name, idx) => ({
+            id: randomId(`fld_${idx}`),
+            name,
+            parentId: null,
+            description: `پوشه پیش‌فرض دامنه ${profile.name}`,
+            allowUploads: true,
+          }));
+        if (additions.length > 0) {
+          ws.folders = [...ws.folders, ...additions];
+        }
+      }
       if (Array.isArray(body.folders)) {
         ws.folders = body.folders as FolderItem[];
         ws.documents = refreshDocumentFolderPaths(ws.documents, ws.folders);
@@ -694,12 +777,24 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     let folderId: string | null = null;
     let isGlobal = false;
     let sourceUrl: string | undefined;
+    let domainKey: string | undefined;
+    let subjectRef: string | undefined;
+    let customTags: string[] | undefined;
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
       workspaceId = String(form.get("workspaceId") || form.get("workspace_id") || "");
       folderId = (form.get("folderId") || form.get("folder_id") || null) as string | null;
       isGlobal = String(form.get("isGlobal") || form.get("is_global") || "") === "true";
+      domainKey = String(form.get("domainKey") || form.get("domain_key") || "").trim() || undefined;
+      subjectRef = String(form.get("subjectRef") || form.get("subject_ref") || "").trim() || undefined;
+      const rawTags = String(form.get("customTags") || form.get("custom_tags") || "").trim();
+      if (rawTags) {
+        customTags = rawTags
+          .split(/[,،]+/)
+          .map((t) => t.trim())
+          .filter(Boolean);
+      }
       const file = form.get("file");
       if (file instanceof File) {
         title = String(form.get("title") || file.name).trim() || file.name;
@@ -722,8 +817,23 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       format = (body.format as DocumentFormat) || detectFormat(title, "note");
       sizeBytes = Number(body.sizeBytes || Buffer.byteLength(rawText, "utf8"));
       sourceUrl = typeof body.sourceUrl === "string" ? body.sourceUrl : undefined;
+      domainKey =
+        typeof (body.domainKey || body.domain_key) === "string"
+          ? String(body.domainKey || body.domain_key).trim() || undefined
+          : undefined;
+      subjectRef =
+        typeof (body.subjectRef || body.subject_ref) === "string"
+          ? String(body.subjectRef || body.subject_ref).trim() || undefined
+          : undefined;
+      if (Array.isArray(body.customTags || body.custom_tags)) {
+        customTags = ((body.customTags || body.custom_tags) as unknown[])
+          .map((t) => String(t).trim())
+          .filter(Boolean);
+      }
     }
 
+    const effectiveDomainKey =
+      domainKey || (!isGlobal && workspaceId ? state.workspaces[workspaceId]?.domainKey : undefined) || "general";
     const docId = randomId("doc");
     const now = new Date().toISOString();
     const chunks = buildChunksFromText(docId, title, rawText);
@@ -734,6 +844,9 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       folderId: folderId || null,
       origin: isGlobal ? "global" : "workspace",
       originLabel: isGlobal ? "کتابخانه سراسری" : undefined,
+      domainKey: effectiveDomainKey,
+      subjectRef,
+      customTags,
       contentSha256: sha256Hex(rawText || title),
       status: "ready",
       progressPercent: 100,

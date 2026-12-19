@@ -75,6 +75,7 @@ import {
 import type {
   AgentStepStatus,
   CitationHit,
+  DomainProfileConfig,
   FolderItem,
   GlobalLibraryWorkspacePolicy,
   RagProfile,
@@ -135,6 +136,7 @@ interface ResearchDeskProps {
   onToggleThreadGlobalLibrary?: (threadId: string, includeGlobal: boolean) => void;
   onInspectGlobalDocument?: (docId: string) => void;
   onOpenGlobalLibrary?: () => void;
+  domainProfile?: DomainProfileConfig;
 }
 
 const STARTER_PROMPTS = [
@@ -179,7 +181,15 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   onToggleThreadGlobalLibrary,
   onInspectGlobalDocument,
   onOpenGlobalLibrary,
+  domainProfile,
 }: ResearchDeskProps) {
+  const starterPrompts =
+    domainProfile?.starterPrompts && domainProfile.starterPrompts.length > 0
+      ? domainProfile.starterPrompts
+      : STARTER_PROMPTS;
+  const composerPlaceholder =
+    domainProfile?.uiLabels.researchPlaceholder ||
+    "از اسناد فعال بپرسید یا @ بزنید…";
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) ?? threads[0],
     [threads, activeThreadId]
@@ -1473,7 +1483,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
           <div className="relative z-10 flex h-full items-end justify-between px-3.5 sm:px-6 py-2.5 sm:py-4 gap-3">
             <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
               <p className="text-[11px] sm:text-xs font-medium text-[#9EE4E2] truncate">
-                میز پژوهش مستند · جست‌وجوی ترکیبی محلی
+                میز پژوهش مستند ·{" "}
+                {domainProfile?.uiLabels.workspaceBadge || "جست‌وجوی ترکیبی محلی"}
               </p>
               <h1 className="editorial-headline text-sm sm:text-lg xl:text-xl font-bold text-white line-clamp-1">
                 {activeThread?.title ?? "پژوهش تازه در اسناد محرمانه"}
@@ -1489,6 +1500,13 @@ export const ResearchDesk = React.memo(function ResearchDesk({
           </div>
         </div>
 
+        {domainProfile?.safetyNotice && (
+          <div className="flex items-start gap-2 border-b border-border bg-accent/45 px-4 sm:px-6 py-2 text-[11.5px] text-foreground">
+            <ShieldAlert className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+            <p className="leading-relaxed">{domainProfile.safetyNotice}</p>
+          </div>
+        )}
+
         {/* Conversation Manuscript Feed */}
         <ScrollArea className="flex-1 min-h-0">
           <div className="mx-auto max-w-3xl px-4 sm:px-7 py-5 sm:py-6 space-y-6 sm:space-y-7">
@@ -1496,7 +1514,9 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               <div className="py-4 sm:py-8 space-y-5">
                 <div className="space-y-2">
                   <h2 className="text-base sm:text-lg font-semibold text-foreground">
-                    از اسناد محرمانه خود بپرسید
+                    {domainProfile
+                      ? `میز پژوهش تخصصی · ${domainProfile.name}`
+                      : "از اسناد محرمانه خود بپرسید"}
                   </h2>
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-xl">
                     پاسخ‌ها به‌صورت مستقیم بر پایه پاراگراف‌های نمایه‌شده شما تولید
@@ -1505,7 +1525,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
-                  {STARTER_PROMPTS.map((prompt) => (
+                  {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
@@ -2272,7 +2292,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                     void handleSubmit();
                   }
                 }}
-                placeholder="از اسناد فعال بپرسید یا @ بزنید…"
+                placeholder={composerPlaceholder}
                 className="min-h-[48px] sm:min-h-[52px] max-h-[128px] resize-none bg-card text-base sm:text-sm leading-6 py-2.5"
               />
             </div>

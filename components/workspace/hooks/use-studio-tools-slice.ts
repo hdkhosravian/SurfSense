@@ -95,11 +95,11 @@ export function useStudioToolsSlice({
         const packCount = res.appliedJobPacks?.length ?? 0;
         toast.success(
           packCount > 0
-            ? `تحلیل قرارداد با اعمال ${packCount} بسته کاری فعال تکمیل شد.`
-            : "تحلیل و پیشنهاد اصلاح بندهای قرارداد تکمیل شد."
+            ? `بازبینی سند با اعمال ${packCount} بسته کاری فعال تکمیل شد.`
+            : "بازبینی و پیشنهاد اصلاح بخش‌های سند تکمیل شد."
         );
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "تحلیل قرارداد ناموفق بود.");
+        toast.error(err instanceof Error ? err.message : "بازبینی سند ناموفق بود.");
       } finally {
         setIsAnalyzingRedline(false);
       }
@@ -135,7 +135,7 @@ export function useStudioToolsSlice({
     for (const c of activeWorkspace.redlines) {
       void v2Client.updateRedlineClause(c.id, { decision: "pending" }).catch(() => {});
     }
-    toast.info("وضعیت تمام بندهای قرارداد به «در انتظار» بازنشانی شد.");
+    toast.info("وضعیت تمام موارد بازبینی به «در انتظار» بازنشانی شد.");
   }, [activeWorkspace.redlines, updateActiveWorkspaceLocal]);
 
   const runQuestionnaire = useCallback(
@@ -148,9 +148,9 @@ export function useStudioToolsSlice({
           airGapped,
         });
         updateActiveWorkspaceLocal((ws) => ({ ...ws, questionnaireRows: res.rows }));
-        toast.success("پاسخ‌گویی مستند به پرسشنامه تکمیل شد.");
+        toast.success("پاسخ‌گویی مستند به چک‌لیست و پرسش‌نامه تکمیل شد.");
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "اجرای پرسشنامه ناموفق بود.");
+        toast.error(err instanceof Error ? err.message : "اجرای چک‌لیست ناموفق بود.");
       } finally {
         setIsRunningQuestionnaire(false);
       }

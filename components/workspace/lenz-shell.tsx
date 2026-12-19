@@ -133,12 +133,15 @@ export function LenzShell() {
   });
 
   const [activeNav, setActiveNav] = useState<NavSection>("research");
+  const [settingsTabRequest, setSettingsTabRequest] = useState<string>("domains");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [wsDialogMode, setWsDialogMode] = useState<"create" | "rename" | null>(
     null
   );
   const [wsNameInput, setWsNameInput] = useState("");
   const [wsDescInput, setWsDescInput] = useState("");
+  const [wsDomainInput, setWsDomainInput] = useState<string>("corporate_governance");
+  const [wsScaffoldFolders, setWsScaffoldFolders] = useState<boolean>(true);
   const [newNoteSignal, setNewNoteSignal] = useState(0);
   const [generateArtifactSignal, setGenerateArtifactSignal] = useState(0);
   const [hasMounted, setHasMounted] = useState(false);
@@ -165,6 +168,8 @@ export function LenzShell() {
   const handleOpenCreateWorkspace = useCallback(() => {
     setWsNameInput("");
     setWsDescInput("");
+    setWsDomainInput("corporate_governance");
+    setWsScaffoldFolders(true);
     setWsDialogMode("create");
   }, []);
 
@@ -178,7 +183,10 @@ export function LenzShell() {
     e.preventDefault();
     if (!wsNameInput.trim()) return;
     if (wsDialogMode === "create") {
-      store.createWorkspace(wsNameInput, wsDescInput);
+      store.createWorkspace(wsNameInput, wsDescInput, {
+        domainKey: wsDomainInput,
+        scaffoldDefaultFolders: wsScaffoldFolders,
+      });
     } else if (wsDialogMode === "rename") {
       store.renameActiveWorkspace(wsNameInput, wsDescInput);
     }
@@ -479,6 +487,7 @@ export function LenzShell() {
               onSelectNav={handleSelectNav}
               workspaces={store.workspaces}
               activeWorkspace={store.activeWorkspace}
+              activeDomainProfile={store.activeDomainProfile}
               onSelectWorkspace={store.selectWorkspace}
               onShareWorkspace={handleShareWorkspace}
               onOpenCreateWorkspace={handleOpenCreateWorkspace}
@@ -513,6 +522,7 @@ export function LenzShell() {
                     onSelectNav={handleSelectNav}
                     workspaces={store.workspaces}
                     activeWorkspace={store.activeWorkspace}
+                    activeDomainProfile={store.activeDomainProfile}
                     onSelectWorkspace={store.selectWorkspace}
                     onShareWorkspace={(ws) => {
                       setMobileMenuOpen(false);
@@ -561,7 +571,9 @@ export function LenzShell() {
 
                 <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
                   <span className="text-sm font-semibold text-foreground leading-tight whitespace-nowrap truncate">
-                    {currentNavMeta.label}
+                    {activeNav === "redline"
+                      ? store.activeDomainProfile.uiLabels.reviewNavTitle
+                      : currentNavMeta.label}
                   </span>
                   <span
                     aria-hidden="true"
@@ -582,6 +594,18 @@ export function LenzShell() {
               </div>
 
               <div className="hidden md:flex items-center gap-2 text-xs text-muted-foreground persian-nums whitespace-nowrap shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsTabRequest("domains");
+                    setActiveNav("privacy");
+                  }}
+                  title="مدیریت دامنه تخصصی و استودیوی پرامپت‌ها"
+                  className="text-primary font-medium hover:underline cursor-pointer"
+                >
+                  {store.activeDomainProfile.uiLabels.workspaceBadge}
+                </button>
+                <span aria-hidden="true">·</span>
                 <span
                   title={`${toPersianDigits(store.resolvedScope.workspaceReadyDocs.length)} سند فضای کاری + ${toPersianDigits(store.resolvedScope.globalReadyDocs.length)} سند مخزن سراسری`}
                 >
@@ -721,6 +745,7 @@ export function LenzShell() {
                     onToggleThreadGlobalLibrary={store.toggleThreadGlobalLibrary}
                     onInspectGlobalDocument={handleInspectGlobalDocument}
                     onOpenGlobalLibrary={() => setActiveNav("global-library")}
+                    domainProfile={store.activeDomainProfile}
                   />
                 )}
 
@@ -790,6 +815,7 @@ export function LenzShell() {
                     onRenameArtifact={store.renameArtifact}
                     onDeleteArtifact={store.deleteArtifact}
                     openGenerateSignal={generateArtifactSignal}
+                    domainProfile={store.activeDomainProfile}
                   />
                 )}
 
@@ -816,6 +842,7 @@ export function LenzShell() {
                     onToggleWorkspaceGlobalLibrary={
                       store.toggleWorkspaceGlobalLibrary
                     }
+                    domainProfile={store.activeDomainProfile}
                   />
                 )}
 
@@ -968,6 +995,17 @@ export function LenzShell() {
                       store.rotateGlobalLibraryEncryptionKey
                     }
                     onWipeEncryptedLocalCache={store.wipeEncryptedLocalCache}
+                    initialTab={settingsTabRequest}
+                    activeDomainProfile={store.activeDomainProfile}
+                    domainProfiles={store.domainProfiles}
+                    resolvedPrompts={store.resolvedPrompts}
+                    isLoadingPrompts={store.isLoadingPrompts}
+                    onUpdateWorkspaceDomain={store.updateWorkspaceDomain}
+                    onCreateCustomDomainProfile={store.createCustomDomainProfile}
+                    onDeleteCustomDomainProfile={store.deleteCustomDomainProfile}
+                    onSavePromptTemplate={store.saveWorkspacePrompt}
+                    onResetPromptTemplate={store.resetWorkspacePrompt}
+                    onPreviewPromptTemplate={store.previewWorkspacePrompt}
                   />
                 )}
                   </>
@@ -1068,6 +1106,39 @@ export function LenzShell() {
                     placeholder="توضیح مختصر درباره هدف این فضای کاری"
                   />
                 </div>
+                {wsDialogMode === "create" && (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="ws-domain-select"
+                        className="text-xs font-medium text-foreground"
+                      >
+                        دامنه تخصصی و پروفایل پرامپت‌ها
+                      </label>
+                      <select
+                        id="ws-domain-select"
+                        value={wsDomainInput}
+                        onChange={(e) => setWsDomainInput(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                      >
+                        {store.domainProfiles.map((prof) => (
+                          <option key={prof.id} value={prof.domainKey}>
+                            {prof.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={wsScaffoldFolders}
+                        onChange={(e) => setWsScaffoldFolders(e.target.checked)}
+                        className="h-4 w-4 rounded border-border accent-primary"
+                      />
+                      <span>ایجاد خودکار پوشه‌های پیشنهادی این دامنه</span>
+                    </label>
+                  </div>
+                )}
                 <DialogFooter>
                   <Button
                     type="button"

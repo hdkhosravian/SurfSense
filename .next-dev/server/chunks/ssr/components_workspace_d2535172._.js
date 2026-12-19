@@ -112,7 +112,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e
 ;
 ;
 ;
-const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"].memo(function NavigationRail({ activeNav, onSelectNav, workspaces, activeWorkspace, globalDocCount = 0, pendingInviteCount = 0, onSelectWorkspace, onShareWorkspace, onOpenCreateWorkspace, onOpenRenameWorkspace, onDeleteWorkspace, darkMode, onToggleTheme, airGapped, onCloseMobileMenu }) {
+const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["default"].memo(function NavigationRail({ activeNav, onSelectNav, workspaces, activeWorkspace, activeDomainProfile, globalDocCount = 0, pendingInviteCount = 0, onSelectWorkspace, onShareWorkspace, onOpenCreateWorkspace, onOpenRenameWorkspace, onDeleteWorkspace, darkMode, onToggleTheme, airGapped, onCloseMobileMenu }) {
     const { user } = (0, __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$providers$2f$auth$2d$provider$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useAuth"])();
     const [wsSwitcherOpen, setWsSwitcherOpen] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -133,12 +133,12 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                             className: "h-4 w-4"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                            lineNumber: 70,
+                                            lineNumber: 72,
                                             columnNumber: 15
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 69,
+                                        lineNumber: 71,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -149,7 +149,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                 children: "لنز"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                lineNumber: 73,
+                                                lineNumber: 75,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -158,19 +158,19 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                 children: "Lenz Research"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                lineNumber: 76,
+                                                lineNumber: 78,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 72,
+                                        lineNumber: 74,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 68,
+                                lineNumber: 70,
                                 columnNumber: 11
                             }, this),
                             onCloseMobileMenu && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -182,18 +182,18 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                     className: "h-4 w-4"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                    lineNumber: 91,
+                                    lineNumber: 93,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 85,
+                                lineNumber: 87,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                        lineNumber: 67,
+                        lineNumber: 69,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -212,7 +212,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                 className: "h-4 w-4 text-primary shrink-0"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                lineNumber: 105,
+                                                lineNumber: 107,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -223,46 +223,44 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                         children: activeWorkspace.name
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 107,
+                                                        lineNumber: 109,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
-                                                        className: "text-[11px] text-muted-foreground persian-nums",
+                                                        className: "text-[11px] text-muted-foreground persian-nums truncate",
                                                         children: [
+                                                            activeDomainProfile?.uiLabels.workspaceBadge ? `${activeDomainProfile.uiLabels.workspaceBadge} · ` : "",
                                                             (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(activeWorkspace.documents.length),
-                                                            " سند ·",
-                                                            " ",
-                                                            (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(workspaces.length),
-                                                            " فضای کاری"
+                                                            " سند"
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 110,
+                                                        lineNumber: 112,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                lineNumber: 106,
+                                                lineNumber: 108,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 104,
+                                        lineNumber: 106,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$chevron$2d$down$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__ChevronDown$3e$__["ChevronDown"], {
                                         className: `h-4 w-4 text-muted-foreground transition-transform duration-150 shrink-0 ${wsSwitcherOpen ? "rotate-180" : ""}`
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 116,
+                                        lineNumber: 120,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 98,
+                                lineNumber: 100,
                                 columnNumber: 11
                             }, this),
                             wsSwitcherOpen && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -286,7 +284,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                             className: "h-3.5 w-3.5 text-primary shrink-0"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                            lineNumber: 144,
+                                                            lineNumber: 148,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -294,13 +292,13 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                             children: ws.name
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                            lineNumber: 146,
+                                                            lineNumber: 150,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                    lineNumber: 134,
+                                                    lineNumber: 138,
                                                     columnNumber: 21
                                                 }, this),
                                                 onShareWorkspace && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -316,12 +314,12 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                         className: "h-3 w-3"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 161,
+                                                        lineNumber: 165,
                                                         columnNumber: 25
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                    lineNumber: 151,
+                                                    lineNumber: 155,
                                                     columnNumber: 23
                                                 }, this),
                                                 workspaces.length > 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -333,18 +331,18 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                         className: "h-3 w-3"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 171,
+                                                        lineNumber: 175,
                                                         columnNumber: 25
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                    lineNumber: 165,
+                                                    lineNumber: 169,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, ws.id, true, {
                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                            lineNumber: 128,
+                                            lineNumber: 132,
                                             columnNumber: 19
                                         }, this);
                                     }),
@@ -352,7 +350,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                         className: "my-1"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 177,
+                                        lineNumber: 181,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -372,20 +370,20 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                         className: "h-3.5 w-3.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 189,
+                                                        lineNumber: 193,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "فضای جدید"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 190,
+                                                        lineNumber: 194,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                lineNumber: 179,
+                                                lineNumber: 183,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Button"], {
@@ -402,38 +400,38 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                         className: "h-3.5 w-3.5"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 202,
+                                                        lineNumber: 206,
                                                         columnNumber: 19
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "تغییر نام"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                        lineNumber: 203,
+                                                        lineNumber: 207,
                                                         columnNumber: 19
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                lineNumber: 192,
+                                                lineNumber: 196,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 178,
+                                        lineNumber: 182,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 124,
+                                lineNumber: 128,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                        lineNumber: 97,
+                        lineNumber: 99,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("nav", {
@@ -451,7 +449,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                         className: "my-2.5"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 216,
+                                        lineNumber: 220,
                                         columnNumber: 43
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -459,12 +457,14 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                         children: groupKey === "workspace" ? "فضای کاری فعال" : "سراسری و امنیت"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 217,
+                                        lineNumber: 221,
                                         columnNumber: 17
                                     }, this),
                                     items.map((item)=>{
                                         const Icon = item.icon;
                                         const active = activeNav === item.id;
+                                        const resolvedLabel = item.id === "redline" && activeDomainProfile?.uiLabels.reviewNavTitle ? activeDomainProfile.uiLabels.reviewNavTitle : item.label;
+                                        const resolvedCaption = item.id === "redline" && activeDomainProfile?.uiLabels.reviewNavCaption ? activeDomainProfile.uiLabels.reviewNavCaption : item.caption;
                                         return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
                                             type: "button",
                                             "aria-current": active ? "page" : undefined,
@@ -478,7 +478,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                     className: `h-4 w-4 shrink-0 transition-colors ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                    lineNumber: 238,
+                                                    lineNumber: 250,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -489,10 +489,10 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                             children: [
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                     className: "block text-sm leading-tight whitespace-nowrap truncate",
-                                                                    children: item.label
+                                                                    children: resolvedLabel
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                                    lineNumber: 247,
+                                                                    lineNumber: 259,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 item.id === "global-library" && globalDocCount > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -500,7 +500,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                                     children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(globalDocCount)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                                    lineNumber: 251,
+                                                                    lineNumber: 263,
                                                                     columnNumber: 29
                                                                 }, this),
                                                                 item.id === "access" && pendingInviteCount > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -509,52 +509,52 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                                                     children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toPersianDigits"])(pendingInviteCount)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                                    lineNumber: 256,
+                                                                    lineNumber: 268,
                                                                     columnNumber: 29
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                            lineNumber: 246,
+                                                            lineNumber: 258,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             className: "block text-[11px] font-normal text-muted-foreground mt-0.5 truncate",
-                                                            children: item.caption
+                                                            children: resolvedCaption
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                            lineNumber: 264,
+                                                            lineNumber: 276,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                                    lineNumber: 245,
+                                                    lineNumber: 257,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, item.id, true, {
                                             fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                            lineNumber: 224,
+                                            lineNumber: 236,
                                             columnNumber: 21
                                         }, this);
                                     })
                                 ]
                             }, groupKey, true, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 215,
+                                lineNumber: 219,
                                 columnNumber: 15
                             }, this);
                         })
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                        lineNumber: 211,
+                        lineNumber: 215,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                lineNumber: 65,
+                lineNumber: 67,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -562,7 +562,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                 children: [
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                        lineNumber: 279,
+                        lineNumber: 291,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -578,26 +578,26 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                         className: "h-4 w-4 text-saffron"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 291,
+                                        lineNumber: 303,
                                         columnNumber: 15
                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$moon$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__$3c$export__default__as__Moon$3e$__["Moon"], {
                                         className: "h-4 w-4 text-primary"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 293,
+                                        lineNumber: 305,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: darkMode ? "حالت روز آهارمهره" : "حالت شب لاجوردی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 295,
+                                        lineNumber: 307,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 289,
+                                lineNumber: 301,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -605,13 +605,13 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                 children: "تغییر"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 297,
+                                lineNumber: 309,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                        lineNumber: 281,
+                        lineNumber: 293,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -628,12 +628,12 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                     className: "object-cover"
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                    lineNumber: 302,
+                                    lineNumber: 314,
                                     columnNumber: 13
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 301,
+                                lineNumber: 313,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -644,7 +644,7 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                         children: user?.displayName || "میز کار محرمانه"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 312,
+                                        lineNumber: 324,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2d$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -652,31 +652,31 @@ const NavigationRail = /*#__PURE__*/ __TURBOPACK__imported__module__$5b$project$
                                         children: airGapped ? "حساب بومی · حالت آفلاین" : "حساب بومی · درگاه مجاز"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                        lineNumber: 315,
+                                        lineNumber: 327,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                                lineNumber: 311,
+                                lineNumber: 323,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/navigation-rail.tsx",
-                        lineNumber: 300,
+                        lineNumber: 312,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/navigation-rail.tsx",
-                lineNumber: 278,
+                lineNumber: 290,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/workspace/navigation-rail.tsx",
-        lineNumber: 64,
+        lineNumber: 66,
         columnNumber: 5
     }, this);
 });
@@ -2344,7 +2344,9 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/sonner/dist/index.mjs [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$seed$2d$data$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/seed-data.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/v2-client.ts [app-ssr] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$presets$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/domain-profiles/presets.ts [app-ssr] (ecmascript)");
 "use client";
+;
 ;
 ;
 ;
@@ -2380,16 +2382,18 @@ function useSettingsSlice(userUid) {
     const [isProbingEmbedding, setIsProbingEmbedding] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     const [isReembedding, setIsReembedding] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
     const [isRunningEval, setIsRunningEval] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
+    const [domainProfiles, setDomainProfiles] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(()=>Object.values(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$presets$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["BUILTIN_DOMAIN_PROFILES"]));
     (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
         if (!userUid) return;
         let cancelled = false;
         const hydrate = async ()=>{
-            const [settingsRes, packsRes, mcpRes, connRes, sysRes] = await Promise.allSettled([
+            const [settingsRes, packsRes, mcpRes, connRes, sysRes, domainsRes] = await Promise.allSettled([
                 __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].getSettings(),
                 __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].listJobPacks(),
                 __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].listMcpServers(),
                 __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].listConnections(),
-                __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].getSystemStatus()
+                __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].getSystemStatus(),
+                __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].listDomainProfiles()
             ]);
             if (cancelled) return;
             if (settingsRes.status === "fulfilled" && settingsRes.value) {
@@ -2418,6 +2422,9 @@ function useSettingsSlice(userUid) {
             }
             if (sysRes.status === "fulfilled" && sysRes.value) {
                 setSystemStatus(sysRes.value);
+            }
+            if (domainsRes.status === "fulfilled" && Array.isArray(domainsRes.value.profiles)) {
+                setDomainProfiles(domainsRes.value.profiles);
             }
         };
         void hydrate();
@@ -2780,6 +2787,29 @@ function useSettingsSlice(userUid) {
     }, [
         ragConfig.profile
     ]);
+    const createCustomDomainProfile = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (body)=>{
+        try {
+            const res = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].createDomainProfile(body);
+            setDomainProfiles((prev)=>[
+                    ...prev,
+                    res.profile
+                ]);
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success(`پروفایل دامنه «${res.profile.name}» ایجاد شد.`);
+            return res.profile;
+        } catch (err) {
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "ایجاد پروفایل دامنه ناموفق بود.");
+            return null;
+        }
+    }, []);
+    const deleteCustomDomainProfile = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (profileId)=>{
+        try {
+            await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].deleteDomainProfile(profileId);
+            setDomainProfiles((prev)=>prev.filter((p)=>p.id !== profileId));
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].info("پروفایل دامنه سفارشی حذف شد.");
+        } catch (err) {
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "حذف پروفایل دامنه ناموفق بود.");
+        }
+    }, []);
     return {
         airGapped,
         toggleAirGapped,
@@ -2824,7 +2854,10 @@ function useSettingsSlice(userUid) {
         lastEvalReport,
         isProbingEmbedding,
         isReembedding,
-        isRunningEval
+        isRunningEval,
+        domainProfiles,
+        createCustomDomainProfile,
+        deleteCustomDomainProfile
     };
 }
 }),
@@ -2918,9 +2951,9 @@ function useStudioToolsSlice({ activeWorkspace, airGapped, updateActiveWorkspace
                     redlines: res.clauses
                 }));
             const packCount = res.appliedJobPacks?.length ?? 0;
-            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success(packCount > 0 ? `تحلیل قرارداد با اعمال ${packCount} بسته کاری فعال تکمیل شد.` : "تحلیل و پیشنهاد اصلاح بندهای قرارداد تکمیل شد.");
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success(packCount > 0 ? `بازبینی سند با اعمال ${packCount} بسته کاری فعال تکمیل شد.` : "بازبینی و پیشنهاد اصلاح بخش‌های سند تکمیل شد.");
         } catch (err) {
-            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "تحلیل قرارداد ناموفق بود.");
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "بازبینی سند ناموفق بود.");
         } finally{
             setIsAnalyzingRedline(false);
         }
@@ -2960,7 +2993,7 @@ function useStudioToolsSlice({ activeWorkspace, airGapped, updateActiveWorkspace
                 decision: "pending"
             }).catch(()=>{});
         }
-        __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].info("وضعیت تمام بندهای قرارداد به «در انتظار» بازنشانی شد.");
+        __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].info("وضعیت تمام موارد بازبینی به «در انتظار» بازنشانی شد.");
     }, [
         activeWorkspace.redlines,
         updateActiveWorkspaceLocal
@@ -2977,9 +3010,9 @@ function useStudioToolsSlice({ activeWorkspace, airGapped, updateActiveWorkspace
                     ...ws,
                     questionnaireRows: res.rows
                 }));
-            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success("پاسخ‌گویی مستند به پرسشنامه تکمیل شد.");
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success("پاسخ‌گویی مستند به چک‌لیست و پرسش‌نامه تکمیل شد.");
         } catch (err) {
-            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "اجرای پرسشنامه ناموفق بود.");
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "اجرای چک‌لیست ناموفق بود.");
         } finally{
             setIsRunningQuestionnaire(false);
         }
@@ -3062,10 +3095,14 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$h
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$hooks$2f$use$2d$settings$2d$slice$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/workspace/hooks/use-settings-slice.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$hooks$2f$use$2d$studio$2d$tools$2d$slice$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/components/workspace/hooks/use-studio-tools-slice.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$global$2d$library$2f$corpus$2d$resolver$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/global-library/corpus-resolver.ts [app-ssr] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$presets$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/domain-profiles/presets.ts [app-ssr] (ecmascript)");
+var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$prompt$2d$resolver$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/domain-profiles/prompt-resolver.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$seed$2d$data$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/seed-data.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$global$2d$library$2f$seed$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/global-library/seed.ts [app-ssr] (ecmascript)");
 var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/lib/v2-client.ts [app-ssr] (ecmascript)");
 "use client";
+;
+;
 ;
 ;
 ;
@@ -3114,6 +3151,10 @@ function normalizeWorkspace(raw) {
         name: raw.name || "فضای کاری",
         description: raw.description || "",
         updatedAt: raw.updatedAt || now,
+        domainKey: raw.domainKey || "general",
+        domainProfile: raw.domainProfile,
+        promptConfig: raw.promptConfig,
+        airGapped: raw.airGapped,
         folders: Array.isArray(raw.folders) ? raw.folders : [],
         documents: Array.isArray(raw.documents) ? raw.documents : [],
         scope: raw.scope && typeof raw.scope === "object" ? {
@@ -3301,8 +3342,64 @@ function useWorkspaceStore() {
     }, [
         user
     ]);
-    // Settings, Models, Egress, Job Packs, MCP, Connections, Eval
+    // Settings, Models, Egress, Job Packs, MCP, Connections, Eval, Domain Profiles
     const settings = (0, __TURBOPACK__imported__module__$5b$project$5d2f$components$2f$workspace$2f$hooks$2f$use$2d$settings$2d$slice$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useSettingsSlice"])(user?.uid ?? null);
+    const activeDomainProfile = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
+        const key = activeWorkspace.domainKey || "general";
+        const matched = settings.domainProfiles.find((p)=>p.domainKey === key);
+        return (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$presets$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["mergeDomainProfile"])(matched ? matched.domainKey : key, matched ? {
+            ...matched,
+            ...activeWorkspace.domainProfile || {}
+        } : activeWorkspace.domainProfile);
+    }, [
+        activeWorkspace.domainKey,
+        activeWorkspace.domainProfile,
+        settings.domainProfiles
+    ]);
+    const [resolvedPrompts, setResolvedPrompts] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(()=>(0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$prompt$2d$resolver$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["resolveWorkspacePrompts"])({
+            workspaceName: __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$seed$2d$data$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["INITIAL_WORKSPACES"][0].name,
+            domainKey: __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$seed$2d$data$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["INITIAL_WORKSPACES"][0].domainKey || "corporate_governance"
+        }));
+    const [isLoadingPrompts, setIsLoadingPrompts] = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useState"])(false);
+    const refreshWorkspacePrompts = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (wsId, fallbackProfile, wsName)=>{
+        if (!user || !hasHydratedBackend || !wsId || wsId === "ws_empty_placeholder") {
+            setResolvedPrompts((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$prompt$2d$resolver$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["resolveWorkspacePrompts"])({
+                workspaceName: wsName,
+                domainKey: fallbackProfile.domainKey,
+                domainProfile: fallbackProfile
+            }));
+            return;
+        }
+        setIsLoadingPrompts(true);
+        try {
+            const res = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].listWorkspacePrompts({
+                workspaceId: wsId
+            });
+            if (Array.isArray(res.prompts) && res.prompts.length > 0) {
+                setResolvedPrompts(res.prompts);
+            }
+        } catch  {
+            setResolvedPrompts((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$prompt$2d$resolver$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["resolveWorkspacePrompts"])({
+                workspaceName: wsName,
+                domainKey: fallbackProfile.domainKey,
+                domainProfile: fallbackProfile
+            }));
+        } finally{
+            setIsLoadingPrompts(false);
+        }
+    }, [
+        user,
+        hasHydratedBackend
+    ]);
+    (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useEffect"])(()=>{
+        void refreshWorkspacePrompts(activeWorkspace.id, activeDomainProfile, activeWorkspace.name);
+    }, [
+        activeWorkspace.id,
+        activeWorkspace.name,
+        activeWorkspace.domainKey,
+        activeDomainProfile,
+        refreshWorkspacePrompts
+    ]);
     // Resolved document scope (workspace + global library policy)
     const resolvedScope = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useMemo"])(()=>{
         const thread = activeWorkspace.threads.find((t)=>t.id === effectiveThreadId) ?? null;
@@ -3333,12 +3430,14 @@ function useWorkspaceStore() {
     }, [
         workspaces
     ]);
-    const createWorkspace = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])((name, description)=>{
+    const createWorkspace = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])((name, description, options)=>{
         const cleanName = name.trim();
         if (!cleanName) return;
         void __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].createWorkspace({
             name: cleanName,
-            description: description.trim()
+            description: description.trim(),
+            domainKey: options?.domainKey || "general",
+            scaffoldDefaultFolders: options?.scaffoldDefaultFolders ?? true
         }).then((res)=>{
             const created = normalizeWorkspace(res.workspace);
             if (created.threads.length === 0) {
@@ -3361,6 +3460,93 @@ function useWorkspaceStore() {
             __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success(`فضای کاری «${cleanName}» ایجاد شد.`);
         }).catch((err)=>__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "ایجاد فضای کاری ناموفق بود."));
     }, []);
+    const updateWorkspaceDomain = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (domainKey, options)=>{
+        const wsId = activeWorkspace.id;
+        try {
+            const res = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].updateWorkspace(wsId, {
+                domainKey,
+                ...options?.domainProfile ? {
+                    domainProfile: options.domainProfile
+                } : {},
+                ...options?.scaffoldDefaultFolders ? {
+                    scaffoldDefaultFolders: true
+                } : {}
+            });
+            const updated = normalizeWorkspace(res.workspace);
+            setWorkspaces((prev)=>prev.map((ws)=>ws.id === wsId ? {
+                        ...ws,
+                        ...updated
+                    } : ws));
+            const nextProfile = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$domain$2d$profiles$2f$presets$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["mergeDomainProfile"])(updated.domainKey || domainKey, updated.domainProfile || options?.domainProfile);
+            await refreshWorkspacePrompts(wsId, nextProfile, updated.name);
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success(options?.scaffoldDefaultFolders ? `دامنه «${nextProfile.name}» و پوشه‌های پیش‌فرض آن اعمال شد.` : `پروفایل دامنه «${nextProfile.name}» برای این فضای کاری ذخیره شد.`);
+        } catch (err) {
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "به‌روزرسانی دامنه فضای کاری ناموفق بود.");
+        }
+    }, [
+        activeWorkspace.id,
+        refreshWorkspacePrompts
+    ]);
+    const saveWorkspacePrompt = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (stage, systemPrompt, userTemplate)=>{
+        try {
+            await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].savePromptTemplate(stage, {
+                workspaceId: activeWorkspace.id,
+                domainKey: activeWorkspace.domainKey || "general",
+                systemPrompt,
+                userTemplate
+            });
+            await refreshWorkspacePrompts(activeWorkspace.id, activeDomainProfile, activeWorkspace.name);
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].success("پرامپت مرحله انتخابی برای این فضای کاری ذخیره و فعال شد.");
+        } catch (err) {
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "ذخیره پرامپت ناموفق بود.");
+        }
+    }, [
+        activeWorkspace.id,
+        activeWorkspace.domainKey,
+        activeWorkspace.name,
+        activeDomainProfile,
+        refreshWorkspacePrompts
+    ]);
+    const resetWorkspacePrompt = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (stage)=>{
+        try {
+            await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].resetPromptTemplate(stage, {
+                workspaceId: activeWorkspace.id,
+                domainKey: activeWorkspace.domainKey || "general"
+            });
+            await refreshWorkspacePrompts(activeWorkspace.id, activeDomainProfile, activeWorkspace.name);
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].info("پرامپت این مرحله به پیش‌فرض دامنه بازنشانی شد.");
+        } catch (err) {
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "بازنشانی پرامپت ناموفق بود.");
+        }
+    }, [
+        activeWorkspace.id,
+        activeWorkspace.domainKey,
+        activeWorkspace.name,
+        activeDomainProfile,
+        refreshWorkspacePrompts
+    ]);
+    const previewWorkspacePrompt = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])(async (stage, systemPrompt, userTemplate)=>{
+        try {
+            const res = await __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$v2$2d$client$2e$ts__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["v2Client"].previewPromptTemplate({
+                stage,
+                workspaceId: activeWorkspace.id,
+                domainKey: activeWorkspace.domainKey || "general",
+                systemPrompt,
+                userTemplate
+            });
+            return {
+                systemRendered: res.systemRendered,
+                userRendered: res.userRendered,
+                source: res.source
+            };
+        } catch (err) {
+            __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["toast"].error(err instanceof Error ? err.message : "پیش‌نمایش پرامپت ناموفق بود.");
+            return null;
+        }
+    }, [
+        activeWorkspace.id,
+        activeWorkspace.domainKey
+    ]);
     const renameActiveWorkspace = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$server$2f$route$2d$modules$2f$app$2d$page$2f$vendored$2f$ssr$2f$react$2e$js__$5b$app$2d$ssr$5d$__$28$ecmascript$29$__["useCallback"])((name, description)=>{
         const cleanName = name.trim();
         if (!cleanName) return;
@@ -3697,6 +3883,13 @@ function useWorkspaceStore() {
         toggleWorkspaceGlobalDocScope,
         rotateActiveWorkspaceEncryptionKey,
         wipeEncryptedLocalCache,
+        activeDomainProfile,
+        resolvedPrompts,
+        isLoadingPrompts,
+        updateWorkspaceDomain,
+        saveWorkspacePrompt,
+        resetWorkspacePrompt,
+        previewWorkspacePrompt,
         ...settings,
         ...docsSlice,
         ...researchSlice,

@@ -13,6 +13,28 @@ export type DocumentFormat =
 
 export type DocumentStatus = "ready" | "indexing" | "transcribing" | "failed";
 
+import type {
+  BuiltinDomainKey,
+  DomainKey,
+  DomainProfileConfig,
+  PromptStage,
+  PromptStageDefinition,
+  ResolvedPromptView,
+  StagePromptPair,
+  WorkspacePromptConfig,
+} from "./domain-profiles/types";
+
+export type {
+  BuiltinDomainKey,
+  DomainKey,
+  DomainProfileConfig,
+  PromptStage,
+  PromptStageDefinition,
+  ResolvedPromptView,
+  StagePromptPair,
+  WorkspacePromptConfig,
+};
+
 export type UniversalEntityType =
   | "person"
   | "character"
@@ -25,6 +47,36 @@ export type UniversalEntityType =
   | "clause"
   | "event"
   | "product"
+  | "patient"
+  | "physician"
+  | "diagnosis"
+  | "lab_result"
+  | "vital_sign"
+  | "allergy"
+  | "procedure"
+  | "symptom"
+  | "visit"
+  | "care_plan"
+  | "employee"
+  | "department"
+  | "committee"
+  | "resolution"
+  | "policy"
+  | "regulation"
+  | "obligation"
+  | "account"
+  | "cost_center"
+  | "tax_item"
+  | "kpi"
+  | "objective"
+  | "project"
+  | "milestone"
+  | "stakeholder"
+  | "risk"
+  | "party"
+  | "monetary_amount"
+  | "metric"
+  | "date"
   | "other";
 
 export interface ExtractedEntity {
@@ -68,7 +120,14 @@ export type SensitivityFlag =
   | "phi"
   | "pii"
   | "financial_confidential"
+  | "financial_sensitive"
   | "privileged_legal"
+  | "legal_privilege"
+  | "hr_confidential"
+  | "board_confidential"
+  | "tax_confidential"
+  | "strategic_confidential"
+  | "clinical_critical"
   | "none";
 
 export type PrivacyCloudGateMode = "off" | "warn" | "redact_before_cloud";
@@ -146,9 +205,18 @@ export type ParseStrategy =
 
 export type DocumentCategory =
   | "accounting"
+  | "financial"
+  | "management"
+  | "governance"
+  | "hr"
   | "legal"
   | "medical"
+  | "clinical"
   | "corporate"
+  | "contract"
+  | "policy"
+  | "report"
+  | "security"
   | "general";
 
 export interface ExtractedTable {
@@ -241,6 +309,9 @@ export interface SourceDocument {
   isoDate?: string;
   fiscalPeriod?: string;
   documentCategory?: DocumentCategory;
+  domainKey?: DomainKey;
+  subjectRef?: string;
+  customTags?: string[];
   domains?: string[];
   detectedGenres?: string[];
   timelineSummary?: {
@@ -622,6 +693,8 @@ export interface JobPack {
   description: string;
   installedAt: string;
   builtIn?: boolean;
+  domainKey?: DomainKey;
+  domains?: DomainKey[];
 }
 
 export type ModelSlot =
@@ -690,6 +763,10 @@ export interface WorkspaceRecord {
   name: string;
   description: string;
   updatedAt: string;
+  domainKey?: DomainKey;
+  domainProfile?: Partial<DomainProfileConfig>;
+  promptConfig?: WorkspacePromptConfig;
+  airGapped?: boolean;
   folders: FolderItem[];
   documents: SourceDocument[];
   scope: SourceScope;

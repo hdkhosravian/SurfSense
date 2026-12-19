@@ -110,17 +110,66 @@ def _select_math_operations(query: str) -> tuple[str, ...]:
     return tuple(ops)
 
 
-def _detect_query_domains(query: str) -> tuple[str, ...]:
+def _detect_query_domains(
+    query: str,
+    domain_profile: dict[str, Any] | None = None,
+) -> tuple[str, ...]:
     low = query.lower()
     domains: list[str] = []
-    if any(k in low for k in ("ماده", "تبصره", "قرارداد", "پیمانکار", "فسخ", "جریمه", "clause", "contract", "legal")):
+    if any(k in low for k in ("ماده", "تبصره", "قرارداد", "پیمانکار", "فسخ", "جریمه", "اساسنامه", "clause", "contract", "legal")):
         domains.append("legal")
-    if any(k in low for k in ("درآمد", "سود", "هزینه", "ترازنامه", "حسابداری", "مالی", "ریال", "تومان", "دلار", "revenue", "profit", "cost")):
+    if any(
+        k in low
+        for k in (
+            "درآمد", "سود", "هزینه", "ترازنامه", "حسابداری", "حسابرسی", "مالی", "مالیات", "بودجه", "جریان نقد",
+            "ریال", "تومان", "دلار", "ebitda", "ifrs", "revenue", "profit", "cost", "accounting", "audit",
+        )
+    ):
         domains.append("finance")
-    if any(k in low for k in ("بیمار", "آزمایش", "دارو", "دوز", "تشخیص", "درمان", "hba1c", "clinical", "patient", "mg")):
+    if any(
+        k in low
+        for k in (
+            "حاکمیت شرکتی", "هیئت‌مدیره", "هیئت مدیره", "کمیته حسابرسی", "کمیته ریسک", "مصوبه", "تعارض منافع",
+            "اشخاص وابسته", "تفویض اختیار", "انطباق", "governance", "board", "compliance", "committee",
+        )
+    ):
+        domains.append("corporate_governance")
+    if any(
+        k in low
+        for k in (
+            "منابع انسانی", "پرسنل", "کارمند", "قرارداد کار", "حقوق و دستمزد", "مرخصی", "اضافه‌کار",
+            "جبران خدمت", "ارزیابی عملکرد", "آیین‌نامه انضباطی", "قانون کار", "hr", "payroll", "employee", "attrition",
+        )
+    ):
+        domains.append("hr")
+    if any(
+        k in low
+        for k in (
+            "kpi", "okr", "sla", "مدیریتی", "راهبردی", "استراتژی", "بهره‌وری", "پروژه", "گلوگاه",
+            "نقشه راه", "sop", "raci", "management", "strategy", "roadmap", "milestone",
+        )
+    ):
+        domains.append("management")
+    if any(
+        k in low
+        for k in (
+            "بیمار", "پزشک", "ویزیت", "شرح حال", "پرونده پزشکی", "آزمایش", "دارو", "تداخل دارویی", "آلرژی",
+            "دوز", "تشخیص", "درمان", "فشار خون", "قند خون", "کراتینین", "هموگلوبین", "hba1c", "soap", "phi",
+            "clinical", "patient", "mg", "ldl", "hdl", "bmi",
+        )
+    ):
         domains.append("medical")
     if any(k in low for k in ("قضیه", "لم", "اثبات", "برهان", "فرمول", "معادله", "ماتریس", "theorem", "lemma", "proof", "equation", "\\frac")):
         domains.append("math")
+
+    # Match custom domain profile terminology dynamically.
+    if isinstance(domain_profile, dict):
+        profile_key = str(domain_profile.get("domainKey") or "").strip().lower()
+        custom_terms = [str(t).lower() for t in (domain_profile.get("terminology") or []) if t]
+        if profile_key and profile_key != "general" and any(term in low for term in custom_terms):
+            if profile_key not in domains:
+                domains.append(profile_key)
+
     return tuple(domains)
 
 
@@ -141,7 +190,12 @@ def _resolve_anaphora_deterministic(query: str, history: list[dict[str, str]] | 
     return f"{query} (زمینه پرسش قبلی: {last_topic})"
 
 
-def plan_query(query: str, *, history: list[dict[str, str]] | None = None) -> QueryPlan:
+def plan_query(
+    query: str,
+    *,
+    history: list[dict[str, str]] | None = None,
+    domain_profile: dict[str, Any] | None = None,
+) -> QueryPlan:
     """Classify query, resolve offline coreference, infer PostgreSQL analytics spec, and decompose multi-hop queries."""
     cleaned = query.strip()
     resolved = _resolve_anaphora_deterministic(cleaned, history)
@@ -149,7 +203,7 @@ def plan_query(query: str, *, history: list[dict[str, str]] | None = None) -> Qu
     valid_from, valid_to = extract_query_date_range(resolved)
     mentioned_docs = tuple(_MENTION_DOC_RE.findall(cleaned))
     mentioned_folders = tuple(_MENTION_FOLDER_RE.findall(cleaned))
-    target_domains = _detect_query_domains(resolved)
+    target_domains = _detect_query_domains(resolved, domain_profile=domain_profile)
 
     has_persian = bool(re.search(r"[\u0600-\u06FF]", resolved))
     has_latin = bool(re.search(r"[a-zA-Z]{3,}", resolved))
@@ -190,7 +244,12 @@ def plan_query(query: str, *, history: list[dict[str, str]] | None = None) -> Qu
 
     sub_queries = _decompose_sub_queries(resolved, intent)
     needs_math = bool(intent in {"analytical_computation", "temporal_trend"} or has_math_cue)
-    analytics_spec = infer_analytics_spec_from_query(resolved, jalali_year=jalali_yr) if needs_math else None
+    extra_metrics = tuple(str(m) for m in ((domain_profile or {}).get("metricKeywords") or []) if m)
+    analytics_spec = (
+        infer_analytics_spec_from_query(resolved, jalali_year=jalali_yr, extra_metrics=extra_metrics)
+        if needs_math
+        else None
+    )
     needs_graph_ppr = bool(
         intent in {"multi_hop_comparison", "amendment_audit", "exact_lookup", "math_proof_lookup"}
         or len(target_domains) >= 2
@@ -226,9 +285,12 @@ async def plan_query_async(
     history: list[dict[str, str]] | None = None,
     rag_config: dict[str, Any] | None = None,
     air_gapped: bool = True,
+    domain_profile: dict[str, Any] | None = None,
+    system_prompt_override: str | None = None,
+    user_prompt_override: str | None = None,
 ) -> QueryPlan:
     """Async query planner adding LLM coreference rewriting & multi-hop decomposition with zero-latency fallback."""
-    base = plan_query(query, history=history)
+    base = plan_query(query, history=history, domain_profile=domain_profile)
     cfg = rag_config or {}
     should_invoke_llm = bool(
         cfg.get("enableLlmPlanner", True)
@@ -246,21 +308,32 @@ async def plan_query_async(
         f"{m.get('role', 'user')}: {str(m.get('content') or '')[:220]}"
         for m in (history or [])[-4:]
     )
-    prompt = (
-        "You are a multilingual (Persian/English) RAG query planner. Return STRICT JSON with:\n"
+    domain_name = str((domain_profile or {}).get("name") or "عمومی")
+    domain_terms = "، ".join(str(t) for t in ((domain_profile or {}).get("terminology") or [])[:12])
+    domain_entities = ", ".join(str(e) for e in ((domain_profile or {}).get("entityTypes") or [])[:12])
+    default_system = (
+        f"You are a multilingual (Persian/English) RAG query planner for domain '{domain_name}'. "
+        + (f"Key domain entities: {domain_entities}. Terminology: {domain_terms}. " if domain_terms else "")
+        + "Return STRICT JSON with:\n"
         '{"standalone_query": "...", "sub_queries": ["...", "..."], '
         '"metric_keyword": null or string, "entity_keyword": null or string, '
         '"needs_graph_ppr": true/false}\n'
         "Rules:\n"
-        "1. Rewrite standalone_query resolving any pronouns from conversation history without changing technical/legal terms.\n"
-        "2. If the question spans multiple domains (e.g. legal + financial + medical + math) or compares entities/periods, emit 2-4 focused sub_queries.\n"
-        "3. Never invent facts or numbers.\n"
-        f"History:\n{recent_hist or '(none)'}\n"
-        f"User Query: {query}"
+        "1. Rewrite standalone_query resolving any pronouns from conversation history without changing technical/domain terms.\n"
+        "2. If the question spans multiple domains (financial, accounting, management, corporate governance, HR, legal, clinical/patient, math) or compares entities/periods, emit 2-4 focused sub_queries.\n"
+        "3. Never invent facts or numbers."
+    )
+    system_inst = (system_prompt_override or "").strip() or default_system
+    user_body = (user_prompt_override or "").strip()
+    prompt = (
+        f"{user_body}\nHistory:\n{recent_hist or '(none)'}\nUser Query: {query}"
+        if user_body
+        else f"History:\n{recent_hist or '(none)'}\nUser Query: {query}"
     )
     try:
         raw = await generate_text(
             prompt=prompt,
+            system_instruction=system_inst,
             rag_config=cfg,
             air_gapped=air_gapped,
             expect_json=True,

@@ -29,47 +29,103 @@ _MAX_ZIP_FILES = 64
 
 _DEFAULT_PACKS: tuple[dict[str, Any], ...] = (
     {
-        "name": "بسته بررسی قراردادهای تجاری ایران",
+        "name": "بسته حاکمیت شرکتی، هیئت‌مدیره و منابع انسانی (HR)",
+        "description": "پایش جامع مصوبات هیئت‌مدیره، کمیته حسابرسی، معاملات با اشخاص وابسته، تعارض منافع و انطباق آیین‌نامه‌های HR و قانون کار.",
+        "version": "2.1.0",
+        "scope": "all",
+        "enabled": True,
+        "manifest": {
+            "domainKey": "corporate_governance",
+            "domains": ["corporate_governance", "financial", "management"],
+            "rules": [
+                "بررسی حد نصاب جلسات هیئت‌مدیره، مصوبات کمیته‌های تخصصی و تعارض منافع مدیران.",
+                "تطبیق قراردادهای پرسنلی، اضافه‌کاری، سنوات و آیین‌نامه انضباطی با قانون کار و مقررات HR.",
+                "شناسایی معاملات با اشخاص وابسته (ماده ۱۲۹ لایحه قانونی) و کنترل‌های داخلی مالی.",
+            ],
+            "prompts": ["تحلیل را با تفکیک ابعاد مالی، حسابداری، منابع انسانی و انطباق حقوقی ارائه کن."],
+        },
+    },
+    {
+        "name": "بسته حسابرسی مالی، صورت‌های مالی و انطباق مالیاتی",
+        "description": "الگوی تطبیق ارقام درآمد، بهای تمام‌شده، حاشیه سود، انحراف بودجه، استانداردهای حسابداری و واحدهای پولی ریال/تومان.",
+        "version": "2.0.0",
+        "scope": "all",
+        "enabled": True,
+        "manifest": {
+            "domainKey": "financial",
+            "domains": ["financial", "corporate_governance"],
+            "rules": [
+                "هم‌واحدسازی دقیق ارقام ریال، میلیون ریال و میلیارد ریال پیش از هر مقایسه دوره‌ای.",
+                "ذکر تاریخ شمسی دوره مالی و یادداشت همراه در کنار هر رقم مقایسه‌ای.",
+                "کنترل توازن ترازنامه، انحراف بودجه و ذخایر مالیاتی و مطالبات مشکوک‌الوصول.",
+            ],
+            "prompts": ["محاسبات درصد تغییر و نسبت‌های مالی را با ذکر دقیق صورت و مخرج بنویس."],
+        },
+    },
+    {
+        "name": "بسته مدیریت راهبردی، پایش OKR و فرآیندهای SOP",
+        "description": "ارزیابی تحقق اهداف OKR/KPI، شناسایی گلوگاه‌های اجرایی، تأخیر پروژه‌ها و انطباق با دستورالعمل‌های عملیاتی.",
+        "version": "1.5.0",
+        "scope": "all",
+        "enabled": True,
+        "manifest": {
+            "domainKey": "management",
+            "domains": ["management", "corporate_governance"],
+            "rules": [
+                "استخراج دقیق میزان تحقق KPI نسبت به هدف مصوب و نام واحد/مالک مسئول.",
+                "برجسته‌سازی گلوگاه‌ها، تأخیرهای بحرانی و ریسک‌های بین‌واحدی با راهکار اجرایی.",
+            ],
+            "prompts": ["جمع‌بندی را در قالب تصمیم‌های مدیریتی قابل اقدام، مسئول و زمان‌بندی ارائه کن."],
+        },
+    },
+    {
+        "name": "بسته مدیریت پرونده بیماران و پایش ایمنی بالینی",
+        "description": "مرور ساختاریافته شرح حال، روند آزمایش‌ها (HbA1c، فشار خون، لیپید)، آلرژی‌ها و هشدارهای تداخل دارویی ویژه پزشک.",
+        "version": "1.6.0",
+        "scope": "all",
+        "enabled": True,
+        "manifest": {
+            "domainKey": "clinical_patient",
+            "domains": ["clinical_patient"],
+            "rules": [
+                "برجسته‌سازی فوری آلرژی‌های دارویی، منع مصرف‌ها و نتایج خارج از بازه مرجع.",
+                "استخراج دقیق دوز، بسامد مصرف و تاریخ شروع/قطع داروها در خلاصه SOAP.",
+                "درج یادآوری غیرتشخیصی و حفظ کامل محرمانگی داده‌های هویتی بیمار (PHI).",
+            ],
+            "prompts": ["پاسخ را صرفاً بر اساس پرونده ثبت‌شده و در قالب ساختاریافته بالینی تنظیم کن."],
+        },
+    },
+    {
+        "name": "بسته بررسی قراردادهای تجاری و تعهدات حقوقی",
         "description": "پلی‌بوک استاندارد بررسی بندهای فسخ یک‌جانبه، وجه التزام، فورس‌ماژور و محرمانگی.",
         "version": "2.0.0",
         "scope": "redline",
         "enabled": True,
         "manifest": {
+            "domainKey": "general",
+            "domains": ["general", "corporate_governance"],
             "rules": [
                 "بررسی سقف مسئولیت و خسارت (حداکثر معادل مبلغ قرارداد).",
                 "رد بندهای فسخ یک‌جانبه بدون اخطار کتبی حداقل ۳۰ روزه.",
-                "الزام ذکر مرجع حل اختلاف و قانون حاکم جمهوری اسلامی ایران.",
-                "تعیین دقیق مدت تعهد محرمانگی و استثنائات قانونی آن.",
+                "تعیین دقیق مدت تعهد محرمانگی و مرجع حل اختلاف.",
             ],
             "prompts": ["تاکید بر تعادل تعهدات طرفین و شفافیت جرایم تأخیر."],
         },
     },
     {
-        "name": "بسته ممیزی امنیت اطلاعات و پرسشنامه تأمین‌کنندگان",
-        "description": "الگوی پاسخ‌دهی دقیق به پرسشنامه‌های ISO 27001، کنترل دسترسی و رمزنگاری.",
+        "name": "بسته ممیزی امنیت اطلاعات و چک‌لیست انطباق",
+        "description": "الگوی پاسخ‌دهی دقیق به چک‌لیست‌های ISO 27001، کنترل دسترسی، رمزنگاری و حریم خصوصی.",
         "version": "1.4.0",
         "scope": "questionnaire",
         "enabled": True,
         "manifest": {
+            "domainKey": "general",
+            "domains": ["general", "corporate_governance", "clinical_patient"],
             "rules": [
                 "استناد صریح به سیاست کنترل دسترسی و رمزنگاری در حال استراحت و انتقال.",
                 "جداسازی پاسخ «بله»، «خیر» و «نیاز به بررسی» با نقل‌قول دقیق از سند.",
             ],
             "prompts": ["در نبود مدرک مستقیم، از حدس‌زدن خودداری کن."],
-        },
-    },
-    {
-        "name": "بسته تحلیل صورت‌های مالی و گزارش‌های دوره‌ای",
-        "description": "الگوی تطبیق ارقام درآمد، حاشیه سود، نرخ رشد دوره‌ای و واحدهای پولی ریال/تومان.",
-        "version": "1.2.0",
-        "scope": "research",
-        "enabled": True,
-        "manifest": {
-            "rules": [
-                "هم‌واحدسازی دقیق ارقام ریال و میلیون ریال پیش از مقایسه دوره‌ای.",
-                "ذکر تاریخ شمسی دوره مالی در کنار هر رقم مقایسه‌ای.",
-            ],
-            "prompts": ["محاسبات درصد تغییر را با تفکیک دقیق صورت و مخرج بنویس."],
         },
     },
 )
@@ -80,6 +136,8 @@ class JobPackManifest(ApiModel):
     description: str = Field(default="", max_length=2000)
     version: str = Field(default="1.0.0", max_length=32)
     scope: Literal["redline", "questionnaire", "research", "all"] = "redline"
+    domain_key: str | None = None
+    domains: list[str] = Field(default_factory=list, max_length=16)
     rules: list[str] = Field(default_factory=list, max_length=100)
     prompts: list[str] = Field(default_factory=list, max_length=50)
 
@@ -90,6 +148,8 @@ class CreateJobPackBody(ApiModel):
     version: str = Field(default="1.0.0", max_length=32)
     scope: Literal["redline", "questionnaire", "research", "all"] | None = None
     kind: Literal["redline", "questionnaire", "research", "all"] | None = None
+    domain_key: str | None = None
+    domains: list[str] = Field(default_factory=list, max_length=16)
     enabled: bool = True
     rules: list[str] = Field(default_factory=list, max_length=100)
     prompts: list[str] = Field(default_factory=list, max_length=50)
@@ -100,6 +160,8 @@ class UpdateJobPackBody(ApiModel):
     description: str | None = Field(default=None, max_length=2000)
     scope: Literal["redline", "questionnaire", "research", "all"] | None = None
     kind: Literal["redline", "questionnaire", "research", "all"] | None = None
+    domain_key: str | None = None
+    domains: list[str] | None = None
     enabled: bool | None = None
     rules: list[str] | None = None
     prompts: list[str] | None = None
@@ -113,6 +175,8 @@ def _serialize_pack(row: JobPackRow) -> dict[str, Any]:
         "description": row.description,
         "version": row.version,
         "scope": row.scope,
+        "domainKey": manifest.get("domainKey"),
+        "domains": manifest.get("domains") or [],
         "enabled": row.enabled,
         "rules": manifest.get("rules") or [],
         "prompts": manifest.get("prompts") or [],
@@ -225,6 +289,8 @@ async def create_job_pack(
             scope=resolved_scope,
             enabled=body.enabled,
             manifest_json={
+                "domainKey": (body.domain_key or "").strip().lower() or None,
+                "domains": [str(d).strip().lower() for d in body.domains if str(d).strip()],
                 "rules": [sanitize_bounded_text(r, 400) for r in body.rules if r.strip()],
                 "prompts": [sanitize_bounded_text(p, 600) for p in body.prompts if p.strip()],
             },
@@ -306,6 +372,8 @@ async def install_job_pack_zip(
             scope=manifest.scope,
             enabled=True,
             manifest_json={
+                "domainKey": (manifest.domain_key or "").strip().lower() or None,
+                "domains": [str(d).strip().lower() for d in manifest.domains if str(d).strip()],
                 "rules": [sanitize_bounded_text(r, 400) for r in manifest.rules if r.strip()],
                 "prompts": [sanitize_bounded_text(p, 600) for p in manifest.prompts if p.strip()],
             },
@@ -358,8 +426,12 @@ async def update_job_pack(
             row.scope = body.scope or body.kind or row.scope
         if body.enabled is not None:
             row.enabled = body.enabled
-        if body.rules is not None or body.prompts is not None:
+        if body.rules is not None or body.prompts is not None or body.domain_key is not None or body.domains is not None:
             m = dict(row.manifest_json or {})
+            if body.domain_key is not None:
+                m["domainKey"] = body.domain_key.strip().lower() or None
+            if body.domains is not None:
+                m["domains"] = [str(d).strip().lower() for d in body.domains if str(d).strip()]
             if body.rules is not None:
                 m["rules"] = [sanitize_bounded_text(r, 400) for r in body.rules if r.strip()]
             if body.prompts is not None:

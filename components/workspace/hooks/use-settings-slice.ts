@@ -17,8 +17,10 @@ import {
   type PersistedMcpServer,
   type SystemStatusResponse,
 } from "@/lib/v2-client";
+import { BUILTIN_DOMAIN_PROFILES } from "@/lib/domain-profiles/presets";
 import type {
   ApiConnection,
+  DomainProfileConfig,
   EgressHost,
   EmbeddingRunnerKind,
   ModelSlot,
@@ -61,18 +63,23 @@ export function useSettingsSlice(userUid: string | null) {
   const [isProbingEmbedding, setIsProbingEmbedding] = useState(false);
   const [isReembedding, setIsReembedding] = useState(false);
   const [isRunningEval, setIsRunningEval] = useState(false);
+  const [domainProfiles, setDomainProfiles] = useState<DomainProfileConfig[]>(() =>
+    Object.values(BUILTIN_DOMAIN_PROFILES)
+  );
 
   useEffect(() => {
     if (!userUid) return;
     let cancelled = false;
     const hydrate = async () => {
-      const [settingsRes, packsRes, mcpRes, connRes, sysRes] = await Promise.allSettled([
-        v2Client.getSettings(),
-        v2Client.listJobPacks(),
-        v2Client.listMcpServers(),
-        v2Client.listConnections(),
-        v2Client.getSystemStatus(),
-      ]);
+      const [settingsRes, packsRes, mcpRes, connRes, sysRes, domainsRes] =
+        await Promise.allSettled([
+          v2Client.getSettings(),
+          v2Client.listJobPacks(),
+          v2Client.listMcpServers(),
+          v2Client.listConnections(),
+          v2Client.getSystemStatus(),
+          v2Client.listDomainProfiles(),
+        ]);
       if (cancelled) return;
       if (settingsRes.status === "fulfilled" && settingsRes.value) {
         const s = settingsRes.value.settings;
@@ -100,6 +107,9 @@ export function useSettingsSlice(userUid: string | null) {
       }
       if (sysRes.status === "fulfilled" && sysRes.value) {
         setSystemStatus(sysRes.value);
+      }
+      if (domainsRes.status === "fulfilled" && Array.isArray(domainsRes.value.profiles)) {
+        setDomainProfiles(domainsRes.value.profiles);
       }
     };
     void hydrate();
@@ -482,6 +492,33 @@ export function useSettingsSlice(userUid: string | null) {
     }
   }, [ragConfig.profile]);
 
+  const createCustomDomainProfile = useCallback(
+    async (
+      body: Partial<DomainProfileConfig> & { name: string; baseDomainKey?: string }
+    ): Promise<DomainProfileConfig | null> => {
+      try {
+        const res = await v2Client.createDomainProfile(body);
+        setDomainProfiles((prev) => [...prev, res.profile]);
+        toast.success(`پروفایل دامنه «${res.profile.name}» ایجاد شد.`);
+        return res.profile;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "ایجاد پروفایل دامنه ناموفق بود.");
+        return null;
+      }
+    },
+    []
+  );
+
+  const deleteCustomDomainProfile = useCallback(async (profileId: string) => {
+    try {
+      await v2Client.deleteDomainProfile(profileId);
+      setDomainProfiles((prev) => prev.filter((p) => p.id !== profileId));
+      toast.info("پروفایل دامنه سفارشی حذف شد.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "حذف پروفایل دامنه ناموفق بود.");
+    }
+  }, []);
+
   return {
     airGapped,
     toggleAirGapped,
@@ -527,5 +564,8 @@ export function useSettingsSlice(userUid: string | null) {
     isProbingEmbedding,
     isReembedding,
     isRunningEval,
+    domainProfiles,
+    createCustomDomainProfile,
+    deleteCustomDomainProfile,
   };
 }

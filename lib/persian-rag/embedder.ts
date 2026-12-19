@@ -1,7 +1,7 @@
 import {
   canAttachServerSecretForUrl,
   validateSafeHttpUrlWithDns,
-} from "../server-security";
+} from "../outbound-guard";
 import type { DocumentChunk, EmbeddingIndexRecord, EmbeddingRunnerKind } from "../types";
 import { createGeminiClient, sanitizeGeminiModelId } from "./llm-client";
 
@@ -110,11 +110,17 @@ export function buildChunkEmbeddingInput(
   } else {
     parts.push(`سند: ${documentTitle} · ${chunk.section}`);
   }
+  if (chunk.inheritedDomains && chunk.inheritedDomains.length > 0) {
+    parts.push(`حوزه‌ها: ${chunk.inheritedDomains.join("، ")}`);
+  }
+  if (chunk.inheritedEntities && chunk.inheritedEntities.length > 0) {
+    parts.push(`موجودیت‌ها: ${chunk.inheritedEntities.slice(0, 8).join("، ")}`);
+  }
   if (chunk.llmContext) {
     parts.push(`زمینه بازیابی: ${chunk.llmContext}`);
   }
   parts.push(chunk.text);
-  const body = parts.join("\n");
+  const body = parts.join("\n").slice(0, 6000);
   return documentPrefix ? `${documentPrefix}${body}` : body;
 }
 
@@ -123,7 +129,8 @@ async function resolveEmbeddingsUrl(
   airGapped: boolean
 ): Promise<{ url?: string; error?: string }> {
   const check = await validateSafeHttpUrlWithDns(baseUrl, {
-    allowPrivateHosts: true,
+    allowLoopbackOnly: true,
+    specificAllowlistEnv: "ALLOWED_EMBEDDING_HOSTS",
     skipDnsInOffline: airGapped,
   });
   if (!check.valid || !check.normalized) {

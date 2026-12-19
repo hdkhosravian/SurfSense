@@ -1019,6 +1019,17 @@ export const INITIAL_MODELS: ModelOption[] = [
   },
 ];
 
+export const INITIAL_SELECTED_MODELS: Record<
+  "text_gen" | "image_gen" | "audio_gen" | "speech_to_text" | "embedder",
+  string
+> = {
+  text_gen: "qwen3-8b-local",
+  image_gen: "flux-schnell-local",
+  audio_gen: "kokoro-82m-local",
+  speech_to_text: "whisper-v3-turbo",
+  embedder: "bge-m3-embedder",
+};
+
 export const INITIAL_CONNECTIONS: ApiConnection[] = [
   {
     id: "conn-ollama",
@@ -1161,4 +1172,9 @@ export const INITIAL_PERSIAN_RAG_CONFIG: PersianRagConfig = {
   enableNeighborExpansion: true,
   neighborWindowSize: 1,
   topK: 5,
+  parentMaxTokens: 1400,
+  childMaxTokens: 340,
+  enableSemanticBoundarySplit: true,
+  enableFullSchemaExtraction: true,
+  privacyCloudGate: "warn",
 };

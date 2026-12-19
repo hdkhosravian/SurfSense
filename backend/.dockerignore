@@ -1,0 +1,14 @@
+# Keep backend Docker build context fast and clean.
+.git
+.venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.env
+.env.*
+data/blobs
+tests/
+*.log

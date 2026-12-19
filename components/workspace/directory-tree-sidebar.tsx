@@ -12,6 +12,7 @@ import {
   Layers,
   Lock,
   Pencil,
+  Share2,
   Trash2,
   Unlock,
 } from "lucide-react";
@@ -32,6 +33,7 @@ interface DirectoryTreeSidebarProps {
   onSelectFolder: (folderId: string | null) => void;
   onCreateFolder: (parentId: string | null) => void;
   onEditFolder: (folder: FolderItem) => void;
+  onShareFolder?: (folder: FolderItem) => void;
   onToggleUploadPolicy: (folderId: string) => void;
   onRequestDeleteFolder: (folder: FolderItem) => void;
 }
@@ -43,6 +45,7 @@ export const DirectoryTreeSidebar = React.memo(function DirectoryTreeSidebar({
   onSelectFolder,
   onCreateFolder,
   onEditFolder,
+  onShareFolder,
   onToggleUploadPolicy,
   onRequestDeleteFolder,
 }: DirectoryTreeSidebarProps) {
@@ -202,6 +205,20 @@ export const DirectoryTreeSidebar = React.memo(function DirectoryTreeSidebar({
                 <Unlock className="h-3 w-3" />
               )}
             </button>
+            {onShareFolder && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShareFolder(folder);
+                }}
+                aria-label={`اشتراک‌گذاری پوشه ${folder.name}`}
+                title="اشتراک‌گذاری و مدیریت دسترسی پوشه"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary cursor-pointer"
+              >
+                <Share2 className="h-3 w-3" />
+              </button>
+            )}
             <button
               type="button"
               onClick={(e) => {

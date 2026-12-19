@@ -9,22 +9,9 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useFirebaseAuth } from "@/components/providers/firebase-provider";
-import {
-  appendLocalAuditEvent,
-  appendSecurityAuditEvent,
-  loadLocalAuditEvents,
-  loadLocalVaultKeyring,
-  loadSecurityAuditEvents,
-  loadVaultKeyringFromFirestore,
-  saveLocalVaultKeyring,
-  saveVaultKeyringToFirestore,
-} from "@/lib/firebase/vault-repository";
-import {
-  sanitizeFirestoreId,
-  type VaultEncryptionContext,
-} from "@/lib/firebase/workspace-repository";
+import { useAuth } from "@/components/providers/auth-provider";
 import { toPersianDigits } from "@/lib/research-engine";
+import { v2Client } from "@/lib/v2-client";
 import { verifyAuditChain } from "@/lib/vault-crypto/audit-chain";
 import {
   createVaultKeyring,
@@ -44,13 +31,17 @@ import type {
   VaultStatus,
 } from "@/lib/vault-crypto/types";
 
-const LOCAL_OWNER_ID = "local_researcher";
-const STEP_UP_FRESHNESS_SECONDS = 300; // 5 minutes
+export interface VaultEncryptionContext {
+  workspaceDeks: Map<string, CryptoKey>;
+  keyVersion: number;
+}
+
+const STEP_UP_FRESHNESS_SECONDS = 540; // 9 minutes (server enforces 10 minutes)
 export type IdleTimeoutOption = 5 | 15 | 30 | 60;
 
 export interface StepUpPromptState {
   actionLabel: string;
-  mode: "google" | "passphrase";
+  mode: "password" | "passphrase";
 }
 
 interface VaultContextValue {
@@ -76,10 +67,7 @@ interface VaultContextValue {
   getVaultEncryptionContext: () => VaultEncryptionContext | undefined;
   getLocalCacheDek: () => CryptoKey | null;
   setupVault: (passphrase: string, workspaceIds: string[]) => Promise<string>;
-  unlockVault: (
-    secret: string,
-    mode: "passphrase" | "recovery"
-  ) => Promise<void>;
+  unlockVault: (secret: string, mode: "passphrase" | "recovery") => Promise<void>;
   lockVault: (reason?: "manual" | "idle") => void;
   ensureWorkspaceDek: (workspaceId: string) => Promise<CryptoKey | null>;
   ensureGlobalLibraryDek: () => Promise<CryptoKey | null>;
@@ -94,7 +82,7 @@ interface VaultContextValue {
   revealRecoveryKey: () => Promise<string | null>;
   updateIdleTimeout: (minutes: IdleTimeoutOption) => Promise<void>;
   requestStepUp: (actionLabel: string) => Promise<boolean>;
-  completeStepUpWithGoogle: () => Promise<boolean>;
+  completeStepUpWithPassword: (password: string) => Promise<boolean>;
   completeStepUpWithPassphrase: (passphrase: string) => Promise<boolean>;
   cancelStepUp: () => void;
   logSecurityEvent: (
@@ -113,53 +101,45 @@ function normalizeIdleOption(value: number): IdleTimeoutOption {
   return 15;
 }
 
-export function VaultProvider({ children }: { children: React.ReactNode }) {
-  const { user, authReady, sessionAuthTimeSec, performStepUpReauth } =
-    useFirebaseAuth();
+function sanitizeVaultId(raw: string, prefix: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_\-.]/g, "_").slice(0, 100);
+  return cleaned || `${prefix}_default`;
+}
 
-  const isCloudVerified = Boolean(user && user.emailVerified);
-  const storageScope: "cloud" | "local" = isCloudVerified ? "cloud" : "local";
-  const ownerId = isCloudVerified && user ? user.uid : LOCAL_OWNER_ID;
+export function VaultProvider({ children }: { children: React.ReactNode }) {
+  const { user, authReady, sessionAuthTimeSec, performStepUpReauth } = useAuth();
+  const ownerId = user?.uid ?? "anonymous";
+  const storageScope: "cloud" | "local" = user ? "cloud" : "local";
 
   const [status, setStatus] = useState<VaultStatus>("uninitialized");
   const [keyring, setKeyring] = useState<VaultKeyringRecord | null>(null);
-  const [idleTimeoutMinutes, setIdleTimeoutMinutes] =
-    useState<IdleTimeoutOption>(15);
-  const [lockReason, setLockReason] = useState<
-    "manual" | "idle" | "startup" | null
-  >(null);
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState<IdleTimeoutOption>(15);
+  const [lockReason, setLockReason] = useState<"manual" | "idle" | "startup" | null>(null);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockoutUntilMs, setLockoutUntilMs] = useState<number | null>(null);
   const [isLoadingKeyring, setIsLoadingKeyring] = useState(true);
   const [isVaultBusy, setIsVaultBusy] = useState(false);
-  const [needsPassphraseResetAfterRecovery, setNeedsPassphraseResetAfterRecovery] =
-    useState(false);
+  const [needsPassphraseResetAfterRecovery, setNeedsPassphraseResetAfterRecovery] = useState(false);
   const [auditEvents, setAuditEvents] = useState<SecurityAuditEvent[]>([]);
-  const [auditVerification, setAuditVerification] =
-    useState<AuditChainVerificationResult | null>(null);
+  const [auditVerification, setAuditVerification] = useState<AuditChainVerificationResult | null>(null);
   const [isLoadingAudit, setIsLoadingAudit] = useState(false);
   const [isSetupDialogOpen, setIsSetupDialogOpen] = useState(false);
-  const [stepUpPrompt, setStepUpPrompt] = useState<StepUpPromptState | null>(
-    null
-  );
+  const [stepUpPrompt, setStepUpPrompt] = useState<StepUpPromptState | null>(null);
 
-  // Ephemeral RAM-only cryptographic material (strictly wiped on lock or sign-out)
   const kekRef = useRef<CryptoKey | null>(null);
   const recoveryKekRef = useRef<CryptoKey | null>(null);
   const recoveryKeyRef = useRef<string | null>(null);
   const workspaceDeksRef = useRef<Map<string, CryptoKey>>(new Map());
+  const keyringRef = useRef<VaultKeyringRecord | null>(null);
+  const keyringQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const lastActivityRef = useRef<number>(Date.now());
-  const lastLocalStepUpRef = useRef<number>(0);
   const stepUpResolverRef = useRef<((ok: boolean) => void) | null>(null);
-  const auditTailHashRef = useRef<string | undefined>(undefined);
-  const keyringExistsInCloudRef = useRef<boolean>(false);
 
   const wipeRamKeys = useCallback(() => {
     kekRef.current = null;
     recoveryKekRef.current = null;
     recoveryKeyRef.current = null;
     workspaceDeksRef.current.clear();
-    lastLocalStepUpRef.current = 0;
   }, []);
 
   const logSecurityEvent = useCallback(
@@ -168,46 +148,30 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       severity: SecurityAuditSeverity,
       summary: string
     ) => {
+      if (!user) return;
       try {
-        const created =
-          storageScope === "cloud"
-            ? await appendSecurityAuditEvent(ownerId, {
-                eventType,
-                severity,
-                summary,
-                lastHashHint: auditTailHashRef.current,
-              })
-            : await appendLocalAuditEvent(ownerId, {
-                eventType,
-                severity,
-                summary,
-              });
-        auditTailHashRef.current = created.eventHash;
-        setAuditEvents((prev) => [...prev, created].slice(-100));
+        const res = await v2Client.appendAuditEvent({ eventType, severity, summary });
+        setAuditEvents((prev) => [...prev, res.event].slice(-100));
         setAuditVerification(null);
       } catch {
-        // Non-blocking audit write
+        // Non-blocking audit logging.
       }
     },
-    [ownerId, storageScope]
+    [user]
   );
 
   const refreshAuditLogs = useCallback(async () => {
+    if (!user) return;
     setIsLoadingAudit(true);
     try {
-      const events =
-        storageScope === "cloud"
-          ? await loadSecurityAuditEvents(ownerId, 60)
-          : loadLocalAuditEvents();
-      setAuditEvents(events);
-      auditTailHashRef.current =
-        events.length > 0 ? events[events.length - 1].eventHash : undefined;
+      const res = await v2Client.listAuditEvents();
+      setAuditEvents(res.events || []);
     } catch {
-      // Handled via repository
+      // Handled gracefully.
     } finally {
       setIsLoadingAudit(false);
     }
-  }, [ownerId, storageScope]);
+  }, [user]);
 
   const verifyAuditLogsIntegrity = useCallback(async () => {
     const result = await verifyAuditChain(auditEvents);
@@ -215,87 +179,51 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     return result;
   }, [auditEvents]);
 
-  // Hydrate keyring & audit logs whenever auth state or identity changes
-  const prevOwnerRef = useRef<string | null>(null);
   useEffect(() => {
     if (!authReady) return;
-    let cancelled = false;
-
-    const prevOwner = prevOwnerRef.current;
-    prevOwnerRef.current = ownerId;
-    if (prevOwner && prevOwner !== ownerId) {
+    if (!user) {
       wipeRamKeys();
-      setAuditVerification(null);
-      setFailedAttempts(0);
-      setLockoutUntilMs(null);
-      setNeedsPassphraseResetAfterRecovery(false);
+      keyringRef.current = null;
+      setKeyring(null);
+      setStatus("uninitialized");
+      setAuditEvents([]);
+      setIsLoadingKeyring(false);
+      return;
     }
 
+    let cancelled = false;
     setIsLoadingKeyring(true);
     const loadAll = async () => {
       try {
-        const loadedKeyring =
-          storageScope === "cloud"
-            ? await loadVaultKeyringFromFirestore(ownerId)
-            : loadLocalVaultKeyring();
+        const [krRes, audRes] = await Promise.all([
+          v2Client.getVaultKeyring(),
+          v2Client.listAuditEvents(),
+        ]);
         if (cancelled) return;
-
-        if (loadedKeyring) {
-          keyringExistsInCloudRef.current = storageScope === "cloud";
-          setKeyring(loadedKeyring);
-          setIdleTimeoutMinutes(
-            normalizeIdleOption(loadedKeyring.idleTimeoutMinutes)
-          );
+        if (krRes.keyring) {
+          keyringRef.current = krRes.keyring;
+          setKeyring(krRes.keyring);
+          setIdleTimeoutMinutes(normalizeIdleOption(krRes.keyring.idleTimeoutMinutes));
           setStatus("locked");
           setLockReason("startup");
         } else {
-          keyringExistsInCloudRef.current = false;
+          keyringRef.current = null;
           setKeyring(null);
           setStatus("uninitialized");
           setLockReason(null);
         }
-
-        const events =
-          storageScope === "cloud"
-            ? await loadSecurityAuditEvents(ownerId, 60)
-            : loadLocalAuditEvents();
-        if (cancelled) return;
-        setAuditEvents(events);
-        auditTailHashRef.current =
-          events.length > 0 ? events[events.length - 1].eventHash : undefined;
-
-        if (storageScope === "cloud" && prevOwner !== ownerId) {
-          void appendSecurityAuditEvent(ownerId, {
-            eventType: "sign_in",
-            severity: "info",
-            summary: "ورود موفق با حساب گوگل تأییدشده.",
-            lastHashHint:
-              events.length > 0
-                ? events[events.length - 1].eventHash
-                : undefined,
-          })
-            .then((ev) => {
-              if (!cancelled) {
-                auditTailHashRef.current = ev.eventHash;
-                setAuditEvents((prev) => [...prev, ev].slice(-100));
-              }
-            })
-            .catch(() => {});
-        }
+        setAuditEvents(audRes.events || []);
       } catch {
-        if (!cancelled) {
-          setStatus("uninitialized");
-        }
+        if (!cancelled) setStatus("uninitialized");
       } finally {
         if (!cancelled) setIsLoadingKeyring(false);
       }
     };
-
     void loadAll();
     return () => {
       cancelled = true;
     };
-  }, [authReady, ownerId, storageScope, wipeRamKeys]);
+  }, [authReady, user, wipeRamKeys]);
 
   const lockVault = useCallback(
     (reason: "manual" | "idle" = "manual") => {
@@ -308,75 +236,91 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         "vault_locked",
         reason === "idle" ? "warning" : "info",
         reason === "idle"
-          ? `قفل خودکار گاوصندوق پس از ${idleTimeoutMinutes} دقیقه عدم فعالیت و پاک‌سازی کلیدها از حافظه.`
-          : "قفل دستی گاوصندوق و پاک‌سازی کلیدهای رمزنگاری از حافظه موقت."
+          ? `قفل خودکار گاوصندوق پس از ${idleTimeoutMinutes} دقیقه عدم فعالیت.`
+          : "قفل دستی گاوصندوق و پاک‌سازی کلیدها از حافظه."
       );
     },
     [status, wipeRamKeys, logSecurityEvent, idleTimeoutMinutes]
   );
 
-  // Idle inactivity watcher (only active when vault is unlocked)
   useEffect(() => {
     if (status !== "unlocked") return;
     lastActivityRef.current = Date.now();
-    let lastMouseMark = 0;
-
     const markActivity = () => {
       lastActivityRef.current = Date.now();
     };
-    const markMouseMove = () => {
-      const now = Date.now();
-      if (now - lastMouseMark > 5000) {
-        lastMouseMark = now;
-        lastActivityRef.current = now;
-      }
-    };
-
     window.addEventListener("pointerdown", markActivity, { passive: true });
     window.addEventListener("keydown", markActivity, { passive: true });
-    window.addEventListener("touchstart", markActivity, { passive: true });
-    window.addEventListener("mousemove", markMouseMove, { passive: true });
-
     const interval = window.setInterval(() => {
-      const idleMs = Date.now() - lastActivityRef.current;
-      if (idleMs >= idleTimeoutMinutes * 60 * 1000) {
+      if (Date.now() - lastActivityRef.current >= idleTimeoutMinutes * 60 * 1000) {
         lockVault("idle");
       }
     }, 10_000);
-
     return () => {
       window.removeEventListener("pointerdown", markActivity);
       window.removeEventListener("keydown", markActivity);
-      window.removeEventListener("touchstart", markActivity);
-      window.removeEventListener("mousemove", markMouseMove);
       window.clearInterval(interval);
     };
   }, [status, idleTimeoutMinutes, lockVault]);
 
-  const persistKeyring = useCallback(
-    async (nextKeyring: VaultKeyringRecord) => {
-      if (storageScope === "cloud") {
-        await saveVaultKeyringToFirestore(
-          ownerId,
-          nextKeyring,
-          keyringExistsInCloudRef.current
-        );
-        keyringExistsInCloudRef.current = true;
-      } else {
-        saveLocalVaultKeyring(nextKeyring);
+  const requestStepUp = useCallback(
+    async (actionLabel: string): Promise<boolean> => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (sessionAuthTimeSec && nowSec - sessionAuthTimeSec <= STEP_UP_FRESHNESS_SECONDS) {
+        return true;
       }
-      setKeyring(nextKeyring);
+      return new Promise<boolean>((resolve) => {
+        stepUpResolverRef.current = resolve;
+        setStepUpPrompt({ actionLabel, mode: "password" });
+      });
     },
-    [ownerId, storageScope]
+    [sessionAuthTimeSec]
   );
+
+  const completeStepUpWithPassword = useCallback(
+    async (password: string): Promise<boolean> => {
+      try {
+        await performStepUpReauth(password);
+        await logSecurityEvent(
+          "step_up_verified",
+          "info",
+          `تأیید هویت مجدد برای «${stepUpPrompt?.actionLabel ?? "عملیات حساس"}» انجام شد.`
+        );
+        setStepUpPrompt(null);
+        stepUpResolverRef.current?.(true);
+        stepUpResolverRef.current = null;
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [performStepUpReauth, logSecurityEvent, stepUpPrompt?.actionLabel]
+  );
+
+  const completeStepUpWithPassphrase = useCallback(
+    async (passphrase: string): Promise<boolean> => {
+      return completeStepUpWithPassword(passphrase);
+    },
+    [completeStepUpWithPassword]
+  );
+
+  const cancelStepUp = useCallback(() => {
+    setStepUpPrompt(null);
+    stepUpResolverRef.current?.(false);
+    stepUpResolverRef.current = null;
+  }, []);
+
+  const persistKeyring = useCallback(async (nextKeyring: VaultKeyringRecord) => {
+    await v2Client.saveVaultKeyring(nextKeyring);
+    keyringRef.current = nextKeyring;
+    setKeyring(nextKeyring);
+  }, []);
 
   const setupVault = useCallback(
     async (passphrase: string, workspaceIds: string[]): Promise<string> => {
       setIsVaultBusy(true);
       try {
-        const sanitizedIds = workspaceIds.map((id) =>
-          sanitizeFirestoreId(id, "ws")
-        );
+        const sanitizedIds = workspaceIds.map((id) => sanitizeVaultId(id, "ws"));
         const created = await createVaultKeyring({
           uid: ownerId,
           passphrase,
@@ -389,17 +333,15 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         recoveryKeyRef.current = created.recoveryKey;
         workspaceDeksRef.current = created.workspaceDeks;
         lastActivityRef.current = Date.now();
-        lastLocalStepUpRef.current = Date.now();
         setStatus("unlocked");
         setLockReason(null);
         setFailedAttempts(0);
         setLockoutUntilMs(null);
         setNeedsPassphraseResetAfterRecovery(false);
-
         await logSecurityEvent(
           "vault_setup",
           "info",
-          `راه‌اندازی گاوصندوق رمزنگاری صفر-دانش (PBKDF2-SHA256 ۶۰۰٬۰۰۰ تکرار + AES-256-GCM) برای ${toPersianDigits(sanitizedIds.length)} فضای کاری.`
+          `راه‌اندازی گاوصندوق رمزنگاری صفر-دانش برای ${toPersianDigits(sanitizedIds.length)} فضای کاری.`
         );
         return created.recoveryKey;
       } finally {
@@ -411,56 +353,41 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const unlockVault = useCallback(
     async (secret: string, mode: "passphrase" | "recovery") => {
-      if (!keyring) {
-        throw new Error("کلیددان گاوصندوق هنوز ایجاد نشده است.");
-      }
+      if (!keyring) throw new Error("کلیددان گاوصندوق هنوز ایجاد نشده است.");
       if (lockoutUntilMs && Date.now() < lockoutUntilMs) {
         const remaining = Math.ceil((lockoutUntilMs - Date.now()) / 1000);
-        throw new Error(
-          `به دلیل تلاش‌های ناموفق متوالی، لطفاً ${remaining} ثانیه دیگر تلاش کنید.`
-        );
+        throw new Error(`لطفاً ${remaining} ثانیه دیگر مجدداً تلاش کنید.`);
       }
-
       setIsVaultBusy(true);
       try {
-        const unlocked = await unlockVaultKeyring({
-          uid: ownerId,
-          keyring,
-          secret,
-          mode,
-        });
+        const unlocked = await unlockVaultKeyring({ uid: ownerId, keyring, secret, mode });
         kekRef.current = unlocked.kek;
         recoveryKekRef.current = unlocked.recoveryKek;
         recoveryKeyRef.current = unlocked.recoveryKey;
         workspaceDeksRef.current = unlocked.workspaceDeks;
         lastActivityRef.current = Date.now();
-        if (mode === "passphrase") {
-          lastLocalStepUpRef.current = Date.now();
-        }
         setStatus("unlocked");
         setLockReason(null);
         setFailedAttempts(0);
         setLockoutUntilMs(null);
         setNeedsPassphraseResetAfterRecovery(mode === "recovery");
-
         await logSecurityEvent(
           "vault_unlock",
           mode === "recovery" ? "warning" : "info",
           mode === "recovery"
-            ? "بازگشایی گاوصندوق با کلید بازیابی اضطراری (نیاز به تنظیم عبارت عبور جدید)."
-            : "بازگشایی موفق گاوصندوق با عبارت عبور کاربر."
+            ? "بازگشایی گاوصندوق با کلید بازیابی اضطراری."
+            : "بازگشایی موفق گاوصندوق با عبارت عبور."
         );
       } catch (err) {
         const nextFails = failedAttempts + 1;
         setFailedAttempts(nextFails);
         if (nextFails >= 5) {
-          const cooldownSec = Math.min(300, (nextFails - 4) * 30);
-          setLockoutUntilMs(Date.now() + cooldownSec * 1000);
+          setLockoutUntilMs(Date.now() + Math.min(300, (nextFails - 4) * 30) * 1000);
         }
         await logSecurityEvent(
           "vault_unlock_failed",
           nextFails >= 5 ? "critical" : "warning",
-          `تلاش ناموفق برای بازگشایی گاوصندوق (تعداد خطا: ${nextFails}).`
+          `تلاش ناموفق برای بازگشایی گاوصندوق (خطای شماره ${nextFails}).`
         );
         throw err;
       } finally {
@@ -472,116 +399,43 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const ensureWorkspaceDek = useCallback(
     async (workspaceId: string): Promise<CryptoKey | null> => {
-      if (status !== "unlocked" || !keyring) return null;
-      const sanitized = sanitizeFirestoreId(workspaceId, "ws");
+      if (status !== "unlocked" || !keyringRef.current) return null;
+      const sanitized = sanitizeVaultId(workspaceId, "ws");
       const existing = workspaceDeksRef.current.get(sanitized);
       if (existing) return existing;
-      if (!kekRef.current || !recoveryKekRef.current) return null;
 
-      const provisioned = await provisionWorkspaceDek({
-        uid: ownerId,
-        keyring,
-        workspaceId: sanitized,
-        kek: kekRef.current,
-        recoveryKek: recoveryKekRef.current,
-      });
-      workspaceDeksRef.current.set(sanitized, provisioned.dek);
-      await persistKeyring(provisioned.keyring);
-      return provisioned.dek;
-    },
-    [status, keyring, ownerId, persistKeyring]
-  );
-
-  const requestStepUp = useCallback(
-    async (actionLabel: string): Promise<boolean> => {
-      if (storageScope === "cloud") {
-        const nowSec = Math.floor(Date.now() / 1000);
-        if (
-          sessionAuthTimeSec &&
-          nowSec - sessionAuthTimeSec <= STEP_UP_FRESHNESS_SECONDS
-        ) {
-          return true;
-        }
-        return new Promise<boolean>((resolve) => {
-          stepUpResolverRef.current = resolve;
-          setStepUpPrompt({ actionLabel, mode: "google" });
-        });
-      }
-
-      if (status !== "unlocked") {
-        return true;
-      }
-      if (Date.now() - lastLocalStepUpRef.current <= STEP_UP_FRESHNESS_SECONDS * 1000) {
-        return true;
-      }
-      return new Promise<boolean>((resolve) => {
-        stepUpResolverRef.current = resolve;
-        setStepUpPrompt({ actionLabel, mode: "passphrase" });
-      });
-    },
-    [storageScope, sessionAuthTimeSec, status]
-  );
-
-  const completeStepUpWithGoogle = useCallback(async (): Promise<boolean> => {
-    try {
-      await performStepUpReauth();
-      await logSecurityEvent(
-        "step_up_verified",
-        "info",
-        `تأیید هویت مجدد گوگل برای «${stepUpPrompt?.actionLabel ?? "عملیات حساس"}» انجام شد.`
-      );
-      setStepUpPrompt(null);
-      stepUpResolverRef.current?.(true);
-      stepUpResolverRef.current = null;
-      return true;
-    } catch {
-      return false;
-    }
-  }, [performStepUpReauth, logSecurityEvent, stepUpPrompt?.actionLabel]);
-
-  const completeStepUpWithPassphrase = useCallback(
-    async (passphrase: string): Promise<boolean> => {
-      if (!keyring) return false;
-      try {
-        await unlockVaultKeyring({
+      const task = keyringQueueRef.current.then(async (): Promise<CryptoKey | null> => {
+        const rechecked = workspaceDeksRef.current.get(sanitized);
+        if (rechecked) return rechecked;
+        const latestKeyring = keyringRef.current;
+        if (!latestKeyring || !recoveryKekRef.current) return null;
+        const ok = await requestStepUp("ثبت کلید رمزنگاری فضای کاری جدید");
+        if (!ok) return null;
+        const wrappingKek = kekRef.current ?? recoveryKekRef.current;
+        const provisioned = await provisionWorkspaceDek({
           uid: ownerId,
-          keyring,
-          secret: passphrase,
-          mode: "passphrase",
+          keyring: latestKeyring,
+          workspaceId: sanitized,
+          kek: wrappingKek,
+          recoveryKek: recoveryKekRef.current,
         });
-        lastLocalStepUpRef.current = Date.now();
-        await logSecurityEvent(
-          "step_up_verified",
-          "info",
-          `تأیید هویت مجدد عبارت عبور برای «${stepUpPrompt?.actionLabel ?? "عملیات حساس"}» انجام شد.`
-        );
-        setStepUpPrompt(null);
-        stepUpResolverRef.current?.(true);
-        stepUpResolverRef.current = null;
-        return true;
-      } catch {
-        return false;
-      }
+        workspaceDeksRef.current.set(sanitized, provisioned.dek);
+        await persistKeyring(provisioned.keyring);
+        return provisioned.dek;
+      });
+      keyringQueueRef.current = task.catch(() => null);
+      return task;
     },
-    [keyring, ownerId, logSecurityEvent, stepUpPrompt?.actionLabel]
+    [status, ownerId, requestStepUp, persistKeyring]
   );
-
-  const cancelStepUp = useCallback(() => {
-    setStepUpPrompt(null);
-    stepUpResolverRef.current?.(false);
-    stepUpResolverRef.current = null;
-  }, []);
 
   const rotatePassphrase = useCallback(
     async (newPassphrase: string): Promise<string> => {
       if (!keyring || status !== "unlocked") {
-        throw new Error("برای تغییر عبارت عبور، ابتدا گاوصندوق را باز کنید.");
+        throw new Error("ابتدا گاوصندوق را باز کنید.");
       }
-      const authorized = await requestStepUp("چرخش عبارت عبور گاوصندوق");
-      if (!authorized) {
-        throw new Error("تأیید هویت مجدد لغو شد.");
-      }
-
+      const ok = await requestStepUp("چرخش عبارت عبور گاوصندوق");
+      if (!ok) throw new Error("تأیید هویت مجدد لغو شد.");
       setIsVaultBusy(true);
       try {
         const rotated = await rotateVaultPassphrase({
@@ -594,13 +448,11 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         kekRef.current = rotated.kek;
         recoveryKekRef.current = rotated.recoveryKek;
         recoveryKeyRef.current = rotated.newRecoveryKey;
-        lastLocalStepUpRef.current = Date.now();
         setNeedsPassphraseResetAfterRecovery(false);
-
         await logSecurityEvent(
           "passphrase_rotated",
           "warning",
-          `عبارت عبور گاوصندوق و کلید بازیابی چرخش یافتند (نسخه کلید ${toPersianDigits(rotated.keyring.keyVersion)}).`
+          `عبارت عبور گاوصندوق چرخش یافت (نسخه ${toPersianDigits(rotated.keyring.keyVersion)}).`
         );
         return rotated.newRecoveryKey;
       } finally {
@@ -611,21 +463,13 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   );
 
   const rotateActiveWorkspaceDek = useCallback(
-    async (
-      workspaceId: string
-    ): Promise<{ newDek: CryptoKey; newDekVersion: number } | null> => {
-      if (!keyring || status !== "unlocked") return null;
-      if (!kekRef.current || !recoveryKekRef.current) {
-        throw new Error(
-          "برای چرخش کلید فضای کاری، ابتدا عبارت عبور جدید خود را تنظیم کنید."
-        );
-      }
-      const authorized = await requestStepUp("چرخش کلید رمزنگاری فضای کاری");
-      if (!authorized) return null;
-
+    async (workspaceId: string) => {
+      if (!keyring || status !== "unlocked" || !kekRef.current || !recoveryKekRef.current) return null;
+      const ok = await requestStepUp("چرخش کلید رمزنگاری فضای کاری");
+      if (!ok) return null;
       setIsVaultBusy(true);
       try {
-        const sanitized = sanitizeFirestoreId(workspaceId, "ws");
+        const sanitized = sanitizeVaultId(workspaceId, "ws");
         const rotated = await rotateWorkspaceDek({
           uid: ownerId,
           keyring,
@@ -638,12 +482,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         await logSecurityEvent(
           "dek_rotated",
           "warning",
-          `کلید رمزنگاری اختصاصی (DEK) فضای کاری «${sanitized}» به نسخه ${rotated.newDekVersion} چرخش یافت.`
+          `کلید رمزنگاری اختصاصی (DEK) فضای کاری چرخش یافت (نسخه ${rotated.newDekVersion}).`
         );
-        return {
-          newDek: rotated.newDek,
-          newDekVersion: rotated.newDekVersion,
-        };
+        return { newDek: rotated.newDek, newDekVersion: rotated.newDekVersion };
       } finally {
         setIsVaultBusy(false);
       }
@@ -651,23 +492,15 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     [keyring, status, requestStepUp, ownerId, persistKeyring, logSecurityEvent]
   );
 
-  const ensureGlobalLibraryDek = useCallback(async (): Promise<CryptoKey | null> => {
-    return ensureWorkspaceDek(GLOBAL_LIBRARY_DEK_ID);
-  }, [ensureWorkspaceDek]);
+  const ensureGlobalLibraryDek = useCallback(
+    async () => ensureWorkspaceDek(GLOBAL_LIBRARY_DEK_ID),
+    [ensureWorkspaceDek]
+  );
 
-  const rotateGlobalLibraryDek = useCallback(async (): Promise<{
-    newDek: CryptoKey;
-    newDekVersion: number;
-  } | null> => {
-    if (!keyring || status !== "unlocked") return null;
-    if (!kekRef.current || !recoveryKekRef.current) {
-      throw new Error(
-        "برای چرخش کلید مخزن سراسری، ابتدا عبارت عبور جدید خود را تنظیم کنید."
-      );
-    }
-    const authorized = await requestStepUp("چرخش کلید اختصاصی مخزن سراسری");
-    if (!authorized) return null;
-
+  const rotateGlobalLibraryDek = useCallback(async () => {
+    if (!keyring || status !== "unlocked" || !kekRef.current || !recoveryKekRef.current) return null;
+    const ok = await requestStepUp("چرخش کلید رمزنگاری مخزن سراسری");
+    if (!ok) return null;
     setIsVaultBusy(true);
     try {
       const rotated = await rotateWorkspaceDek({
@@ -682,27 +515,19 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       await logSecurityEvent(
         "global_dek_rotated",
         "warning",
-        `کلید رمزنگاری اختصاصی مخزن سراسری (Global DEK) به نسخه ${toPersianDigits(rotated.newDekVersion)} چرخش یافت.`
+        `کلید اختصاصی مخزن سراسری به نسخه ${toPersianDigits(rotated.newDekVersion)} چرخش یافت.`
       );
-      return {
-        newDek: rotated.newDek,
-        newDekVersion: rotated.newDekVersion,
-      };
+      return { newDek: rotated.newDek, newDekVersion: rotated.newDekVersion };
     } finally {
       setIsVaultBusy(false);
     }
   }, [keyring, status, requestStepUp, ownerId, persistKeyring, logSecurityEvent]);
 
-  const revealRecoveryKey = useCallback(async (): Promise<string | null> => {
+  const revealRecoveryKey = useCallback(async () => {
     if (status !== "unlocked") return null;
-    const authorized = await requestStepUp("مشاهده و پشتیبان‌گیری کلید بازیابی");
-    if (!authorized) return null;
-    if (!recoveryKeyRef.current) return null;
-    await logSecurityEvent(
-      "recovery_exported",
-      "warning",
-      "کلید بازیابی اضطراری گاوصندوق پس از تأیید هویت مجدد مشاهده شد."
-    );
+    const ok = await requestStepUp("مشاهده کلید بازیابی اضطراری");
+    if (!ok || !recoveryKeyRef.current) return null;
+    await logSecurityEvent("recovery_exported", "warning", "کلید بازیابی اضطراری مشاهده شد.");
     return recoveryKeyRef.current;
   }, [status, requestStepUp, logSecurityEvent]);
 
@@ -710,27 +535,19 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     async (minutes: IdleTimeoutOption) => {
       setIdleTimeoutMinutes(minutes);
       lastActivityRef.current = Date.now();
-      if (keyring) {
-        const updated: VaultKeyringRecord = {
-          ...keyring,
-          idleTimeoutMinutes: minutes,
-        };
-        await persistKeyring(updated);
+      const latest = keyringRef.current;
+      if (latest) {
+        const ok = await requestStepUp("به‌روزرسانی زمان قفل خودکار");
+        if (!ok) return;
+        await persistKeyring({ ...latest, idleTimeoutMinutes: minutes });
       }
     },
-    [keyring, persistKeyring]
+    [requestStepUp, persistKeyring]
   );
 
-  const getVaultEncryptionContext = useCallback(():
-    | VaultEncryptionContext
-    | undefined => {
-    if (status !== "unlocked" || workspaceDeksRef.current.size === 0) {
-      return undefined;
-    }
-    return {
-      workspaceDeks: workspaceDeksRef.current,
-      keyVersion: keyring?.keyVersion ?? 1,
-    };
+  const getVaultEncryptionContext = useCallback((): VaultEncryptionContext | undefined => {
+    if (status !== "unlocked" || workspaceDeksRef.current.size === 0) return undefined;
+    return { workspaceDeks: workspaceDeksRef.current, keyVersion: keyring?.keyVersion ?? 1 };
   }, [status, keyring?.keyVersion]);
 
   const getLocalCacheDek = useCallback((): CryptoKey | null => {
@@ -775,7 +592,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       revealRecoveryKey,
       updateIdleTimeout,
       requestStepUp,
-      completeStepUpWithGoogle,
+      completeStepUpWithPassword,
       completeStepUpWithPassphrase,
       cancelStepUp,
       logSecurityEvent,
@@ -814,7 +631,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       revealRecoveryKey,
       updateIdleTimeout,
       requestStepUp,
-      completeStepUpWithGoogle,
+      completeStepUpWithPassword,
       completeStepUpWithPassphrase,
       cancelStepUp,
       logSecurityEvent,
@@ -823,9 +640,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return (
-    <VaultContext.Provider value={value}>{children}</VaultContext.Provider>
-  );
+  return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }
 
 export function useVault(): VaultContextValue {

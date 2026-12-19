@@ -9,7 +9,7 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'self'",
   "object-src 'none'",
   "form-action 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://www.google.com https://www.recaptcha.net",
+  `script-src 'self' 'unsafe-inline' ${isProduction ? "" : "'unsafe-eval' "}https://apis.google.com https://www.gstatic.com https://www.google.com https://www.recaptcha.net`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com",
   "font-src 'self' data: https://fonts.gstatic.com",

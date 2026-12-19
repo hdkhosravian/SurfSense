@@ -7,4 +7,7 @@ if [ "$(echo "${CRAWL_HEADED_XVFB_ENABLED:-false}" | tr '[:upper:]' '[:lower:]')
     Xvfb "$display" -screen 0 1920x1080x24 -nolisten tcp >/dev/null 2>&1 &
     export DISPLAY="$display"
 fi
+if [ "$(echo "${RUN_DB_MIGRATIONS:-false}" | tr '[:upper:]' '[:lower:]')" = "true" ]; then
+    alembic -c db/alembic.ini upgrade head
+fi
 exec python -m server

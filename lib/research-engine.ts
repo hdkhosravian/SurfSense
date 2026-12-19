@@ -579,6 +579,12 @@ export function compileCleanDocument(clauses: RedlineClause[]): string {
     .join("\n\n");
 }
 
+const NEGATIVE_COMPLIANCE_RE =
+  /(?<![\u0600-\u06FF\u200c])(?:پشتیبانی\s*نمی‌?شود|انجام\s*نمی‌?شود|اعمال\s*نمی‌?شود|اجرا\s*نمی‌?شود|ارائه\s*نمی‌?شود|مجاز\s*نیست|ممنوع\s*است|ممنوعیت|فاقد\s+|عدم\s+(?:پشتیبانی|وجود|انطباق|تطابق)|ندارد|نمی‌?باشد|خیر)(?![\u0600-\u06FF\u200c])|\b(?:not\s+supported|prohibited|does\s+not|not\s+implemented|no\s+support)\b/i;
+
+const PARTIAL_COMPLIANCE_RE =
+  /(?<![\u0600-\u06FF\u200c])(?:به‌?صورت\s*محدود|به‌?طور\s*جزئی|در\s*حال\s*پیاده‌?سازی|در\s*نقشه\s*راه|فقط\s*در\s*نسخه|صرفاً\s*در\s*حالت|مشروط\s*به|بخشی\s*از)(?![\u0600-\u06FF\u200c])|\b(?:partially|planned|in\s+progress|optional)\b/i;
+
 export function runSecurityQuestionnaire(
   rows: QuestionnaireRow[],
   scopedDocs: SourceDocument[]
@@ -601,17 +607,23 @@ export function runSecurityQuestionnaire(
     }
     const top = hits[0];
     const strongMatch = top.score >= 5;
+    let inferredAnswer: QuestionnaireRow["answer"] = "نیاز به بررسی";
+    if (strongMatch) {
+      if (NEGATIVE_COMPLIANCE_RE.test(top.excerpt)) {
+        inferredAnswer = "خیر";
+      } else if (PARTIAL_COMPLIANCE_RE.test(top.excerpt)) {
+        inferredAnswer = "بخشی";
+      } else {
+        inferredAnswer = "بله";
+      }
+    }
     return {
       ...row,
-      answer: strongMatch
-        ? row.answer === "نیاز به بررسی"
-          ? "بله"
-          : row.answer
-        : "نیاز به بررسی",
+      answer: inferredAnswer,
       quote: top.excerpt,
       sourceTitle: top.documentTitle,
       confidence: strongMatch ? "بالا" : "متوسط",
-      needsReview: !strongMatch,
+      needsReview: !strongMatch || inferredAnswer === "بخشی",
     };
   });
 }
@@ -648,43 +660,129 @@ export function createTransformedDocument(
     "pdf-split": {
       title: customTitle?.trim() || `بخش‌های تفکیک‌شده — ${baseName}.pdf`,
       format: "pdf",
-      summary: `برش و جداسازی صفحات کلیدی از «${baseName}» در یک نسخه کپی تازه.`,
+      summary: `برش و جداسازی بخش‌های کلیدی از «${baseName}» در یک نسخه تازه.`,
       section: "صفحات تفکیک‌شده",
     },
     "pdf-watermark": {
       title: customTitle?.trim() || `${baseName} (محرمانه · واترمارک).pdf`,
       format: "pdf",
-      summary: "نسخه جدید با مهر «محرمانه — استفاده داخلی» روی تمام صفحات.",
-      section: "اعمال مهر محرمانگی",
+      summary: "نسخه جدید با برچسب «محرمانه — استفاده داخلی» روی تمام بخش‌ها.",
+      section: "نسخه محرمانه با واترمارک",
     },
     "pdf-page-numbers": {
       title: customTitle?.trim() || `${baseName} (شماره‌گذاری فارسی).pdf`,
       format: "pdf",
-      summary: "افزودن شماره‌صفحه فارسی در پاورقی بدون تغییر در متن اصلی.",
+      summary: "افزودن شماره‌صفحه فارسی به بخش‌های سند بدون تغییر در متن اصلی.",
       section: "شماره‌گذاری صفحات",
     },
     "office-to-pdf": {
       title: customTitle?.trim() || `${baseName} (خروجی PDF).pdf`,
       format: "pdf",
-      summary: "تبدیل محلی سند اداری به PDF استاندارد از طریق موتور LibreOffice داخلی.",
-      section: "تبدیل قالب اداری به PDF",
+      summary: "نسخه استاندارد آماده چاپ و ارائه استخراج‌شده از متن و جداول سند اداری.",
+      section: "خروجی استاندارد سند",
     },
     "spreadsheet-analysis": {
-      title: customTitle?.trim() || `تحلیل داده‌ها و نمودار — ${baseName}.xlsx`,
+      title: customTitle?.trim() || `تحلیل داده‌ها و شاخص‌ها — ${baseName}.xlsx`,
       format: "xlsx",
-      summary: "کاربرگ تحلیلی شامل جدول خلاصه، درصد رشد و شاخص‌های کلیدی استخراج‌شده.",
+      summary: "کاربرگ تحلیلی شامل آمار واقعی ردیف‌ها، مجموع‌ها، میانگین‌ها و شاخص‌های استخراج‌شده.",
       section: "نتایج تحلیل صفحه‌گسترده",
     },
   };
 
   const chosen = configMap[operation];
-  const combinedExcerpt =
-    sourceDocs
-      .slice(0, 3)
-      .map((d) => `${formatFilenameParts(d.title).base}: ${d.summary}`)
-      .join(" | ") || "تبدیل محلی با موفقیت انجام شد.";
-
   const isGlobalFirst = first?.origin === "global";
+
+  const mergedTables = sourceDocs.flatMap((d) => d.extractedTables ?? []).slice(0, 60);
+  const mergedFacts = sourceDocs.flatMap((d) => d.extractedFacts ?? []).slice(0, 500);
+  const transformedChunks: SourceDocument["chunks"] = [];
+
+  if (operation === "spreadsheet-analysis") {
+    const statLines: string[] = [
+      `تعداد اسناد بررسی‌شده: ${toPersianDigits(sourceDocs.length)}`,
+      `تعداد کل جداول استخراج‌شده: ${toPersianDigits(mergedTables.length)}`,
+      `تعداد کل اقلام عددی ساختاریافته: ${toPersianDigits(mergedFacts.length)}`,
+    ];
+
+    for (const tbl of mergedTables.slice(0, 12)) {
+      const colStats: string[] = [];
+      for (const h of tbl.headers) {
+        const nums: number[] = [];
+        for (const r of tbl.rows) {
+          const rawVal = String(r[h] ?? "")
+            .replace(/[۰-۹]/g, (ch) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(ch)))
+            .replace(/[٠-٩]/g, (ch) => String("٠١٢٣٤٥٦٧٨٩".indexOf(ch)))
+            .replace(/[,٬\s]/g, "");
+          if (/^-?\d+(?:\.\d+)?$/.test(rawVal)) {
+            const parsed = Number(rawVal);
+            if (Number.isFinite(parsed)) nums.push(parsed);
+          }
+        }
+        if (nums.length >= 2) {
+          const sum = nums.reduce((a, b) => a + b, 0);
+          const avg = sum / nums.length;
+          const min = Math.min(...nums);
+          const max = Math.max(...nums);
+          colStats.push(
+            `${h}: تعداد=${toPersianDigits(nums.length)}، مجموع=${toPersianDigits(Number(sum.toFixed(2)).toLocaleString("en-US"))}، میانگین=${toPersianDigits(Number(avg.toFixed(2)).toLocaleString("en-US"))}، کمینه=${toPersianDigits(min)}، بیشینه=${toPersianDigits(max)}`
+          );
+        }
+      }
+      statLines.push(
+        `جدول «${tbl.sheetName || tbl.documentTitle || tbl.id}» (${toPersianDigits(tbl.rows.length)} ردیف): ${
+          colStats.length > 0 ? colStats.join(" | ") : "ستون عددی قابل‌تجمیع یافت نشد."
+        }`
+      );
+    }
+
+    transformedChunks.push({
+      id: `ch-${id}-stats`,
+      section: chosen.section,
+      pageLabel: "خلاصه تحلیلی",
+      text: statLines.join("\n"),
+    });
+  }
+
+  let runningPage = 1;
+  for (const doc of sourceDocs) {
+    const docChunks =
+      operation === "pdf-split"
+        ? doc.chunks.slice(0, Math.max(1, Math.ceil(doc.chunks.length / 2)))
+        : doc.chunks;
+    for (const chunk of docChunks) {
+      if (transformedChunks.length >= 120) break;
+      const prefix =
+        operation === "pdf-watermark"
+          ? "[محرمانه — استفاده داخلی] "
+          : operation === "pdf-merge"
+            ? `[منبع: ${formatFilenameParts(doc.title).base}] `
+            : "";
+      const pageLabel =
+        operation === "pdf-page-numbers"
+          ? `صفحه ${toPersianDigits(runningPage)}`
+          : chunk.pageLabel || `بخش ${toPersianDigits(runningPage)}`;
+      transformedChunks.push({
+        id: `ch-${id}-${runningPage}`,
+        section: chunk.section || chosen.section,
+        pageLabel,
+        text: `${prefix}${chunk.text}`.slice(0, 6000),
+      });
+      runningPage += 1;
+    }
+  }
+
+  if (transformedChunks.length === 0) {
+    const combinedExcerpt =
+      sourceDocs
+        .slice(0, 3)
+        .map((d) => `${formatFilenameParts(d.title).base}: ${d.summary}`)
+        .join(" | ") || "تبدیل محلی با موفقیت انجام شد.";
+    transformedChunks.push({
+      id: `ch-${id}-0`,
+      section: chosen.section,
+      pageLabel: "نسخه خروجی تازه",
+      text: `${chosen.summary} منابع پایه: ${combinedExcerpt}`,
+    });
+  }
 
   return {
     id,
@@ -694,17 +792,15 @@ export function createTransformedDocument(
     folderPath: isGlobalFirst ? undefined : first?.folderPath,
     origin: "workspace",
     status: "ready",
-    sizeBytes: Math.max(128_000, sourceDocs.reduce((acc, d) => acc + d.sizeBytes, 0)),
+    sizeBytes: Math.max(
+      4096,
+      transformedChunks.reduce((acc, c) => acc + c.text.length * 2, 0)
+    ),
     updatedAt: "هم‌اکنون",
-    summary: chosen.summary,
-    chunks: [
-      {
-        id: `ch-${id}`,
-        section: chosen.section,
-        pageLabel: "نسخه خروجی تازه",
-        text: `${chosen.summary} منابع پایه: ${combinedExcerpt}`,
-      },
-    ],
+    summary: `${chosen.summary} (${toPersianDigits(transformedChunks.length)} بخش پردازش‌شده)`,
+    chunks: transformedChunks,
+    extractedTables: mergedTables.length > 0 ? mergedTables : undefined,
+    extractedFacts: mergedFacts.length > 0 ? mergedFacts : undefined,
   };
 }
 
@@ -755,10 +851,12 @@ export function synthesizeArtifactFromDocs(
   title: string,
   scopedDocs: SourceDocument[]
 ): StudioArtifact {
-  const usableDocs = scopedDocs.filter((d) => d.status === "ready");
+  const usableDocs = scopedDocs.filter((d) => d.status === "ready" && !d.deletedAt);
   const firstDoc = usableDocs[0];
   const baseId = `art-${Date.now()}`;
   const createdAt = "هم‌اکنون";
+  const totalChunks = usableDocs.reduce((sum, d) => sum + d.chunks.length, 0);
+  const totalTables = usableDocs.reduce((sum, d) => sum + (d.extractedTables?.length ?? 0), 0);
 
   if (kind === "mindmap") {
     return {
@@ -767,14 +865,14 @@ export function synthesizeArtifactFromDocs(
       title: title.trim() || "نقشه ذهنی ساختار دانش",
       createdAt,
       sourceCount: usableDocs.length,
-      summary: `نقشه مفهومی تولیدشده از ${toPersianDigits(usableDocs.length)} سند فعال مخزن`,
+      summary: `نقشه مفهومی مستخرج از ${toPersianDigits(usableDocs.length)} سند فعال (${toPersianDigits(totalChunks)} بخش)`,
       mindmap: {
         root: title.trim() || "هسته پژوهش محرمانه",
-        branches: usableDocs.slice(0, 4).map((doc, idx) => ({
+        branches: usableDocs.slice(0, 6).map((doc, idx) => ({
           id: `branch-${idx}`,
           label: formatFilenameParts(doc.title).base,
           detail: doc.summary,
-          children: doc.chunks.slice(0, 3).map((c) => c.section),
+          children: doc.chunks.slice(0, 4).map((c) => c.section),
         })),
       },
     };
@@ -782,10 +880,10 @@ export function synthesizeArtifactFromDocs(
 
   if (kind === "flashcards") {
     const cards = usableDocs.flatMap((doc) =>
-      doc.chunks.slice(0, 2).map((chunk) => ({
+      doc.chunks.slice(0, 3).map((chunk) => ({
         id: `fc-${chunk.id}`,
         front: `نکته کلیدی بخش «${chunk.section}» در سند «${formatFilenameParts(doc.title).base}» چیست؟`,
-        back: chunk.text,
+        back: chunk.text.slice(0, 450),
         sourceTitle: doc.title,
       }))
     );
@@ -796,21 +894,29 @@ export function synthesizeArtifactFromDocs(
       createdAt,
       sourceCount: usableDocs.length,
       summary: `${toPersianDigits(cards.length)} کارت مرور مستند از اسناد انتخاب‌شده`,
-      flashcards: cards.slice(0, 8),
+      flashcards: cards.slice(0, 12),
     };
   }
 
   if (kind === "quiz") {
-    const questions = usableDocs.slice(0, 3).map((doc, i) => {
+    const questions = usableDocs.slice(0, 5).map((doc, i) => {
       const primaryChunk = doc.chunks[0];
+      const otherChunks = usableDocs
+        .filter((d) => d.id !== doc.id && d.chunks[0])
+        .map((d) => d.chunks[0].text.slice(0, 95) + "…");
+      const distractors = [
+        otherChunks[0] ?? "در این سند هیچ بند یا شاخص اجرایی ثبت نشده است.",
+        otherChunks[1] ?? "انتقال تمام داده‌های خام به خارج از سازمان بدون کنترل دسترسی",
+        otherChunks[2] ?? "حذف کامل فرآیند بازبینی و ثبت مستندات ممیزی",
+      ];
       return {
         id: `q-${doc.id}-${i}`,
-        question: `مطابق سند «${formatFilenameParts(doc.title).base}»، محور اصلی بخش «${primaryChunk?.section ?? "مقدمه"}» کدام مورد است؟`,
+        question: `مطابق سند «${formatFilenameParts(doc.title).base}»، محتوای اصلی بخش «${primaryChunk?.section ?? "مقدمه"}» کدام مورد است؟`,
         options: [
-          (primaryChunk?.text.slice(0, 95) ?? "پردازش محلی و حفظ مالکیت داده‌ها") + "…",
-          "انتقال تمام داده‌های خام کاربران به سرورهای ابری عمومی بدون رمزنگاری",
-          "حذف گزارش‌های ممیزی و غیرفعال‌سازی ردیابی تغییرات قرارداد",
-          "استفاده انحصاری از یک مدل بسته بدون امکان اجرای محلی",
+          (primaryChunk?.text.slice(0, 110) ?? doc.summary.slice(0, 110)) + "…",
+          distractors[0],
+          distractors[1],
+          distractors[2],
         ],
         correctIndex: 0,
         explanation: `این مورد مستقیماً از ${primaryChunk?.pageLabel ?? "متن سند"} استخراج شده است.`,
@@ -829,46 +935,43 @@ export function synthesizeArtifactFromDocs(
   }
 
   if (kind === "podcast") {
+    const lines = [
+      {
+        id: "pl-1",
+        speaker: "سارا (میزبان)" as const,
+        timestamp: "۰۰:۰۰",
+        text: `سلام به همراهان میز پژوهش. امروز ${toPersianDigits(usableDocs.length)} سند انتخاب‌شده با مجموع ${toPersianDigits(totalChunks)} بخش محتوایی را مرور می‌کنیم.`,
+      },
+      ...usableDocs.slice(0, 4).flatMap((doc, idx) => {
+        const min = Math.floor(((idx + 1) * 45) / 60);
+        const sec = ((idx + 1) * 45) % 60;
+        const ts = `${toPersianDigits(String(min).padStart(2, "0"))}:${toPersianDigits(String(sec).padStart(2, "0"))}`;
+        const speaker: "سارا (میزبان)" | "آرش (تحلیل‌گر)" =
+          idx % 2 === 0 ? "آرش (تحلیل‌گر)" : "سارا (میزبان)";
+        return [
+          {
+            id: `pl-doc-${idx}-a`,
+            speaker,
+            timestamp: ts,
+            text: `در سند «${formatFilenameParts(doc.title).base}» می‌بینیم: ${doc.chunks[0]?.text.slice(0, 260) ?? doc.summary}`,
+          },
+        ];
+      }),
+    ];
+    const totalSec = lines.length * 35;
+    const durMin = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const durSec = String(totalSec % 60).padStart(2, "0");
     return {
       id: baseId,
       kind,
       title: title.trim() || "پادکست گفت‌وگومحور پژوهش",
       createdAt,
       sourceCount: usableDocs.length,
-      summary: "گفت‌وگوی دوگوینده تولیدشده به صورت محلی با متن کامل زمان‌بندی‌شده",
+      summary: "متن گفت‌وگوی دوگوینده مستند به اسناد با قابلیت پخش صوتی مرورگر (Web Speech TTS)",
       podcast: {
-        duration: "۰۴:۲۰",
-        voiceModel: "Kokoro-82M محلی · دوگوینده",
-        lines: [
-          {
-            id: "pl-1",
-            speaker: "سارا (میزبان)",
-            timestamp: "۰۰:۰۰",
-            text: `سلام به همراهان میز پژوهش. امروز ${toPersianDigits(usableDocs.length)} سند محرمانه انتخاب‌شده را مرور می‌کنیم تا تصویر روشنی از تصمیم‌های کلیدی به دست آوریم.`,
-          },
-          {
-            id: "pl-2",
-            speaker: "آرش (تحلیل‌گر)",
-            timestamp: "۰۰:۳۵",
-            text: firstDoc
-              ? `نقطه شروع مهم ما سند «${formatFilenameParts(firstDoc.title).base}» است. ${firstDoc.summary}`
-              : "نکته کلیدی در این اسناد حفظ استقلال کامل داده‌ها روی سیستم محلی است.",
-          },
-          {
-            id: "pl-3",
-            speaker: "سارا (میزبان)",
-            timestamp: "۰۱:۴۰",
-            text:
-              firstDoc?.chunks[0]?.text ??
-              "تمامی استنادها به صورت مستقیم به پاراگراف اصلی متصل می‌مانند.",
-          },
-          {
-            id: "pl-4",
-            speaker: "آرش (تحلیل‌گر)",
-            timestamp: "۰۳:۱۰",
-            text: "جمع‌بندی نهایی این است که می‌توانیم پیش‌نویس اصلاحات قراردادی و جدول بودجه را بدون ارسال داده به خارج از شبکه نهایی کنیم.",
-          },
-        ],
+        duration: `${toPersianDigits(durMin)}:${toPersianDigits(durSec)}`,
+        voiceModel: "پخش گفتار مرورگر (Web Speech TTS · فارسی)",
+        lines,
       },
     };
   }
@@ -880,12 +983,12 @@ export function synthesizeArtifactFromDocs(
       title: title.trim() || "ارائه مدیریتی یافته‌ها",
       createdAt,
       sourceCount: usableDocs.length,
-      summary: `ارائه ${toPersianDigits(Math.max(2, usableDocs.length))} اسلایدی آماده برای جلسه تصمیم‌گیری`,
-      slides: usableDocs.slice(0, 4).map((doc, index) => ({
+      summary: `ارائه ${toPersianDigits(Math.max(1, usableDocs.slice(0, 6).length))} اسلایدی آماده برای جلسه تصمیم‌گیری`,
+      slides: usableDocs.slice(0, 6).map((doc, index) => ({
         id: `sl-${index}`,
         title: formatFilenameParts(doc.title).base,
         subtitle: `اسلاید ${toPersianDigits(index + 1)} · خلاصه تحلیلی`,
-        bullets: doc.chunks.slice(0, 3).map((c) => `${c.section}: ${c.text.slice(0, 110)}…`),
+        bullets: doc.chunks.slice(0, 3).map((c) => `${c.section}: ${c.text.slice(0, 120)}…`),
         takeaway: doc.summary,
       })),
     };
@@ -898,16 +1001,19 @@ export function synthesizeArtifactFromDocs(
       title: title.trim() || "صفحه وب تعاملی گزارش پژوهش",
       createdAt,
       sourceCount: usableDocs.length,
-      summary: "صفحه HTML یکپارچه و آماده اشتراک‌گذاری داخلی با شاخص‌های کلیدی",
+      summary: "صفحه HTML یکپارچه با شاخص‌های واقعی استخراج‌شده از اسناد مخزن",
       webpage: {
         htmlTitle: title.trim() || "پورتال خلاصه یافته‌های پژوهشی",
-        tagline: `تولیدشده از ${toPersianDigits(usableDocs.length)} سند تأییدشده در مخزن محلی`,
+        tagline: `تولیدشده از ${toPersianDigits(usableDocs.length)} سند تأییدشده (${toPersianDigits(totalChunks)} بخش)`,
         kpis: [
           { label: "اسناد مبنا", value: `${toPersianDigits(usableDocs.length)} سند` },
-          { label: "صرفه‌جویی برآوردی", value: "۶۴٪" },
-          { label: "سطح خروج داده", value: "صفر (ایزوله)" },
+          { label: "بخش‌های نمایه‌شده", value: `${toPersianDigits(totalChunks)} بخش` },
+          {
+            label: "جداول ساختاریافته",
+            value: totalTables > 0 ? `${toPersianDigits(totalTables)} جدول` : "متن‌محور",
+          },
         ],
-        sections: usableDocs.slice(0, 3).map((doc) => ({
+        sections: usableDocs.slice(0, 5).map((doc) => ({
           heading: formatFilenameParts(doc.title).base,
           body: doc.chunks[0]?.text ?? doc.summary,
         })),
@@ -926,33 +1032,36 @@ export function synthesizeArtifactFromDocs(
       infographic: {
         headline: title.trim() || "نقشه تصویری تصمیم‌گیری اسناد",
         subtitle: `چکیده بصری از ${toPersianDigits(usableDocs.length)} منبع فعال`,
-        points: usableDocs.slice(0, 4).map((doc, idx) => ({
-          metric: `محور ${toPersianDigits(idx + 1)}`,
+        points: usableDocs.slice(0, 5).map((doc) => ({
+          metric: `${toPersianDigits(doc.chunks.length)} بخش`,
           title: formatFilenameParts(doc.title).base,
-          detail: doc.summary,
+          detail: doc.chunks[0]?.text.slice(0, 180) ?? doc.summary,
         })),
       },
     };
   }
 
   if (kind === "document") {
+    const safeSlug = (title.trim() || (firstDoc ? formatFilenameParts(firstDoc.title).base : "گزارش-پژوهش"))
+      .replace(/[\\/:*?"<>|]+/g, "-")
+      .slice(0, 60);
     return {
       id: baseId,
       kind,
       title: title.trim() || "سند Word ساخته‌شده — جمع‌بندی اجرایی",
       createdAt,
       sourceCount: usableDocs.length,
-      summary: "خروجی سند اداری آماده بارگیری (DOCX) با سرفصل‌بندی استاندارد",
+      summary: "خروجی استاندارد Word (DOCX واقعی) با سرفصل‌بندی راست‌به‌چپ فارسی",
       documentOutput: {
         fileFormat: "docx",
-        fileName: "گزارش-جمع‌بندی-لنز.docx",
-        version: "نسخه ۱.۰ · بدون دست‌کاری منابع",
-        outline: usableDocs.slice(0, 4).map((d) => formatFilenameParts(d.title).base),
+        fileName: `${safeSlug}.docx`,
+        version: "نسخه ۱.۰ · OOXML استاندارد",
+        outline: usableDocs.slice(0, 6).map((d) => formatFilenameParts(d.title).base),
         previewText: usableDocs
-          .slice(0, 3)
+          .slice(0, 6)
           .map(
             (d, i) =>
-              `${toPersianDigits(i + 1)}. ${formatFilenameParts(d.title).base}\n${d.summary}\n${d.chunks[0]?.text ?? ""}`
+              `## ${toPersianDigits(i + 1)}. ${formatFilenameParts(d.title).base}\n${d.summary}\n${d.chunks.slice(0, 2).map((c) => c.text).join("\n")}`
           )
           .join("\n\n"),
       },
@@ -967,7 +1076,7 @@ export function synthesizeArtifactFromDocs(
     sourceCount: usableDocs.length,
     summary: "چکیده ساختاری و آماده انتشار از اسناد منتخب",
     brief: {
-      sections: usableDocs.slice(0, 4).map((doc) => ({
+      sections: usableDocs.slice(0, 6).map((doc) => ({
         heading: formatFilenameParts(doc.title).base,
         body: `${doc.summary}\n${doc.chunks[0]?.text ?? ""}`,
       })),

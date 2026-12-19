@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import type { NextRequest } from "next/server";
 import {
   escapeCsvCell,
   escapeHtml,
@@ -10,18 +9,15 @@ import {
   isLoopbackHost,
   isPrivateOrLoopbackHost,
   isSafeHttpsUrl,
+  isSafeRasterImageDataUrl,
+  isSafeRasterImageMimeType,
   sanitizeBoundedText,
   validateSafeHttpUrl,
 } from "./security";
 import {
-  authorizeApiRequest,
   canAttachServerSecretForUrl,
-  checkApiRateLimit,
-  readBoundedJson,
-  resetRateLimitStoreForTests,
-  verifyFirebaseIdToken,
-  verifySameOriginRequest,
-} from "./server-security";
+  validateSafeHttpUrlWithDns,
+} from "./outbound-guard";
 import {
   convertDocxHtmlToMarkdownAndTables,
   deduplicateHeaders,
@@ -30,20 +26,18 @@ import {
 import { sanitizeSourceDocuments } from "./persian-rag/config-sanitizer";
 import { sanitizeGeminiModelId } from "./persian-rag/llm-client";
 import { buildSafeXlsxBuffer, parseSafeXlsxBuffer } from "./persian-rag/safe-xlsx";
-
-function makeMockNextRequest(options: {
-  method?: string;
-  body?: string;
-  headers?: Record<string, string>;
-}): NextRequest {
-  const headerMap = new Headers(options.headers ?? {});
-  const bodyText = options.body ?? "";
-  return {
-    method: options.method ?? "POST",
-    headers: headerMap,
-    text: async () => bodyText,
-  } as unknown as NextRequest;
-}
+import {
+  buildRecordAad,
+  decryptJsonWithDek,
+  encryptJsonWithDek,
+  generateRecoveryKey,
+  generateWorkspaceDek,
+} from "./vault-crypto/envelope";
+import {
+  buildShareDekAad,
+  wrapDekForSharePassphrase,
+} from "./access-control/share-crypto";
+import { mergeSelfMemberGateState } from "./access-control/permission-resolver";
 
 test("escapeHtml neutralizes script tags and attribute quotes", () => {
   const malicious = `<script>alert("xss")</script> & 'test'`;
@@ -300,186 +294,187 @@ test("sanitizeGeminiModelId allows valid Gemini models and rejects traversal or 
   assert.equal(sanitizeGeminiModelId("", "gemini-2.5-flash"), "gemini-2.5-flash");
 });
 
-test("checkApiRateLimit enforces request caps and returns retryAfterSec", () => {
-  resetRateLimitStoreForTests();
-  const req = makeMockNextRequest({
-    headers: { "x-forwarded-for": "203.0.113.10" },
-  });
-  const r1 = checkApiRateLimit(req, {
-    bucket: "test-bucket",
-    limit: 2,
-    windowMs: 60_000,
-    forceCheck: true,
-  });
-  const r2 = checkApiRateLimit(req, {
-    bucket: "test-bucket",
-    limit: 2,
-    windowMs: 60_000,
-    forceCheck: true,
-  });
-  const r3 = checkApiRateLimit(req, {
-    bucket: "test-bucket",
-    limit: 2,
-    windowMs: 60_000,
-    forceCheck: true,
-  });
-  assert.equal(r1.allowed, true);
-  assert.equal(r2.allowed, true);
-  assert.equal(r3.allowed, false);
-  assert.ok((r3.retryAfterSec ?? 0) >= 1);
-  resetRateLimitStoreForTests();
+
+test("allowLoopbackOnly blocks RFC1918 VPC/LAN SSRF targets while allowing localhost runners", async () => {
+  const prevAllowPrivate = process.env.ALLOW_PRIVATE_NETWORK_ENDPOINTS;
+  const prevLlmHosts = process.env.ALLOWED_LLM_HOSTS;
+  try {
+    delete process.env.ALLOW_PRIVATE_NETWORK_ENDPOINTS;
+    delete process.env.ALLOWED_LLM_HOSTS;
+
+    // Loopback runners (Ollama/vLLM) are allowed
+    assert.equal(
+      validateSafeHttpUrl("http://127.0.0.1:11434/v1", { allowLoopbackOnly: true }).valid,
+      true
+    );
+    assert.equal(
+      validateSafeHttpUrl("http://localhost:8000/v1", { allowLoopbackOnly: true }).valid,
+      true
+    );
+
+    // Internal VPC/Kubernetes/RFC1918 hosts MUST be blocked by default
+    assert.equal(
+      validateSafeHttpUrl("http://10.0.0.5:8080/v1", { allowLoopbackOnly: true }).valid,
+      false
+    );
+    assert.equal(
+      validateSafeHttpUrl("http://172.16.0.12:9200", { allowLoopbackOnly: true }).valid,
+      false
+    );
+    assert.equal(
+      validateSafeHttpUrl("http://192.168.1.50:11434/v1", { allowLoopbackOnly: true }).valid,
+      false
+    );
+    assert.equal(
+      validateSafeHttpUrl("https://admin.internal.local/v1", { allowLoopbackOnly: true }).valid,
+      false
+    );
+
+    // Unresolvable external host fails closed when DNS check is active
+    const dnsFail = await validateSafeHttpUrlWithDns(
+      "https://nonexistent-host-audit-test.invalid/v1",
+      { allowPrivateHosts: false, skipDnsInOffline: false }
+    );
+    assert.equal(dnsFail.valid, false);
+  } finally {
+    if (prevAllowPrivate === undefined) delete process.env.ALLOW_PRIVATE_NETWORK_ENDPOINTS;
+    else process.env.ALLOW_PRIVATE_NETWORK_ENDPOINTS = prevAllowPrivate;
+    if (prevLlmHosts === undefined) delete process.env.ALLOWED_LLM_HOSTS;
+    else process.env.ALLOWED_LLM_HOSTS = prevLlmHosts;
+  }
 });
 
-test("readBoundedJson rejects oversized bodies with 413 and invalid JSON with 400", async () => {
-  const oversized = makeMockNextRequest({
-    body: JSON.stringify({ data: "a".repeat(2048) }),
-  });
-  const res413 = await readBoundedJson<{ data: string }>(oversized, 512);
-  assert.equal(res413.ok, false);
-  if (!res413.ok) assert.equal(res413.status, 413);
 
-  const declaredOversized = makeMockNextRequest({
-    body: "{}",
-    headers: { "content-length": "9999999" },
-  });
-  const resHeader413 = await readBoundedJson<Record<string, unknown>>(declaredOversized, 512);
-  assert.equal(resHeader413.ok, false);
-  if (!resHeader413.ok) assert.equal(resHeader413.status, 413);
-
-  const badJson = makeMockNextRequest({ body: "{not-json" });
-  const res400 = await readBoundedJson<Record<string, unknown>>(badJson, 512);
-  assert.equal(res400.ok, false);
-  if (!res400.ok) assert.equal(res400.status, 400);
-
-  const valid = makeMockNextRequest({ body: JSON.stringify({ ok: true }) });
-  const resOk = await readBoundedJson<{ ok: boolean }>(valid, 512);
-  assert.equal(resOk.ok, true);
-  if (resOk.ok) assert.equal(resOk.data.ok, true);
-});
-
-test("verifyFirebaseIdToken rejects malformed, forged, future-iat, and oversized-sub tokens", async () => {
-  const b64u = (obj: unknown) =>
-    Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
-
-  // Malformed token
-  assert.equal((await verifyFirebaseIdToken("not-a-jwt")).authenticated, false);
-
-  // Invalid base64url chars
-  assert.equal((await verifyFirebaseIdToken("bad!.bad!.bad!")).authenticated, false);
-
-  // Future iat beyond clock skew
-  const nowSec = Math.floor(Date.now() / 1000);
-  const futureIatJwt = `${b64u({ alg: "RS256", kid: "kid-1" })}.${b64u({
-    aud: "ai-studio-applet-webapp-bd9ae",
-    iss: "https://securetoken.google.com/ai-studio-applet-webapp-bd9ae",
-    sub: "user-1",
-    exp: nowSec + 3600,
-    iat: nowSec + 3600,
-  })}.fakesig`;
-  assert.equal((await verifyFirebaseIdToken(futureIatJwt)).authenticated, false);
-
-  // Oversized sub claim
-  const longSubJwt = `${b64u({ alg: "RS256", kid: "kid-1" })}.${b64u({
-    aud: "ai-studio-applet-webapp-bd9ae",
-    iss: "https://securetoken.google.com/ai-studio-applet-webapp-bd9ae",
-    sub: "u".repeat(200),
-    exp: nowSec + 3600,
-    iat: nowSec - 10,
-  })}.fakesig`;
-  assert.equal((await verifyFirebaseIdToken(longSubJwt)).authenticated, false);
-
-  // Non-RS256 alg ("none" attack)
-  const algNoneJwt = `${b64u({ alg: "none", kid: "kid-1" })}.${b64u({
-    aud: "ai-studio-applet-webapp-bd9ae",
-    iss: "https://securetoken.google.com/ai-studio-applet-webapp-bd9ae",
-    sub: "user-1",
-    exp: nowSec + 3600,
-    iat: nowSec - 10,
-  })}.`;
-  assert.equal((await verifyFirebaseIdToken(algNoneJwt)).authenticated, false);
-
-  // Stale auth_time rejected when maxAuthAgeSec is enforced
-  const staleAuthJwt = `${b64u({ alg: "RS256", kid: "kid-1" })}.${b64u({
-    aud: "ai-studio-applet-webapp-bd9ae",
-    iss: "https://securetoken.google.com/ai-studio-applet-webapp-bd9ae",
-    sub: "user-1",
-    exp: nowSec + 3600,
-    iat: nowSec - 10,
-    auth_time: nowSec - 900,
-  })}.fakesig`;
+test("isSafeRasterImageDataUrl blocks SVG data URLs while accepting valid raster images", () => {
+  assert.equal(isSafeRasterImageMimeType("image/svg+xml"), false);
+  assert.equal(isSafeRasterImageMimeType("image/png"), true);
   assert.equal(
-    (await verifyFirebaseIdToken(staleAuthJwt, { maxAuthAgeSec: 300 })).authenticated,
+    isSafeRasterImageDataUrl("data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+"),
     false
+  );
+  assert.equal(
+    isSafeRasterImageDataUrl("data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="),
+    true
   );
 });
 
-test("verifySameOriginRequest blocks cross-origin POST requests and permits same-origin or GET requests", () => {
-  const crossOriginPost = makeMockNextRequest({
-    method: "POST",
-    headers: {
-      origin: "https://evil-attacker.example",
-      host: "app.lenzresearch.example",
-    },
-  });
-  assert.equal(verifySameOriginRequest(crossOriginPost).valid, false);
+test("parseSafeXlsxBuffer rejects ZIP path traversal targets and excessive ZIP entry counts", async () => {
+  const traversalZip = new JSZip();
+  traversalZip.file(
+    "xl/_rels/workbook.xml.rels",
+    `<?xml version="1.0"?><Relationships><Relationship Id="rId1" Target="../../etc/passwd"/></Relationships>`
+  );
+  traversalZip.file(
+    "xl/workbook.xml",
+    `<?xml version="1.0"?><workbook><sheets><sheet name="S1" sheetId="1" r:id="rId1"/></sheets></workbook>`
+  );
+  const traversalBuf = await traversalZip.generateAsync({ type: "nodebuffer" });
+  await assert.rejects(() => parseSafeXlsxBuffer(traversalBuf), /Path traversal rejected/i);
 
-  const sameOriginPost = makeMockNextRequest({
-    method: "POST",
-    headers: {
-      origin: "https://app.lenzresearch.example",
-      host: "app.lenzresearch.example",
-    },
-  });
-  assert.equal(verifySameOriginRequest(sameOriginPost).valid, true);
-
-  const crossOriginGet = makeMockNextRequest({
-    method: "GET",
-    headers: {
-      origin: "https://evil-attacker.example",
-      host: "app.lenzresearch.example",
-    },
-  });
-  assert.equal(verifySameOriginRequest(crossOriginGet).valid, true);
+  const manyEntriesZip = new JSZip();
+  for (let i = 0; i < 505; i += 1) {
+    manyEntriesZip.file(`xl/junk_${i}.txt`, "a");
+  }
+  const bombBuf = await manyEntriesZip.generateAsync({ type: "nodebuffer" });
+  await assert.rejects(() => parseSafeXlsxBuffer(bombBuf), /ZIP entry count limit/i);
 });
 
-test("authorizeApiRequest enforces same-origin CSRF guard and optional REQUIRE_APP_CHECK header", async () => {
-  const prevAppCheck = process.env.REQUIRE_APP_CHECK;
-  try {
-    const evilPost = makeMockNextRequest({
-      method: "POST",
-      headers: {
-        origin: "https://evil.example",
-        host: "lenz.example",
-      },
-    });
-    const csrfRes = await authorizeApiRequest(evilPost);
-    assert.equal(csrfRes.allowed, false);
-    assert.equal(csrfRes.status, 403);
+test("cryptographic hardening: strict 12-byte GCM IVs, 8-char share passphrase floor, unbiased recovery keys, and expired gate reset", async () => {
+  const recKey = generateRecoveryKey();
+  assert.equal(recKey.split("-").length, 8);
+  assert.match(recKey, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ-]+$/);
 
-    process.env.REQUIRE_APP_CHECK = "true";
-    const missingAppCheck = makeMockNextRequest({
-      method: "POST",
-      headers: {
-        origin: "https://lenz.example",
-        host: "lenz.example",
-      },
-    });
-    const appCheckDenied = await authorizeApiRequest(missingAppCheck);
-    assert.equal(appCheckDenied.allowed, false);
-    assert.equal(appCheckDenied.status, 401);
+  const dek = await generateWorkspaceDek();
+  const aad = buildRecordAad("u1", "ws1", "documents", "d1");
+  const env = await encryptJsonWithDek(dek, { secret: "ok" }, aad, 1);
 
-    const validAppCheck = makeMockNextRequest({
-      method: "POST",
-      headers: {
-        origin: "https://lenz.example",
-        host: "lenz.example",
-        "x-firebase-appcheck": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhcHAifQ.c2ln",
-      },
-    });
-    const appCheckAllowed = await authorizeApiRequest(validAppCheck);
-    assert.equal(appCheckAllowed.allowed, true);
-  } finally {
-    if (prevAppCheck === undefined) delete process.env.REQUIRE_APP_CHECK;
-    else process.env.REQUIRE_APP_CHECK = prevAppCheck;
-  }
+  // Non-12-byte IV must be rejected before calling Web Crypto
+  const shortIvEnv = { ...env, iv: Buffer.from([1, 2, 3, 4]).toString("base64") };
+  await assert.rejects(() => decryptJsonWithDek(dek, shortIvEnv, aad));
+
+  // Share passphrase under 8 chars must be rejected
+  await assert.rejects(() =>
+    wrapDekForSharePassphrase({
+      dek,
+      passphrase: "1234567",
+      aad: buildShareDekAad("u1", "ws1", "g1"),
+      keyVersion: 1,
+      iterations: 100_000,
+    })
+  );
+
+  // Expired Editor gate must NOT be revived when redeeming a fresh Viewer folder grant
+  const nowMs = Date.parse("2026-12-15T12:00:00.000Z");
+  const resetAfterExpiry = mergeSelfMemberGateState({
+    nowMs,
+    existing: {
+      status: "active",
+      containerRole: "editor",
+      allowedFolderIds: ["f-old"],
+      editableFolderIds: ["f-old"],
+      allowedDocumentIds: [],
+      editableDocumentIds: [],
+      expiresAt: "2026-12-14T12:00:00.000Z", // Expired yesterday
+    },
+    grant: {
+      id: "g-new-viewer",
+      ownerId: "owner-1",
+      ownerName: "Owner",
+      granteeUid: "u-collab",
+      granteeEmailNormalized: "collab@example.com",
+      granteeDisplayName: "Collab",
+      containerType: "workspace",
+      containerId: "ws-1",
+      containerName: "WS",
+      resourceType: "folder",
+      resourceId: "f-new",
+      resourceLabel: "New Folder",
+      scopeFolderIds: ["f-new"],
+      role: "viewer",
+      status: "active",
+      expiresAt: "2026-12-22T12:00:00.000Z",
+      isVaultEncrypted: false,
+      createdAt: "2026-12-15T12:00:00.000Z",
+      updatedAt: "2026-12-15T12:00:00.000Z",
+    },
+  });
+  assert.equal(resetAfterExpiry.containerRole, "none");
+  assert.deepEqual(resetAfterExpiry.allowedFolderIds, ["f-new"]);
+  assert.deepEqual(resetAfterExpiry.editableFolderIds, []);
+
+  // Temporary Editor elevation over a permanent Viewer gate must bound expiry to the temporary grant
+  const boundedElevation = mergeSelfMemberGateState({
+    nowMs,
+    existing: {
+      status: "active",
+      containerRole: "viewer",
+      allowedFolderIds: [],
+      editableFolderIds: [],
+      allowedDocumentIds: [],
+      editableDocumentIds: [],
+      expiresAt: null,
+    },
+    grant: {
+      id: "g-temp-editor",
+      ownerId: "owner-1",
+      ownerName: "Owner",
+      granteeUid: "u-collab",
+      granteeEmailNormalized: "collab@example.com",
+      granteeDisplayName: "Collab",
+      containerType: "workspace",
+      containerId: "ws-1",
+      containerName: "WS",
+      resourceType: "workspace",
+      resourceId: "ws-1",
+      resourceLabel: "WS",
+      role: "editor",
+      status: "active",
+      expiresAt: "2026-12-16T12:00:00.000Z",
+      isVaultEncrypted: false,
+      createdAt: "2026-12-15T12:00:00.000Z",
+      updatedAt: "2026-12-15T12:00:00.000Z",
+    },
+  });
+  assert.equal(boundedElevation.containerRole, "editor");
+  assert.equal(boundedElevation.expiresAt, "2026-12-16T12:00:00.000Z");
 });

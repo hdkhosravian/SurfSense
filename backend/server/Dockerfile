@@ -32,13 +32,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Not /srv/backend: production's usage volume is mounted at /srv/remote/usage/.
 WORKDIR /srv/remote
 
-# Dependencies first, frozen from uv.lock, so a code change reuses this layer.
-COPY pyproject.toml uv.lock ./
+# Dependencies first from pyproject.toml so code changes reuse this layer.
+COPY pyproject.toml ./
 RUN pip install --no-cache-dir uv \
-    && uv export --frozen --no-dev --no-hashes \
-        --format requirements-txt -o /tmp/requirements.txt \
-    && uv pip install --system --no-cache-dir -r /tmp/requirements.txt \
-    && rm /tmp/requirements.txt
+    && uv pip install --system --no-cache-dir -r pyproject.toml
 
 # Chromium and the system libraries it needs, for Scrapling's fetchers; then
 # patchright's own build, which its stealth fetchers launch.
@@ -51,10 +48,9 @@ COPY . .
 ENV PYTHONPATH=/srv/remote:/srv/remote/plugins
 RUN chmod +x server/entrypoint.sh
 
-# usage/ holds the usage meter's SQLite file (USAGE_DB_PATH), a volume in production;
-# a new volume takes this folder's owner, so the host can write it.
+# usage/ holds the usage meter's SQLite file; /data/blobs holds local BlobStore objects.
 RUN useradd --create-home --uid 10001 plugins \
-    && mkdir -p usage && chown plugins:plugins usage
+    && mkdir -p usage /data/blobs && chown -R plugins:plugins usage /data/blobs
 USER plugins
 
 EXPOSE 8000

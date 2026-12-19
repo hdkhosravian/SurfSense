@@ -16,7 +16,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useFirebaseAuth } from "@/components/providers/firebase-provider";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useVault } from "@/components/providers/vault-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,7 +60,7 @@ function downloadRecoveryKeyFile(recoveryKey: string, identityLabel: string) {
 }
 
 export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
-  const { user, signOutUser, authBusy } = useFirebaseAuth();
+  const { user, logout, authBusy } = useAuth();
   const vault = useVault();
 
   // Unlock overlay state
@@ -178,33 +178,20 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
     vault.closeSetupDialog();
   };
 
-  const handleStepUpGoogle = async () => {
-    setStepUpBusy(true);
-    setStepUpError(null);
-    try {
-      const ok = await vault.completeStepUpWithGoogle();
-      if (!ok) {
-        setStepUpError("تأیید هویت مجدد با گوگل تکمیل نشد؛ لطفاً دوباره تلاش کنید.");
-      }
-    } finally {
-      setStepUpBusy(false);
-    }
-  };
-
   const handleStepUpPassphrase = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!stepUpPassphrase.trim()) {
-      setStepUpError("وارد کردن عبارت عبور فعلی الزامی است.");
+      setStepUpError("وارد کردن گذرواژه حساب کاربری الزامی است.");
       return;
     }
     setStepUpBusy(true);
     setStepUpError(null);
     try {
-      const ok = await vault.completeStepUpWithPassphrase(stepUpPassphrase);
+      const ok = await vault.completeStepUpWithPassword(stepUpPassphrase);
       if (ok) {
         setStepUpPassphrase("");
       } else {
-        setStepUpError("عبارت عبور واردشده نادرست است.");
+        setStepUpError("گذرواژه واردشده نادرست است.");
       }
     } finally {
       setStepUpBusy(false);
@@ -409,7 +396,7 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
                   size="sm"
                   disabled={authBusy}
                   onClick={() => {
-                    void signOutUser()
+                    void logout()
                       .then(() =>
                         toast.info("خروج و پاک‌سازی حافظه مرورگر انجام شد.")
                       )
@@ -694,53 +681,13 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
             </DialogDescription>
           </DialogHeader>
 
-          {vault.stepUpPrompt?.mode === "google" ? (
-            <div className="space-y-4">
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                بیش از ۵ دقیقه از آخرین ورود گوگل شما گذشته است. با تأیید مجدد
-                حساب گوگل، نشست امنیتی شما به‌روزرسانی می‌شود.
-              </p>
-              {stepUpError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {stepUpError}
-                </p>
-              )}
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={stepUpBusy}
-                  onClick={() => {
-                    setStepUpError(null);
-                    vault.cancelStepUp();
-                  }}
-                >
-                  انصراف
-                </Button>
-                <Button
-                  type="button"
-                  disabled={stepUpBusy}
-                  onClick={() => void handleStepUpGoogle()}
-                >
-                  {stepUpBusy ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>در حال تأیید با گوگل…</span>
-                    </>
-                  ) : (
-                    <span>تأیید هویت مجدد با گوگل</span>
-                  )}
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : (
             <form onSubmit={handleStepUpPassphrase} className="space-y-4">
               <div className="space-y-1.5">
                 <label
                   htmlFor="stepup-passphrase"
                   className="text-xs font-medium text-foreground"
                 >
-                  عبارت عبور فعلی گاوصندوق
+                  گذرواژه حساب کاربری
                 </label>
                 <Input
                   id="stepup-passphrase"
@@ -783,7 +730,6 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
                 </Button>
               </DialogFooter>
             </form>
-          )}
         </DialogContent>
       </Dialog>
     </>

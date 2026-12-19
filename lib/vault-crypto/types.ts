@@ -50,7 +50,14 @@ export type SecurityAuditEventType =
   | "global_file_restored"
   | "global_file_purged"
   | "global_dek_rotated"
-  | "workspace_global_toggle";
+  | "workspace_global_toggle"
+  | "access_granted"
+  | "access_role_changed"
+  | "access_override_set"
+  | "access_revoked"
+  | "share_link_created"
+  | "share_link_redeemed"
+  | "share_link_revoked";
 
 export type SecurityAuditSeverity = "info" | "warning" | "critical";
 

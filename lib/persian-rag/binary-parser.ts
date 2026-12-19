@@ -1,6 +1,7 @@
 import { deflateSync } from "node:zlib";
+import JSZip from "jszip";
 import mammoth from "mammoth";
-import { isDangerousObjectKey } from "../security";
+import { isDangerousObjectKey, isSafeRasterImageMimeType } from "../security";
 import type {
   DocumentFormat,
   ExtractedTable,
@@ -49,11 +50,18 @@ export function inferFormatFromFileName(
   if (lower.endsWith(".pdf")) return "pdf";
   if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "markdown";
   if (lower.endsWith(".pptx") || lower.endsWith(".ppt")) return "pptx";
+  if (lower.endsWith(".epub")) return "epub";
+  if (lower.endsWith(".html") || lower.endsWith(".htm")) return "web";
+  if (/\.(mp3|wav|m4a|ogg|oga|flac|aac|opus|webm)$/.test(lower)) return "audio";
   if (/\.(png|jpe?g|webp|gif|bmp|tiff?)$/.test(lower)) return "image";
   if (mimeType?.includes("spreadsheet") || mimeType?.includes("excel")) return "xlsx";
   if (mimeType?.includes("csv") || mimeType?.includes("tab-separated")) return "csv";
   if (mimeType?.includes("wordprocessingml")) return "docx";
+  if (mimeType?.includes("presentationml") || mimeType?.includes("powerpoint")) return "pptx";
+  if (mimeType?.includes("epub+zip")) return "epub";
+  if (mimeType?.includes("text/html")) return "web";
   if (mimeType?.includes("pdf")) return "pdf";
+  if (mimeType?.startsWith("audio/")) return "audio";
   if (mimeType?.startsWith("image/")) return "image";
   return "note";
 }
@@ -767,7 +775,10 @@ export async function parseBinaryDocument(
 
   // 5. Image files -> Vision LLM Markdown conversion
   if (format === "image") {
-    const base64DataUrl = `data:${input.mimeType || "image/png"};base64,${input.buffer.toString("base64")}`;
+    const safeMime = isSafeRasterImageMimeType(input.mimeType)
+      ? input.mimeType.trim().toLowerCase()
+      : "image/png";
+    const base64DataUrl = `data:${safeMime};base64,${input.buffer.toString("base64")}`;
     let extractedMarkdown = "";
     let usedVlm = false;
 
@@ -813,7 +824,183 @@ export async function parseBinaryDocument(
     };
   }
 
-  // 6. Plain text / Markdown / Note — untouched raw UTF-8
+  // 6. PowerPoint (.pptx) via hardened JSZip XML slide + speaker-notes extractor
+  if (format === "pptx") {
+    if (
+      input.buffer.byteLength >= 4 &&
+      input.buffer[0] === 0xd0 &&
+      input.buffer[1] === 0xcf &&
+      input.buffer[2] === 0x11 &&
+      input.buffer[3] === 0xe0
+    ) {
+      throw new Error(
+        `قالب قدیمی پاورپوینت (.ppt) برای «${input.fileName}» پشتیبانی نمی‌شود؛ لطفاً با فرمت .pptx ذخیره کنید.`
+      );
+    }
+    if (input.buffer.byteLength < 4 || input.buffer[0] !== 0x50 || input.buffer[1] !== 0x4b) {
+      throw new Error(`فایل ارائه «${input.fileName}» فرمت معتبر .pptx ندارد.`);
+    }
+    const zip = await JSZip.loadAsync(input.buffer);
+    const entryNames = Object.keys(zip.files);
+    if (entryNames.length > 1000) {
+      throw new Error(`فایل ارائه «${input.fileName}» از سقف امنیتی تعداد اجزای آرشیو فراتر رفته است.`);
+    }
+    const slidePaths = entryNames
+      .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+      .sort((a, b) => {
+        const na = Number(a.match(/slide(\d+)\.xml$/i)?.[1] ?? 0);
+        const nb = Number(b.match(/slide(\d+)\.xml$/i)?.[1] ?? 0);
+        return na - nb;
+      })
+      .slice(0, 300);
+
+    if (slidePaths.length === 0) {
+      throw new Error(`هیچ اسلاید متنی معتبری در فایل «${input.fileName}» یافت نشد.`);
+    }
+
+    const extractDrawingMlParagraphs = (xml: string): string => {
+      if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xml.slice(0, 4096))) {
+        throw new Error("ساختار XML ناامن در فایل ارائه رد شد.");
+      }
+      const paragraphs: string[] = [];
+      const pRe = /<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g;
+      let pm: RegExpExecArray | null;
+      while ((pm = pRe.exec(xml)) !== null) {
+        const runs: string[] = [];
+        const tRe = /<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g;
+        let tm: RegExpExecArray | null;
+        while ((tm = tRe.exec(pm[1])) !== null) {
+          runs.push(decodeHtmlEntities(tm[1]));
+        }
+        const line = runs.join("").trim();
+        if (line) paragraphs.push(line);
+      }
+      return paragraphs.join("\n");
+    };
+
+    const slideBlocks: string[] = [];
+    for (const slidePath of slidePaths) {
+      const slideNum = Number(slidePath.match(/slide(\d+)\.xml$/i)?.[1] ?? 0);
+      const slideXml = await zip.file(slidePath)?.async("string");
+      if (!slideXml) continue;
+      const body = extractDrawingMlParagraphs(slideXml);
+      const notesPath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
+      const notesXml = await zip.file(notesPath)?.async("string");
+      const notes = notesXml ? extractDrawingMlParagraphs(notesXml) : "";
+      if (body || notes) {
+        const parts = [`## اسلاید ${slideNum}`];
+        if (body) parts.push(body);
+        if (notes) parts.push(`یادداشت ارائه‌دهنده:\n${notes}`);
+        slideBlocks.push(parts.join("\n"));
+      }
+    }
+
+    const rawText = slideBlocks.join("\n\n").trim();
+    if (!rawText) {
+      throw new Error(`اسلایدهای فایل «${input.fileName}» فاقد متن قابل استخراج هستند.`);
+    }
+    const triage = triagePersianDocument(rawText, "pptx");
+    return {
+      format: "pptx",
+      rawText,
+      parseStrategy: "text_layer",
+      triage: { ...triage, passed: true, score: Math.max(88, triage.score) },
+      tables: [],
+      pageCount: slidePaths.length,
+      usedVlm: false,
+    };
+  }
+
+  // 7. EPUB eBooks (.epub) via hardened JSZip XHTML/spine extractor
+  if (format === "epub") {
+    if (input.buffer.byteLength < 4 || input.buffer[0] !== 0x50 || input.buffer[1] !== 0x4b) {
+      throw new Error(`فایل EPUB «${input.fileName}» فرمت معتبر ندارد.`);
+    }
+    const zip = await JSZip.loadAsync(input.buffer);
+    const entryNames = Object.keys(zip.files);
+    if (entryNames.length > 1500) {
+      throw new Error(`فایل EPUB «${input.fileName}» از سقف امنیتی تعداد فایل‌های داخلی فراتر است.`);
+    }
+    const htmlEntries = entryNames
+      .filter((name) => /\.(?:xhtml|html|htm)$/i.test(name) && !/toc|nav/i.test(name))
+      .sort()
+      .slice(0, 200);
+    const chapterParts: string[] = [];
+    const tables: ExtractedTable[] = [];
+    for (const entryPath of htmlEntries) {
+      const html = await zip.file(entryPath)?.async("string");
+      if (!html) continue;
+      const cleanedHtml = html
+        .replace(/<script[\s\S]*?<\/script>/gi, "")
+        .replace(/<style[\s\S]*?<\/style>/gi, "");
+      const converted = convertDocxHtmlToMarkdownAndTables(
+        cleanedHtml,
+        `${input.documentId}-${chapterParts.length + 1}`,
+        input.documentTitle
+      );
+      if (converted.markdown.trim()) {
+        chapterParts.push(converted.markdown.trim());
+      }
+      if (converted.tables.length > 0) {
+        tables.push(...converted.tables);
+      }
+    }
+    const rawText = chapterParts.join("\n\n").trim();
+    if (!rawText) {
+      throw new Error(`هیچ متن قابل خواندنی در فایل EPUB «${input.fileName}» یافت نشد.`);
+    }
+    const triage = triagePersianDocument(rawText, "epub");
+    return {
+      format: "epub",
+      rawText,
+      parseStrategy: "text_layer",
+      triage: { ...triage, passed: true, score: Math.max(88, triage.score) },
+      tables,
+      usedVlm: false,
+    };
+  }
+
+  // 8. HTML documents (.html / .htm)
+  if (
+    format === "web" &&
+    (/\.(?:html?)$/i.test(input.fileName) || input.mimeType?.includes("text/html"))
+  ) {
+    const rawHtml = input.buffer.toString("utf-8").replace(/^\uFEFF/, "");
+    const cleanedHtml = rawHtml
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<style[\s\S]*?<\/style>/gi, "")
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, "");
+    const { markdown, tables } = convertDocxHtmlToMarkdownAndTables(
+      cleanedHtml,
+      input.documentId,
+      input.documentTitle
+    );
+    const triage = triagePersianDocument(markdown, "web");
+    return {
+      format: "web",
+      rawText: markdown,
+      parseStrategy: "text_layer",
+      triage,
+      tables,
+      usedVlm: false,
+    };
+  }
+
+  // 9. Audio files — reject cleanly instead of decoding MP3/WAV binary bytes as UTF-8
+  if (format === "audio") {
+    throw new Error(
+      `پردازش مستقیم فایل صوتی «${input.fileName}» نیازمند سرویس رونویسی صوت (ASR/Whisper) است و به‌صورت باینری خام قابل نمایه‌سازی نیست.`
+    );
+  }
+
+  // 10. Plain text / Markdown / Note — reject binary files with NUL bytes or OLE2/ZIP headers
+  const sampleSlice = input.buffer.subarray(0, Math.min(input.buffer.byteLength, 2048));
+  if (sampleSlice.includes(0x00)) {
+    throw new Error(
+      `فرمت باینری فایل «${input.fileName}» برای استخراج متن پشتیبانی نمی‌شود. از فرمت‌های PDF، DOCX، XLSX، PPTX، EPUB، CSV، HTML، Markdown یا TXT استفاده کنید.`
+    );
+  }
+
   const rawText = input.buffer.toString("utf-8").replace(/^\uFEFF/, "");
   const triage = triagePersianDocument(rawText, format);
   return {

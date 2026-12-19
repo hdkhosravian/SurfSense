@@ -3,6 +3,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { motion } from "motion/react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import {
   AlertTriangle,
   ArrowUpLeft,
@@ -84,6 +88,7 @@ interface SendMessageOptions {
   mode: ResearchMode;
   thinkingEnabled: boolean;
   attachedImageName?: string;
+  attachedImageDataUrl?: string;
   mentionedDocIds?: string[];
   mentionedDocTitles?: string[];
   mentionedFolderIds?: string[];
@@ -205,11 +210,13 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   );
   const [thinkingEnabled, setThinkingEnabled] = useState(true);
   const [attachedImageName, setAttachedImageName] = useState<string | null>(null);
+  const [attachedImageDataUrl, setAttachedImageDataUrl] = useState<string | null>(null);
   const [mentionedDocs, setMentionedDocs] = useState<SourceDocument[]>([]);
   const [mentionedFolders, setMentionedFolders] = useState<FolderItem[]>([]);
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [isDictating, setIsDictating] = useState(false);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const [collapsedScopeFolders, setCollapsedScopeFolders] = useState<
     Record<string, boolean>
   >({});
@@ -416,23 +423,91 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     }
   };
 
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, []);
+
   const handleToggleDictation = () => {
     if (isDictating) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      recognitionRef.current = null;
       setIsDictating(false);
       toast.info("ضبط گفتار متوقف شد.");
       return;
     }
-    setIsDictating(true);
-    toast.info("در حال شنیدن گفتار فارسی با موتور Whisper محلی…");
-    window.setTimeout(() => {
-      setComposerText((prev) =>
-        prev.trim()
-          ? `${prev.trim()} شرایط فسخ قرارداد و سیاست خروج شبکه چیست؟`
-          : "شرایط فسخ قرارداد و سیاست خروج شبکه چیست؟"
+
+    type SpeechRecCtor = new () => {
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
+      onerror: ((event: { error?: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecCtor;
+      webkitSpeechRecognition?: SpeechRecCtor;
+    };
+    const SpeechRec = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      toast.error(
+        "مرورگر شما از تبدیل گفتار به متن (Web Speech Recognition) پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید."
       );
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = "fa-IR";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.onresult = (event) => {
+        const chunks: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const transcript = event.results[i]?.[0]?.transcript?.trim();
+          if (transcript) chunks.push(transcript);
+        }
+        const spoken = chunks.join(" ").trim();
+        if (spoken) {
+          setComposerText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+          toast.success("متن گفتار شما به کادر پرسش افزوده شد.");
+        }
+      };
+      recognition.onerror = (event) => {
+        setIsDictating(false);
+        recognitionRef.current = null;
+        if (event.error === "not-allowed") {
+          toast.error("دسترسی میکروفون توسط مرورگر مسدود شده است.");
+        } else if (event.error !== "aborted") {
+          toast.error("تشخیص گفتار ناموفق بود؛ دوباره تلاش کنید.");
+        }
+      };
+      recognition.onend = () => {
+        setIsDictating(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = recognition;
+      setIsDictating(true);
+      recognition.start();
+      toast.info("میکروفون فعال شد؛ پرسش فارسی خود را بیان کنید…");
+    } catch {
       setIsDictating(false);
-      toast.success("متن گفتار به کادر پرسش افزوده شد.");
-    }, 900);
+      recognitionRef.current = null;
+      toast.error("امکان شروع ضبط میکروفون فراهم نشد.");
+    }
   };
 
   const handleSubmit = async (e?: React.FormEvent) => {
@@ -444,6 +519,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     }
     setFormError(null);
     const imageToSend = attachedImageName ?? undefined;
+    const imageDataUrlToSend = attachedImageDataUrl ?? undefined;
     const activeMentionDocs = globalEnabledInThread
       ? mentionedDocs
       : mentionedDocs.filter((d) => d.origin !== "global");
@@ -460,6 +536,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     );
     setComposerText("");
     setAttachedImageName(null);
+    setAttachedImageDataUrl(null);
     setMentionedDocs([]);
     setMentionedFolders([]);
     setMentionPickerOpen(false);
@@ -467,6 +544,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
       mode,
       thinkingEnabled,
       attachedImageName: imageToSend,
+      attachedImageDataUrl: imageDataUrlToSend,
       mentionedDocIds: mentionDocIds.length > 0 ? mentionDocIds : undefined,
       mentionedDocTitles: mentionTitles.length > 0 ? mentionTitles : undefined,
       mentionedFolderIds: folderIds.length > 0 ? folderIds : undefined,
@@ -474,58 +552,125 @@ export const ResearchDesk = React.memo(function ResearchDesk({
     });
   };
 
-  const renderMessageContent = (content: string, citations?: CitationHit[]) => {
-    const paragraphs = content.split("\n\n").filter(Boolean);
-    return (
-      <div className="space-y-3 text-[14px] sm:text-[15px] leading-7 sm:leading-8 text-foreground/95">
-        {paragraphs.map((para, pIdx) => {
-          const segments = para.split(/(\[[۰-۹0-9]+\]|\*\*[^*]+\*\*)/g);
-          return (
-            <p key={pIdx} className="whitespace-pre-line break-words">
-              {segments.map((seg, sIdx) => {
-                const boldMatch = seg.match(/^\*\*([^*]+)\*\*$/);
-                if (boldMatch) {
-                  return (
-                    <strong key={sIdx} className="font-semibold text-foreground">
-                      {boldMatch[1]}
-                    </strong>
-                  );
-                }
-
-                const citeMatch = seg.match(/^\[([۰-۹0-9]+)\]$/);
-                if (citeMatch && citations) {
-                  const ascii = citeMatch[1].replace(/[۰-۹]/g, (d) =>
-                    String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))
-                  );
-                  const idx = Number(ascii);
-                  const matchedHit = citations.find((c) => c.index === idx);
-                  if (matchedHit) {
-                    const isFocused =
-                      activeCitation?.chunkId === matchedHit.chunkId &&
-                      activeCitation?.index === matchedHit.index;
-                    return (
-                      <button
-                        key={sIdx}
-                        type="button"
-                        onClick={() => handleCitationClick(matchedHit)}
-                        aria-label={`مشاهده استناد ${toPersianDigits(idx)}: ${matchedHit.documentTitle}`}
-                        className={`mx-1 inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-semibold transition-colors cursor-pointer persian-nums align-baseline ${
-                          isFocused
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-accent text-accent-foreground hover:bg-primary hover:text-primary-foreground"
-                        }`}
-                      >
-                        {toPersianDigits(idx)}
-                      </button>
-                    );
-                  }
-                }
-
-                return <React.Fragment key={sIdx}>{seg}</React.Fragment>;
-              })}
-            </p>
+  const renderInlineCitationsInNode = (
+    node: React.ReactNode,
+    citations?: CitationHit[]
+  ): React.ReactNode => {
+    if (!citations || citations.length === 0) return node;
+    if (typeof node === "string") {
+      const segments = node.split(/(\[[۰-۹0-9]+\])/g);
+      if (segments.length === 1) return node;
+      return segments.map((seg, sIdx) => {
+        const citeMatch = seg.match(/^\[([۰-۹0-9]+)\]$/);
+        if (citeMatch) {
+          const ascii = citeMatch[1].replace(/[۰-۹]/g, (d) =>
+            String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))
           );
-        })}
+          const idx = Number(ascii);
+          const matchedHit = citations.find((c) => c.index === idx);
+          if (matchedHit) {
+            const isFocused =
+              activeCitation?.chunkId === matchedHit.chunkId &&
+              activeCitation?.index === matchedHit.index;
+            return (
+              <button
+                key={`cite-${idx}-${sIdx}`}
+                type="button"
+                onClick={() => handleCitationClick(matchedHit)}
+                aria-label={`مشاهده استناد ${toPersianDigits(idx)}: ${matchedHit.documentTitle}`}
+                className={`mx-1 inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 text-xs font-semibold transition-colors cursor-pointer persian-nums align-baseline ${
+                  isFocused
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-accent text-accent-foreground hover:bg-primary hover:text-primary-foreground"
+                }`}
+              >
+                {toPersianDigits(idx)}
+              </button>
+            );
+          }
+        }
+        return <React.Fragment key={`seg-${sIdx}`}>{seg}</React.Fragment>;
+      });
+    }
+    if (Array.isArray(node)) {
+      return node.map((child, idx) => (
+        <React.Fragment key={`arr-${idx}`}>
+          {renderInlineCitationsInNode(child, citations)}
+        </React.Fragment>
+      ));
+    }
+    if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.props.children) {
+      return React.cloneElement(node, {
+        ...node.props,
+        children: renderInlineCitationsInNode(node.props.children, citations),
+      });
+    }
+    return node;
+  };
+
+  const renderMessageContent = (content: string, citations?: CitationHit[]) => {
+    return (
+      <div className="markdown-body space-y-3 text-[14px] sm:text-[15px] leading-7 sm:leading-8 text-foreground/95 break-words">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={[rehypeKatex]}
+          components={{
+            p: ({ children }) => (
+              <p className="leading-7 sm:leading-8 break-words">
+                {renderInlineCitationsInNode(children, citations)}
+              </p>
+            ),
+            li: ({ children }) => (
+              <li className="leading-7">
+                {renderInlineCitationsInNode(children, citations)}
+              </li>
+            ),
+            ul: ({ children }) => (
+              <ul className="list-disc pr-5 space-y-1.5">{children}</ul>
+            ),
+            ol: ({ children }) => (
+              <ol className="list-decimal pr-5 space-y-1.5">{children}</ol>
+            ),
+            h1: ({ children }) => (
+              <h3 className="text-base sm:text-lg font-bold text-foreground pt-2">
+                {renderInlineCitationsInNode(children, citations)}
+              </h3>
+            ),
+            h2: ({ children }) => (
+              <h4 className="text-sm sm:text-base font-bold text-foreground pt-1.5">
+                {renderInlineCitationsInNode(children, citations)}
+              </h4>
+            ),
+            h3: ({ children }) => (
+              <h5 className="text-sm font-semibold text-foreground pt-1">
+                {renderInlineCitationsInNode(children, citations)}
+              </h5>
+            ),
+            strong: ({ children }) => (
+              <strong className="font-semibold text-foreground">
+                {renderInlineCitationsInNode(children, citations)}
+              </strong>
+            ),
+            blockquote: ({ children }) => (
+              <blockquote className="border-r-2 border-primary/40 bg-muted/40 pr-3 py-1.5 rounded-l-lg text-muted-foreground">
+                {renderInlineCitationsInNode(children, citations)}
+              </blockquote>
+            ),
+            table: ({ children }) => (
+              <div className="overflow-x-auto my-2 rounded-lg border border-border">
+                <table>{children}</table>
+              </div>
+            ),
+            td: ({ children }) => (
+              <td>{renderInlineCitationsInNode(children, citations)}</td>
+            ),
+            th: ({ children }) => (
+              <th>{renderInlineCitationsInNode(children, citations)}</th>
+            ),
+          }}
+        >
+          {content}
+        </ReactMarkdown>
       </div>
     );
   };
@@ -578,6 +723,13 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             )}
             <p className="text-xs text-muted-foreground">
               {activeCitation.headingPath || activeCitation.section}
+              {activeCitation.parentSectionTitle &&
+              activeCitation.parentSectionTitle !== activeCitation.section
+                ? ` · بخش والد: ${activeCitation.parentSectionTitle}`
+                : ""}
+              {activeCitation.parentDomains && activeCitation.parentDomains.length > 0
+                ? ` · ${activeCitation.parentDomains.join("، ")}`
+                : ""}
             </p>
             {activeCitation.supersededByTitle && (
               <div className="mt-1.5 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[11.5px] leading-relaxed text-amber-950 dark:text-amber-200 flex items-start gap-2">
@@ -595,6 +747,19 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                 <span className="font-semibold text-primary">بافت زمینه‌ای بازیابی: </span>
                 {activeCitation.llmContext}
               </p>
+            )}
+            {activeCitation.boundDefinitions && activeCitation.boundDefinitions.length > 0 && (
+              <div className="mt-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/90 space-y-1">
+                <span className="font-semibold text-muted-foreground block">
+                  تعاریف واژه‌نامه‌ای متصل به این بند:
+                </span>
+                {activeCitation.boundDefinitions.slice(0, 4).map((def, idx) => (
+                  <p key={`${def.term}-${idx}`}>
+                    <strong className="text-foreground">{def.term}:</strong>{" "}
+                    <span className="text-muted-foreground">{def.definition}</span>
+                  </p>
+                ))}
+              </div>
             )}
           </div>
 
@@ -1391,7 +1556,14 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                             <span className="hidden sm:inline">کپی</span>
                           </button>
                         )}
-                        <span className="persian-nums">{msg.createdAt}</span>
+                        <span className="persian-nums">
+                          {msg.createdAt.includes("T") && !Number.isNaN(Date.parse(msg.createdAt))
+                            ? new Date(msg.createdAt).toLocaleTimeString("fa-IR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : msg.createdAt}
+                        </span>
                       </div>
                     </div>
 
@@ -1533,6 +1705,29 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                     )}
 
                     {renderMessageContent(msg.content, msg.citations)}
+
+                    {/* Knowledge Graph Paths when multi-hop KG traversal contributed */}
+                    {!isUser && msg.graphPaths && msg.graphPaths.length > 0 && (
+                      <div className="rounded-lg border border-border/80 bg-muted/40 px-3 py-2 text-[11px] space-y-1">
+                        <span className="font-semibold text-foreground block">
+                          مسیرهای گراف دانش{" "}
+                          {msg.hopCount ? `(${toPersianDigits(msg.hopCount)} گام)` : ""}:
+                        </span>
+                        <ul className="space-y-0.5 text-muted-foreground list-disc pr-4">
+                          {msg.graphPaths.slice(0, 5).map((gp, idx) => (
+                            <li key={`gp-${idx}`}>{gp}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Explicit Numeric Warning from Grounding Enforcement */}
+                    {!isUser && msg.numericWarning && (
+                      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-300 flex items-start gap-2">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>{msg.numericWarning}</span>
+                      </div>
+                    )}
 
                     {/* Post-Generation Numeric Grounding Audit Summary */}
                     {!isUser &&
@@ -1920,13 +2115,28 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               <input
                 ref={imageInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) {
-                    setAttachedImageName(file.name);
-                    toast.success(`تصویر «${file.name}» برای تحلیل پیوست شد.`);
+                    if (file.size > 4 * 1024 * 1024) {
+                      toast.error("حجم تصویر پیوست نباید بیشتر از ۴ مگابایت باشد.");
+                      e.target.value = "";
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        setAttachedImageName(file.name);
+                        setAttachedImageDataUrl(reader.result);
+                        toast.success(`تصویر «${file.name}» برای تحلیل پیوست شد.`);
+                      }
+                    };
+                    reader.onerror = () => {
+                      toast.error("خواندن فایل تصویر ناموفق بود.");
+                    };
+                    reader.readAsDataURL(file);
                     e.target.value = "";
                   }
                 }}
@@ -1986,7 +2196,10 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                   <span className="truncate max-w-[160px]">{attachedImageName}</span>
                   <button
                     type="button"
-                    onClick={() => setAttachedImageName(null)}
+                    onClick={() => {
+                      setAttachedImageName(null);
+                      setAttachedImageDataUrl(null);
+                    }}
                     aria-label="حذف تصویر پیوست"
                     className="text-muted-foreground hover:text-destructive cursor-pointer"
                   >

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/vazirmatn";
 import "@fontsource-variable/jetbrains-mono";
-import { FirebaseProvider } from "@/components/providers/firebase-provider";
+import { AuthProvider } from "@/components/providers/auth-provider";
 import { VaultProvider } from "@/components/providers/vault-provider";
 import { Toaster } from "sonner";
 import "./globals.css";
@@ -35,15 +35,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="fa"
-      dir="rtl"
-      suppressHydrationWarning
-    >
+    <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body className="min-h-dvh bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
-        <FirebaseProvider>
+        <AuthProvider>
           <VaultProvider>{children}</VaultProvider>
-        </FirebaseProvider>
+        </AuthProvider>
         <Toaster
           position="top-center"
           dir="rtl"

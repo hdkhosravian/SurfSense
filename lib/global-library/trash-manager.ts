@@ -4,7 +4,11 @@ import {
   refreshDocumentFolderPaths,
 } from "../directory-tree";
 import type { FolderItem, GlobalLibraryState, SourceDocument } from "../types";
-import { resolveEffectiveFolderPolicy } from "./policy-engine";
+import {
+  MAX_GLOBAL_DOCUMENTS,
+  MAX_GLOBAL_FOLDERS,
+  resolveEffectiveFolderPolicy,
+} from "./policy-engine";
 
 export type TrashOperationResult<T> =
   | { ok: true; data: T }
@@ -110,6 +114,21 @@ export function moveFolderToGlobalTrash(
 
   if (mode === "move_up") {
     const parentId = target.parentId;
+    const hasChildrenToMove =
+      state.folders.some((f) => f.parentId === folderId) ||
+      state.documents.some((d) => d.folderId === folderId);
+    if (parentId && hasChildrenToMove) {
+      const parentPolicy = resolveEffectiveFolderPolicy(parentId, state.folders);
+      if (parentPolicy.readOnly || !parentPolicy.allowUploads) {
+        return {
+          ok: false,
+          error:
+            "پوشه والد در حالت فقط‌خواندنی یا بدون مجوز بارگذاری است؛ امکان انتقال فرزندان به سطح بالا وجود ندارد.",
+          status: 403,
+          code: "DIRECTORY_READ_ONLY",
+        };
+      }
+    }
     const trashedFolder: FolderItem = {
       ...target,
       deletedAt: nowIso,
@@ -235,11 +254,29 @@ export function restoreDocumentFromGlobalTrash(
     return { ok: false, error: "سند مورد نظر در سطل بازیافت یافت نشد.", status: 404 };
   }
 
+  if (state.documents.length >= MAX_GLOBAL_DOCUMENTS) {
+    return {
+      ok: false,
+      error: `سقف اسناد فعال مخزن سراسری (${MAX_GLOBAL_DOCUMENTS} سند) تکمیل شده است.`,
+      status: 403,
+      code: "MAX_DOCUMENTS_EXCEEDED",
+    };
+  }
+
   const candidateFolderId = doc.originalFolderId ?? doc.folderId ?? null;
   const folderStillExists =
     candidateFolderId !== null &&
     state.folders.some((f) => f.id === candidateFolderId);
-  const restoredFolderId = folderStillExists ? candidateFolderId : null;
+  const candidatePolicy = folderStillExists
+    ? resolveEffectiveFolderPolicy(candidateFolderId, state.folders)
+    : null;
+  const restoredFolderId =
+    folderStillExists &&
+    candidatePolicy &&
+    !candidatePolicy.readOnly &&
+    candidatePolicy.allowUploads
+      ? candidateFolderId
+      : null;
 
   const [syncedRestoredDoc] = refreshDocumentFolderPaths(
     [
@@ -291,9 +328,15 @@ export function restoreFolderFromGlobalTrash(
     .filter((f) => trashedSubtreeIds.has(f.id))
     .map((f) => {
       const desiredParent = f.originalParentId ?? f.parentId ?? null;
+      const parentInActive =
+        desiredParent !== null && activeFolderIdSet.has(desiredParent);
+      const parentPolicy = parentInActive
+        ? resolveEffectiveFolderPolicy(desiredParent, state.folders)
+        : null;
       const parentAvailable =
         desiredParent !== null &&
-        (activeFolderIdSet.has(desiredParent) || trashedSubtreeIds.has(desiredParent));
+        ((parentInActive && !parentPolicy?.readOnly) ||
+          trashedSubtreeIds.has(desiredParent));
       return {
         ...f,
         parentId: parentAvailable ? desiredParent : null,
@@ -303,12 +346,30 @@ export function restoreFolderFromGlobalTrash(
       };
     });
 
+  if (state.folders.length + restoredFolders.length > MAX_GLOBAL_FOLDERS) {
+    return {
+      ok: false,
+      error: `سقف پوشه‌های فعال مخزن سراسری (${MAX_GLOBAL_FOLDERS} پوشه) اجازه بازیابی این شاخه را نمی‌دهد.`,
+      status: 403,
+      code: "MAX_FOLDERS_EXCEEDED",
+    };
+  }
+
   const nextFolders = [...state.folders, ...restoredFolders];
 
   const matchingTrashedDocs = state.trashedDocuments.filter((d) => {
     const orig = d.originalFolderId ?? d.folderId;
     return orig !== null && trashedSubtreeIds.has(orig);
   });
+
+  if (state.documents.length + matchingTrashedDocs.length > MAX_GLOBAL_DOCUMENTS) {
+    return {
+      ok: false,
+      error: `سقف اسناد فعال مخزن سراسری (${MAX_GLOBAL_DOCUMENTS} سند) اجازه بازیابی فایل‌های این پوشه را نمی‌دهد.`,
+      status: 403,
+      code: "MAX_DOCUMENTS_EXCEEDED",
+    };
+  }
 
   const restoredDocs: SourceDocument[] = matchingTrashedDocs.map((d) => {
     const orig = d.originalFolderId ?? d.folderId ?? null;

@@ -6,6 +6,7 @@ import {
   Globe,
   ShieldCheck,
   Sparkles,
+  Users,
 } from "lucide-react";
 import type { NavSection } from "@/lib/types";
 
@@ -60,6 +61,14 @@ export const NAV_ITEMS: NavItemConfig[] = [
     group: "system",
   },
   {
+    id: "access",
+    label: "کاربران و دسترسی‌ها",
+    shortLabel: "دسترسی‌ها",
+    caption: "اشتراک‌گذاری، نقش‌ها و فایل‌های اشتراکی",
+    icon: Users,
+    group: "system",
+  },
+  {
     id: "privacy",
     label: "تنظیمات و امنیت",
     shortLabel: "تنظیمات",
@@ -69,7 +78,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
 ];
 
-/** Five primary thumb-zone tabs for compact mobile viewports; all 6 live in the slide-out drawer. */
+/** Five primary thumb-zone tabs for compact mobile viewports; all 7 live in the slide-out drawer. */
 export const MOBILE_BOTTOM_NAV_ITEMS: NavItemConfig[] = NAV_ITEMS.filter(
-  (item) => item.id !== "privacy"
+  (item) => item.id !== "privacy" && item.id !== "access"
 );

@@ -43,6 +43,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { FilenameLabel } from "@/components/workspace/filename-label";
+import { buildDocxBlob } from "@/lib/export-builders";
 import { toPersianDigits } from "@/lib/research-engine";
 import { escapeHtml } from "@/lib/security";
 import type { ArtifactKind, StudioArtifact } from "@/lib/types";
@@ -161,23 +162,85 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
     [artifacts, selectedId]
   );
 
-  useEffect(() => {
-    if (!podcastPlaying || activeArtifact?.kind !== "podcast") return;
-    const totalLines = activeArtifact.podcast?.lines.length ?? 0;
-    if (totalLines === 0) return;
+  const [ttsMode, setTtsMode] = useState<"speech" | "caption">("speech");
 
+  useEffect(() => {
+    if (!podcastPlaying || activeArtifact?.kind !== "podcast") {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore speech cancellation errors
+        }
+      }
+      return;
+    }
+
+    const lines = activeArtifact.podcast?.lines ?? [];
+    if (lines.length === 0) {
+      setPodcastPlaying(false);
+      return;
+    }
+
+    const canSpeak =
+      typeof window !== "undefined" &&
+      "speechSynthesis" in window &&
+      typeof window.SpeechSynthesisUtterance === "function";
+
+    if (canSpeak) {
+      setTtsMode("speech");
+      let cancelled = false;
+      const speakLine = (idx: number) => {
+        if (cancelled) return;
+        if (idx >= lines.length) {
+          setPodcastPlaying(false);
+          setActivePodcastLine(0);
+          return;
+        }
+        setActivePodcastLine(idx);
+        const line = lines[idx];
+        const utterance = new window.SpeechSynthesisUtterance(line.text);
+        utterance.lang = "fa-IR";
+        utterance.rate = idx % 2 === 0 ? 1.0 : 0.96;
+        utterance.pitch = idx % 2 === 0 ? 1.05 : 0.92;
+        utterance.onend = () => {
+          if (!cancelled) speakLine(idx + 1);
+        };
+        utterance.onerror = () => {
+          if (!cancelled) {
+            setTtsMode("caption");
+            setPodcastPlaying(false);
+          }
+        };
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+      };
+
+      speakLine(activePodcastLine);
+      return () => {
+        cancelled = true;
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Ignore
+        }
+      };
+    }
+
+    // Honest caption-progression fallback if browser lacks Web Speech API
+    setTtsMode("caption");
     const timer = window.setInterval(() => {
       setActivePodcastLine((prev) => {
-        if (prev + 1 >= totalLines) {
+        if (prev + 1 >= lines.length) {
           setPodcastPlaying(false);
           return 0;
         }
         return prev + 1;
       });
-    }, 3500);
-
+    }, 4000);
     return () => window.clearInterval(timer);
-  }, [podcastPlaying, activeArtifact]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [podcastPlaying, activeArtifact?.id]);
 
   const handleSelectArtifact = (artifact: StudioArtifact) => {
     setSelectedId(artifact.id);
@@ -281,7 +344,9 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
             <div className="flex-1 min-w-0 space-y-3 text-center sm:text-right">
               <div>
                 <p className="text-xs text-primary font-medium">
-                  {artifact.podcast.voiceModel ?? "صداگذاری محلی · دو گوینده فارسی"}
+                  {ttsMode === "caption"
+                    ? "پخش متنی (موتور گفتار مرورگر در دسترس نیست)"
+                    : (artifact.podcast.voiceModel ?? "پخش گفتار مرورگر (Web Speech TTS · فارسی)")}
                 </p>
                 <h3 className="text-base font-bold text-foreground mt-0.5">
                   {artifact.title}
@@ -491,21 +556,28 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
             <Button
               type="button"
               size="sm"
-              onClick={() => {
-                const blob = new Blob([docOut.previewText], {
-                  type: "text/plain;charset=utf-8",
-                });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = docOut.fileName;
-                a.click();
-                URL.revokeObjectURL(url);
-                toast.success("نسخه خروجی سند ذخیره شد.");
+              onClick={async () => {
+                try {
+                  const blob = await buildDocxBlob(
+                    artifact.title,
+                    docOut.previewText.split(/\n{2,}/)
+                  );
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = docOut.fileName.endsWith(".docx")
+                    ? docOut.fileName
+                    : `${docOut.fileName}.docx`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast.success("فایل استاندارد Word (DOCX) ذخیره شد.");
+                } catch {
+                  toast.error("تولید فایل Word با خطا مواجه شد.");
+                }
               }}
             >
               <Download className="h-4 w-4" />
-              <span>دانلود سند</span>
+              <span>دانلود Word (DOCX)</span>
             </Button>
           </div>
           <pre className="whitespace-pre-wrap rounded-xl border border-border bg-background/60 p-5 font-sans text-sm leading-8 text-foreground">

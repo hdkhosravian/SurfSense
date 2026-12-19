@@ -11,6 +11,7 @@ dependencies = [
     "uvicorn[standard]>=0.34.0",
     # What mcp itself speaks HTTP with; the license check calls Keygen with it.
     "httpx2>=2.10.0",
+    "httpx>=0.27.0",
     # Passes a Stop to the copy of the host running the call.
     "redis>=5.2",
     # The scraper plugins' fetchers and stealth browsers; `scrapling install` adds the browsers.
@@ -37,6 +38,21 @@ dependencies = [
     "posthog>=7.28.0,<8",
     # Checks a job pack's Ed25519 signature before the license server serves it.
     "cryptography>=44",
+    # Unified Lenz Research data, vector, worker, storage, parsing and auth slices.
+    "pydantic>=2.10.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "alembic>=1.14.0",
+    "qdrant-client[fastembed]>=1.13.0",
+    "arq>=0.26.3",
+    "pyjwt[crypto]>=2.10.0",
+    "python-multipart>=0.0.20",
+    "pymupdf>=1.25.0",
+    "polars>=1.20.0",
+    "fastexcel>=0.12.0",
+    "python-docx>=1.1.2",
+    "aioboto3>=13.4.0",
+    "google-genai>=1.5.0",
 ]
 
 [dependency-groups]
@@ -46,13 +62,38 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.24", "ruff>=0.8"]
 package = false
 
 [tool.pytest.ini_options]
-# Two import roots: backend/ for server, and backend/plugins/ for host, mcp_server
-# and proprietary, so no plugin's imports changed when plugins/ moved here.
+# Two import roots: backend/ for server and feature slices, and backend/plugins/ for host,
+# mcp_server and proprietary, so no plugin's imports changed when plugins/ moved here.
 pythonpath = [".", "plugins"]
-testpaths = ["server", "license", "mailer", "plugins/host/tests", "plugins/proprietary"]
+testpaths = [
+    "server",
+    "license",
+    "mailer",
+    "plugins/host/tests",
+    "plugins/proprietary",
+    "auth",
+    "security_guard",
+    "db",
+    "blob_store",
+    "qdrant_store",
+    "rag_core",
+    "workspaces",
+    "global_library",
+    "ingestion",
+    "research",
+    "studio",
+    "redline",
+    "questionnaires",
+    "transforms",
+    "web_import",
+    "access_control",
+    "vault",
+    "eval",
+    "connections",
+]
 addopts = "-v --tb=short -ra --strict-markers --import-mode=importlib"
 asyncio_mode = "auto"
 markers = [
     "unit: pure logic, no external service",
-    "integration: a real Keygen or SMTP server, opted into by its own variable",
+    "integration: a real Postgres, Qdrant, Redis, Keygen or SMTP server, opted into by its own variable",
 ]

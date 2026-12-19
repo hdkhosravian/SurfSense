@@ -1,7 +1,7 @@
 import {
   canAttachServerSecretForUrl,
   validateSafeHttpUrlWithDns,
-} from "../server-security";
+} from "../outbound-guard";
 import type {
   CitationHit,
   DocumentChunk,
@@ -134,6 +134,7 @@ function scoreLexicalCandidates(
     textTf: Map<string, number>;
     headingTf: Map<string, number>;
     contextTf: Map<string, number>;
+    metaTf: Map<string, number>;
     titleTf: Map<string, number>;
     folderPathTf: Map<string, number>;
     totalLen: number;
@@ -144,13 +145,24 @@ function scoreLexicalCandidates(
     const folderPathTf = buildTermFrequencyMap(
       doc.folderPath ? tokenizeUnicodeRaw(doc.folderPath) : []
     );
+    const sectionById = new Map((doc.sections ?? []).map((s) => [s.id, s]));
     for (const chunk of doc.chunks) {
+      const parentSec = chunk.parentSectionId
+        ? sectionById.get(chunk.parentSectionId)
+        : undefined;
       const textTokens = tokenizeUnicodeRaw(chunk.text);
       const headingTokens = tokenizeUnicodeRaw(
         `${chunk.headingPath ?? ""} ${chunk.section}`
       );
       const contextTokens = tokenizeUnicodeRaw(chunk.llmContext ?? "");
-      const combinedRaw = `${doc.folderPath ?? ""}\n${doc.title}\n${chunk.headingPath ?? ""}\n${chunk.section}\n${chunk.llmContext ?? ""}\n${chunk.text}`
+      const metaText = [
+        ...(chunk.inheritedDomains ?? parentSec?.domains ?? []),
+        ...(chunk.inheritedEntities ?? []),
+        ...(chunk.boundDefinitions ?? []),
+        ...(parentSec?.keyClaimsOrEvents?.slice(0, 6) ?? []),
+      ].join(" ");
+      const metaTokens = metaText ? tokenizeUnicodeRaw(metaText) : [];
+      const combinedRaw = `${doc.folderPath ?? ""}\n${doc.title}\n${chunk.headingPath ?? ""}\n${chunk.section}\n${chunk.llmContext ?? ""}\n${metaText}\n${chunk.text}`
         .replace(/[A-Z]+/g, (m) => m.toLowerCase());
 
       flatChunks.push({
@@ -159,6 +171,7 @@ function scoreLexicalCandidates(
         textTf: buildTermFrequencyMap(textTokens),
         headingTf: buildTermFrequencyMap(headingTokens),
         contextTf: buildTermFrequencyMap(contextTokens),
+        metaTf: buildTermFrequencyMap(metaTokens),
         titleTf,
         folderPathTf,
         totalLen: Math.max(1, textTokens.length + contextTokens.length),
@@ -178,6 +191,7 @@ function scoreLexicalCandidates(
         item.textTf.has(term) ||
         item.headingTf.has(term) ||
         item.contextTf.has(term) ||
+        item.metaTf.has(term) ||
         item.titleTf.has(term) ||
         item.folderPathTf.has(term)
       ) {
@@ -205,6 +219,7 @@ function scoreLexicalCandidates(
       const tfText = item.textTf.get(term) ?? 0;
       const tfHeading = item.headingTf.get(term) ?? 0;
       const tfContext = item.contextTf.get(term) ?? 0;
+      const tfMeta = item.metaTf.get(term) ?? 0;
       const tfTitle = item.titleTf.get(term) ?? 0;
       const tfFolder = item.folderPathTf.get(term) ?? 0;
 
@@ -212,6 +227,7 @@ function scoreLexicalCandidates(
         tfText * 1.0 +
         tfHeading * 1.45 +
         tfContext * 1.3 +
+        tfMeta * 1.15 +
         tfTitle * 0.7 +
         tfFolder * 0.95;
       if (weightedTf > 0) {
@@ -307,7 +323,8 @@ export async function rerankCandidates(
 
   if (config.reranker.providerKind === "external_rerank") {
     const urlCheck = await validateSafeHttpUrlWithDns(config.reranker.baseUrl, {
-      allowPrivateHosts: true,
+      allowLoopbackOnly: true,
+      specificAllowlistEnv: "ALLOWED_RERANKER_HOSTS",
       skipDnsInOffline: airGapped,
     });
     if (urlCheck.valid && urlCheck.normalized && (!airGapped || urlCheck.isInternal)) {
@@ -943,20 +960,50 @@ export async function retrieveHybridPersian(params: {
   const w = Math.max(0.25, Math.min(0.85, queryPlan.dynamicSemanticWeight));
   const range = queryPlan.dateRange;
 
+  const docSectionsMap = new Map(
+    readyDocs.map((d) => [d.id, new Map((d.sections ?? []).map((s) => [s.id, s]))])
+  );
+
   for (const cand of allCandidates) {
     let base = usedVectors
       ? w * cand.semanticScore + (1 - w) * cand.lexicalScore
       : cand.lexicalScore;
 
-    // Soft temporal boost if query specifies a Jalali date range and candidate matches it
-    if (base > 0.05 && range && cand.doc.isoDate) {
-      const inRange =
-        (!range.startIso || cand.doc.isoDate >= range.startIso) &&
-        (!range.endIso || cand.doc.isoDate <= range.endIso);
-      if (inRange) {
-        base = Math.min(1, base * 1.15);
-      } else {
-        base *= 0.82;
+    // Soft bitemporal & Jalali window boost checking section temporalSpans AND document isoDate
+    if (base > 0.05 && range) {
+      const parentSec = cand.chunk.parentSectionId
+        ? docSectionsMap.get(cand.doc.id)?.get(cand.chunk.parentSectionId)
+        : undefined;
+      const sectionDates: Array<{ start?: string; end?: string }> = [];
+      for (const ts of parentSec?.temporalSpans ?? []) {
+        if (ts.validFrom || ts.validTo) {
+          sectionDates.push({
+            start: ts.validFrom ?? ts.isoDate,
+            end: ts.validTo ?? ts.isoDate,
+          });
+        } else if (ts.isoDate) {
+          sectionDates.push({ start: ts.isoDate, end: ts.isoDate });
+        }
+      }
+
+      if (sectionDates.length > 0) {
+        const overlaps = sectionDates.some((span) => {
+          const spanEnd = span.end ?? span.start ?? "";
+          const spanStart = span.start ?? span.end ?? "";
+          const afterStart = !range.startIso || !spanEnd || spanEnd >= range.startIso;
+          const beforeEnd = !range.endIso || !spanStart || spanStart <= range.endIso;
+          return afterStart && beforeEnd;
+        });
+        base = overlaps ? Math.min(1, base * 1.15) : base * 0.85;
+      } else if (cand.doc.isoDate) {
+        const inRange =
+          (!range.startIso || cand.doc.isoDate >= range.startIso) &&
+          (!range.endIso || cand.doc.isoDate <= range.endIso);
+        if (inRange) {
+          base = Math.min(1, base * 1.15);
+        } else {
+          base *= 0.82;
+        }
       }
     }
 
@@ -1024,6 +1071,19 @@ export async function retrieveHybridPersian(params: {
     ? Math.max(1, Math.min(2, config.neighborWindowSize || 1))
     : 0;
 
+  // Pre-build per-document glossary lookup for auto-binding definitions on citations
+  const docGlossaryMap = new Map<string, Map<string, { term: string; definition: string }>>();
+  for (const doc of readyDocs) {
+    const gMap = new Map<string, { term: string; definition: string }>();
+    for (const sec of doc.sections ?? []) {
+      for (const dt of sec.definedTerms ?? []) {
+        const key = dt.term.toLowerCase();
+        if (!gMap.has(key)) gMap.set(key, { term: dt.term, definition: dt.definition });
+      }
+    }
+    docGlossaryMap.set(doc.id, gMap);
+  }
+
   const citations: CitationHit[] = withReferences.map((item, idx) => {
     const prevParts: string[] = [];
     const nextParts: string[] = [];
@@ -1050,6 +1110,33 @@ export async function retrieveHybridPersian(params: {
         : undefined;
     const finalScore = Math.max(0, Math.min(1, item.rerankScore ?? item.fusedScore));
     const supersedingDoc = supersededMap.get(item.doc.id);
+    const parentSection = item.chunk.parentSectionId
+      ? docSectionsMap.get(item.doc.id)?.get(item.chunk.parentSectionId)
+      : undefined;
+
+    // Resolve bound glossary definitions for this chunk
+    const gMap = docGlossaryMap.get(item.doc.id);
+    const resolvedDefinitions: Array<{ term: string; definition: string }> = [];
+    if (gMap && gMap.size > 0) {
+      const boundNames = item.chunk.boundDefinitions ?? [];
+      for (const termName of boundNames) {
+        const found = gMap.get(termName.toLowerCase());
+        if (found) resolvedDefinitions.push(found);
+      }
+      if (resolvedDefinitions.length === 0) {
+        const lowerChunk = item.chunk.text.toLowerCase();
+        for (const entry of gMap.values()) {
+          if (
+            entry.term.length >= 2 &&
+            (item.chunk.text.includes(entry.term) ||
+              lowerChunk.includes(entry.term.toLowerCase()))
+          ) {
+            resolvedDefinitions.push(entry);
+            if (resolvedDefinitions.length >= 4) break;
+          }
+        }
+      }
+    }
 
     return {
       index: idx + 1,
@@ -1065,9 +1152,19 @@ export async function retrieveHybridPersian(params: {
       headingPath: item.chunk.headingPath ?? item.chunk.section,
       llmContext: item.chunk.llmContext,
       pageLabel: item.chunk.pageLabel,
+      pageStart: item.chunk.pageStart ?? parentSection?.pageStart,
+      pageEnd: item.chunk.pageEnd ?? parentSection?.pageEnd,
       startLine: item.chunk.startLine,
       endLine: item.chunk.endLine,
       excerpt: item.chunk.text,
+      parentSectionId: parentSection?.id ?? item.chunk.parentSectionId,
+      parentSectionTitle: parentSection?.title,
+      parentSectionText: parentSection?.text,
+      parentSectionSummary: parentSection?.sectionSummary,
+      parentDomains: parentSection?.domains ?? item.chunk.inheritedDomains,
+      boundDefinitions:
+        resolvedDefinitions.length > 0 ? resolvedDefinitions.slice(0, 5) : undefined,
+      sensitivityFlags: parentSection?.sensitivityFlags,
       contextBefore,
       contextAfter,
       expandedNeighbor: Boolean(contextBefore || contextAfter),

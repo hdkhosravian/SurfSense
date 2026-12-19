@@ -10,6 +10,7 @@ import {
   Hash,
   Lock,
   Pencil,
+  Share2,
   ShieldCheck,
   Trash2,
   X,
@@ -19,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DocumentStructureInspector } from "@/components/workspace/document-structure-inspector";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { FormatIcon } from "@/components/workspace/format-icon";
 import { buildFolderTree, flattenFolderTree } from "@/lib/directory-tree";
@@ -47,6 +48,7 @@ interface GlobalDocumentInspectorProps {
   ) => { ok: boolean; error?: string };
   onToggleLegalHold: (docId: string) => Promise<boolean>;
   onTrashDocument: (docId: string) => { ok: boolean; error?: string };
+  onShareDocument?: (doc: SourceDocument) => void;
 }
 
 /** Right-side detail panel for a Global Library document with Workspace Usage Matrix and Legal Hold controls. */
@@ -59,6 +61,7 @@ export function GlobalDocumentInspector({
   onMoveDocument,
   onToggleLegalHold,
   onTrashDocument,
+  onShareDocument,
 }: GlobalDocumentInspectorProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
@@ -229,18 +232,33 @@ export function GlobalDocumentInspector({
           </div>
         </div>
 
-        {onClose && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0"
-            onClick={onClose}
-            aria-label="بستن جزئیات سند"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {onShareDocument && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 px-2.5 text-xs"
+              onClick={() => onShareDocument(doc)}
+              aria-label={`اشتراک‌گذاری سند ${doc.title}`}
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>اشتراک‌گذاری</span>
+            </Button>
+          )}
+          {onClose && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              onClick={onClose}
+              aria-label="بستن جزئیات سند"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
       </div>
 
       <ScrollArea className="flex-1">
@@ -396,115 +414,24 @@ export function GlobalDocumentInspector({
             </div>
           </div>
 
-          {/* Content Inspection Tabs */}
-          <Tabs defaultValue="summary" dir="rtl" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="summary" className="text-xs">
-                خلاصه
-              </TabsTrigger>
-              <TabsTrigger value="chunks" className="text-xs persian-nums">
-                قطعات ({toPersianDigits(doc.chunks.length)})
-              </TabsTrigger>
-              <TabsTrigger value="structured" className="text-xs persian-nums">
-                جداول و ارقام
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="summary" className="mt-3 space-y-2.5 text-xs">
+          {/* Summary & Unified Structure Inspector */}
+          <div className="space-y-3 border-t border-border pt-3">
+            <div className="space-y-1.5 text-xs">
               <p className="leading-relaxed text-foreground/90">
                 {doc.summary || "خلاصه‌ای برای این سند ثبت نشده است."}
               </p>
-              <div className="space-y-1 border-t border-border pt-2 text-[11px] text-muted-foreground">
-                {doc.jalaliDate && <p>تاریخ شمسی: {doc.jalaliDate}</p>}
-                {doc.fiscalPeriod && <p>دوره مالی: {doc.fiscalPeriod}</p>}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                {doc.jalaliDate && <span>تاریخ شمسی: {doc.jalaliDate}</span>}
+                {doc.fiscalPeriod && <span>· دوره مالی: {doc.fiscalPeriod}</span>}
                 {doc.supersedesDocId && (
-                  <p>جایگزین نسخه پیشین: {doc.supersedesDocId}</p>
+                  <span>· جایگزین نسخه پیشین: {doc.supersedesDocId}</span>
                 )}
-                <p>آخرین به‌روزرسانی: {doc.updatedAt}</p>
+                <span>· آخرین به‌روزرسانی: {doc.updatedAt}</span>
               </div>
-            </TabsContent>
+            </div>
 
-            <TabsContent value="chunks" className="mt-3 space-y-2">
-              {doc.chunks.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  قطعه‌ای برای این سند نمایه‌سازی نشده است.
-                </p>
-              ) : (
-                doc.chunks.slice(0, 20).map((ch, idx) => (
-                  <div
-                    key={ch.id}
-                    className="rounded-md border border-border bg-muted/15 p-2.5 text-xs"
-                  >
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span className="font-medium text-foreground">
-                        {ch.section || `قطعه ${toPersianDigits(idx + 1)}`}
-                      </span>
-                      <span>{ch.pageLabel}</span>
-                    </div>
-                    <p className="line-clamp-4 leading-relaxed text-foreground/85">
-                      {ch.text}
-                    </p>
-                  </div>
-                ))
-              )}
-            </TabsContent>
-
-            <TabsContent value="structured" className="mt-3 space-y-3 text-xs">
-              {(!doc.extractedTables || doc.extractedTables.length === 0) &&
-              (!doc.extractedFacts || doc.extractedFacts.length === 0) ? (
-                <p className="text-muted-foreground">
-                  جدول یا داده عددی ساختاریافته‌ای در این سند استخراج نشده است.
-                </p>
-              ) : (
-                <>
-                  {doc.extractedFacts && doc.extractedFacts.length > 0 && (
-                    <div className="space-y-1.5">
-                      <h5 className="font-medium text-foreground">
-                        ارقام استخراج‌شده ({toPersianDigits(doc.extractedFacts.length)})
-                      </h5>
-                      <div className="divide-y divide-border rounded-md border border-border">
-                        {doc.extractedFacts.slice(0, 10).map((f) => (
-                          <div
-                            key={f.id}
-                            className="flex items-center justify-between gap-2 px-2.5 py-1.5"
-                          >
-                            <span className="truncate text-foreground">
-                              {f.metric}
-                            </span>
-                            <span className="shrink-0 font-medium persian-nums tabular-nums">
-                              {f.rawValueText || toPersianDigits(f.numericValue)}{" "}
-                              {f.unit ?? f.currency ?? ""}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {doc.extractedTables && doc.extractedTables.length > 0 && (
-                    <div className="space-y-1.5">
-                      <h5 className="font-medium text-foreground">
-                        جداول ({toPersianDigits(doc.extractedTables.length)})
-                      </h5>
-                      {doc.extractedTables.slice(0, 3).map((t) => (
-                        <div
-                          key={t.id}
-                          className="rounded-md border border-border p-2 text-[11px]"
-                        >
-                          <p className="font-medium text-foreground">
-                            {t.sheetName || t.documentTitle} ·{" "}
-                            {toPersianDigits(t.rowCount)} ردیف
-                          </p>
-                          <p className="mt-0.5 text-muted-foreground">
-                            ستون‌ها: {t.headers.join(" · ")}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </TabsContent>
-          </Tabs>
+            <DocumentStructureInspector doc={doc} />
+          </div>
         </div>
       </ScrollArea>
     </div>

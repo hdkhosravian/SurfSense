@@ -16,6 +16,7 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$re
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$loader$2d$circle$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Loader2$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/loader-circle.js [app-client] (ecmascript) <export default as Loader2>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$play$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Play$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/play.js [app-client] (ecmascript) <export default as Play>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$refresh$2d$cw$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__RefreshCw$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/refresh-cw.js [app-client] (ecmascript) <export default as RefreshCw>");
+var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$shield$2d$alert$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ShieldAlert$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/shield-alert.js [app-client] (ecmascript) <export default as ShieldAlert>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$sparkles$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Sparkles$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/sparkles.js [app-client] (ecmascript) <export default as Sparkles>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$wrench$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Wrench$3e$__ = __turbopack_context__.i("[project]/node_modules/lucide-react/dist/esm/icons/wrench.js [app-client] (ecmascript) <export default as Wrench>");
 var __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__ = __turbopack_context__.i("[project]/node_modules/sonner/dist/index.mjs [app-client] (ecmascript)");
@@ -199,6 +200,7 @@ function PersianRagSettings(param) {
                 }
             }));
     };
+    var _ragConfig_parentMaxTokens, _ragConfig_parentMaxTokens1, _ragConfig_childMaxTokens, _ragConfig_childMaxTokens1;
     return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
         className: "space-y-5",
         children: [
@@ -217,20 +219,20 @@ function PersianRagSettings(param) {
                                             className: "h-4 w-4 text-primary"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                            lineNumber: 264,
+                                            lineNumber: 266,
                                             columnNumber: 15
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "پروفایل بازیابی هوشمند فارسی (بدون نرمال‌سازی قاعده‌ای)"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                            lineNumber: 265,
+                                            lineNumber: 267,
                                             columnNumber: 15
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                    lineNumber: 263,
+                                    lineNumber: 265,
                                     columnNumber: 13
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -242,25 +244,25 @@ function PersianRagSettings(param) {
                                             children: "LLM"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                            lineNumber: 269,
+                                            lineNumber: 271,
                                             columnNumber: 57
                                         }, this),
                                         " و بردارهای چندزبانه پر می‌شود."
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                    lineNumber: 267,
+                                    lineNumber: 269,
                                     columnNumber: 13
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                            lineNumber: 262,
+                            lineNumber: 264,
                             columnNumber: 11
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 261,
+                        lineNumber: 263,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -287,7 +289,7 @@ function PersianRagSettings(param) {
                                                 children: opt.title
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 302,
+                                                lineNumber: 304,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -295,13 +297,13 @@ function PersianRagSettings(param) {
                                                 children: opt.latencyHint
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 305,
+                                                lineNumber: 307,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 301,
+                                        lineNumber: 303,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -309,19 +311,19 @@ function PersianRagSettings(param) {
                                         children: opt.subtitle
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 309,
+                                        lineNumber: 311,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, opt.id, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 279,
+                                lineNumber: 281,
                                 columnNumber: 15
                             }, this);
                         })
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 275,
+                        lineNumber: 277,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -338,7 +340,7 @@ function PersianRagSettings(param) {
                                                 children: "غنی‌سازی زمینه‌ای قطعات با LLM (Contextual Chunking)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 320,
+                                                lineNumber: 322,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -346,13 +348,13 @@ function PersianRagSettings(param) {
                                                 children: "تولید خلاصه ۵۰ تا ۸۰ توکنی برای هر قطعه هنگام ایندکس بدون تغییر متن خام"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 323,
+                                                lineNumber: 325,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 319,
+                                        lineNumber: 321,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
@@ -364,13 +366,13 @@ function PersianRagSettings(param) {
                                         "aria-label": "تغییر وضعیت غنی‌سازی زمینه‌ای قطعات"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 327,
+                                        lineNumber: 329,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 318,
+                                lineNumber: 320,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -384,7 +386,7 @@ function PersianRagSettings(param) {
                                                 children: "گسترش پنجره همسایگی (Neighbor Window ±1)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 341,
+                                                lineNumber: 343,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -392,13 +394,13 @@ function PersianRagSettings(param) {
                                                 children: "ضمیمه‌کردن قطعات مجاور جداول آزمایشگاهی و بندهای حقوقی در بافت پاسخ"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 344,
+                                                lineNumber: 346,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 340,
+                                        lineNumber: 342,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
@@ -410,25 +412,496 @@ function PersianRagSettings(param) {
                                         "aria-label": "تغییر وضعیت گسترش پنجره همسایگی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 348,
+                                        lineNumber: 350,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 339,
+                                lineNumber: 341,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 317,
+                        lineNumber: 319,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
+                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                        lineNumber: 363,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                        className: "space-y-4",
+                        children: [
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "space-y-1",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
+                                        className: "text-sm font-bold text-foreground flex items-center gap-2",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$layers$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Layers$3e$__["Layers"], {
+                                                className: "h-4 w-4 text-primary"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 369,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                children: "بخش‌بندی سلسله‌مراتبی یکپارچه و استخراج کامل فراداده (Unified v4)"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 370,
+                                                columnNumber: 15
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 368,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                        className: "text-xs text-muted-foreground leading-relaxed",
+                                        children: "یک خط لوله واحد برای متون کوتاه تا اسناد بسیار بلند چندحوزه‌ای: بخش‌های والد، قطعات فرزند، اتصال جداول بین‌صفحه‌ای و استخراج ساختاریافته موجودیت، واژه‌نامه و زمان‌بندی روی هر بخش."
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 374,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                lineNumber: 367,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "rounded-xl border border-border bg-background/60 p-3.5 space-y-2",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "flex items-center justify-between gap-2",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                                        htmlFor: "rag-parent-max-tokens",
+                                                        className: "text-xs font-semibold text-foreground",
+                                                        children: "سقف توکن بخش والد (Parent Section)"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 384,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                        className: "text-[11px] text-primary font-medium persian-nums",
+                                                        children: [
+                                                            (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])((_ragConfig_parentMaxTokens = ragConfig.parentMaxTokens) !== null && _ragConfig_parentMaxTokens !== void 0 ? _ragConfig_parentMaxTokens : 1400),
+                                                            " توکن"
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 390,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 383,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "flex items-center gap-2",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
+                                                        id: "rag-parent-max-tokens",
+                                                        type: "number",
+                                                        min: 400,
+                                                        max: 4000,
+                                                        step: 100,
+                                                        dir: "ltr",
+                                                        value: (_ragConfig_parentMaxTokens1 = ragConfig.parentMaxTokens) !== null && _ragConfig_parentMaxTokens1 !== void 0 ? _ragConfig_parentMaxTokens1 : 1400,
+                                                        onChange: (e)=>{
+                                                            const parsed = Number.parseInt(e.target.value, 10);
+                                                            if (!Number.isFinite(parsed)) return;
+                                                            const clamped = Math.max(400, Math.min(4000, parsed));
+                                                            onUpdateRagConfig((prev)=>({
+                                                                    ...prev,
+                                                                    parentMaxTokens: clamped
+                                                                }));
+                                                        },
+                                                        className: "h-8 text-xs font-mono"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 395,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                        className: "flex items-center gap-1 shrink-0",
+                                                        children: [
+                                                            1000,
+                                                            1400,
+                                                            2000
+                                                        ].map((preset)=>{
+                                                            var _ragConfig_parentMaxTokens;
+                                                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                                type: "button",
+                                                                onClick: ()=>onUpdateRagConfig((prev)=>({
+                                                                            ...prev,
+                                                                            parentMaxTokens: preset
+                                                                        })),
+                                                                className: "h-8 rounded-md border px-2 text-[11px] persian-nums cursor-pointer transition-colors ".concat(((_ragConfig_parentMaxTokens = ragConfig.parentMaxTokens) !== null && _ragConfig_parentMaxTokens !== void 0 ? _ragConfig_parentMaxTokens : 1400) === preset ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-card text-muted-foreground hover:text-foreground"),
+                                                                children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(preset)
+                                                            }, preset, false, {
+                                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                                lineNumber: 416,
+                                                                columnNumber: 21
+                                                            }, this);
+                                                        })
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 414,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 394,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                className: "text-[11px] text-muted-foreground",
+                                                children: "بازه پیشنهادی ۱٬۰۰۰ تا ۱٬۶۰۰ توکن برای پوشش کامل بندها و فصل‌ها"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 436,
+                                                columnNumber: 15
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 382,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "rounded-xl border border-border bg-background/60 p-3.5 space-y-2",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "flex items-center justify-between gap-2",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("label", {
+                                                        htmlFor: "rag-child-max-tokens",
+                                                        className: "text-xs font-semibold text-foreground",
+                                                        children: "سقف توکن قطعه فرزند (Child Chunk)"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 443,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                        className: "text-[11px] text-primary font-medium persian-nums",
+                                                        children: [
+                                                            (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])((_ragConfig_childMaxTokens = ragConfig.childMaxTokens) !== null && _ragConfig_childMaxTokens !== void 0 ? _ragConfig_childMaxTokens : 340),
+                                                            " توکن"
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 449,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 442,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "flex items-center gap-2",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
+                                                        id: "rag-child-max-tokens",
+                                                        type: "number",
+                                                        min: 160,
+                                                        max: 1000,
+                                                        step: 20,
+                                                        dir: "ltr",
+                                                        value: (_ragConfig_childMaxTokens1 = ragConfig.childMaxTokens) !== null && _ragConfig_childMaxTokens1 !== void 0 ? _ragConfig_childMaxTokens1 : 340,
+                                                        onChange: (e)=>{
+                                                            const parsed = Number.parseInt(e.target.value, 10);
+                                                            if (!Number.isFinite(parsed)) return;
+                                                            const clamped = Math.max(160, Math.min(1000, parsed));
+                                                            onUpdateRagConfig((prev)=>({
+                                                                    ...prev,
+                                                                    childMaxTokens: clamped
+                                                                }));
+                                                        },
+                                                        className: "h-8 text-xs font-mono"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 454,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                        className: "flex items-center gap-1 shrink-0",
+                                                        children: [
+                                                            256,
+                                                            340,
+                                                            512
+                                                        ].map((preset)=>{
+                                                            var _ragConfig_childMaxTokens;
+                                                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                                type: "button",
+                                                                onClick: ()=>onUpdateRagConfig((prev)=>({
+                                                                            ...prev,
+                                                                            childMaxTokens: preset
+                                                                        })),
+                                                                className: "h-8 rounded-md border px-2 text-[11px] persian-nums cursor-pointer transition-colors ".concat(((_ragConfig_childMaxTokens = ragConfig.childMaxTokens) !== null && _ragConfig_childMaxTokens !== void 0 ? _ragConfig_childMaxTokens : 340) === preset ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-card text-muted-foreground hover:text-foreground"),
+                                                                children: (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(preset)
+                                                            }, preset, false, {
+                                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                                lineNumber: 475,
+                                                                columnNumber: 21
+                                                            }, this);
+                                                        })
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 473,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 453,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                className: "text-[11px] text-muted-foreground",
+                                                children: "بازه پیشنهادی ۲۴۰ تا ۳۶۰ توکن برای دقت بالای جست‌وجوی برداری و واژگانی"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 495,
+                                                columnNumber: 15
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 441,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "space-y-0.5",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                        className: "text-xs font-semibold text-foreground",
+                                                        children: "برش معنایی در دره شباهت (Semantic Valley Split)"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 502,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                        className: "text-[11px] text-muted-foreground",
+                                                        children: "تفکیک خودکار متون بلند بدون تیتر و داستان‌ها در نقاط تغییر موضوع"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 505,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 501,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
+                                                checked: ragConfig.enableSemanticBoundarySplit !== false,
+                                                onCheckedChange: (checked)=>onUpdateRagConfig((prev)=>({
+                                                            ...prev,
+                                                            enableSemanticBoundarySplit: checked
+                                                        })),
+                                                "aria-label": "تغییر وضعیت برش معنایی خودکار"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 509,
+                                                columnNumber: 15
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 500,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                className: "space-y-0.5",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                        className: "text-xs font-semibold text-foreground",
+                                                        children: "استخراج کامل طرحواره LLM روی همه بخش‌ها و جداول"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 523,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                        className: "text-[11px] text-muted-foreground",
+                                                        children: "استخراج موجودیت، واژه‌نامه، بازه زمانی و معناشناسی ستون‌های جدول بدون سقف ۲۰۰ قطعه"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 526,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 522,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
+                                                checked: ragConfig.enableFullSchemaExtraction !== false,
+                                                onCheckedChange: (checked)=>onUpdateRagConfig((prev)=>({
+                                                            ...prev,
+                                                            enableFullSchemaExtraction: checked
+                                                        })),
+                                                "aria-label": "تغییر وضعیت استخراج کامل طرحواره LLM"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 530,
+                                                columnNumber: 15
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 521,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                lineNumber: 381,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                className: "rounded-xl border border-border bg-background/60 p-3.5 space-y-2.5",
+                                children: [
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "flex flex-wrap items-center justify-between gap-2",
+                                        children: [
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                className: "text-xs font-semibold text-foreground flex items-center gap-1.5",
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$shield$2d$alert$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ShieldAlert$3e$__["ShieldAlert"], {
+                                                        className: "h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 546,
+                                                        columnNumber: 17
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                        children: "دروازه حریم خصوصی پیش از فراخوانی ابری (Privacy Cloud Gate)"
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 547,
+                                                        columnNumber: 17
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 545,
+                                                columnNumber: 15
+                                            }, this),
+                                            /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                className: "text-[11px] text-muted-foreground",
+                                                children: "اعمال هنگام تشخیص داده‌های PHI / PII"
+                                            }, void 0, false, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 549,
+                                                columnNumber: 15
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 544,
+                                        columnNumber: 13
+                                    }, this),
+                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                        className: "grid grid-cols-1 sm:grid-cols-3 gap-2",
+                                        children: [
+                                            {
+                                                id: "off",
+                                                title: "غیرفعال",
+                                                desc: "ارسال مستقیم بدون فیلتر اضافه"
+                                            },
+                                            {
+                                                id: "warn",
+                                                title: "هشدار و برچسب‌گذاری",
+                                                desc: "ثبت پرچم حساسیت در بخش و سند"
+                                            },
+                                            {
+                                                id: "redact_before_cloud",
+                                                title: "سانسور خودکار پیش از ابر",
+                                                desc: "حذف کد ملی، شبا و شماره تماس پیش از ارسال ابری (متن اصلی دست‌نخورده)"
+                                            }
+                                        ].map((mode)=>{
+                                            var _ragConfig_privacyCloudGate;
+                                            const active = ((_ragConfig_privacyCloudGate = ragConfig.privacyCloudGate) !== null && _ragConfig_privacyCloudGate !== void 0 ? _ragConfig_privacyCloudGate : "warn") === mode.id;
+                                            return /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
+                                                type: "button",
+                                                onClick: ()=>onUpdateRagConfig((prev)=>({
+                                                            ...prev,
+                                                            privacyCloudGate: mode.id
+                                                        })),
+                                                className: "rounded-lg border p-2.5 text-right transition-colors cursor-pointer space-y-0.5 ".concat(active ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted/60"),
+                                                children: [
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                        className: "text-xs font-semibold text-foreground",
+                                                        children: mode.title
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 590,
+                                                        columnNumber: 21
+                                                    }, this),
+                                                    /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
+                                                        className: "text-[11px] text-muted-foreground leading-relaxed",
+                                                        children: mode.desc
+                                                    }, void 0, false, {
+                                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                        lineNumber: 593,
+                                                        columnNumber: 21
+                                                    }, this)
+                                                ]
+                                            }, mode.id, true, {
+                                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                                lineNumber: 575,
+                                                columnNumber: 19
+                                            }, this);
+                                        })
+                                    }, void 0, false, {
+                                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                        lineNumber: 553,
+                                        columnNumber: 13
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                                lineNumber: 543,
+                                columnNumber: 11
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "[project]/components/workspace/persian-rag-settings.tsx",
+                        lineNumber: 366,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                lineNumber: 260,
+                lineNumber: 262,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -444,7 +917,7 @@ function PersianRagSettings(param) {
                                         className: "h-4 w-4 text-primary"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 366,
+                                        lineNumber: 608,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -455,20 +928,20 @@ function PersianRagSettings(param) {
                                                 children: "URL + Model ID + Dimensions"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 368,
+                                                lineNumber: 610,
                                                 columnNumber: 41
                                             }, this),
                                             ")"
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 367,
+                                        lineNumber: 609,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 365,
+                                lineNumber: 607,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -480,7 +953,7 @@ function PersianRagSettings(param) {
                                         children: "Ollama، vLLM، LM Studio، TEI"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 372,
+                                        lineNumber: 614,
                                         columnNumber: 26
                                     }, this),
                                     ") یا ابری (",
@@ -489,7 +962,7 @@ function PersianRagSettings(param) {
                                         children: "OpenAI-Compatible"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 373,
+                                        lineNumber: 615,
                                         columnNumber: 19
                                     }, this),
                                     " یا",
@@ -499,7 +972,7 @@ function PersianRagSettings(param) {
                                         children: "Gemini Embedding 2"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 374,
+                                        lineNumber: 616,
                                         columnNumber: 13
                                     }, this),
                                     ") را با نشانی و بُعد بردار دلخواه متصل و بدون قطعی جست‌وجو ",
@@ -508,25 +981,25 @@ function PersianRagSettings(param) {
                                         children: "Re-embed"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 375,
+                                        lineNumber: 617,
                                         columnNumber: 45
                                     }, this),
                                     " کنید."
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 371,
+                                lineNumber: 613,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 364,
+                        lineNumber: 606,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 379,
+                        lineNumber: 621,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -562,12 +1035,12 @@ function PersianRagSettings(param) {
                                 children: r.label
                             }, r.id, false, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 396,
+                                lineNumber: 638,
                                 columnNumber: 13
                             }, this))
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 382,
+                        lineNumber: 624,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -582,7 +1055,7 @@ function PersianRagSettings(param) {
                                         children: "عنوان خوانا برای این ایندکس"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 424,
+                                        lineNumber: 666,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -593,13 +1066,13 @@ function PersianRagSettings(param) {
                                         placeholder: "مثلاً: Qwen3-Embedding-4B محلی (۱۰۲۴ بُعد)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 427,
+                                        lineNumber: 669,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 423,
+                                lineNumber: 665,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -611,7 +1084,7 @@ function PersianRagSettings(param) {
                                         children: "شناسه مدل امبدینگ (Model ID)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 437,
+                                        lineNumber: 679,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -622,13 +1095,13 @@ function PersianRagSettings(param) {
                                         placeholder: "qwen3-embedding:0.6b / BAAI/bge-m3 / gemini-embedding-2"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 440,
+                                        lineNumber: 682,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 436,
+                                lineNumber: 678,
                                 columnNumber: 11
                             }, this),
                             runnerKind === "openai_compatible" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -640,7 +1113,7 @@ function PersianRagSettings(param) {
                                         children: "نشانی پایه درگاه امبدینگ (Base URL)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 451,
+                                        lineNumber: 693,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -651,13 +1124,13 @@ function PersianRagSettings(param) {
                                         placeholder: "http://127.0.0.1:11434/v1"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 454,
+                                        lineNumber: 696,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 450,
+                                lineNumber: 692,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -669,7 +1142,7 @@ function PersianRagSettings(param) {
                                         children: "بُعد بردار خروجی (Dimensions / MRL)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 465,
+                                        lineNumber: 707,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -686,7 +1159,7 @@ function PersianRagSettings(param) {
                                                 className: "w-28"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 469,
+                                                lineNumber: 711,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -698,24 +1171,24 @@ function PersianRagSettings(param) {
                                                         children: dim
                                                     }, dim, false, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 481,
+                                                        lineNumber: 723,
                                                         columnNumber: 19
                                                     }, this))
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 479,
+                                                lineNumber: 721,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 468,
+                                        lineNumber: 710,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 464,
+                                lineNumber: 706,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -727,7 +1200,7 @@ function PersianRagSettings(param) {
                                         children: "کف کسینوسی کالیبره‌شده (Cosine Floor)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 499,
+                                        lineNumber: 741,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -745,7 +1218,7 @@ function PersianRagSettings(param) {
                                                 className: "w-28"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 503,
+                                                lineNumber: 745,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -757,32 +1230,32 @@ function PersianRagSettings(param) {
                                                         "aria-label": "ارسال پارامتر dimensions به سرور"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 515,
+                                                        lineNumber: 757,
                                                         columnNumber: 17
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         children: "ارسال پارامتر dimensions"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 520,
+                                                        lineNumber: 762,
                                                         columnNumber: 17
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 514,
+                                                lineNumber: 756,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 502,
+                                        lineNumber: 744,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 498,
+                                lineNumber: 740,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -794,7 +1267,7 @@ function PersianRagSettings(param) {
                                         children: "پیشوند پرسش (Query Prefix · اختیاری)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 526,
+                                        lineNumber: 768,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -805,13 +1278,13 @@ function PersianRagSettings(param) {
                                         placeholder: "query: "
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 529,
+                                        lineNumber: 771,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 525,
+                                lineNumber: 767,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -823,7 +1296,7 @@ function PersianRagSettings(param) {
                                         children: "پیشوند قطعه سند (Document Prefix · اختیاری)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 539,
+                                        lineNumber: 781,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -834,19 +1307,19 @@ function PersianRagSettings(param) {
                                         placeholder: "passage: "
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 542,
+                                        lineNumber: 784,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 538,
+                                lineNumber: 780,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 422,
+                        lineNumber: 664,
                         columnNumber: 9
                     }, this),
                     embedError && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -855,7 +1328,7 @@ function PersianRagSettings(param) {
                         children: embedError
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 553,
+                        lineNumber: 795,
                         columnNumber: 11
                     }, this),
                     probeResult && probeResult.ok && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -868,20 +1341,20 @@ function PersianRagSettings(param) {
                                         className: "h-4 w-4 shrink-0"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 561,
+                                        lineNumber: 803,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: probeResult.message
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 562,
+                                        lineNumber: 804,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 560,
+                                lineNumber: 802,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -898,13 +1371,13 @@ function PersianRagSettings(param) {
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 564,
+                                lineNumber: 806,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 559,
+                        lineNumber: 801,
                         columnNumber: 11
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -921,26 +1394,26 @@ function PersianRagSettings(param) {
                                         className: "h-4 w-4 animate-spin"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 581,
+                                        lineNumber: 823,
                                         columnNumber: 15
                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$activity$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Activity$3e$__["Activity"], {
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 583,
+                                        lineNumber: 825,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "تست و کالیبراسیون خودکار (Probe)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 585,
+                                        lineNumber: 827,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 573,
+                                lineNumber: 815,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -953,32 +1426,32 @@ function PersianRagSettings(param) {
                                         className: "h-4 w-4 animate-spin"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 595,
+                                        lineNumber: 837,
                                         columnNumber: 15
                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$refresh$2d$cw$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__RefreshCw$3e$__["RefreshCw"], {
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 597,
+                                        lineNumber: 839,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "ساخت ایندکس جدید و Re-embed بدون قطعی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 599,
+                                        lineNumber: 841,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 588,
+                                lineNumber: 830,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 572,
+                        lineNumber: 814,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -991,20 +1464,20 @@ function PersianRagSettings(param) {
                                         className: "h-3.5 w-3.5 text-primary"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 606,
+                                        lineNumber: 848,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "چرخه‌حیات ایندکس‌های برداری (building → active → retired)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 607,
+                                        lineNumber: 849,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 605,
+                                lineNumber: 847,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1025,7 +1498,7 @@ function PersianRagSettings(param) {
                                                                 children: idx.label
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                                lineNumber: 623,
+                                                                lineNumber: 865,
                                                                 columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1033,13 +1506,13 @@ function PersianRagSettings(param) {
                                                                 children: idx.state === "active" ? "فعال (Active)" : idx.state === "building" ? "در حال ساخت (Building)" : "بازنشسته (Retired)"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                                lineNumber: 626,
+                                                                lineNumber: 868,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 622,
+                                                        lineNumber: 864,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1057,13 +1530,13 @@ function PersianRagSettings(param) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 642,
+                                                        lineNumber: 884,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 621,
+                                                lineNumber: 863,
                                                 columnNumber: 19
                                             }, this),
                                             !isActive && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1075,31 +1548,31 @@ function PersianRagSettings(param) {
                                                 children: "فعال‌سازی ایندکس"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 651,
+                                                lineNumber: 893,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, idx.id, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 613,
+                                        lineNumber: 855,
                                         columnNumber: 17
                                     }, this);
                                 })
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 609,
+                                lineNumber: 851,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 604,
+                        lineNumber: 846,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                lineNumber: 363,
+                lineNumber: 605,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1115,20 +1588,20 @@ function PersianRagSettings(param) {
                                         className: "h-4 w-4 text-primary"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 672,
+                                        lineNumber: 914,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "مسیر مدل‌های کمکی (Utility LLM، Vision Parse و Reranker)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 673,
+                                        lineNumber: 915,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 671,
+                                lineNumber: 913,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1136,18 +1609,18 @@ function PersianRagSettings(param) {
                                 children: "نشانی سرور و شناسه مدل هر نقش را مستقل تعیین کنید. کلیدهای دسترسی خارجی صرفاً از متغیرهای محیطی سرور خوانده می‌شوند و هرگز در مرورگر ذخیره نمی‌شوند."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 675,
+                                lineNumber: 917,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 670,
+                        lineNumber: 912,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 681,
+                        lineNumber: 923,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1164,7 +1637,7 @@ function PersianRagSettings(param) {
                                                 children: "Utility LLM (برنامه‌ریز + زمینه)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 687,
+                                                lineNumber: 929,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
@@ -1175,13 +1648,13 @@ function PersianRagSettings(param) {
                                                 "aria-label": "فعال‌سازی Utility LLM"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 690,
+                                                lineNumber: 932,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 686,
+                                        lineNumber: 928,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1205,12 +1678,12 @@ function PersianRagSettings(param) {
                                                 children: p.label
                                             }, p.id, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 705,
+                                                lineNumber: 947,
                                                 columnNumber: 17
                                             }, this))
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 698,
+                                        lineNumber: 940,
                                         columnNumber: 13
                                     }, this),
                                     ragConfig.utilityLlm.providerKind === "openai_compatible" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -1223,7 +1696,7 @@ function PersianRagSettings(param) {
                                         className: "text-xs h-9"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 726,
+                                        lineNumber: 968,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -1236,13 +1709,13 @@ function PersianRagSettings(param) {
                                         className: "text-xs h-9"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 736,
+                                        lineNumber: 978,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 685,
+                                lineNumber: 927,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1256,7 +1729,7 @@ function PersianRagSettings(param) {
                                                 children: "Vision Parse (PDF معیوب / اسکن)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 750,
+                                                lineNumber: 992,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
@@ -1267,13 +1740,13 @@ function PersianRagSettings(param) {
                                                 "aria-label": "فعال‌سازی Vision Parse LLM"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 753,
+                                                lineNumber: 995,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 749,
+                                        lineNumber: 991,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1297,12 +1770,12 @@ function PersianRagSettings(param) {
                                                 children: p.label
                                             }, p.id, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 768,
+                                                lineNumber: 1010,
                                                 columnNumber: 17
                                             }, this))
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 761,
+                                        lineNumber: 1003,
                                         columnNumber: 13
                                     }, this),
                                     ragConfig.visionParseLlm.providerKind === "openai_compatible" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -1315,7 +1788,7 @@ function PersianRagSettings(param) {
                                         className: "text-xs h-9"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 791,
+                                        lineNumber: 1033,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -1328,13 +1801,13 @@ function PersianRagSettings(param) {
                                         className: "text-xs h-9"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 801,
+                                        lineNumber: 1043,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 748,
+                                lineNumber: 990,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1348,7 +1821,7 @@ function PersianRagSettings(param) {
                                                 children: "بازرتبه‌بندی (Reranker)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 815,
+                                                lineNumber: 1057,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$switch$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Switch"], {
@@ -1359,13 +1832,13 @@ function PersianRagSettings(param) {
                                                 "aria-label": "فعال‌سازی Reranker"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 818,
+                                                lineNumber: 1060,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 814,
+                                        lineNumber: 1056,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1388,12 +1861,12 @@ function PersianRagSettings(param) {
                                                 children: p.label
                                             }, p.id, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 833,
+                                                lineNumber: 1075,
                                                 columnNumber: 17
                                             }, this))
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 826,
+                                        lineNumber: 1068,
                                         columnNumber: 13
                                     }, this),
                                     ragConfig.reranker.providerKind === "external_rerank" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -1406,7 +1879,7 @@ function PersianRagSettings(param) {
                                         className: "text-xs h-9"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 848,
+                                        lineNumber: 1090,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -1419,25 +1892,25 @@ function PersianRagSettings(param) {
                                         className: "text-xs h-9"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 856,
+                                        lineNumber: 1098,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 813,
+                                lineNumber: 1055,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 683,
+                        lineNumber: 925,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                lineNumber: 669,
+                lineNumber: 911,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -1456,20 +1929,20 @@ function PersianRagSettings(param) {
                                                 className: "h-4 w-4 text-primary"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 872,
+                                                lineNumber: 1114,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "بنچمارک ارزیابی ۶‌گانه فارسی (هدف ≥ ۸۰ از ۱۰۰)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 873,
+                                                lineNumber: 1115,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 871,
+                                        lineNumber: 1113,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1477,13 +1950,13 @@ function PersianRagSettings(param) {
                                         children: "سنجش واقعی دقت بازیابی روی پرونده پزشکی، قرارداد حقوقی، PDF معیوب BiDi، اسناد دوزبانه فنی، پرسش‌های محاوره‌ای بدون نرمال‌سازی و گفت‌وگوی چندنوبتی."
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 875,
+                                        lineNumber: 1117,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 870,
+                                lineNumber: 1112,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -1496,32 +1969,32 @@ function PersianRagSettings(param) {
                                         className: "h-4 w-4 animate-spin"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 887,
+                                        lineNumber: 1129,
                                         columnNumber: 15
                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$play$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Play$3e$__["Play"], {
                                         className: "h-4 w-4"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 889,
+                                        lineNumber: 1131,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "اجرای بنچمارک فارسی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 891,
+                                        lineNumber: 1133,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 880,
+                                lineNumber: 1122,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 869,
+                        lineNumber: 1111,
                         columnNumber: 9
                     }, this),
                     airGapped && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1529,7 +2002,7 @@ function PersianRagSettings(param) {
                         children: "نکته: در حالت کاملاً آفلاین، بنچمارک روی لایه محلی بدون نرمال‌سازی اجرا می‌شود؛ با اتصال مدل امبدینگ/LLM محلی یا ابری، امتیاز بخش‌های معنایی بالاتر نیز می‌رود."
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 896,
+                        lineNumber: 1138,
                         columnNumber: 11
                     }, this),
                     lastEvalReport && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1553,7 +2026,7 @@ function PersianRagSettings(param) {
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 906,
+                                                lineNumber: 1148,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1564,13 +2037,13 @@ function PersianRagSettings(param) {
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 910,
+                                                lineNumber: 1152,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 905,
+                                        lineNumber: 1147,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1581,7 +2054,7 @@ function PersianRagSettings(param) {
                                                 children: lastEvalReport.passedTarget80 ? "عبور موفق از آستانه ۸۰+" : "نیاز به تنظیم مدل یا ایندکس"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 915,
+                                                lineNumber: 1157,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1593,19 +2066,19 @@ function PersianRagSettings(param) {
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 926,
+                                                lineNumber: 1168,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 914,
+                                        lineNumber: 1156,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 904,
+                                lineNumber: 1146,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1621,7 +2094,7 @@ function PersianRagSettings(param) {
                                                         children: slice.label
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 939,
+                                                        lineNumber: 1181,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -1632,13 +2105,13 @@ function PersianRagSettings(param) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                        lineNumber: 942,
+                                                        lineNumber: 1184,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 938,
+                                                lineNumber: 1180,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1650,12 +2123,12 @@ function PersianRagSettings(param) {
                                                     }
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                    lineNumber: 947,
+                                                    lineNumber: 1189,
                                                     columnNumber: 21
                                                 }, this)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 946,
+                                                lineNumber: 1188,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1663,36 +2136,36 @@ function PersianRagSettings(param) {
                                                 children: slice.notes
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                                lineNumber: 952,
+                                                lineNumber: 1194,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, slice.id, true, {
                                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                        lineNumber: 934,
+                                        lineNumber: 1176,
                                         columnNumber: 17
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                                lineNumber: 932,
+                                lineNumber: 1174,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                        lineNumber: 903,
+                        lineNumber: 1145,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-                lineNumber: 868,
+                lineNumber: 1110,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/workspace/persian-rag-settings.tsx",
-        lineNumber: 258,
+        lineNumber: 260,
         columnNumber: 5
     }, this);
 }
@@ -1785,7 +2258,14 @@ const EVENT_TYPE_LABELS = {
     global_file_restored: "بازیابی از سطل بازیافت سراسری",
     global_file_purged: "حذف دائمی از مخزن سراسری",
     global_dek_rotated: "چرخش کلید مخزن سراسری",
-    workspace_global_toggle: "تغییر اتصال مخزن سراسری"
+    workspace_global_toggle: "تغییر اتصال مخزن سراسری",
+    access_granted: "اعطای دسترسی جدید",
+    access_role_changed: "تغییر نقش همکار",
+    access_override_set: "ثبت استثنای پوشه یا سند",
+    access_revoked: "لغو دسترسی همکار",
+    share_link_created: "ایجاد لینک اشتراک‌گذاری",
+    share_link_redeemed: "فعال‌سازی لینک اشتراک‌گذاری",
+    share_link_revoked: "لغو لینک اشتراک‌گذاری"
 };
 function formatPersianTimestamp(iso) {
     try {
@@ -1961,12 +2441,12 @@ function SecurityCenterPanel(param) {
                                             className: "h-5 w-5"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                            lineNumber: 247,
+                                            lineNumber: 254,
                                             columnNumber: 15
                                         }, this)
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 246,
+                                        lineNumber: 253,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -1977,7 +2457,7 @@ function SecurityCenterPanel(param) {
                                                 children: "گاوصندوق رمزنگاری صفر-دانش (Zero-Knowledge Envelope)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 250,
+                                                lineNumber: 257,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1985,7 +2465,7 @@ function SecurityCenterPanel(param) {
                                                 children: vault.status === "unlocked" ? "رمزنگاری سرتاسری فعال است؛ اسناد، جداول، فکت‌های عددی، گفت‌وگوها و حافظه محلی مرورگر با کلید اختصاصی هر فضای کاری رمزنگاری می‌شوند." : "با فعال‌سازی گاوصندوق صفر-دانش، کلیدهای AES-256-GCM تنها در حافظه موقت مرورگر شما مشتق می‌شوند و هیچ سروری به متن اسناد دسترسی نخواهد داشت."
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 253,
+                                                lineNumber: 260,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -1998,7 +2478,7 @@ function SecurityCenterPanel(param) {
                                                         children: vault.status === "unlocked" ? "فعال و بازگشایی‌شده" : vault.status === "locked" ? "قفل‌شده" : "غیرفعال"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 260,
+                                                        lineNumber: 267,
                                                         columnNumber: 17
                                                     }, this),
                                                     " · ",
@@ -2013,19 +2493,19 @@ function SecurityCenterPanel(param) {
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 258,
+                                                lineNumber: 265,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 249,
+                                        lineNumber: 256,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 245,
+                                lineNumber: 252,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2040,20 +2520,20 @@ function SecurityCenterPanel(param) {
                                             className: "h-4 w-4"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                            lineNumber: 292,
+                                            lineNumber: 299,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "فعال‌سازی گاوصندوق"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                            lineNumber: 293,
+                                            lineNumber: 300,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                    lineNumber: 286,
+                                    lineNumber: 293,
                                     columnNumber: 15
                                 }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
                                     type: "button",
@@ -2069,31 +2549,31 @@ function SecurityCenterPanel(param) {
                                             className: "h-4 w-4"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                            lineNumber: 306,
+                                            lineNumber: 313,
                                             columnNumber: 17
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                             children: "قفل فوری گاوصندوق"
                                         }, void 0, false, {
                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                            lineNumber: 307,
+                                            lineNumber: 314,
                                             columnNumber: 17
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                    lineNumber: 296,
+                                    lineNumber: 303,
                                     columnNumber: 15
                                 }, this)
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 284,
+                                lineNumber: 291,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 244,
+                        lineNumber: 251,
                         columnNumber: 9
                     }, this),
                     vault.needsPassphraseResetAfterRecovery && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2104,26 +2584,26 @@ function SecurityCenterPanel(param) {
                                 className: "h-4 w-4 text-saffron shrink-0"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 318,
+                                lineNumber: 325,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                 children: "گاوصندوق با کلید بازیابی باز شده است. برای امنیت کامل و امکان چرخش کلید فضاهای کاری، لطفاً در بخش زیر یک عبارت عبور جدید تنظیم کنید."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 319,
+                                lineNumber: 326,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 314,
+                        lineNumber: 321,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                lineNumber: 243,
+                lineNumber: 250,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2139,20 +2619,20 @@ function SecurityCenterPanel(param) {
                                         className: "h-4 w-4 text-primary"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 331,
+                                        lineNumber: 338,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "مهلت قفل خودکار عدم فعالیت"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 332,
+                                        lineNumber: 339,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 330,
+                                lineNumber: 337,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2160,7 +2640,7 @@ function SecurityCenterPanel(param) {
                                 children: "پس از این مدت بدون تعامل کاربر، کلیدهای رمزنگاری و داده‌های حساس از حافظه موقت مرورگر پاک و صفحه قفل می‌شود."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 334,
+                                lineNumber: 341,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2182,19 +2662,19 @@ function SecurityCenterPanel(param) {
                                         children: opt.label
                                     }, opt.value, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 346,
+                                        lineNumber: 353,
                                         columnNumber: 17
                                     }, this);
                                 })
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 338,
+                                lineNumber: 345,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 329,
+                        lineNumber: 336,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -2205,7 +2685,7 @@ function SecurityCenterPanel(param) {
                                 children: "نشست کاربری و حافظه نهان محلی"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 372,
+                                lineNumber: 379,
                                 columnNumber: 11
                             }, this),
                             user ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2217,7 +2697,7 @@ function SecurityCenterPanel(param) {
                                         children: user.email
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 377,
+                                        lineNumber: 384,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2230,7 +2710,7 @@ function SecurityCenterPanel(param) {
                                                 children: user.emailVerified ? "تأییدشده" : "تأییدنشده"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 382,
+                                                lineNumber: 389,
                                                 columnNumber: 17
                                             }, this),
                                             sessionFreshness && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Fragment"], {
@@ -2243,20 +2723,20 @@ function SecurityCenterPanel(param) {
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 380,
+                                        lineNumber: 387,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 376,
+                                lineNumber: 383,
                                 columnNumber: 13
                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                 className: "text-xs text-muted-foreground leading-relaxed",
                                 children: "اکنون در حالت محلی کار می‌کنید. با ورود از طریق گوگل، کلیددان رمزنگاری‌شده و زنجیره رویدادهای امنیتی در پایگاه داده اختصاصی شما همگام می‌شوند."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 393,
+                                lineNumber: 400,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2275,20 +2755,20 @@ function SecurityCenterPanel(param) {
                                                 className: "h-3.5 w-3.5"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 417,
+                                                lineNumber: 424,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "تازه‌سازی نشست گوگل"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 418,
+                                                lineNumber: 425,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 402,
+                                        lineNumber: 409,
                                         columnNumber: 15
                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
                                         type: "button",
@@ -2303,20 +2783,20 @@ function SecurityCenterPanel(param) {
                                                 className: "h-3.5 w-3.5"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 436,
+                                                lineNumber: 443,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "ورود با گوگل"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 437,
+                                                lineNumber: 444,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 421,
+                                        lineNumber: 428,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2329,38 +2809,38 @@ function SecurityCenterPanel(param) {
                                                 className: "h-3.5 w-3.5"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 446,
+                                                lineNumber: 453,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "پاک‌سازی حافظه نهان محلی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 447,
+                                                lineNumber: 454,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 440,
+                                        lineNumber: 447,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 400,
+                                lineNumber: 407,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 371,
+                        lineNumber: 378,
                         columnNumber: 9
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                lineNumber: 328,
+                lineNumber: 335,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -2376,7 +2856,7 @@ function SecurityCenterPanel(param) {
                                         children: "چرخش کلیدها و مدیریت کلید بازیابی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 457,
+                                        lineNumber: 464,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2384,13 +2864,13 @@ function SecurityCenterPanel(param) {
                                         children: "تمامی عملیات حساس چرخش کلید و نمایش کلید بازیابی نیازمند تأیید هویت مجدد هستند."
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 460,
+                                        lineNumber: 467,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 456,
+                                lineNumber: 463,
                                 columnNumber: 11
                             }, this),
                             vault.status === "unlocked" && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2403,31 +2883,31 @@ function SecurityCenterPanel(param) {
                                         className: "h-3.5 w-3.5"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 472,
+                                        lineNumber: 479,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                         children: "مشاهده کلید بازیابی"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 473,
+                                        lineNumber: 480,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 466,
+                                lineNumber: 473,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 455,
+                        lineNumber: 462,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$separator$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Separator"], {}, void 0, false, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 478,
+                        lineNumber: 485,
                         columnNumber: 9
                     }, this),
                     vault.status !== "unlocked" ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2438,7 +2918,7 @@ function SecurityCenterPanel(param) {
                                 children: "برای استفاده از چرخش عبارت عبور، چرخش کلید اختصاصی فضای کاری و پشتیبان‌گیری کلید بازیابی، ابتدا گاوصندوق صفر-دانش را فعال کنید."
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 482,
+                                lineNumber: 489,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2449,13 +2929,13 @@ function SecurityCenterPanel(param) {
                                 children: "راه‌اندازی گاوصندوق"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 486,
+                                lineNumber: 493,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 481,
+                        lineNumber: 488,
                         columnNumber: 11
                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                         className: "grid grid-cols-1 lg:grid-cols-2 gap-6",
@@ -2471,7 +2951,7 @@ function SecurityCenterPanel(param) {
                                                 children: "چرخش عبارت عبور گاوصندوق"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 500,
+                                                lineNumber: 507,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2479,13 +2959,13 @@ function SecurityCenterPanel(param) {
                                                 children: "کلیدهای همه فضاهای کاری با نمک (Salt) و عبارت عبور جدید بازپوشانی می‌شوند و کلید بازیابی تازه صادر می‌گردد."
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 503,
+                                                lineNumber: 510,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 499,
+                                        lineNumber: 506,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2497,7 +2977,7 @@ function SecurityCenterPanel(param) {
                                                 children: "عبارت عبور جدید (حداقل ۱۲ کاراکتر)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 509,
+                                                lineNumber: 516,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -2512,7 +2992,7 @@ function SecurityCenterPanel(param) {
                                                 placeholder: "عبارت عبور قوی جدید را وارد کنید"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 515,
+                                                lineNumber: 522,
                                                 columnNumber: 17
                                             }, this),
                                             newPassphrase.length > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2525,20 +3005,20 @@ function SecurityCenterPanel(param) {
                                                         children: strength.label
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 529,
+                                                        lineNumber: 536,
                                                         columnNumber: 21
                                                     }, this),
                                                     strength.issues[0] ? " · ".concat(strength.issues[0]) : ""
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 527,
+                                                lineNumber: 534,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 508,
+                                        lineNumber: 515,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2550,7 +3030,7 @@ function SecurityCenterPanel(param) {
                                                 children: "تکرار عبارت عبور جدید"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 535,
+                                                lineNumber: 542,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$input$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -2565,13 +3045,13 @@ function SecurityCenterPanel(param) {
                                                 placeholder: "تکرار عبارت عبور جدید"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 541,
+                                                lineNumber: 548,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 534,
+                                        lineNumber: 541,
                                         columnNumber: 15
                                     }, this),
                                     rotateError && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2580,7 +3060,7 @@ function SecurityCenterPanel(param) {
                                         children: rotateError
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 554,
+                                        lineNumber: 561,
                                         columnNumber: 17
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2593,14 +3073,14 @@ function SecurityCenterPanel(param) {
                                                     className: "h-3.5 w-3.5 animate-spin"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 569,
+                                                    lineNumber: 576,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                     children: "در حال چرخش کلیدها…"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 570,
+                                                    lineNumber: 577,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
@@ -2610,27 +3090,27 @@ function SecurityCenterPanel(param) {
                                                     className: "h-3.5 w-3.5"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 574,
+                                                    lineNumber: 581,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                     children: "چرخش عبارت عبور"
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 575,
+                                                    lineNumber: 582,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, void 0, true)
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 558,
+                                        lineNumber: 565,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 498,
+                                lineNumber: 505,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2644,7 +3124,7 @@ function SecurityCenterPanel(param) {
                                                 children: "چرخش کلید اختصاصی فضای کاری (Workspace DEK)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 584,
+                                                lineNumber: 591,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2657,14 +3137,14 @@ function SecurityCenterPanel(param) {
                                                         children: activeWorkspaceName
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 589,
+                                                        lineNumber: 596,
                                                         columnNumber: 19
                                                     }, this),
                                                     ". با چرخش DEK، یک کلید ۲۵۶ بیتی تصادفی جدید ساخته شده و اسناد این فضای کاری مجدداً رمزنگاری می‌شوند."
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 587,
+                                                lineNumber: 594,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2686,14 +3166,14 @@ function SecurityCenterPanel(param) {
                                                             className: "h-3.5 w-3.5 animate-spin"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 613,
+                                                            lineNumber: 620,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             children: "در حال بازرمزنگاری فضای کاری…"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 614,
+                                                            lineNumber: 621,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
@@ -2703,27 +3183,27 @@ function SecurityCenterPanel(param) {
                                                             className: "h-3.5 w-3.5"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 618,
+                                                            lineNumber: 625,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             children: "چرخش کلید فضای کاری فعال"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 619,
+                                                            lineNumber: 626,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 595,
+                                                lineNumber: 602,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 583,
+                                        lineNumber: 590,
                                         columnNumber: 15
                                     }, this),
                                     onRotateGlobalLibraryDek && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2734,7 +3214,7 @@ function SecurityCenterPanel(param) {
                                                 children: "چرخش کلید اختصاصی مخزن سراسری (Global DEK)"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 627,
+                                                lineNumber: 634,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2742,7 +3222,7 @@ function SecurityCenterPanel(param) {
                                                 children: "کلید مستقل AES-256-GCM مخزن سراسری را بازتولید کرده و تمام اسناد مشترک سیستم را مجدداً رمزنگاری می‌کند."
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 630,
+                                                lineNumber: 637,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2764,14 +3244,14 @@ function SecurityCenterPanel(param) {
                                                             className: "h-3.5 w-3.5 animate-spin"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 651,
+                                                            lineNumber: 658,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             children: "در حال بازرمزنگاری مخزن سراسری…"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 652,
+                                                            lineNumber: 659,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
@@ -2781,27 +3261,27 @@ function SecurityCenterPanel(param) {
                                                             className: "h-3.5 w-3.5"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 656,
+                                                            lineNumber: 663,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                             children: "چرخش کلید مخزن سراسری"
                                                         }, void 0, false, {
                                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                            lineNumber: 657,
+                                                            lineNumber: 664,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true)
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 633,
+                                                lineNumber: 640,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 626,
+                                        lineNumber: 633,
                                         columnNumber: 17
                                     }, this),
                                     revealedRecoveryKey && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2815,7 +3295,7 @@ function SecurityCenterPanel(param) {
                                                         children: "کلید بازیابی اضطراری فعال"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 667,
+                                                        lineNumber: 674,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("button", {
@@ -2825,13 +3305,13 @@ function SecurityCenterPanel(param) {
                                                         children: "پنهان‌کردن"
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 670,
+                                                        lineNumber: 677,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 666,
+                                                lineNumber: 673,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2847,23 +3327,23 @@ function SecurityCenterPanel(param) {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 684,
+                                                                lineNumber: 691,
                                                                 columnNumber: 25
                                                             }, this),
                                                             idx < arr.length - 1 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("wbr", {}, void 0, false, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 688,
+                                                                lineNumber: 695,
                                                                 columnNumber: 50
                                                             }, this)
                                                         ]
                                                     }, "".concat(group, "-").concat(idx), true, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 683,
+                                                        lineNumber: 690,
                                                         columnNumber: 23
                                                     }, this))
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 678,
+                                                lineNumber: 685,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -2885,26 +3365,26 @@ function SecurityCenterPanel(param) {
                                                                 className: "h-3.5 w-3.5 text-primary"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 707,
+                                                                lineNumber: 714,
                                                                 columnNumber: 25
                                                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$copy$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__Copy$3e$__["Copy"], {
                                                                 className: "h-3.5 w-3.5"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 709,
+                                                                lineNumber: 716,
                                                                 columnNumber: 25
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                 children: copiedKey ? "کپی شد" : "کپی"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 711,
+                                                                lineNumber: 718,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 693,
+                                                        lineNumber: 700,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -2920,50 +3400,50 @@ function SecurityCenterPanel(param) {
                                                                 className: "h-3.5 w-3.5"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 725,
+                                                                lineNumber: 732,
                                                                 columnNumber: 23
                                                             }, this),
                                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                 children: "دانلود (.txt)"
                                                             }, void 0, false, {
                                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                                lineNumber: 726,
+                                                                lineNumber: 733,
                                                                 columnNumber: 23
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 713,
+                                                        lineNumber: 720,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 692,
+                                                lineNumber: 699,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 665,
+                                        lineNumber: 672,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 582,
+                                lineNumber: 589,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 496,
+                        lineNumber: 503,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                lineNumber: 454,
+                lineNumber: 461,
                 columnNumber: 7
             }, this),
             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("section", {
@@ -2979,7 +3459,7 @@ function SecurityCenterPanel(param) {
                                         children: "دفتر ثبت رویدادهای امنیتی (زنجیره هش SHA-256)"
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 740,
+                                        lineNumber: 747,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -2987,13 +3467,13 @@ function SecurityCenterPanel(param) {
                                         children: "فقط-افزودنی (Append-Only) و غیرقابل ویرایش؛ هر رویداد با هش رمزنگاری به رویداد قبلی متصل می‌شود."
                                     }, void 0, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 743,
+                                        lineNumber: 750,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 739,
+                                lineNumber: 746,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3010,20 +3490,20 @@ function SecurityCenterPanel(param) {
                                                 className: "h-3.5 w-3.5 ".concat(vault.isLoadingAudit ? "animate-spin" : "")
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 756,
+                                                lineNumber: 763,
                                                 columnNumber: 15
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "بروزرسانی"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 759,
+                                                lineNumber: 766,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 749,
+                                        lineNumber: 756,
                                         columnNumber: 13
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$components$2f$ui$2f$button$2e$tsx__$5b$app$2d$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3036,38 +3516,38 @@ function SecurityCenterPanel(param) {
                                                 className: "h-3.5 w-3.5 animate-spin"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 768,
+                                                lineNumber: 775,
                                                 columnNumber: 17
                                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$circle$2d$check$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__CheckCircle2$3e$__["CheckCircle2"], {
                                                 className: "h-3.5 w-3.5"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 770,
+                                                lineNumber: 777,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                 children: "بررسی یکپارچگی زنجیره"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 772,
+                                                lineNumber: 779,
                                                 columnNumber: 15
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 761,
+                                        lineNumber: 768,
                                         columnNumber: 13
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 748,
+                                lineNumber: 755,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 738,
+                        lineNumber: 745,
                         columnNumber: 9
                     }, this),
                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3099,12 +3579,12 @@ function SecurityCenterPanel(param) {
                                         children: item.label
                                     }, item.id, false, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 788,
+                                        lineNumber: 795,
                                         columnNumber: 15
                                     }, this))
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 779,
+                                lineNumber: 786,
                                 columnNumber: 11
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3115,13 +3595,13 @@ function SecurityCenterPanel(param) {
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 802,
+                                lineNumber: 809,
                                 columnNumber: 11
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 778,
+                        lineNumber: 785,
                         columnNumber: 9
                     }, this),
                     vault.auditVerification && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3132,13 +3612,13 @@ function SecurityCenterPanel(param) {
                                 className: "h-4 w-4 shrink-0"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 817,
+                                lineNumber: 824,
                                 columnNumber: 15
                             }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$lucide$2d$react$2f$dist$2f$esm$2f$icons$2f$shield$2d$alert$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__$3c$export__default__as__ShieldAlert$3e$__["ShieldAlert"], {
                                 className: "h-4 w-4 shrink-0"
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 819,
+                                lineNumber: 826,
                                 columnNumber: 15
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3146,13 +3626,13 @@ function SecurityCenterPanel(param) {
                                 children: vault.auditVerification.valid ? "یکپارچگی زنجیره هش تأیید شد (".concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(vault.auditVerification.checkedCount), " رویداد بدون دست‌کاری).") : vault.auditVerification.reason
                             }, void 0, false, {
                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                lineNumber: 821,
+                                lineNumber: 828,
                                 columnNumber: 13
                             }, this)
                         ]
                     }, void 0, true, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 808,
+                        lineNumber: 815,
                         columnNumber: 11
                     }, this),
                     filteredAuditEvents.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3160,7 +3640,7 @@ function SecurityCenterPanel(param) {
                         children: "هنوز رویداد امنیتی مطابق این فیلتر ثبت نشده است. با فعال‌سازی گاوصندوق، قفل دستی یا تغییر کلیدها، رویدادها با زنجیره هش SHA-256 در این دفتر ثبت می‌شوند."
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 830,
+                        lineNumber: 837,
                         columnNumber: 11
                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                         className: "overflow-x-auto rounded-xl border border-border",
@@ -3176,7 +3656,7 @@ function SecurityCenterPanel(param) {
                                                 children: "رویداد"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 840,
+                                                lineNumber: 847,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
@@ -3184,7 +3664,7 @@ function SecurityCenterPanel(param) {
                                                 children: "شرح"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 843,
+                                                lineNumber: 850,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
@@ -3192,7 +3672,7 @@ function SecurityCenterPanel(param) {
                                                 children: "زمان"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 844,
+                                                lineNumber: 851,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("th", {
@@ -3200,18 +3680,18 @@ function SecurityCenterPanel(param) {
                                                 children: "اثرانگشت هش"
                                             }, void 0, false, {
                                                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                lineNumber: 847,
+                                                lineNumber: 854,
                                                 columnNumber: 19
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                        lineNumber: 839,
+                                        lineNumber: 846,
                                         columnNumber: 17
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                    lineNumber: 838,
+                                    lineNumber: 845,
                                     columnNumber: 15
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("tbody", {
@@ -3228,12 +3708,12 @@ function SecurityCenterPanel(param) {
                                                         children: (_EVENT_TYPE_LABELS_ev_eventType = EVENT_TYPE_LABELS[ev.eventType]) !== null && _EVENT_TYPE_LABELS_ev_eventType !== void 0 ? _EVENT_TYPE_LABELS_ev_eventType : ev.eventType
                                                     }, void 0, false, {
                                                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                        lineNumber: 856,
+                                                        lineNumber: 863,
                                                         columnNumber: 23
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 855,
+                                                    lineNumber: 862,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
@@ -3241,7 +3721,7 @@ function SecurityCenterPanel(param) {
                                                     children: ev.summary
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 868,
+                                                    lineNumber: 875,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
@@ -3249,7 +3729,7 @@ function SecurityCenterPanel(param) {
                                                     children: formatPersianTimestamp(ev.clientTimestampIso)
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 871,
+                                                    lineNumber: 878,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$dist$2f$compiled$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["jsxDEV"])("td", {
@@ -3259,42 +3739,42 @@ function SecurityCenterPanel(param) {
                                                     children: ev.eventHash.slice(0, 12)
                                                 }, void 0, false, {
                                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                                    lineNumber: 874,
+                                                    lineNumber: 881,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, ev.id, true, {
                                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                            lineNumber: 854,
+                                            lineNumber: 861,
                                             columnNumber: 19
                                         }, this);
                                     })
                                 }, void 0, false, {
                                     fileName: "[project]/components/workspace/security-center-panel.tsx",
-                                    lineNumber: 852,
+                                    lineNumber: 859,
                                     columnNumber: 15
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/components/workspace/security-center-panel.tsx",
-                            lineNumber: 837,
+                            lineNumber: 844,
                             columnNumber: 13
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/components/workspace/security-center-panel.tsx",
-                        lineNumber: 836,
+                        lineNumber: 843,
                         columnNumber: 11
                     }, this)
                 ]
             }, void 0, true, {
                 fileName: "[project]/components/workspace/security-center-panel.tsx",
-                lineNumber: 737,
+                lineNumber: 744,
                 columnNumber: 7
             }, this)
         ]
     }, void 0, true, {
         fileName: "[project]/components/workspace/security-center-panel.tsx",
-        lineNumber: 241,
+        lineNumber: 248,
         columnNumber: 5
     }, this);
 }
@@ -4828,7 +5308,7 @@ const PrivacySettings = /*#__PURE__*/ _s(__TURBOPACK__imported__module__$5b$proj
                                                                 setIsCheckingUpdate(true);
                                                                 try {
                                                                     const status = await onCheckUpdates();
-                                                                    setUpdateStatus("آخرین نسخه پایدار (".concat(status.latestVersion, ") نصب و ").concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(status.endpoints.length), " سرویس API متصل است."));
+                                                                    setUpdateStatus("آخرین نسخه پایدار (".concat(status.latestVersion, ") نصب و ").concat((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$research$2d$engine$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toPersianDigits"])(status.serviceCount), " سرویس API متصل است."));
                                                                     __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].success("وضعیت نسخه و سلامت سرویس‌های API تأیید شد.");
                                                                 } catch (e) {
                                                                     __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$sonner$2f$dist$2f$index$2e$mjs__$5b$app$2d$client$5d$__$28$ecmascript$29$__["toast"].error("بررسی وضعیت سرور با خطا مواجه شد.");

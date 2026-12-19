@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Share2,
   StickyNote,
   Trash2,
   Unlock,
@@ -47,6 +48,7 @@ import {
   DirectoryFormDialog,
 } from "@/components/workspace/directory-dialogs";
 import { DirectoryTreeSidebar } from "@/components/workspace/directory-tree-sidebar";
+import { DocumentStructureInspector } from "@/components/workspace/document-structure-inspector";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { FormatIcon } from "@/components/workspace/format-icon";
 import {
@@ -60,6 +62,7 @@ import {
   MAX_FOLDER_DEPTH,
   type DeleteDirectoryMode,
 } from "@/lib/directory-tree";
+import { reconstructDocumentFullText } from "@/lib/persian-rag/document-id-rebinder";
 import {
   filterVaultDocuments,
   formatBytesPersian,
@@ -147,6 +150,12 @@ interface DocumentVaultProps {
     docId: string,
     targetGlobalFolderId: string | null
   ) => Promise<{ ok: boolean; error?: string }>;
+  onShareWorkspace?: () => void;
+  onShareFolder?: (folder: FolderItem) => void;
+  onShareDocument?: (doc: SourceDocument) => void;
+  reindexingDocId?: string | null;
+  onReindexDocument?: (docId: string) => Promise<void>;
+  onRetryFailedSections?: (docId: string, sectionIds?: string[]) => Promise<void>;
 }
 
 const FORMAT_FILTERS: { id: DocumentFormat | "all"; label: string }[] = [
@@ -257,6 +266,12 @@ export const DocumentVault = React.memo(function DocumentVault({
   onToggleWorkspaceGlobalLibrary,
   onOpenGlobalLibrary,
   onPromoteDocToGlobal,
+  onShareWorkspace,
+  onShareFolder,
+  onShareDocument,
+  reindexingDocId,
+  onReindexDocument,
+  onRetryFailedSections,
 }: DocumentVaultProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [formatFilter, setFormatFilter] = useState<DocumentFormat | "all">("all");
@@ -264,9 +279,25 @@ export const DocumentVault = React.memo(function DocumentVault({
   const [includeSubfolders, setIncludeSubfolders] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Mobile/Tablet drawers
+  // Mobile/Tablet drawers (< lg only — prevents Radix DialogOverlay from locking desktop viewport)
+  const [isDesktopLg, setIsDesktopLg] = useState(true);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => {
+      setIsDesktopLg(mq.matches);
+      if (mq.matches) {
+        setMobileInspectorOpen(false);
+        setMobileTreeOpen(false);
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   // Note create/edit dialog
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
@@ -693,7 +724,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               onClick={() => {
                 setEditingNoteDocId(doc.id);
                 setNoteTitle(doc.title);
-                setNoteBody(doc.chunks[0]?.text ?? doc.summary);
+                setNoteBody(reconstructDocumentFullText(doc));
                 setNoteTargetFolderId(doc.folderId ?? "");
                 setNoteDialogOpen(true);
               }}
@@ -711,6 +742,17 @@ export const DocumentVault = React.memo(function DocumentVault({
             <FolderInput className="h-3.5 w-3.5" />
             <span>انتقال به پوشه</span>
           </Button>
+          {onShareDocument && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onShareDocument(doc)}
+            >
+              <Share2 className="h-3.5 w-3.5 text-primary" />
+              <span>اشتراک‌گذاری سند</span>
+            </Button>
+          )}
           {onPromoteDocToGlobal && (
             <Button
               type="button"
@@ -726,29 +768,12 @@ export const DocumentVault = React.memo(function DocumentVault({
 
         <Separator />
 
-        <div className="space-y-3">
-          <h3 className="text-xs font-semibold text-muted-foreground">
-            بخش‌های استخراج‌شده
-          </h3>
-          {doc.chunks.map((chunk) => (
-            <div
-              key={chunk.id}
-              className="rounded-xl border border-border bg-background/60 p-3.5 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-foreground">
-                  {chunk.section}
-                </span>
-                <span className="text-muted-foreground shrink-0">
-                  {chunk.pageLabel}
-                </span>
-              </div>
-              <p className="text-xs leading-6 text-muted-foreground">
-                {chunk.text}
-              </p>
-            </div>
-          ))}
-        </div>
+        <DocumentStructureInspector
+          doc={doc}
+          isReindexing={reindexingDocId === doc.id}
+          onReindexDocument={onReindexDocument}
+          onRetryFailedSections={onRetryFailedSections}
+        />
       </div>
     );
   };
@@ -825,7 +850,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="file"
               multiple
               className="hidden"
-              accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.mp3,.wav,.flac,.ogg,.png,.jpg,.jpeg,.epub,.html"
+              accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.png,.jpg,.jpeg,.webp,.epub,.html,.htm"
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) {
                   const dest =
@@ -945,6 +970,26 @@ export const DocumentVault = React.memo(function DocumentVault({
               <FolderPlus className="h-4 w-4" />
               <span>{activeFolder ? "زیرپوشه جدید" : "پوشه جدید"}</span>
             </Button>
+            {(activeFolder ? onShareFolder : onShareWorkspace) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-11 sm:min-h-10 shrink-0"
+                onClick={() => {
+                  if (activeFolder && onShareFolder) {
+                    onShareFolder(activeFolder);
+                  } else if (onShareWorkspace) {
+                    onShareWorkspace();
+                  }
+                }}
+              >
+                <Share2 className="h-4 w-4 text-primary" />
+                <span>
+                  {activeFolder ? "اشتراک‌گذاری پوشه" : "اشتراک‌گذاری فضا"}
+                </span>
+              </Button>
+            )}
           </div>
         </div>
 
@@ -1001,6 +1046,7 @@ export const DocumentVault = React.memo(function DocumentVault({
             onSelectFolder={setActiveFolderId}
             onCreateFolder={openCreateFolderModal}
             onEditFolder={openEditFolderModal}
+            onShareFolder={onShareFolder}
             onToggleUploadPolicy={(id) => void onToggleFolderUploadPolicy(id)}
             onRequestDeleteFolder={handleRequestDeleteFolder}
           />
@@ -1327,7 +1373,9 @@ export const DocumentVault = React.memo(function DocumentVault({
                         type="button"
                         onClick={() => {
                           onSelectDoc(doc.id);
-                          setMobileInspectorOpen(true);
+                          if (!isDesktopLg) {
+                            setMobileInspectorOpen(true);
+                          }
                         }}
                         className="flex min-w-0 flex-1 items-start gap-2.5 text-right cursor-pointer"
                       >
@@ -1404,7 +1452,7 @@ export const DocumentVault = React.memo(function DocumentVault({
       </div>
 
       {/* Mobile Directory Tree Dialog (< lg) */}
-      <Dialog open={mobileTreeOpen} onOpenChange={setMobileTreeOpen}>
+      <Dialog open={!isDesktopLg && mobileTreeOpen} onOpenChange={setMobileTreeOpen}>
         <DialogContent className="lg:hidden max-w-md p-0 overflow-hidden">
           <div className="h-[75dvh] flex flex-col">
             <DirectoryTreeSidebar
@@ -1423,6 +1471,14 @@ export const DocumentVault = React.memo(function DocumentVault({
                 setMobileTreeOpen(false);
                 openEditFolderModal(folder);
               }}
+              onShareFolder={
+                onShareFolder
+                  ? (folder) => {
+                      setMobileTreeOpen(false);
+                      onShareFolder(folder);
+                    }
+                  : undefined
+              }
               onToggleUploadPolicy={(id) => void onToggleFolderUploadPolicy(id)}
               onRequestDeleteFolder={(folder) => {
                 setMobileTreeOpen(false);
@@ -1435,7 +1491,7 @@ export const DocumentVault = React.memo(function DocumentVault({
 
       {/* Mobile/Tablet Document Inspector Sheet (< lg) */}
       <Dialog
-        open={mobileInspectorOpen && inspectedDoc !== null}
+        open={!isDesktopLg && mobileInspectorOpen && inspectedDoc !== null}
         onOpenChange={setMobileInspectorOpen}
       >
         <DialogContent className="lg:hidden max-w-xl p-0 overflow-hidden">

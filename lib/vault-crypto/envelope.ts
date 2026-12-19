@@ -117,12 +117,19 @@ export function evaluatePassphraseStrength(passphrase: string): PassphraseStreng
 // Unambiguous Crockford-like alphabet (no 0/O/I/1/L confusion when printed)
 const RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-/** Generates a 256-bit cryptographically random printable Recovery Key formatted in 8 groups of 6 chars. */
+/** Generates a uniformly random printable Recovery Key (rejection-sampled, zero modulo bias) in 8 groups of 6 chars. */
 export function generateRecoveryKey(): string {
-  const bytes = randomBytes(48);
+  const targetLen = 48;
+  const alphabetLen = RECOVERY_ALPHABET.length;
+  const maxUnbiasedByte = Math.floor(256 / alphabetLen) * alphabetLen;
   let chars = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    chars += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+  while (chars.length < targetLen) {
+    const batch = randomBytes(64);
+    for (let i = 0; i < batch.length && chars.length < targetLen; i += 1) {
+      if (batch[i] < maxUnbiasedByte) {
+        chars += RECOVERY_ALPHABET[batch[i] % alphabetLen];
+      }
+    }
   }
   const groups: string[] = [];
   for (let i = 0; i < chars.length; i += 6) {
@@ -253,6 +260,9 @@ export async function unwrapWorkspaceDek(
   const keyBytes = base64ToBytes(
     mode === "passphrase" ? wrapped.wrappedKey : wrapped.recoveryWrappedKey
   );
+  if (iv.byteLength !== 12 || keyBytes.byteLength < 32) {
+    throw new Error("پارامترهای بسته کلید فضای کاری نامعتبر است.");
+  }
 
   return subtle.unwrapKey(
     "raw",
@@ -308,6 +318,9 @@ export async function decryptJsonWithDek<T>(
   const subtle = getSubtle();
   const iv = base64ToBytes(envelope.iv);
   const ct = base64ToBytes(envelope.ct);
+  if (iv.byteLength !== 12 || ct.byteLength < 16) {
+    throw new Error("بردار اولیه یا رمزینه بسته رمزنگاری‌شده نامعتبر است.");
+  }
   const plainBuf = await subtle.decrypt(
     {
       name: "AES-GCM",

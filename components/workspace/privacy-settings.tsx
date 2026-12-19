@@ -40,8 +40,9 @@ import { PersianRagSettings } from "@/components/workspace/persian-rag-settings"
 import { SecurityCenterPanel } from "@/components/workspace/security-center-panel";
 import type {
   EmbedProbeApiResponse,
+  PersistedMcpServer,
   SystemStatusResponse,
-} from "@/lib/api-client";
+} from "@/lib/v2-client";
 import { toPersianDigits } from "@/lib/research-engine";
 import { validateSafeHttpUrl } from "@/lib/security";
 import type {
@@ -69,17 +70,24 @@ interface PrivacySettingsProps {
   onToggleConnection: (id: string) => void;
   onDeleteConnection: (id: string) => void;
   egressHosts: EgressHost[];
+  serverCeilingHosts?: string[];
+  onAddEgressHost?: (host: string, purpose: string) => Promise<void>;
   onToggleEgressHost: (id: string) => void;
+  onDeleteEgressHost?: (id: string) => Promise<void>;
   searxUrl: string;
   onChangeSearxUrl: (url: string) => void;
   officeSupportEnabled: boolean;
   onToggleOfficeSupport: (enabled: boolean) => void;
-  plugins: PluginServer[];
+  plugins: Array<PluginServer | PersistedMcpServer>;
+  syncingMcpId?: string | null;
   onTogglePlugin: (id: string) => void;
   onAddCustomPlugin: (name: string, url: string, description: string) => void;
+  onDeletePlugin?: (id: string) => Promise<void>;
+  onSyncPluginTools?: (id: string) => Promise<void>;
   reduceMotion: ReduceMotionMode;
   onChangeReduceMotion: (mode: ReduceMotionMode) => void;
   documentCount: number;
+  totalDocumentBytes?: number;
   workspaceCount: number;
   systemStatus: SystemStatusResponse | null;
   onCheckUpdates: () => Promise<SystemStatusResponse>;
@@ -113,6 +121,7 @@ interface PrivacySettingsProps {
   isProbingEmbedding: boolean;
   isReembedding: boolean;
   isRunningEval: boolean;
+  activeWorkspaceId: string;
   activeWorkspaceName: string;
   onRotateActiveWorkspaceDek: () => Promise<boolean>;
   onRotateGlobalLibraryDek?: () => Promise<boolean>;
@@ -138,7 +147,7 @@ const SLOT_LABELS: Record<ModelSlot, { title: string; subtitle: string }> = {
   },
   embedder: {
     title: "مدل برداری‌سازی (Embedder)",
-    subtitle: "جست‌وجوی معنایی محلی در sqlite-vec",
+    subtitle: "جست‌وجوی معنایی ۳-لایه در Qdrant + PostgreSQL",
   },
 };
 
@@ -155,17 +164,24 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   onToggleConnection,
   onDeleteConnection,
   egressHosts,
+  serverCeilingHosts = [],
+  onAddEgressHost,
   onToggleEgressHost,
+  onDeleteEgressHost,
   searxUrl,
   onChangeSearxUrl,
   officeSupportEnabled,
   onToggleOfficeSupport,
   plugins,
+  syncingMcpId = null,
   onTogglePlugin,
   onAddCustomPlugin,
+  onDeletePlugin,
+  onSyncPluginTools,
   reduceMotion,
   onChangeReduceMotion,
   documentCount,
+  totalDocumentBytes = 0,
   workspaceCount,
   systemStatus,
   onCheckUpdates,
@@ -180,6 +196,7 @@ export const PrivacySettings = React.memo(function PrivacySettings({
   isProbingEmbedding,
   isReembedding,
   isRunningEval,
+  activeWorkspaceId,
   activeWorkspaceName,
   onRotateActiveWorkspaceDek,
   onRotateGlobalLibraryDek,
@@ -194,6 +211,8 @@ export const PrivacySettings = React.memo(function PrivacySettings({
 
   const [pluginDialogOpen, setPluginDialogOpen] = useState(false);
   const [pluginName, setPluginName] = useState("");
+  const [newEgressHost, setNewEgressHost] = useState("");
+  const [newEgressPurpose, setNewEgressPurpose] = useState("");
   const [pluginUrl, setPluginUrl] = useState("");
   const [pluginDesc, setPluginDesc] = useState("");
   const [pluginError, setPluginError] = useState<string | null>(null);
@@ -215,7 +234,10 @@ export const PrivacySettings = React.memo(function PrivacySettings({
               </div>
               <div className="space-y-1">
                 <h1 className="text-base sm:text-lg font-bold text-foreground">
-                  تنظیمات کامل سامانه و سیاست ایزوله (Air-Gapped)
+                  تنظیمات کامل سامانه و سیاست ایزوله{" "}
+                  <span dir="ltr" className="inline-block">
+                    (Air-Gapped)
+                  </span>
                 </h1>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
                   مدیریت هر ۵ جایگاه مدل محلی، اتصال‌های OpenAI-Compatible و Ollama،
@@ -275,6 +297,7 @@ export const PrivacySettings = React.memo(function PrivacySettings({
           {/* TAB 0: Security Center, Zero-Knowledge Vault, Key Rotation & Audit Log */}
           <TabsContent value="security_center" className="mt-0">
             <SecurityCenterPanel
+              activeWorkspaceId={activeWorkspaceId}
               activeWorkspaceName={activeWorkspaceName}
               onRotateActiveWorkspaceDek={onRotateActiveWorkspaceDek}
               onRotateGlobalLibraryDek={onRotateGlobalLibraryDek}
@@ -492,6 +515,46 @@ export const PrivacySettings = React.memo(function PrivacySettings({
               </div>
               <Separator />
               <div className="space-y-3">
+                {serverCeilingHosts.length > 0 && (
+                  <div className="rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">سقف امنیتی سرور (ALLOWED_OUTBOUND_HOSTS): </span>
+                    <span dir="ltr" className="font-mono">{serverCeilingHosts.join(", ")}</span>
+                  </div>
+                )}
+
+                {onAddEgressHost && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const h = newEgressHost.trim();
+                      if (!h) return;
+                      void onAddEgressHost(h, newEgressPurpose.trim() || "اتصال کنترل‌شده وب/API").then(() => {
+                        setNewEgressHost("");
+                        setNewEgressPurpose("");
+                      });
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 rounded-xl border border-border bg-muted/30 p-3"
+                  >
+                    <Input
+                      dir="ltr"
+                      value={newEgressHost}
+                      onChange={(e) => setNewEgressHost(e.target.value)}
+                      placeholder="api.example.com یا *.example.org"
+                      className="sm:col-span-5 font-mono text-xs text-left"
+                    />
+                    <Input
+                      value={newEgressPurpose}
+                      onChange={(e) => setNewEgressPurpose(e.target.value)}
+                      placeholder="هدف اتصال (مثلاً: وب‌هوک یا مدل سازمانی)"
+                      className="sm:col-span-5 text-xs"
+                    />
+                    <Button type="submit" size="sm" className="sm:col-span-2 min-h-9">
+                      <Plus className="h-4 w-4" />
+                      <span>افزودن</span>
+                    </Button>
+                  </form>
+                )}
+
                 {egressHosts.map((item) => (
                   <div
                     key={item.id}
@@ -505,12 +568,26 @@ export const PrivacySettings = React.memo(function PrivacySettings({
                         {item.purpose}
                       </p>
                     </div>
-                    <Switch
-                      checked={item.allowed && !airGapped}
-                      disabled={airGapped}
-                      onCheckedChange={() => onToggleEgressHost(item.id)}
-                      aria-label={`اجازه اتصال به ${item.host}`}
-                    />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Switch
+                        checked={item.allowed && !airGapped}
+                        disabled={airGapped}
+                        onCheckedChange={() => onToggleEgressHost(item.id)}
+                        aria-label={`اجازه اتصال به ${item.host}`}
+                      />
+                      {onDeleteEgressHost && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => void onDeleteEgressHost(item.id)}
+                          aria-label={`حذف ${item.host}`}
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -618,30 +695,80 @@ export const PrivacySettings = React.memo(function PrivacySettings({
               <Separator />
 
               <div className="space-y-3">
-                {plugins.map((plugin) => (
-                  <div
-                    key={plugin.id}
-                    className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background/60 p-4"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <p className="text-sm font-semibold text-foreground">
-                        {plugin.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {plugin.description}
-                      </p>
-                      <p className="text-[11px] text-primary">
-                        {plugin.transport} ·{" "}
-                        {plugin.verified ? "تأییدشده در فهرست رسمی" : "سرور سفارشی"}
-                      </p>
+                {plugins.map((plugin) => {
+                  const mcp = plugin as PersistedMcpServer;
+                  const tools = Array.isArray(mcp.discoveredTools) ? mcp.discoveredTools : [];
+                  const isSyncing = syncingMcpId === plugin.id;
+                  return (
+                    <div
+                      key={plugin.id}
+                      className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 rounded-xl border border-border bg-background/60 p-4"
+                    >
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-foreground">
+                            {plugin.name}
+                          </p>
+                          <span className="text-[11px] font-mono text-muted-foreground" dir="ltr">
+                            {mcp.url || ""}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {plugin.description}
+                        </p>
+                        <p className="text-[11px] text-primary">
+                          {plugin.transport} ·{" "}
+                          {tools.length > 0
+                            ? `${toPersianDigits(tools.length)} ابزار کشف‌شده: ${tools.map((t) => t.name).join("، ")}`
+                            : plugin.verified
+                              ? "تأییدشده در فهرست رسمی"
+                              : "آماده همگام‌سازی JSON-RPC 2.0"}
+                        </p>
+                        {mcp.lastError && (
+                          <p className="text-[11px] text-destructive">
+                            خطای اخیر: {mcp.lastError}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {onSyncPluginTools && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isSyncing}
+                            onClick={() => void onSyncPluginTools(plugin.id)}
+                            className="h-8 text-xs gap-1"
+                          >
+                            {isSyncing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            )}
+                            <span>همگام‌سازی ابزارها</span>
+                          </Button>
+                        )}
+                        <Switch
+                          checked={plugin.enabled}
+                          onCheckedChange={() => onTogglePlugin(plugin.id)}
+                          aria-label={`فعال‌سازی افزونه ${plugin.name}`}
+                        />
+                        {onDeletePlugin && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => void onDeletePlugin(plugin.id)}
+                            aria-label={`حذف سرور ${plugin.name}`}
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <Switch
-                      checked={plugin.enabled}
-                      onCheckedChange={() => onTogglePlugin(plugin.id)}
-                      aria-label={`فعال‌سازی افزونه ${plugin.name}`}
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           </TabsContent>
@@ -686,12 +813,32 @@ export const PrivacySettings = React.memo(function PrivacySettings({
               <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
                 <h2 className="text-sm font-bold text-foreground flex items-center gap-1.5">
                   <HardDrive className="h-4 w-4 text-primary" />
-                  <span>مسیر ذخیره‌سازی محلی و منابع</span>
+                  <span>معماری ذخیره‌سازی و منابع سامانه</span>
                 </h2>
-                <p dir="ltr" className="rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-muted-foreground truncate">
-                  ~/LenzResearch/data/sqlite-wal.db
+                <p className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground truncate">
+                  {systemStatus?.backendConnected
+                    ? `بک‌اند ابری متصل · PostgreSQL 17 · Qdrant سه‌لایه · ذخیره‌سازی ${systemStatus.backendStatus?.blobDriver === "s3" ? "S3" : "محلی"}`
+                    : "حافظه رمزنگاری‌شده مرورگر (حالت پیش‌نمایش مستقل · آماده اتصال به بک‌اند)"}
                 </p>
-                <div className="grid grid-cols-3 gap-2 text-xs persian-nums">
+                {systemStatus?.backendConnected && (
+                  <p className="text-[11px] text-muted-foreground persian-nums">
+                    پایگاه‌داده:{" "}
+                    <strong className="text-foreground">
+                      {systemStatus.backendStatus?.postgresConnected ? "متصل" : "آفلاین"}
+                    </strong>
+                    {" · "}
+                    موتور برداری Qdrant:{" "}
+                    <strong className="text-foreground">
+                      {systemStatus.backendStatus?.qdrantConnected ? "متصل" : "آفلاین"}
+                    </strong>
+                    {" · "}
+                    صف Redis:{" "}
+                    <strong className="text-foreground">
+                      {systemStatus.backendStatus?.redisConnected ? "متصل" : "آفلاین"}
+                    </strong>
+                  </p>
+                )}
+                <div className="grid grid-cols-3 gap-2 text-xs persian-nums tabular-nums">
                   <div className="rounded-lg bg-background/70 border border-border p-2.5">
                     <span className="text-muted-foreground block">فضاهای کاری</span>
                     <strong className="text-sm text-foreground">
@@ -699,14 +846,18 @@ export const PrivacySettings = React.memo(function PrivacySettings({
                     </strong>
                   </div>
                   <div className="rounded-lg bg-background/70 border border-border p-2.5">
-                    <span className="text-muted-foreground block">اسناد نمایه</span>
+                    <span className="text-muted-foreground block">اسناد فعال</span>
                     <strong className="text-sm text-foreground">
                       {toPersianDigits(documentCount)}
                     </strong>
                   </div>
                   <div className="rounded-lg bg-background/70 border border-border p-2.5">
-                    <span className="text-muted-foreground block">حجم نمایه</span>
-                    <strong className="text-sm text-foreground">۴۲ مگابایت</strong>
+                    <span className="text-muted-foreground block">حجم اسناد</span>
+                    <strong className="text-sm text-foreground">
+                      {totalDocumentBytes >= 1024 * 1024
+                        ? `${toPersianDigits((totalDocumentBytes / (1024 * 1024)).toFixed(1))} مگابایت`
+                        : `${toPersianDigits(Math.max(1, Math.round(totalDocumentBytes / 1024)))} کیلوبایت`}
+                    </strong>
                   </div>
                 </div>
               </section>
@@ -753,7 +904,7 @@ export const PrivacySettings = React.memo(function PrivacySettings({
                       try {
                         const status = await onCheckUpdates();
                         setUpdateStatus(
-                          `آخرین نسخه پایدار (${status.latestVersion}) نصب و ${toPersianDigits(status.endpoints.length)} سرویس API متصل است.`
+                          `آخرین نسخه پایدار (${status.latestVersion}) نصب و ${toPersianDigits(status.serviceCount)} سرویس API متصل است.`
                         );
                         toast.success("وضعیت نسخه و سلامت سرویس‌های API تأیید شد.");
                       } catch {

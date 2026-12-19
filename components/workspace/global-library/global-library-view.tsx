@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Search,
   Settings2,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   StickyNote,
@@ -68,6 +69,7 @@ import type {
   DocumentFormat,
   FolderItem,
   GlobalLibraryState,
+  SourceDocument,
   WorkspaceRecord,
 } from "@/lib/types";
 import type { VaultStatus } from "@/lib/vault-crypto/types";
@@ -135,6 +137,9 @@ interface GlobalLibraryViewProps {
   onEmptyGlobalTrash: () => Promise<boolean>;
   onRotateGlobalDek: () => Promise<boolean>;
   onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
+  onShareGlobalLibrary?: () => void;
+  onShareGlobalFolder?: (folder: FolderItem) => void;
+  onShareGlobalDocument?: (doc: SourceDocument) => void;
 }
 
 /** Dedicated Global Library & Enterprise Safe Directory Management Console ("مخزن سراسری"). */
@@ -165,6 +170,9 @@ export function GlobalLibraryView({
   onPurgeGlobalDocument,
   onEmptyGlobalTrash,
   onRotateGlobalDek,
+  onShareGlobalLibrary,
+  onShareGlobalFolder,
+  onShareGlobalDocument,
 }: GlobalLibraryViewProps) {
   const [selection, setSelection] = useState<SidebarSelection>("__all__");
   const [mobilePane, setMobilePane] = useState<"files" | "folders" | "inspector">("files");
@@ -517,6 +525,17 @@ export function GlobalLibraryView({
             >
               <FolderPlus className="h-3 w-3" />
             </button>
+            {onShareGlobalFolder && (
+              <button
+                type="button"
+                onClick={() => onShareGlobalFolder(folder)}
+                className="rounded p-1 text-muted-foreground hover:bg-background hover:text-primary"
+                aria-label={`اشتراک‌گذاری پوشه سراسری ${folder.name}`}
+                title="اشتراک‌گذاری و مدیریت دسترسی پوشه"
+              >
+                <Share2 className="h-3 w-3" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openEditFolderDialog(folder)}
@@ -595,6 +614,18 @@ export function GlobalLibraryView({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {onShareGlobalLibrary && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onShareGlobalLibrary}
+                className="h-8 gap-1.5 px-2.5 text-xs whitespace-nowrap sm:h-9 sm:px-3"
+              >
+                <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
+                اشتراک‌گذاری مخزن
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"
@@ -1047,7 +1078,7 @@ export function GlobalLibraryView({
                       کلید رمزنگاری اختصاصی مخزن سراسری (Global DEK)
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      تمام اسناد، قطعات متنی و پوشه‌های مخزن سراسری با کلید AES-256-GCM مستقل از فضاهای کاری در Firestore رمزنگاری می‌شوند.
+                      تمام اسناد، قطعات متنی و پوشه‌های مخزن سراسری با کلید AES-256-GCM مستقل از فضاهای کاری در پایگاه داده بومی رمزنگاری می‌شوند.
                     </p>
                   </div>
                   <Button
@@ -1539,6 +1570,7 @@ export function GlobalLibraryView({
             onMoveDocument={onMoveGlobalDocument}
             onToggleLegalHold={onToggleGlobalDocumentLegalHold}
             onTrashDocument={onTrashGlobalDocument}
+            onShareDocument={onShareGlobalDocument}
           />
         </aside>
       </div>

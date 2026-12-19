@@ -10,12 +10,14 @@ import {
   Moon,
   Pencil,
   Plus,
+  Share2,
   Sun,
   Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/components/providers/auth-provider";
 import { NAV_ITEMS } from "@/components/workspace/nav-config";
 import { toPersianDigits } from "@/lib/research-engine";
 import type { NavSection, WorkspaceRecord } from "@/lib/types";
@@ -26,7 +28,9 @@ interface NavigationRailProps {
   workspaces: WorkspaceRecord[];
   activeWorkspace: WorkspaceRecord;
   globalDocCount?: number;
+  pendingInviteCount?: number;
   onSelectWorkspace: (wsId: string) => void;
+  onShareWorkspace?: (ws: WorkspaceRecord) => void;
   onOpenCreateWorkspace: () => void;
   onOpenRenameWorkspace: () => void;
   onDeleteWorkspace: (wsId: string) => void;
@@ -42,7 +46,9 @@ export const NavigationRail = React.memo(function NavigationRail({
   workspaces,
   activeWorkspace,
   globalDocCount = 0,
+  pendingInviteCount = 0,
   onSelectWorkspace,
+  onShareWorkspace,
   onOpenCreateWorkspace,
   onOpenRenameWorkspace,
   onDeleteWorkspace,
@@ -51,11 +57,12 @@ export const NavigationRail = React.memo(function NavigationRail({
   airGapped,
   onCloseMobileMenu,
 }: NavigationRailProps) {
+  const { user } = useAuth();
   const [wsSwitcherOpen, setWsSwitcherOpen] = useState(false);
 
   return (
-    <div className="flex h-full flex-col justify-between p-4 overflow-y-auto">
-      <div className="space-y-5">
+    <div className="flex h-full flex-col p-4 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto space-y-5 pl-0.5">
         {/* Brand Wordmark */}
         <div className="flex items-center justify-between px-1 pt-0.5">
           <div className="flex items-center gap-2.5">
@@ -140,6 +147,20 @@ export const NavigationRail = React.memo(function NavigationRail({
                         {ws.name}
                       </span>
                     </button>
+                    {onShareWorkspace && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWsSwitcherOpen(false);
+                          onShareWorkspace(ws);
+                        }}
+                        aria-label={`اشتراک‌گذاری فضای کاری ${ws.name}`}
+                        title="اشتراک‌گذاری و مدیریت دسترسی"
+                        className="p-1 text-muted-foreground hover:text-primary cursor-pointer rounded"
+                      >
+                        <Share2 className="h-3 w-3" />
+                      </button>
+                    )}
                     {workspaces.length > 1 && (
                       <button
                         type="button"
@@ -231,6 +252,14 @@ export const NavigationRail = React.memo(function NavigationRail({
                               {toPersianDigits(globalDocCount)}
                             </span>
                           )}
+                          {item.id === "access" && pendingInviteCount > 0 && (
+                            <span
+                              title="دعوت‌نامه‌های در انتظار پاسخ"
+                              className="text-[11px] font-semibold text-primary persian-nums tabular-nums shrink-0"
+                            >
+                              {toPersianDigits(pendingInviteCount)}
+                            </span>
+                          )}
                         </div>
                         <span className="block text-[11px] font-normal text-muted-foreground mt-0.5 truncate">
                           {item.caption}
@@ -246,7 +275,7 @@ export const NavigationRail = React.memo(function NavigationRail({
       </div>
 
       {/* Bottom Profile & Theme Switcher */}
-      <div className="space-y-3 pt-4">
+      <div className="shrink-0 space-y-3 pt-3">
         <Separator />
 
         <button
@@ -281,10 +310,10 @@ export const NavigationRail = React.memo(function NavigationRail({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-foreground truncate">
-              میز کار محرمانه
+              {user?.displayName || "میز کار محرمانه"}
             </p>
             <p className="text-[11px] text-muted-foreground truncate">
-              {airGapped ? "ذخیره محلی · بدون حساب" : "متصل به درگاه مجاز"}
+              {airGapped ? "حساب بومی · حالت آفلاین" : "حساب بومی · درگاه مجاز"}
             </p>
           </div>
         </div>

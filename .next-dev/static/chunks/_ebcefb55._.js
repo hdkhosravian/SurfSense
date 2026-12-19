@@ -38,13 +38,20 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config
 ;
 ;
 const app = (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$app$2f$dist$2f$esm$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getApps"])().length ? (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$app$2f$dist$2f$esm$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getApp"])() : (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$app$2f$dist$2f$esm$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["initializeApp"])(__TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config$2e$json__$28$json$29$__["default"]);
-// Always bind explicitly to the provisioned Enterprise Firestore database ID,
-// and enable auto-detected long-polling so proxied/VPN networks never stall
-// WebChannel streaming for 10 seconds before failing into offline mode.
+// Always bind explicitly to the provisioned Enterprise Firestore database ID.
+// In browsers, force HTTP long-polling (with a 20s timeout) so proxies, VPNs,
+// antivirus TLS inspectors, and sandboxed iframes never stall the initial
+// WebChannel stream for 10 seconds and falsely report "the client is offline".
+// On Node.js SSR, use standard getFirestore since long-polling options are browser-only.
 function initFirestoreDb() {
+    if ("TURBOPACK compile-time falsy", 0) //TURBOPACK unreachable
+    ;
     try {
         return (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["initializeFirestore"])(app, {
-            experimentalAutoDetectLongPolling: true
+            experimentalForceLongPolling: true,
+            experimentalLongPollingOptions: {
+                timeoutSeconds: 20
+            }
         }, __TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config$2e$json__$28$json$29$__["default"].firestoreDatabaseId);
     } catch (e) {
         return (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getFirestore"])(app, __TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config$2e$json__$28$json$29$__["default"].firestoreDatabaseId);
@@ -83,15 +90,39 @@ async function getOptionalAppCheckToken() {
         return null;
     }
 }
+function isOfflineFirestoreError(error) {
+    if (!(error instanceof Error)) return false;
+    const msg = error.message.toLowerCase();
+    const code = "code" in error && typeof error.code === "string" ? error.code.toLowerCase() : "";
+    return msg.includes("the client is offline") || msg.includes("client is offline") || code === "unavailable";
+}
 async function testConnection() {
     if (connectionChecked || "object" === "undefined") return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     connectionChecked = true;
-    try {
-        await (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocFromServer"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["doc"])(db, "test", "connection"));
-    } catch (error) {
-        if (error instanceof Error && error.message.includes("the client is offline") && (typeof navigator === "undefined" || navigator.onLine !== false)) {
-            console.error("Please check your Firebase configuration.");
+    const retryDelaysMs = [
+        0,
+        1500,
+        3000
+    ];
+    for(let attempt = 0; attempt < retryDelaysMs.length; attempt++){
+        if (retryDelaysMs[attempt] > 0) {
+            await new Promise((resolve)=>setTimeout(resolve, retryDelaysMs[attempt]));
+        }
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+        try {
+            await (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocFromServer"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["doc"])(db, "test", "connection"));
+            return;
+        } catch (error) {
+            if (!isOfflineFirestoreError(error)) {
+                // Server responded (e.g. permission-denied or not-found), confirming Firestore is reachable.
+                return;
+            }
+            if (attempt === retryDelaysMs.length - 1) {
+                if (typeof navigator === "undefined" || navigator.onLine !== false) {
+                    console.error("Please check your Firebase configuration.");
+                }
+            }
         }
     }
 }
@@ -205,6 +236,10 @@ if (typeof globalThis.$RefreshHelpers$ === 'object' && globalThis.$RefreshHelper
     ()=>isPrivateOrLoopbackHost,
     "isSafeHttpsUrl",
     ()=>isSafeHttpsUrl,
+    "isSafeRasterImageDataUrl",
+    ()=>isSafeRasterImageDataUrl,
+    "isSafeRasterImageMimeType",
+    ()=>isSafeRasterImageMimeType,
     "sanitizeBoundedText",
     ()=>sanitizeBoundedText,
     "validateSafeHttpUrl",
@@ -415,12 +450,15 @@ function validateSafeHttpUrl(rawUrl) {
             error: "دسترسی به نشانی‌های متادیتای شبکه مسدود است."
         };
     }
+    const isLoopback = isLoopbackHost(parsed.hostname);
     const isInternal = isPrivateOrLoopbackHost(parsed.hostname);
     if (!options.allowPrivateHosts && isInternal) {
-        return {
-            valid: false,
-            error: "نشانی‌های شبکه داخلی یا لوکال برای دریافت مستقیم وب مجاز نیستند."
-        };
+        if (!(options.allowLoopbackOnly && isLoopback)) {
+            return {
+                valid: false,
+                error: options.allowLoopbackOnly ? "دسترسی به نشانی‌های شبکه داخلی سازمان (RFC1918/Internal) بدون مجوز صریح سرور مسدود است؛ تنها درگاه محلی (localhost) مجاز است." : "نشانی‌های شبکه داخلی یا لوکال برای دریافت مستقیم وب مجاز نیستند."
+            };
+        }
     }
     return {
         valid: true,
@@ -444,6 +482,26 @@ function isSafeHttpsUrl(rawUrl) {
 function sanitizeBoundedText(input, maxLen) {
     if (typeof input !== "string") return "";
     return input.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, maxLen).trim();
+}
+const SAFE_RASTER_IMAGE_MIMES = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "image/gif"
+]);
+function isSafeRasterImageMimeType(mimeType) {
+    if (typeof mimeType !== "string") return false;
+    return SAFE_RASTER_IMAGE_MIMES.has(mimeType.trim().toLowerCase());
+}
+function isSafeRasterImageDataUrl(rawUrl) {
+    let maxLength = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : 4_500_000;
+    if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > maxLength) {
+        return false;
+    }
+    const match = rawUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return false;
+    return isSafeRasterImageMimeType(match[1]);
 }
 if (typeof globalThis.$RefreshHelpers$ === 'object' && globalThis.$RefreshHelpers !== null) {
     __turbopack_context__.k.registerExports(__turbopack_context__.m, globalThis.$RefreshHelpers$);
@@ -626,6 +684,8 @@ __turbopack_context__.s([
     ()=>AUDIT_GENESIS_HASH,
     "computeAuditEventHash",
     ()=>computeAuditEventHash,
+    "computeBackendAuditEventHash",
+    ()=>computeBackendAuditEventHash,
     "verifyAuditChain",
     ()=>verifyAuditChain
 ]);
@@ -637,6 +697,35 @@ function bytesToHex(bytes) {
         hex += bytes[i].toString(16).padStart(2, "0");
     }
     return hex;
+}
+function canonicalSortJsonValue(value) {
+    if (Array.isArray(value)) {
+        return value.map(canonicalSortJsonValue);
+    }
+    if (value !== null && typeof value === "object") {
+        const sorted = {};
+        for (const key of Object.keys(value).sort()){
+            sorted[key] = canonicalSortJsonValue(value[key]);
+        }
+        return sorted;
+    }
+    return value;
+}
+async function computeBackendAuditEventHash(params) {
+    var _params_workspaceId, _params_details;
+    const payload = canonicalSortJsonValue({
+        v: "lenz-audit-v2",
+        prev: params.prevHash,
+        owner: params.ownerId,
+        actor: params.actorUid,
+        ws: (_params_workspaceId = params.workspaceId) !== null && _params_workspaceId !== void 0 ? _params_workspaceId : null,
+        action: params.action,
+        severity: params.severity,
+        details: (_params_details = params.details) !== null && _params_details !== void 0 ? _params_details : {}
+    });
+    const canonical = JSON.stringify(payload);
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", encoder.encode(canonical));
+    return bytesToHex(new Uint8Array(digest));
 }
 async function computeAuditEventHash(params) {
     const canonical = [
@@ -651,6 +740,9 @@ async function computeAuditEventHash(params) {
     const digest = await globalThis.crypto.subtle.digest("SHA-256", encoder.encode(canonical));
     return bytesToHex(new Uint8Array(digest));
 }
+function isBackendV2Event(ev) {
+    return "entryHash" in ev && "action" in ev && "actorUid" in ev && typeof ev.entryHash === "string";
+}
 async function verifyAuditChain(chronologicalEvents) {
     if (chronologicalEvents.length === 0) {
         return {
@@ -660,9 +752,11 @@ async function verifyAuditChain(chronologicalEvents) {
     }
     for(let i = 0; i < chronologicalEvents.length; i += 1){
         const ev = chronologicalEvents[i];
+        const currentHash = isBackendV2Event(ev) ? ev.entryHash : ev.eventHash;
         if (i > 0) {
             const previous = chronologicalEvents[i - 1];
-            if (ev.prevHash !== previous.eventHash) {
+            const previousHash = isBackendV2Event(previous) ? previous.entryHash : previous.eventHash;
+            if (ev.prevHash !== previousHash) {
                 return {
                     valid: false,
                     checkedCount: i + 1,
@@ -672,7 +766,16 @@ async function verifyAuditChain(chronologicalEvents) {
                 };
             }
         }
-        const recomputed = await computeAuditEventHash({
+        var _ev_workspaceId;
+        const recomputed = isBackendV2Event(ev) ? await computeBackendAuditEventHash({
+            prevHash: ev.prevHash,
+            ownerId: ev.ownerId,
+            actorUid: ev.actorUid,
+            workspaceId: (_ev_workspaceId = ev.workspaceId) !== null && _ev_workspaceId !== void 0 ? _ev_workspaceId : null,
+            action: ev.action,
+            severity: ev.severity,
+            details: ev.details
+        }) : await computeAuditEventHash({
             ownerId: ev.ownerId,
             prevHash: ev.prevHash,
             eventType: ev.eventType,
@@ -680,7 +783,7 @@ async function verifyAuditChain(chronologicalEvents) {
             summary: ev.summary,
             clientTimestampIso: ev.clientTimestampIso
         });
-        if (recomputed !== ev.eventHash) {
+        if (recomputed !== currentHash) {
             return {
                 valid: false,
                 checkedCount: i + 1,
@@ -1847,10 +1950,17 @@ function evaluatePassphraseStrength(passphrase) {
 // Unambiguous Crockford-like alphabet (no 0/O/I/1/L confusion when printed)
 const RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 function generateRecoveryKey() {
-    const bytes = randomBytes(48);
+    const targetLen = 48;
+    const alphabetLen = RECOVERY_ALPHABET.length;
+    const maxUnbiasedByte = Math.floor(256 / alphabetLen) * alphabetLen;
     let chars = "";
-    for(let i = 0; i < bytes.length; i += 1){
-        chars += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+    while(chars.length < targetLen){
+        const batch = randomBytes(64);
+        for(let i = 0; i < batch.length && chars.length < targetLen; i += 1){
+            if (batch[i] < maxUnbiasedByte) {
+                chars += RECOVERY_ALPHABET[batch[i] % alphabetLen];
+            }
+        }
     }
     const groups = [];
     for(let i = 0; i < chars.length; i += 6){
@@ -1951,6 +2061,9 @@ async function unwrapWorkspaceDek(wrapped, unwrappingKey, mode, aad) {
     const subtle = getSubtle();
     const iv = base64ToBytes(mode === "passphrase" ? wrapped.iv : wrapped.recoveryIv);
     const keyBytes = base64ToBytes(mode === "passphrase" ? wrapped.wrappedKey : wrapped.recoveryWrappedKey);
+    if (iv.byteLength !== 12 || keyBytes.byteLength < 32) {
+        throw new Error("پارامترهای بسته کلید فضای کاری نامعتبر است.");
+    }
     return subtle.unwrapKey("raw", keyBytes, unwrappingKey, {
         name: "AES-GCM",
         iv,
@@ -1986,6 +2099,9 @@ async function decryptJsonWithDek(dek, envelope, aad) {
     const subtle = getSubtle();
     const iv = base64ToBytes(envelope.iv);
     const ct = base64ToBytes(envelope.ct);
+    if (iv.byteLength !== 12 || ct.byteLength < 16) {
+        throw new Error("بردار اولیه یا رمزینه بسته رمزنگاری‌شده نامعتبر است.");
+    }
     const plainBuf = await subtle.decrypt({
         name: "AES-GCM",
         iv,
@@ -2278,44 +2394,94 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
         }
         const decryptedWs = await tryDecryptEnvelope(dek, wsData.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "workspaces", wsId));
         const docsPath = "".concat(wsPath, "/").concat(wsId, "/documents");
+        const sectionsPath = "".concat(wsPath, "/").concat(wsId, "/sections");
         const chunksPath = "".concat(wsPath, "/").concat(wsId, "/chunks");
         const tablesPath = "".concat(wsPath, "/").concat(wsId, "/tables");
         const factsPath = "".concat(wsPath, "/").concat(wsId, "/facts");
         const threadsPath = "".concat(wsPath, "/").concat(wsId, "/threads");
         try {
-            const [docsSnap, chunksSnap, tablesSnap, factsSnap, threadsSnap] = await Promise.all([
+            const [docsSnap, sectionsSnap, chunksSnap, tablesSnap, factsSnap, threadsSnap] = await Promise.all([
                 (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocs"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["query"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["collection"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], docsPath), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["where"])("ownerId", "==", uid), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["limit"])(150))),
+                (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocs"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["query"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["collection"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], sectionsPath), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["where"])("ownerId", "==", uid), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["limit"])(600))),
                 (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocs"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["query"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["collection"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], chunksPath), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["where"])("ownerId", "==", uid), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["limit"])(1000))),
                 (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocs"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["query"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["collection"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], tablesPath), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["where"])("ownerId", "==", uid), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["limit"])(250))),
                 (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocs"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["query"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["collection"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], factsPath), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["where"])("ownerId", "==", uid), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["limit"])(1500))),
                 (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["getDocs"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["query"])((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["collection"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], threadsPath), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["where"])("ownerId", "==", uid), (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["limit"])(50)))
             ]);
+            const sectionsByDoc = new Map();
+            for (const d of sectionsSnap.docs){
+                knownFirestoreDocPaths.add("".concat(sectionsPath, "/").concat(d.id));
+                const data = d.data();
+                var _data_id;
+                const sectionId = String((_data_id = data.id) !== null && _data_id !== void 0 ? _data_id : d.id);
+                var _data_documentId;
+                const docId = String((_data_documentId = data.documentId) !== null && _data_documentId !== void 0 ? _data_documentId : "");
+                const dec = await tryDecryptEnvelope(dek, data.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "sections", sectionId));
+                var _sectionsByDoc_get;
+                const arr = (_sectionsByDoc_get = sectionsByDoc.get(docId)) !== null && _sectionsByDoc_get !== void 0 ? _sectionsByDoc_get : [];
+                var _dec_title, _ref, _dec_headingPath, _ref1, _dec_text, _ref2, _dec_sectionSummary, _dec_sectionSummary1, _dec_extractionError, _dec_extractionError1;
+                arr.push({
+                    id: sectionId,
+                    documentId: docId,
+                    title: String((_ref = (_dec_title = dec === null || dec === void 0 ? void 0 : dec.title) !== null && _dec_title !== void 0 ? _dec_title : data.title) !== null && _ref !== void 0 ? _ref : "بخش"),
+                    headingPath: String((_ref1 = (_dec_headingPath = dec === null || dec === void 0 ? void 0 : dec.headingPath) !== null && _dec_headingPath !== void 0 ? _dec_headingPath : data.headingPath) !== null && _ref1 !== void 0 ? _ref1 : ""),
+                    text: String((_ref2 = (_dec_text = dec === null || dec === void 0 ? void 0 : dec.text) !== null && _dec_text !== void 0 ? _dec_text : data.text) !== null && _ref2 !== void 0 ? _ref2 : ""),
+                    position: typeof data.position === "number" ? data.position : 0,
+                    pageStart: typeof data.pageStart === "number" ? data.pageStart : undefined,
+                    pageEnd: typeof data.pageEnd === "number" ? data.pageEnd : undefined,
+                    startLine: typeof data.startLine === "number" ? data.startLine : 1,
+                    endLine: typeof data.endLine === "number" ? data.endLine : 1,
+                    childChunkIds: Array.isArray(data.childChunkIds) ? data.childChunkIds : [],
+                    tokenEstimate: typeof data.tokenEstimate === "number" ? data.tokenEstimate : 0,
+                    isTableSection: typeof data.isTableSection === "boolean" ? data.isTableSection : undefined,
+                    domains: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.domains) ? dec.domains : Array.isArray(data.domains) ? data.domains : [
+                        "general"
+                    ],
+                    sectionSummary: typeof ((_dec_sectionSummary = dec === null || dec === void 0 ? void 0 : dec.sectionSummary) !== null && _dec_sectionSummary !== void 0 ? _dec_sectionSummary : data.sectionSummary) === "string" ? String((_dec_sectionSummary1 = dec === null || dec === void 0 ? void 0 : dec.sectionSummary) !== null && _dec_sectionSummary1 !== void 0 ? _dec_sectionSummary1 : data.sectionSummary) : "",
+                    entities: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.entities) ? dec.entities : Array.isArray(data.entities) ? data.entities : undefined,
+                    temporalSpans: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.temporalSpans) ? dec.temporalSpans : Array.isArray(data.temporalSpans) ? data.temporalSpans : undefined,
+                    definedTerms: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.definedTerms) ? dec.definedTerms : Array.isArray(data.definedTerms) ? data.definedTerms : undefined,
+                    keyClaimsOrEvents: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.keyClaimsOrEvents) ? dec.keyClaimsOrEvents : Array.isArray(data.keyClaimsOrEvents) ? data.keyClaimsOrEvents : undefined,
+                    crossReferences: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.crossReferences) ? dec.crossReferences : Array.isArray(data.crossReferences) ? data.crossReferences : undefined,
+                    adaptiveAttributes: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.adaptiveAttributes) ? dec.adaptiveAttributes : Array.isArray(data.adaptiveAttributes) ? data.adaptiveAttributes : undefined,
+                    sensitivityFlags: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.sensitivityFlags) ? dec.sensitivityFlags : Array.isArray(data.sensitivityFlags) ? data.sensitivityFlags : undefined,
+                    extractionSource: data.extractionSource === "llm" ? "llm" : "deterministic_fallback",
+                    extractionError: typeof ((_dec_extractionError = dec === null || dec === void 0 ? void 0 : dec.extractionError) !== null && _dec_extractionError !== void 0 ? _dec_extractionError : data.extractionError) === "string" ? (_dec_extractionError1 = dec === null || dec === void 0 ? void 0 : dec.extractionError) !== null && _dec_extractionError1 !== void 0 ? _dec_extractionError1 : data.extractionError : undefined
+                });
+                sectionsByDoc.set(docId, arr);
+            }
             const chunksByDoc = new Map();
             for (const d of chunksSnap.docs){
                 knownFirestoreDocPaths.add("".concat(chunksPath, "/").concat(d.id));
                 const data = d.data();
-                var _data_id;
-                const chunkId = String((_data_id = data.id) !== null && _data_id !== void 0 ? _data_id : d.id);
-                var _data_documentId;
-                const docId = String((_data_documentId = data.documentId) !== null && _data_documentId !== void 0 ? _data_documentId : "");
+                var _data_id1;
+                const chunkId = String((_data_id1 = data.id) !== null && _data_id1 !== void 0 ? _data_id1 : d.id);
+                var _data_documentId1;
+                const docId = String((_data_documentId1 = data.documentId) !== null && _data_documentId1 !== void 0 ? _data_documentId1 : "");
                 const dec = await tryDecryptEnvelope(dek, data.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "chunks", chunkId));
                 var _chunksByDoc_get;
                 const arr = (_chunksByDoc_get = chunksByDoc.get(docId)) !== null && _chunksByDoc_get !== void 0 ? _chunksByDoc_get : [];
-                var _dec_section, _ref, _dec_pageLabel, _ref1, _dec_text, _ref2, _dec_headingPath, _dec_headingPath1, _dec_llmContext, _dec_llmContext1;
+                var _dec_section, _ref3, _dec_pageLabel, _ref4, _dec_text1, _ref5, _dec_headingPath1, _dec_headingPath2, _dec_llmContext, _dec_llmContext1;
                 arr.push({
                     id: chunkId,
-                    section: String((_ref = (_dec_section = dec === null || dec === void 0 ? void 0 : dec.section) !== null && _dec_section !== void 0 ? _dec_section : data.section) !== null && _ref !== void 0 ? _ref : ""),
-                    pageLabel: String((_ref1 = (_dec_pageLabel = dec === null || dec === void 0 ? void 0 : dec.pageLabel) !== null && _dec_pageLabel !== void 0 ? _dec_pageLabel : data.pageLabel) !== null && _ref1 !== void 0 ? _ref1 : ""),
-                    text: String((_ref2 = (_dec_text = dec === null || dec === void 0 ? void 0 : dec.text) !== null && _dec_text !== void 0 ? _dec_text : data.text) !== null && _ref2 !== void 0 ? _ref2 : ""),
+                    section: String((_ref3 = (_dec_section = dec === null || dec === void 0 ? void 0 : dec.section) !== null && _dec_section !== void 0 ? _dec_section : data.section) !== null && _ref3 !== void 0 ? _ref3 : ""),
+                    pageLabel: String((_ref4 = (_dec_pageLabel = dec === null || dec === void 0 ? void 0 : dec.pageLabel) !== null && _dec_pageLabel !== void 0 ? _dec_pageLabel : data.pageLabel) !== null && _ref4 !== void 0 ? _ref4 : ""),
+                    text: String((_ref5 = (_dec_text1 = dec === null || dec === void 0 ? void 0 : dec.text) !== null && _dec_text1 !== void 0 ? _dec_text1 : data.text) !== null && _ref5 !== void 0 ? _ref5 : ""),
                     position: typeof data.position === "number" ? data.position : undefined,
                     startLine: typeof data.startLine === "number" ? data.startLine : undefined,
                     endLine: typeof data.endLine === "number" ? data.endLine : undefined,
-                    headingPath: typeof ((_dec_headingPath = dec === null || dec === void 0 ? void 0 : dec.headingPath) !== null && _dec_headingPath !== void 0 ? _dec_headingPath : data.headingPath) === "string" ? (_dec_headingPath1 = dec === null || dec === void 0 ? void 0 : dec.headingPath) !== null && _dec_headingPath1 !== void 0 ? _dec_headingPath1 : data.headingPath : undefined,
+                    pageStart: typeof data.pageStart === "number" ? data.pageStart : undefined,
+                    pageEnd: typeof data.pageEnd === "number" ? data.pageEnd : undefined,
+                    parentSectionId: typeof data.parentSectionId === "string" ? data.parentSectionId : undefined,
+                    headingPath: typeof ((_dec_headingPath1 = dec === null || dec === void 0 ? void 0 : dec.headingPath) !== null && _dec_headingPath1 !== void 0 ? _dec_headingPath1 : data.headingPath) === "string" ? (_dec_headingPath2 = dec === null || dec === void 0 ? void 0 : dec.headingPath) !== null && _dec_headingPath2 !== void 0 ? _dec_headingPath2 : data.headingPath : undefined,
                     llmContext: typeof ((_dec_llmContext = dec === null || dec === void 0 ? void 0 : dec.llmContext) !== null && _dec_llmContext !== void 0 ? _dec_llmContext : data.llmContext) === "string" ? (_dec_llmContext1 = dec === null || dec === void 0 ? void 0 : dec.llmContext) !== null && _dec_llmContext1 !== void 0 ? _dec_llmContext1 : data.llmContext : undefined,
                     embeddingIndexId: typeof data.embeddingIndexId === "string" ? data.embeddingIndexId : undefined,
                     embedding: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.embedding) ? dec.embedding : Array.isArray(data.embedding) ? data.embedding : undefined,
                     isTable: typeof data.isTable === "boolean" ? data.isTable : undefined,
-                    crossReferences: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.crossReferences) ? dec.crossReferences : Array.isArray(data.crossReferences) ? data.crossReferences : undefined
+                    crossReferences: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.crossReferences) ? dec.crossReferences : Array.isArray(data.crossReferences) ? data.crossReferences : undefined,
+                    inheritedDomains: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.inheritedDomains) ? dec.inheritedDomains : Array.isArray(data.inheritedDomains) ? data.inheritedDomains : undefined,
+                    inheritedEntities: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.inheritedEntities) ? dec.inheritedEntities : Array.isArray(data.inheritedEntities) ? data.inheritedEntities : undefined,
+                    boundDefinitions: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.boundDefinitions) ? dec.boundDefinitions : Array.isArray(data.boundDefinitions) ? data.boundDefinitions : undefined
                 });
                 chunksByDoc.set(docId, arr);
             }
@@ -2324,22 +2490,22 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
             for (const d of tablesSnap.docs){
                 knownFirestoreDocPaths.add("".concat(tablesPath, "/").concat(d.id));
                 const data = d.data();
-                var _data_id1;
-                const shardId = String((_data_id1 = data.id) !== null && _data_id1 !== void 0 ? _data_id1 : d.id);
-                var _data_documentId1;
-                const docId = String((_data_documentId1 = data.documentId) !== null && _data_documentId1 !== void 0 ? _data_documentId1 : "");
+                var _data_id2;
+                const shardId = String((_data_id2 = data.id) !== null && _data_id2 !== void 0 ? _data_id2 : d.id);
+                var _data_documentId2;
+                const docId = String((_data_documentId2 = data.documentId) !== null && _data_documentId2 !== void 0 ? _data_documentId2 : "");
                 const parentTableId = typeof data.parentTableId === "string" && data.parentTableId ? data.parentTableId : shardId;
                 const dec = await tryDecryptEnvelope(dek, data.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "tables", shardId));
                 const key = "".concat(docId, "::").concat(parentTableId);
                 var _shardsByParent_get;
                 const list = (_shardsByParent_get = shardsByParent.get(key)) !== null && _shardsByParent_get !== void 0 ? _shardsByParent_get : [];
-                var _dec_documentTitle, _ref3, _dec_sheetName, _dec_sheetName1, _dec_currencyUnit, _dec_currencyUnit1, _dec_jalaliDate, _dec_jalaliDate1, _dec_isoDate, _dec_isoDate1;
+                var _dec_documentTitle, _ref6, _dec_sheetName, _dec_sheetName1, _dec_currencyUnit, _dec_currencyUnit1, _dec_jalaliDate, _dec_jalaliDate1, _dec_isoDate, _dec_isoDate1, _dec_tablePurpose, _dec_tablePurpose1;
                 list.push({
                     id: shardId,
                     parentTableId,
                     shardIndex: typeof data.shardIndex === "number" ? data.shardIndex : 0,
                     documentId: docId,
-                    documentTitle: String((_ref3 = (_dec_documentTitle = dec === null || dec === void 0 ? void 0 : dec.documentTitle) !== null && _dec_documentTitle !== void 0 ? _dec_documentTitle : data.documentTitle) !== null && _ref3 !== void 0 ? _ref3 : ""),
+                    documentTitle: String((_ref6 = (_dec_documentTitle = dec === null || dec === void 0 ? void 0 : dec.documentTitle) !== null && _dec_documentTitle !== void 0 ? _dec_documentTitle : data.documentTitle) !== null && _ref6 !== void 0 ? _ref6 : ""),
                     sheetName: typeof ((_dec_sheetName = dec === null || dec === void 0 ? void 0 : dec.sheetName) !== null && _dec_sheetName !== void 0 ? _dec_sheetName : data.sheetName) === "string" ? (_dec_sheetName1 = dec === null || dec === void 0 ? void 0 : dec.sheetName) !== null && _dec_sheetName1 !== void 0 ? _dec_sheetName1 : data.sheetName : undefined,
                     headers: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.headers) ? dec.headers : Array.isArray(data.headers) ? data.headers : [],
                     rows: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.rows) ? dec.rows : Array.isArray(data.rows) ? data.rows : [],
@@ -2347,7 +2513,13 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
                     truncatedRows: typeof data.truncatedRows === "number" ? data.truncatedRows : undefined,
                     currencyUnit: typeof ((_dec_currencyUnit = dec === null || dec === void 0 ? void 0 : dec.currencyUnit) !== null && _dec_currencyUnit !== void 0 ? _dec_currencyUnit : data.currencyUnit) === "string" ? (_dec_currencyUnit1 = dec === null || dec === void 0 ? void 0 : dec.currencyUnit) !== null && _dec_currencyUnit1 !== void 0 ? _dec_currencyUnit1 : data.currencyUnit : undefined,
                     jalaliDate: typeof ((_dec_jalaliDate = dec === null || dec === void 0 ? void 0 : dec.jalaliDate) !== null && _dec_jalaliDate !== void 0 ? _dec_jalaliDate : data.jalaliDate) === "string" ? (_dec_jalaliDate1 = dec === null || dec === void 0 ? void 0 : dec.jalaliDate) !== null && _dec_jalaliDate1 !== void 0 ? _dec_jalaliDate1 : data.jalaliDate : undefined,
-                    isoDate: typeof ((_dec_isoDate = dec === null || dec === void 0 ? void 0 : dec.isoDate) !== null && _dec_isoDate !== void 0 ? _dec_isoDate : data.isoDate) === "string" ? (_dec_isoDate1 = dec === null || dec === void 0 ? void 0 : dec.isoDate) !== null && _dec_isoDate1 !== void 0 ? _dec_isoDate1 : data.isoDate : undefined
+                    isoDate: typeof ((_dec_isoDate = dec === null || dec === void 0 ? void 0 : dec.isoDate) !== null && _dec_isoDate !== void 0 ? _dec_isoDate : data.isoDate) === "string" ? (_dec_isoDate1 = dec === null || dec === void 0 ? void 0 : dec.isoDate) !== null && _dec_isoDate1 !== void 0 ? _dec_isoDate1 : data.isoDate : undefined,
+                    parentSectionId: typeof data.parentSectionId === "string" ? data.parentSectionId : undefined,
+                    tablePurpose: typeof ((_dec_tablePurpose = dec === null || dec === void 0 ? void 0 : dec.tablePurpose) !== null && _dec_tablePurpose !== void 0 ? _dec_tablePurpose : data.tablePurpose) === "string" ? (_dec_tablePurpose1 = dec === null || dec === void 0 ? void 0 : dec.tablePurpose) !== null && _dec_tablePurpose1 !== void 0 ? _dec_tablePurpose1 : data.tablePurpose : undefined,
+                    columnSemantics: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.columnSemantics) ? dec.columnSemantics : Array.isArray(data.columnSemantics) ? data.columnSemantics : undefined,
+                    footnotes: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.footnotes) ? dec.footnotes : Array.isArray(data.footnotes) ? data.footnotes : undefined,
+                    keyTakeaways: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.keyTakeaways) ? dec.keyTakeaways : Array.isArray(data.keyTakeaways) ? data.keyTakeaways : undefined,
+                    extractionSource: data.extractionSource === "llm" || data.extractionSource === "deterministic_fallback" ? data.extractionSource : undefined
                 });
                 shardsByParent.set(key, list);
             }
@@ -2369,7 +2541,13 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
                     truncatedRows: first.truncatedRows,
                     currencyUnit: first.currencyUnit,
                     jalaliDate: first.jalaliDate,
-                    isoDate: first.isoDate
+                    isoDate: first.isoDate,
+                    parentSectionId: first.parentSectionId,
+                    tablePurpose: first.tablePurpose,
+                    columnSemantics: first.columnSemantics,
+                    footnotes: first.footnotes,
+                    keyTakeaways: first.keyTakeaways,
+                    extractionSource: first.extractionSource
                 });
                 tablesByDoc.set(first.documentId, arr);
             }
@@ -2377,23 +2555,23 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
             for (const d of factsSnap.docs){
                 knownFirestoreDocPaths.add("".concat(factsPath, "/").concat(d.id));
                 const data = d.data();
-                var _data_id2;
-                const factId = String((_data_id2 = data.id) !== null && _data_id2 !== void 0 ? _data_id2 : d.id);
-                var _data_documentId2;
-                const docId = String((_data_documentId2 = data.documentId) !== null && _data_documentId2 !== void 0 ? _data_documentId2 : "");
+                var _data_id3;
+                const factId = String((_data_id3 = data.id) !== null && _data_id3 !== void 0 ? _data_id3 : d.id);
+                var _data_documentId3;
+                const docId = String((_data_documentId3 = data.documentId) !== null && _data_documentId3 !== void 0 ? _data_documentId3 : "");
                 const dec = await tryDecryptEnvelope(dek, data.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "facts", factId));
                 var _factsByDoc_get;
                 const arr = (_factsByDoc_get = factsByDoc.get(docId)) !== null && _factsByDoc_get !== void 0 ? _factsByDoc_get : [];
-                var _dec_documentTitle1, _ref4, _dec_metric, _ref5, _dec_entity, _dec_entity1, _dec_numericValue, _ref6, _dec_rawValueText, _ref7, _dec_unit, _dec_unit1, _dec_currency, _dec_currency1, _dec_jalaliDate2, _dec_jalaliDate3, _dec_isoDate2, _dec_isoDate3, _dec_fiscalPeriod, _dec_fiscalPeriod1;
+                var _dec_documentTitle1, _ref7, _dec_metric, _ref8, _dec_entity, _dec_entity1, _dec_numericValue, _ref9, _dec_rawValueText, _ref10, _dec_unit, _dec_unit1, _dec_currency, _dec_currency1, _dec_jalaliDate2, _dec_jalaliDate3, _dec_isoDate2, _dec_isoDate3, _dec_fiscalPeriod, _dec_fiscalPeriod1;
                 arr.push({
                     id: factId,
                     documentId: docId,
-                    documentTitle: String((_ref4 = (_dec_documentTitle1 = dec === null || dec === void 0 ? void 0 : dec.documentTitle) !== null && _dec_documentTitle1 !== void 0 ? _dec_documentTitle1 : data.documentTitle) !== null && _ref4 !== void 0 ? _ref4 : ""),
+                    documentTitle: String((_ref7 = (_dec_documentTitle1 = dec === null || dec === void 0 ? void 0 : dec.documentTitle) !== null && _dec_documentTitle1 !== void 0 ? _dec_documentTitle1 : data.documentTitle) !== null && _ref7 !== void 0 ? _ref7 : ""),
                     chunkId: typeof data.chunkId === "string" ? data.chunkId : undefined,
-                    metric: String((_ref5 = (_dec_metric = dec === null || dec === void 0 ? void 0 : dec.metric) !== null && _dec_metric !== void 0 ? _dec_metric : data.metric) !== null && _ref5 !== void 0 ? _ref5 : ""),
+                    metric: String((_ref8 = (_dec_metric = dec === null || dec === void 0 ? void 0 : dec.metric) !== null && _dec_metric !== void 0 ? _dec_metric : data.metric) !== null && _ref8 !== void 0 ? _ref8 : ""),
                     entity: typeof ((_dec_entity = dec === null || dec === void 0 ? void 0 : dec.entity) !== null && _dec_entity !== void 0 ? _dec_entity : data.entity) === "string" ? (_dec_entity1 = dec === null || dec === void 0 ? void 0 : dec.entity) !== null && _dec_entity1 !== void 0 ? _dec_entity1 : data.entity : undefined,
-                    numericValue: Number((_ref6 = (_dec_numericValue = dec === null || dec === void 0 ? void 0 : dec.numericValue) !== null && _dec_numericValue !== void 0 ? _dec_numericValue : data.numericValue) !== null && _ref6 !== void 0 ? _ref6 : 0),
-                    rawValueText: String((_ref7 = (_dec_rawValueText = dec === null || dec === void 0 ? void 0 : dec.rawValueText) !== null && _dec_rawValueText !== void 0 ? _dec_rawValueText : data.rawValueText) !== null && _ref7 !== void 0 ? _ref7 : ""),
+                    numericValue: Number((_ref9 = (_dec_numericValue = dec === null || dec === void 0 ? void 0 : dec.numericValue) !== null && _dec_numericValue !== void 0 ? _dec_numericValue : data.numericValue) !== null && _ref9 !== void 0 ? _ref9 : 0),
+                    rawValueText: String((_ref10 = (_dec_rawValueText = dec === null || dec === void 0 ? void 0 : dec.rawValueText) !== null && _dec_rawValueText !== void 0 ? _dec_rawValueText : data.rawValueText) !== null && _ref10 !== void 0 ? _ref10 : ""),
                     unit: typeof ((_dec_unit = dec === null || dec === void 0 ? void 0 : dec.unit) !== null && _dec_unit !== void 0 ? _dec_unit : data.unit) === "string" ? (_dec_unit1 = dec === null || dec === void 0 ? void 0 : dec.unit) !== null && _dec_unit1 !== void 0 ? _dec_unit1 : data.unit : undefined,
                     currency: typeof ((_dec_currency = dec === null || dec === void 0 ? void 0 : dec.currency) !== null && _dec_currency !== void 0 ? _dec_currency : data.currency) === "string" ? (_dec_currency1 = dec === null || dec === void 0 ? void 0 : dec.currency) !== null && _dec_currency1 !== void 0 ? _dec_currency1 : data.currency : undefined,
                     jalaliDate: typeof ((_dec_jalaliDate2 = dec === null || dec === void 0 ? void 0 : dec.jalaliDate) !== null && _dec_jalaliDate2 !== void 0 ? _dec_jalaliDate2 : data.jalaliDate) === "string" ? (_dec_jalaliDate3 = dec === null || dec === void 0 ? void 0 : dec.jalaliDate) !== null && _dec_jalaliDate3 !== void 0 ? _dec_jalaliDate3 : data.jalaliDate : undefined,
@@ -2407,25 +2585,27 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
             for (const d of docsSnap.docs){
                 knownFirestoreDocPaths.add("".concat(docsPath, "/").concat(d.id));
                 const data = d.data();
-                var _data_id3;
-                const id = String((_data_id3 = data.id) !== null && _data_id3 !== void 0 ? _data_id3 : d.id);
+                var _data_id4;
+                const id = String((_data_id4 = data.id) !== null && _data_id4 !== void 0 ? _data_id4 : d.id);
                 const dec = await tryDecryptEnvelope(dek, data.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "documents", id));
                 var _chunksByDoc_get1;
                 const docChunks = ((_chunksByDoc_get1 = chunksByDoc.get(id)) !== null && _chunksByDoc_get1 !== void 0 ? _chunksByDoc_get1 : []).sort((a, b)=>{
                     var _a_position, _b_position;
                     return ((_a_position = a.position) !== null && _a_position !== void 0 ? _a_position : 0) - ((_b_position = b.position) !== null && _b_position !== void 0 ? _b_position : 0);
                 });
-                var _dec_title, _ref8, _dec_folderPath, _dec_folderPath1, _data_status, _dec_summary, _ref9, _dec_jalaliDate4, _dec_isoDate4, _dec_fiscalPeriod2, _dec_documentCategory;
+                var _sectionsByDoc_get1;
+                const docSections = ((_sectionsByDoc_get1 = sectionsByDoc.get(id)) !== null && _sectionsByDoc_get1 !== void 0 ? _sectionsByDoc_get1 : []).sort((a, b)=>a.position - b.position);
+                var _dec_title1, _ref11, _dec_folderPath, _dec_folderPath1, _data_status, _dec_summary, _ref12, _dec_jalaliDate4, _dec_isoDate4, _dec_fiscalPeriod2, _dec_documentCategory, _dec_timelineSummary;
                 documents.push({
                     id,
-                    title: String((_ref8 = (_dec_title = dec === null || dec === void 0 ? void 0 : dec.title) !== null && _dec_title !== void 0 ? _dec_title : data.title) !== null && _ref8 !== void 0 ? _ref8 : "سند بدون عنوان"),
+                    title: String((_ref11 = (_dec_title1 = dec === null || dec === void 0 ? void 0 : dec.title) !== null && _dec_title1 !== void 0 ? _dec_title1 : data.title) !== null && _ref11 !== void 0 ? _ref11 : "سند بدون عنوان"),
                     format: data.format,
                     folderId: typeof data.folderId === "string" ? data.folderId : null,
                     folderPath: typeof ((_dec_folderPath = dec === null || dec === void 0 ? void 0 : dec.folderPath) !== null && _dec_folderPath !== void 0 ? _dec_folderPath : data.folderPath) === "string" ? (_dec_folderPath1 = dec === null || dec === void 0 ? void 0 : dec.folderPath) !== null && _dec_folderPath1 !== void 0 ? _dec_folderPath1 : data.folderPath : undefined,
                     status: (_data_status = data.status) !== null && _data_status !== void 0 ? _data_status : "ready",
                     sizeBytes: typeof data.sizeBytes === "number" ? data.sizeBytes : 0,
                     updatedAt: dek && data.encryptedPayload ? "رمزنگاری‌شده (E2E)" : "ذخیره‌شده در پایگاه داده",
-                    summary: String((_ref9 = (_dec_summary = dec === null || dec === void 0 ? void 0 : dec.summary) !== null && _dec_summary !== void 0 ? _dec_summary : data.summary) !== null && _ref9 !== void 0 ? _ref9 : ""),
+                    summary: String((_ref12 = (_dec_summary = dec === null || dec === void 0 ? void 0 : dec.summary) !== null && _dec_summary !== void 0 ? _dec_summary : data.summary) !== null && _ref12 !== void 0 ? _ref12 : ""),
                     parseStrategy: data.parseStrategy,
                     chunkingPolicyVersion: data.chunkingPolicyVersion,
                     embeddingIndexId: data.embeddingIndexId,
@@ -2436,6 +2616,14 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
                     fiscalPeriod: (_dec_fiscalPeriod2 = dec === null || dec === void 0 ? void 0 : dec.fiscalPeriod) !== null && _dec_fiscalPeriod2 !== void 0 ? _dec_fiscalPeriod2 : data.fiscalPeriod,
                     documentCategory: (_dec_documentCategory = dec === null || dec === void 0 ? void 0 : dec.documentCategory) !== null && _dec_documentCategory !== void 0 ? _dec_documentCategory : data.documentCategory,
                     supersedesDocId: data.supersedesDocId,
+                    domains: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.domains) ? dec.domains : Array.isArray(data.domains) ? data.domains : undefined,
+                    timelineSummary: (_dec_timelineSummary = dec === null || dec === void 0 ? void 0 : dec.timelineSummary) !== null && _dec_timelineSummary !== void 0 ? _dec_timelineSummary : data.timelineSummary,
+                    sectionCount: typeof data.sectionCount === "number" ? data.sectionCount : docSections.length > 0 ? docSections.length : undefined,
+                    entityCount: typeof data.entityCount === "number" ? data.entityCount : undefined,
+                    glossaryCount: typeof data.glossaryCount === "number" ? data.glossaryCount : undefined,
+                    sensitivitySummary: Array.isArray(dec === null || dec === void 0 ? void 0 : dec.sensitivitySummary) ? dec.sensitivitySummary : Array.isArray(data.sensitivitySummary) ? data.sensitivitySummary : undefined,
+                    extractionStatus: data.extractionStatus,
+                    sections: docSections.length > 0 ? docSections : undefined,
                     extractedTables: tablesByDoc.get(id),
                     extractedFacts: factsByDoc.get(id),
                     chunks: docChunks
@@ -2445,14 +2633,14 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
             for (const d of threadsSnap.docs){
                 knownFirestoreDocPaths.add("".concat(threadsPath, "/").concat(d.id));
                 const data = d.data();
-                var _data_id4;
-                const threadId = String((_data_id4 = data.id) !== null && _data_id4 !== void 0 ? _data_id4 : d.id);
+                var _data_id5;
+                const threadId = String((_data_id5 = data.id) !== null && _data_id5 !== void 0 ? _data_id5 : d.id);
                 const dec = await tryDecryptEnvelope(dek, data.encryptedPayload, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "threads", threadId));
                 const rawIncludeGlobal = typeof (dec === null || dec === void 0 ? void 0 : dec.includeGlobalLibrary) === "boolean" ? dec.includeGlobalLibrary : typeof data.includeGlobalLibrary === "boolean" ? data.includeGlobalLibrary : undefined;
-                var _dec_title1, _ref10;
+                var _dec_title2, _ref13;
                 threads.push({
                     id: threadId,
-                    title: String((_ref10 = (_dec_title1 = dec === null || dec === void 0 ? void 0 : dec.title) !== null && _dec_title1 !== void 0 ? _dec_title1 : data.title) !== null && _ref10 !== void 0 ? _ref10 : "گفت‌وگوی پژوهشی"),
+                    title: String((_ref13 = (_dec_title2 = dec === null || dec === void 0 ? void 0 : dec.title) !== null && _dec_title2 !== void 0 ? _dec_title2 : data.title) !== null && _ref13 !== void 0 ? _ref13 : "گفت‌وگوی پژوهشی"),
                     updatedAt: dek && data.encryptedPayload ? "رمزنگاری‌شده" : "ذخیره‌شده",
                     mode: data.mode === "agentic" ? "agentic" : "grounded",
                     includeGlobalLibrary: rawIncludeGlobal,
@@ -2461,22 +2649,22 @@ async function loadUserWorkspacesFromFirestore(uid, vaultContext) {
             }
             const loadedFolders = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["sanitizeFoldersInput"])(Array.isArray(decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.folders) ? decryptedWs.folders : Array.isArray(wsData.folders) ? wsData.folders : []);
             const syncedDocs = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$directory$2d$tree$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["refreshDocumentFolderPaths"])(documents, loadedFolders);
-            var _decryptedWs_name, _ref11, _decryptedWs_description, _ref12, _decryptedWs_scope, _ref13, _decryptedWs_globalLibraryPolicy, _ref14;
+            var _decryptedWs_name, _ref14, _decryptedWs_description, _ref15, _decryptedWs_scope, _ref16, _decryptedWs_globalLibraryPolicy, _ref17;
             workspaces.push({
                 id: wsId,
-                name: String((_ref11 = (_decryptedWs_name = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.name) !== null && _decryptedWs_name !== void 0 ? _decryptedWs_name : wsData.name) !== null && _ref11 !== void 0 ? _ref11 : "فضای کاری"),
-                description: String((_ref12 = (_decryptedWs_description = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.description) !== null && _decryptedWs_description !== void 0 ? _decryptedWs_description : wsData.description) !== null && _ref12 !== void 0 ? _ref12 : ""),
+                name: String((_ref14 = (_decryptedWs_name = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.name) !== null && _decryptedWs_name !== void 0 ? _decryptedWs_name : wsData.name) !== null && _ref14 !== void 0 ? _ref14 : "فضای کاری"),
+                description: String((_ref15 = (_decryptedWs_description = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.description) !== null && _decryptedWs_description !== void 0 ? _decryptedWs_description : wsData.description) !== null && _ref15 !== void 0 ? _ref15 : ""),
                 updatedAt: dek && wsData.encryptedPayload ? "همگام‌سازی رمزنگاری‌شده" : "همگام‌سازی‌شده",
                 folders: loadedFolders,
                 documents: syncedDocs,
-                scope: (_ref13 = (_decryptedWs_scope = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.scope) !== null && _decryptedWs_scope !== void 0 ? _decryptedWs_scope : wsData.scope) !== null && _ref13 !== void 0 ? _ref13 : {
+                scope: (_ref16 = (_decryptedWs_scope = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.scope) !== null && _decryptedWs_scope !== void 0 ? _decryptedWs_scope : wsData.scope) !== null && _ref16 !== void 0 ? _ref16 : {
                     all: true,
                     folderIds: [],
                     excludedFolderIds: [],
                     documentIds: [],
                     excludedDocumentIds: []
                 },
-                globalLibraryPolicy: (_ref14 = (_decryptedWs_globalLibraryPolicy = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.globalLibraryPolicy) !== null && _decryptedWs_globalLibraryPolicy !== void 0 ? _decryptedWs_globalLibraryPolicy : wsData.globalLibraryPolicy) !== null && _ref14 !== void 0 ? _ref14 : {
+                globalLibraryPolicy: (_ref17 = (_decryptedWs_globalLibraryPolicy = decryptedWs === null || decryptedWs === void 0 ? void 0 : decryptedWs.globalLibraryPolicy) !== null && _decryptedWs_globalLibraryPolicy !== void 0 ? _decryptedWs_globalLibraryPolicy : wsData.globalLibraryPolicy) !== null && _ref17 !== void 0 ? _ref17 : {
                     enabled: true,
                     scope: {
                         all: true,
@@ -2630,10 +2818,10 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
         }
     };
     for (const d of workspace.documents.slice(0, 150)){
-        var _d_parseStrategy, _d_chunkingPolicyVersion, _d_embeddingIndexId, _d_supersedesDocId, _d_extractedTables, _d_extractedFacts, _d_folderPath, _d_jalaliDate, _d_isoDate, _d_fiscalPeriod, _d_documentCategory, _d_folderPath1, _d_parseStrategy1, _d_chunkingPolicyVersion1, _d_embeddingIndexId1, _d_jalaliDate1, _d_isoDate1, _d_fiscalPeriod1, _d_documentCategory1, _d_supersedesDocId1, _d_extractedTables1, _d_extractedFacts1;
+        var _d_parseStrategy, _d_chunkingPolicyVersion, _d_embeddingIndexId, _d_supersedesDocId, _d_extractedTables, _d_extractedFacts, _d_sections, _d_folderPath, _d_jalaliDate, _d_isoDate, _d_fiscalPeriod, _d_documentCategory, _d_domains, _d_sensitivitySummary, _d_folderPath1, _d_parseStrategy1, _d_chunkingPolicyVersion1, _d_embeddingIndexId1, _d_jalaliDate1, _d_isoDate1, _d_fiscalPeriod1, _d_documentCategory1, _d_supersedesDocId1, _d_extractedTables1, _d_extractedFacts1, _d_domains1, _d_sections1, _d_sensitivitySummary1;
         const docId = sanitizeFirestoreId(d.id, "doc");
         const docPath = "".concat(wsDocPath, "/documents/").concat(docId);
-        var _d_extractedTables_length, _d_extractedFacts_length, _d_extractedTables_length1, _d_extractedFacts_length1;
+        var _d_extractedTables_length, _d_extractedFacts_length, _d_sectionCount, _d_extractedTables_length1, _d_extractedFacts_length1, _d_sectionCount1;
         const docMutable = dek ? {
             title: ENCRYPTED_PLACEHOLDER,
             folderId: d.folderId ? String(d.folderId).slice(0, 128) : null,
@@ -2649,6 +2837,10 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
             chunkCount: d.chunks.length,
             tableCount: (_d_extractedTables_length = (_d_extractedTables = d.extractedTables) === null || _d_extractedTables === void 0 ? void 0 : _d_extractedTables.length) !== null && _d_extractedTables_length !== void 0 ? _d_extractedTables_length : 0,
             factCount: (_d_extractedFacts_length = (_d_extractedFacts = d.extractedFacts) === null || _d_extractedFacts === void 0 ? void 0 : _d_extractedFacts.length) !== null && _d_extractedFacts_length !== void 0 ? _d_extractedFacts_length : 0,
+            sectionCount: (_d_sectionCount = d.sectionCount) !== null && _d_sectionCount !== void 0 ? _d_sectionCount : (_d_sections = d.sections) === null || _d_sections === void 0 ? void 0 : _d_sections.length,
+            entityCount: d.entityCount,
+            glossaryCount: d.glossaryCount,
+            extractionStatus: d.extractionStatus,
             encryptedPayload: await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["encryptJsonWithDek"])(dek, {
                 title: (d.title || "سند").slice(0, 250),
                 summary: (d.summary || "").slice(0, 4000),
@@ -2656,7 +2848,10 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                 jalaliDate: (_d_jalaliDate = d.jalaliDate) === null || _d_jalaliDate === void 0 ? void 0 : _d_jalaliDate.slice(0, 32),
                 isoDate: (_d_isoDate = d.isoDate) === null || _d_isoDate === void 0 ? void 0 : _d_isoDate.slice(0, 32),
                 fiscalPeriod: (_d_fiscalPeriod = d.fiscalPeriod) === null || _d_fiscalPeriod === void 0 ? void 0 : _d_fiscalPeriod.slice(0, 64),
-                documentCategory: (_d_documentCategory = d.documentCategory) === null || _d_documentCategory === void 0 ? void 0 : _d_documentCategory.slice(0, 64)
+                documentCategory: (_d_documentCategory = d.documentCategory) === null || _d_documentCategory === void 0 ? void 0 : _d_documentCategory.slice(0, 64),
+                domains: (_d_domains = d.domains) === null || _d_domains === void 0 ? void 0 : _d_domains.slice(0, 12),
+                timelineSummary: d.timelineSummary,
+                sensitivitySummary: (_d_sensitivitySummary = d.sensitivitySummary) === null || _d_sensitivitySummary === void 0 ? void 0 : _d_sensitivitySummary.slice(0, 8)
             }, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "documents", docId), keyVersion)
         } : {
             title: (d.title || "سند").slice(0, 250),
@@ -2677,7 +2872,14 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
             supersedesDocId: (_d_supersedesDocId1 = d.supersedesDocId) === null || _d_supersedesDocId1 === void 0 ? void 0 : _d_supersedesDocId1.slice(0, 128),
             chunkCount: d.chunks.length,
             tableCount: (_d_extractedTables_length1 = (_d_extractedTables1 = d.extractedTables) === null || _d_extractedTables1 === void 0 ? void 0 : _d_extractedTables1.length) !== null && _d_extractedTables_length1 !== void 0 ? _d_extractedTables_length1 : 0,
-            factCount: (_d_extractedFacts_length1 = (_d_extractedFacts1 = d.extractedFacts) === null || _d_extractedFacts1 === void 0 ? void 0 : _d_extractedFacts1.length) !== null && _d_extractedFacts_length1 !== void 0 ? _d_extractedFacts_length1 : 0
+            factCount: (_d_extractedFacts_length1 = (_d_extractedFacts1 = d.extractedFacts) === null || _d_extractedFacts1 === void 0 ? void 0 : _d_extractedFacts1.length) !== null && _d_extractedFacts_length1 !== void 0 ? _d_extractedFacts_length1 : 0,
+            domains: (_d_domains1 = d.domains) === null || _d_domains1 === void 0 ? void 0 : _d_domains1.slice(0, 12),
+            timelineSummary: d.timelineSummary,
+            sectionCount: (_d_sectionCount1 = d.sectionCount) !== null && _d_sectionCount1 !== void 0 ? _d_sectionCount1 : (_d_sections1 = d.sections) === null || _d_sections1 === void 0 ? void 0 : _d_sections1.length,
+            entityCount: d.entityCount,
+            glossaryCount: d.glossaryCount,
+            sensitivitySummary: (_d_sensitivitySummary1 = d.sensitivitySummary) === null || _d_sensitivitySummary1 === void 0 ? void 0 : _d_sensitivitySummary1.slice(0, 8),
+            extractionStatus: d.extractionStatus
         };
         await enqueueUpsert((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["doc"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], "users", uid, "workspaces", wsId, "documents", docId), docPath, {
             id: docId,
@@ -2685,8 +2887,74 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
             workspaceId: wsId,
             format: d.format
         }, docMutable);
+        var _d_sections2;
+        // Persist unified Parent Sections with structured LLM metadata
+        for (const sec of ((_d_sections2 = d.sections) !== null && _d_sections2 !== void 0 ? _d_sections2 : []).slice(0, 120)){
+            var _sec_sectionSummary, _sec_entities, _sec_temporalSpans, _sec_definedTerms, _sec_keyClaimsOrEvents, _sec_crossReferences, _sec_adaptiveAttributes, _sec_sensitivityFlags, _sec_extractionError, _sec_sectionSummary1, _sec_entities1, _sec_temporalSpans1, _sec_definedTerms1, _sec_keyClaimsOrEvents1, _sec_crossReferences1, _sec_adaptiveAttributes1, _sec_sensitivityFlags1, _sec_extractionError1;
+            const sectionId = sanitizeFirestoreId(sec.id, "sec");
+            const sectionPath = "".concat(wsDocPath, "/sections/").concat(sectionId);
+            const sectionMutable = dek ? {
+                title: ENCRYPTED_PLACEHOLDER,
+                headingPath: ENCRYPTED_PLACEHOLDER,
+                text: ENCRYPTED_PLACEHOLDER,
+                position: sec.position,
+                pageStart: sec.pageStart,
+                pageEnd: sec.pageEnd,
+                startLine: sec.startLine,
+                endLine: sec.endLine,
+                tokenEstimate: sec.tokenEstimate,
+                isTableSection: sec.isTableSection,
+                domains: [
+                    "general"
+                ],
+                extractionSource: sec.extractionSource,
+                encryptedPayload: await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["encryptJsonWithDek"])(dek, {
+                    title: (sec.title || "بخش").slice(0, 300),
+                    headingPath: (sec.headingPath || sec.title || "بخش").slice(0, 600),
+                    text: (sec.text || " ").slice(0, 28000),
+                    domains: sec.domains.slice(0, 8),
+                    sectionSummary: (_sec_sectionSummary = sec.sectionSummary) === null || _sec_sectionSummary === void 0 ? void 0 : _sec_sectionSummary.slice(0, 800),
+                    entities: (_sec_entities = sec.entities) === null || _sec_entities === void 0 ? void 0 : _sec_entities.slice(0, 24),
+                    temporalSpans: (_sec_temporalSpans = sec.temporalSpans) === null || _sec_temporalSpans === void 0 ? void 0 : _sec_temporalSpans.slice(0, 12),
+                    definedTerms: (_sec_definedTerms = sec.definedTerms) === null || _sec_definedTerms === void 0 ? void 0 : _sec_definedTerms.slice(0, 16),
+                    keyClaimsOrEvents: (_sec_keyClaimsOrEvents = sec.keyClaimsOrEvents) === null || _sec_keyClaimsOrEvents === void 0 ? void 0 : _sec_keyClaimsOrEvents.slice(0, 12),
+                    crossReferences: (_sec_crossReferences = sec.crossReferences) === null || _sec_crossReferences === void 0 ? void 0 : _sec_crossReferences.slice(0, 24),
+                    adaptiveAttributes: (_sec_adaptiveAttributes = sec.adaptiveAttributes) === null || _sec_adaptiveAttributes === void 0 ? void 0 : _sec_adaptiveAttributes.slice(0, 16),
+                    sensitivityFlags: (_sec_sensitivityFlags = sec.sensitivityFlags) === null || _sec_sensitivityFlags === void 0 ? void 0 : _sec_sensitivityFlags.slice(0, 8),
+                    extractionError: (_sec_extractionError = sec.extractionError) === null || _sec_extractionError === void 0 ? void 0 : _sec_extractionError.slice(0, 260)
+                }, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "sections", sectionId), keyVersion)
+            } : {
+                title: (sec.title || "بخش").slice(0, 300),
+                headingPath: (sec.headingPath || sec.title || "بخش").slice(0, 600),
+                text: (sec.text || " ").slice(0, 28000),
+                position: sec.position,
+                pageStart: sec.pageStart,
+                pageEnd: sec.pageEnd,
+                startLine: sec.startLine,
+                endLine: sec.endLine,
+                tokenEstimate: sec.tokenEstimate,
+                isTableSection: sec.isTableSection,
+                domains: sec.domains.slice(0, 8),
+                sectionSummary: (_sec_sectionSummary1 = sec.sectionSummary) === null || _sec_sectionSummary1 === void 0 ? void 0 : _sec_sectionSummary1.slice(0, 800),
+                entities: (_sec_entities1 = sec.entities) === null || _sec_entities1 === void 0 ? void 0 : _sec_entities1.slice(0, 24),
+                temporalSpans: (_sec_temporalSpans1 = sec.temporalSpans) === null || _sec_temporalSpans1 === void 0 ? void 0 : _sec_temporalSpans1.slice(0, 12),
+                definedTerms: (_sec_definedTerms1 = sec.definedTerms) === null || _sec_definedTerms1 === void 0 ? void 0 : _sec_definedTerms1.slice(0, 16),
+                keyClaimsOrEvents: (_sec_keyClaimsOrEvents1 = sec.keyClaimsOrEvents) === null || _sec_keyClaimsOrEvents1 === void 0 ? void 0 : _sec_keyClaimsOrEvents1.slice(0, 12),
+                crossReferences: (_sec_crossReferences1 = sec.crossReferences) === null || _sec_crossReferences1 === void 0 ? void 0 : _sec_crossReferences1.slice(0, 24),
+                adaptiveAttributes: (_sec_adaptiveAttributes1 = sec.adaptiveAttributes) === null || _sec_adaptiveAttributes1 === void 0 ? void 0 : _sec_adaptiveAttributes1.slice(0, 16),
+                sensitivityFlags: (_sec_sensitivityFlags1 = sec.sensitivityFlags) === null || _sec_sensitivityFlags1 === void 0 ? void 0 : _sec_sensitivityFlags1.slice(0, 8),
+                extractionSource: sec.extractionSource,
+                extractionError: (_sec_extractionError1 = sec.extractionError) === null || _sec_extractionError1 === void 0 ? void 0 : _sec_extractionError1.slice(0, 260)
+            };
+            await enqueueUpsert((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["doc"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], "users", uid, "workspaces", wsId, "sections", sectionId), sectionPath, {
+                id: sectionId,
+                ownerId: uid,
+                workspaceId: wsId,
+                documentId: docId
+            }, sectionMutable);
+        }
         for (const ch of d.chunks.slice(0, 160)){
-            var _ch_embeddingIndexId, _ch_headingPath, _ch_llmContext, _ch_crossReferences, _ch_headingPath1, _ch_llmContext1, _ch_embeddingIndexId1, _ch_crossReferences1;
+            var _ch_embeddingIndexId, _ch_headingPath, _ch_llmContext, _ch_crossReferences, _ch_inheritedDomains, _ch_inheritedEntities, _ch_boundDefinitions, _ch_headingPath1, _ch_llmContext1, _ch_embeddingIndexId1, _ch_crossReferences1, _ch_inheritedDomains1, _ch_inheritedEntities1, _ch_boundDefinitions1;
             const chunkId = sanitizeFirestoreId(ch.id, "ch");
             const chunkPath = "".concat(wsDocPath, "/chunks/").concat(chunkId);
             const chunkMutable = dek ? {
@@ -2696,6 +2964,9 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                 position: ch.position,
                 startLine: ch.startLine,
                 endLine: ch.endLine,
+                pageStart: ch.pageStart,
+                pageEnd: ch.pageEnd,
+                parentSectionId: ch.parentSectionId ? sanitizeFirestoreId(ch.parentSectionId, "sec") : undefined,
                 embeddingIndexId: (_ch_embeddingIndexId = ch.embeddingIndexId) === null || _ch_embeddingIndexId === void 0 ? void 0 : _ch_embeddingIndexId.slice(0, 128),
                 isTable: ch.isTable,
                 encryptedPayload: await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["encryptJsonWithDek"])(dek, {
@@ -2705,7 +2976,10 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                     headingPath: (_ch_headingPath = ch.headingPath) === null || _ch_headingPath === void 0 ? void 0 : _ch_headingPath.slice(0, 600),
                     llmContext: (_ch_llmContext = ch.llmContext) === null || _ch_llmContext === void 0 ? void 0 : _ch_llmContext.slice(0, 1200),
                     embedding: ch.embedding ? ch.embedding.slice(0, 3072) : undefined,
-                    crossReferences: (_ch_crossReferences = ch.crossReferences) === null || _ch_crossReferences === void 0 ? void 0 : _ch_crossReferences.slice(0, 32)
+                    crossReferences: (_ch_crossReferences = ch.crossReferences) === null || _ch_crossReferences === void 0 ? void 0 : _ch_crossReferences.slice(0, 32),
+                    inheritedDomains: (_ch_inheritedDomains = ch.inheritedDomains) === null || _ch_inheritedDomains === void 0 ? void 0 : _ch_inheritedDomains.slice(0, 8),
+                    inheritedEntities: (_ch_inheritedEntities = ch.inheritedEntities) === null || _ch_inheritedEntities === void 0 ? void 0 : _ch_inheritedEntities.slice(0, 16),
+                    boundDefinitions: (_ch_boundDefinitions = ch.boundDefinitions) === null || _ch_boundDefinitions === void 0 ? void 0 : _ch_boundDefinitions.slice(0, 12)
                 }, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "chunks", chunkId), keyVersion)
             } : {
                 section: (ch.section || "بخش").slice(0, 300),
@@ -2714,12 +2988,18 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                 position: ch.position,
                 startLine: ch.startLine,
                 endLine: ch.endLine,
+                pageStart: ch.pageStart,
+                pageEnd: ch.pageEnd,
+                parentSectionId: ch.parentSectionId ? sanitizeFirestoreId(ch.parentSectionId, "sec") : undefined,
                 headingPath: (_ch_headingPath1 = ch.headingPath) === null || _ch_headingPath1 === void 0 ? void 0 : _ch_headingPath1.slice(0, 600),
                 llmContext: (_ch_llmContext1 = ch.llmContext) === null || _ch_llmContext1 === void 0 ? void 0 : _ch_llmContext1.slice(0, 1200),
                 embeddingIndexId: (_ch_embeddingIndexId1 = ch.embeddingIndexId) === null || _ch_embeddingIndexId1 === void 0 ? void 0 : _ch_embeddingIndexId1.slice(0, 128),
                 embedding: ch.embedding ? ch.embedding.slice(0, 3072) : undefined,
                 isTable: ch.isTable,
-                crossReferences: (_ch_crossReferences1 = ch.crossReferences) === null || _ch_crossReferences1 === void 0 ? void 0 : _ch_crossReferences1.slice(0, 32)
+                crossReferences: (_ch_crossReferences1 = ch.crossReferences) === null || _ch_crossReferences1 === void 0 ? void 0 : _ch_crossReferences1.slice(0, 32),
+                inheritedDomains: (_ch_inheritedDomains1 = ch.inheritedDomains) === null || _ch_inheritedDomains1 === void 0 ? void 0 : _ch_inheritedDomains1.slice(0, 8),
+                inheritedEntities: (_ch_inheritedEntities1 = ch.inheritedEntities) === null || _ch_inheritedEntities1 === void 0 ? void 0 : _ch_inheritedEntities1.slice(0, 16),
+                boundDefinitions: (_ch_boundDefinitions1 = ch.boundDefinitions) === null || _ch_boundDefinitions1 === void 0 ? void 0 : _ch_boundDefinitions1.slice(0, 12)
             };
             await enqueueUpsert((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["doc"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], "users", uid, "workspaces", wsId, "chunks", chunkId), chunkPath, {
                 id: chunkId,
@@ -2737,7 +3017,7 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
             var _tbl_truncatedRows;
             const persistTruncated = ((_tbl_truncatedRows = tbl.truncatedRows) !== null && _tbl_truncatedRows !== void 0 ? _tbl_truncatedRows : 0) + Math.max(0, tbl.rows.length - totalShards * effectiveShardSize);
             for(let shardIdx = 0; shardIdx < totalShards; shardIdx += 1){
-                var _tbl_sheetName, _tbl_currencyUnit, _tbl_jalaliDate, _tbl_isoDate, _tbl_sheetName1, _tbl_currencyUnit1, _tbl_jalaliDate1, _tbl_isoDate1;
+                var _tbl_sheetName, _tbl_currencyUnit, _tbl_jalaliDate, _tbl_isoDate, _tbl_tablePurpose, _tbl_columnSemantics, _tbl_footnotes, _tbl_keyTakeaways, _tbl_sheetName1, _tbl_currencyUnit1, _tbl_jalaliDate1, _tbl_isoDate1, _tbl_tablePurpose1, _tbl_columnSemantics1, _tbl_footnotes1, _tbl_keyTakeaways1;
                 const shardId = totalShards === 1 ? baseTableId : "".concat(baseTableId, "_s").concat(shardIdx);
                 const shardRows = tbl.rows.slice(shardIdx * effectiveShardSize, (shardIdx + 1) * effectiveShardSize);
                 const tablePath = "".concat(wsDocPath, "/tables/").concat(shardId);
@@ -2749,6 +3029,8 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                     parentTableId: baseTableId,
                     shardIndex: shardIdx,
                     shardCount: totalShards,
+                    parentSectionId: tbl.parentSectionId ? sanitizeFirestoreId(tbl.parentSectionId, "sec") : undefined,
+                    extractionSource: tbl.extractionSource,
                     encryptedPayload: await (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["encryptJsonWithDek"])(dek, {
                         documentTitle: (tbl.documentTitle || d.title).slice(0, 250),
                         sheetName: (_tbl_sheetName = tbl.sheetName) === null || _tbl_sheetName === void 0 ? void 0 : _tbl_sheetName.slice(0, 200),
@@ -2756,7 +3038,11 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                         rows: shardRows,
                         currencyUnit: (_tbl_currencyUnit = tbl.currencyUnit) === null || _tbl_currencyUnit === void 0 ? void 0 : _tbl_currencyUnit.slice(0, 64),
                         jalaliDate: (_tbl_jalaliDate = tbl.jalaliDate) === null || _tbl_jalaliDate === void 0 ? void 0 : _tbl_jalaliDate.slice(0, 32),
-                        isoDate: (_tbl_isoDate = tbl.isoDate) === null || _tbl_isoDate === void 0 ? void 0 : _tbl_isoDate.slice(0, 32)
+                        isoDate: (_tbl_isoDate = tbl.isoDate) === null || _tbl_isoDate === void 0 ? void 0 : _tbl_isoDate.slice(0, 32),
+                        tablePurpose: shardIdx === 0 ? (_tbl_tablePurpose = tbl.tablePurpose) === null || _tbl_tablePurpose === void 0 ? void 0 : _tbl_tablePurpose.slice(0, 400) : undefined,
+                        columnSemantics: shardIdx === 0 ? (_tbl_columnSemantics = tbl.columnSemantics) === null || _tbl_columnSemantics === void 0 ? void 0 : _tbl_columnSemantics.slice(0, 64) : undefined,
+                        footnotes: shardIdx === 0 ? (_tbl_footnotes = tbl.footnotes) === null || _tbl_footnotes === void 0 ? void 0 : _tbl_footnotes.slice(0, 16) : undefined,
+                        keyTakeaways: shardIdx === 0 ? (_tbl_keyTakeaways = tbl.keyTakeaways) === null || _tbl_keyTakeaways === void 0 ? void 0 : _tbl_keyTakeaways.slice(0, 8) : undefined
                     }, (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$vault$2d$crypto$2f$envelope$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["buildRecordAad"])(uid, wsId, "tables", shardId), keyVersion)
                 } : {
                     sheetName: (_tbl_sheetName1 = tbl.sheetName) === null || _tbl_sheetName1 === void 0 ? void 0 : _tbl_sheetName1.slice(0, 200),
@@ -2769,7 +3055,13 @@ async function syncWorkspaceToFirestore(workspace, ragConfig, vaultContext) {
                     shardCount: totalShards,
                     currencyUnit: (_tbl_currencyUnit1 = tbl.currencyUnit) === null || _tbl_currencyUnit1 === void 0 ? void 0 : _tbl_currencyUnit1.slice(0, 64),
                     jalaliDate: (_tbl_jalaliDate1 = tbl.jalaliDate) === null || _tbl_jalaliDate1 === void 0 ? void 0 : _tbl_jalaliDate1.slice(0, 32),
-                    isoDate: (_tbl_isoDate1 = tbl.isoDate) === null || _tbl_isoDate1 === void 0 ? void 0 : _tbl_isoDate1.slice(0, 32)
+                    isoDate: (_tbl_isoDate1 = tbl.isoDate) === null || _tbl_isoDate1 === void 0 ? void 0 : _tbl_isoDate1.slice(0, 32),
+                    parentSectionId: tbl.parentSectionId ? sanitizeFirestoreId(tbl.parentSectionId, "sec") : undefined,
+                    tablePurpose: shardIdx === 0 ? (_tbl_tablePurpose1 = tbl.tablePurpose) === null || _tbl_tablePurpose1 === void 0 ? void 0 : _tbl_tablePurpose1.slice(0, 400) : undefined,
+                    columnSemantics: shardIdx === 0 ? (_tbl_columnSemantics1 = tbl.columnSemantics) === null || _tbl_columnSemantics1 === void 0 ? void 0 : _tbl_columnSemantics1.slice(0, 64) : undefined,
+                    footnotes: shardIdx === 0 ? (_tbl_footnotes1 = tbl.footnotes) === null || _tbl_footnotes1 === void 0 ? void 0 : _tbl_footnotes1.slice(0, 16) : undefined,
+                    keyTakeaways: shardIdx === 0 ? (_tbl_keyTakeaways1 = tbl.keyTakeaways) === null || _tbl_keyTakeaways1 === void 0 ? void 0 : _tbl_keyTakeaways1.slice(0, 8) : undefined,
+                    extractionSource: tbl.extractionSource
                 };
                 await enqueueUpsert((0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f40$firebase$2f$firestore$2f$dist$2f$index$2e$esm$2e$js__$5b$app$2d$client$5d$__$28$ecmascript$29$__["doc"])(__TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$firebase$2f$client$2e$ts__$5b$app$2d$client$5d$__$28$ecmascript$29$__["db"], "users", uid, "workspaces", wsId, "tables", shardId), tablePath, {
                     id: shardId,
@@ -2859,6 +3151,7 @@ async function deleteDocumentFromFirestore(workspaceId, documentId) {
     const wsPath = "users/".concat(uid, "/workspaces/").concat(wsId);
     try {
         const subcollections = [
+            "sections",
             "chunks",
             "tables",
             "facts"
@@ -2898,6 +3191,7 @@ async function deleteWorkspaceFromFirestore(workspaceId) {
     try {
         const subcollections = [
             "documents",
+            "sections",
             "chunks",
             "tables",
             "facts",

@@ -2,6 +2,7 @@
 @source "../components";
 @source "../lib";
 @import "tw-animate-css";
+@import "katex/dist/katex.min.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
@@ -147,4 +148,51 @@
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+.katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.katex-display {
+  direction: ltr;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0;
+  margin: 0.75rem 0;
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.markdown-body th,
+.markdown-body td {
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.65rem;
+  text-align: right;
+}
+
+.markdown-body th {
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+  font-weight: 600;
+}
+
+.markdown-body pre {
+  direction: ltr;
+  text-align: left;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+  padding: 0.75rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.markdown-body code {
+  font-family: var(--font-mono);
 }

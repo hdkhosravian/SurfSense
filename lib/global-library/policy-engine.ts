@@ -4,7 +4,11 @@ import type {
   FolderItem,
   SourceDocument,
 } from "../types";
-import { getFolderBreadcrumbs, getFolderPath } from "../directory-tree";
+import {
+  getFolderBreadcrumbs,
+  getFolderPath,
+  getSubtreeFolderIds,
+} from "../directory-tree";
 
 export const GLOBAL_LIBRARY_DEK_ID = "__global_library__";
 export const GLOBAL_LIBRARY_DOC_ID = "main";
@@ -242,7 +246,10 @@ export function resolveEffectiveFolderPolicy(
     }
 
     if (isTarget) {
-      effective.allowUploads = pol.allowUploads !== false && !effective.readOnly && !pol.readOnly;
+      effective.allowUploads =
+        pol.allowUploads !== false &&
+        !effective.readOnly &&
+        !pol.readOnly;
       effective.inheritPoliciesToChildren = pol.inheritPoliciesToChildren !== false;
     } else if (pol.readOnly) {
       effective.allowUploads = false;
@@ -405,39 +412,52 @@ export function evaluateGlobalUploadPolicy(params: {
   }
 
   if (folderId) {
-    const docsInFolder = existingDocuments.filter(
-      (d) => d.folderId === folderId && !d.deletedAt
-    );
-    if (
-      effectivePolicy.maxFiles !== null &&
-      docsInFolder.length + 1 > effectivePolicy.maxFiles
-    ) {
-      return {
-        allowed: false,
-        status: 403,
-        code: "FOLDER_FILE_LIMIT_EXCEEDED",
-        reason: `سقف تعداد فایل‌های پوشه «${folderPath}» (${effectivePolicy.maxFiles} فایل) تکمیل شده است.`,
-        sanitizedFileName: safeName.sanitized,
-        folderPath,
-        effectivePolicy,
-      };
-    }
+    // Enforce maxFiles and maxTotalSizeMb on the target folder AND every inheriting ancestor
+    // across its entire subtree so creating subfolders cannot bypass parent quotas.
+    const chain = getFolderBreadcrumbs(folderId, folders);
+    for (let idx = 0; idx < chain.length; idx += 1) {
+      const node = chain[idx];
+      const isTarget = idx === chain.length - 1;
+      const nodePol = sanitizeDirectoryPolicy(node.policy, node.allowUploads !== false);
+      if (!isTarget && nodePol.inheritPoliciesToChildren === false) continue;
 
-    if (effectivePolicy.maxTotalSizeMb !== null) {
-      const currentFolderBytes = docsInFolder.reduce(
-        (acc, d) => acc + Math.max(0, d.sizeBytes || 0),
-        0
+      const subtreeIds = new Set(getSubtreeFolderIds(node.id, folders));
+      const docsInSubtree = existingDocuments.filter(
+        (d) => d.folderId !== null && subtreeIds.has(d.folderId) && !d.deletedAt
       );
-      if (currentFolderBytes + safeBytes > effectivePolicy.maxTotalSizeMb * 1024 * 1024) {
+      const nodePath = getFolderPath(node.id, folders) || node.name;
+
+      if (
+        typeof nodePol.maxFiles === "number" &&
+        docsInSubtree.length + 1 > nodePol.maxFiles
+      ) {
         return {
           allowed: false,
-          status: 413,
-          code: "FOLDER_QUOTA_EXCEEDED",
-          reason: `ظرفیت مجاز پوشه «${folderPath}» (${effectivePolicy.maxTotalSizeMb} مگابایت) تکمیل می‌شود.`,
+          status: 403,
+          code: "FOLDER_FILE_LIMIT_EXCEEDED",
+          reason: `سقف تعداد فایل‌های پوشه «${nodePath}» (${nodePol.maxFiles} فایل) تکمیل شده است.`,
           sanitizedFileName: safeName.sanitized,
           folderPath,
           effectivePolicy,
         };
+      }
+
+      if (typeof nodePol.maxTotalSizeMb === "number") {
+        const currentSubtreeBytes = docsInSubtree.reduce(
+          (acc, d) => acc + Math.max(0, d.sizeBytes || 0),
+          0
+        );
+        if (currentSubtreeBytes + safeBytes > nodePol.maxTotalSizeMb * 1024 * 1024) {
+          return {
+            allowed: false,
+            status: 413,
+            code: "FOLDER_QUOTA_EXCEEDED",
+            reason: `ظرفیت مجاز پوشه «${nodePath}» (${nodePol.maxTotalSizeMb} مگابایت) تکمیل می‌شود.`,
+            sanitizedFileName: safeName.sanitized,
+            folderPath,
+            effectivePolicy,
+          };
+        }
       }
     }
   }

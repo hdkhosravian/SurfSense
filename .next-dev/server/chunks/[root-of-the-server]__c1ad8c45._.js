@@ -96,6 +96,10 @@ __turbopack_context__.v(JSON.parse("{\"projectId\":\"ai-studio-applet-webapp-bd9
     ()=>isPrivateOrLoopbackHost,
     "isSafeHttpsUrl",
     ()=>isSafeHttpsUrl,
+    "isSafeRasterImageDataUrl",
+    ()=>isSafeRasterImageDataUrl,
+    "isSafeRasterImageMimeType",
+    ()=>isSafeRasterImageMimeType,
     "sanitizeBoundedText",
     ()=>sanitizeBoundedText,
     "validateSafeHttpUrl",
@@ -302,12 +306,15 @@ function validateSafeHttpUrl(rawUrl, options = {}) {
             error: "دسترسی به نشانی‌های متادیتای شبکه مسدود است."
         };
     }
+    const isLoopback = isLoopbackHost(parsed.hostname);
     const isInternal = isPrivateOrLoopbackHost(parsed.hostname);
     if (!options.allowPrivateHosts && isInternal) {
-        return {
-            valid: false,
-            error: "نشانی‌های شبکه داخلی یا لوکال برای دریافت مستقیم وب مجاز نیستند."
-        };
+        if (!(options.allowLoopbackOnly && isLoopback)) {
+            return {
+                valid: false,
+                error: options.allowLoopbackOnly ? "دسترسی به نشانی‌های شبکه داخلی سازمان (RFC1918/Internal) بدون مجوز صریح سرور مسدود است؛ تنها درگاه محلی (localhost) مجاز است." : "نشانی‌های شبکه داخلی یا لوکال برای دریافت مستقیم وب مجاز نیستند."
+            };
+        }
     }
     return {
         valid: true,
@@ -332,6 +339,25 @@ function sanitizeBoundedText(input, maxLen) {
     if (typeof input !== "string") return "";
     return input.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, maxLen).trim();
 }
+const SAFE_RASTER_IMAGE_MIMES = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "image/gif"
+]);
+function isSafeRasterImageMimeType(mimeType) {
+    if (typeof mimeType !== "string") return false;
+    return SAFE_RASTER_IMAGE_MIMES.has(mimeType.trim().toLowerCase());
+}
+function isSafeRasterImageDataUrl(rawUrl, maxLength = 4_500_000) {
+    if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > maxLength) {
+        return false;
+    }
+    const match = rawUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return false;
+    return isSafeRasterImageMimeType(match[1]);
+}
 }),
 "[project]/lib/server-security.ts [app-route] (ecmascript)", ((__turbopack_context__) => {
 "use strict";
@@ -343,12 +369,18 @@ __turbopack_context__.s([
     ()=>canAttachServerSecretForUrl,
     "checkApiRateLimit",
     ()=>checkApiRateLimit,
+    "extractClientKey",
+    ()=>extractClientKey,
     "readBoundedJson",
     ()=>readBoundedJson,
     "resetRateLimitStoreForTests",
     ()=>resetRateLimitStoreForTests,
+    "setAppCheckPublicKeysForTests",
+    ()=>setAppCheckPublicKeysForTests,
     "validateSafeHttpUrlWithDns",
     ()=>validateSafeHttpUrlWithDns,
+    "verifyFirebaseAppCheckToken",
+    ()=>verifyFirebaseAppCheckToken,
     "verifyFirebaseIdToken",
     ()=>verifyFirebaseIdToken,
     "verifySameOriginRequest",
@@ -362,8 +394,36 @@ var __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$a
 ;
 ;
 ;
+function isHostInEnvAllowlist(hostname, specificAllowlistEnv) {
+    const cleanHost = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    const rawLists = [
+        specificAllowlistEnv ? process.env[specificAllowlistEnv] : undefined,
+        process.env.ALLOWED_OUTBOUND_HOSTS
+    ].filter((v)=>typeof v === "string" && v.trim().length > 0).join(",");
+    if (!rawLists) return false;
+    const allowedHosts = rawLists.split(",").map((entry)=>entry.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "")).filter(Boolean);
+    return allowedHosts.some((allowed)=>cleanHost === allowed || allowed.startsWith("*.") && cleanHost.endsWith(allowed.slice(1)));
+}
 async function validateSafeHttpUrlWithDns(rawUrl, options = {}) {
-    const baseCheck = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["validateSafeHttpUrl"])(rawUrl, options);
+    let effectiveAllowPrivate = Boolean(options.allowPrivateHosts);
+    if (!effectiveAllowPrivate && options.allowLoopbackOnly) {
+        if (process.env.ALLOW_PRIVATE_NETWORK_ENDPOINTS === "true") {
+            effectiveAllowPrivate = true;
+        } else {
+            try {
+                const parsedHost = new URL(rawUrl.trim()).hostname;
+                if (isHostInEnvAllowlist(parsedHost, options.specificAllowlistEnv)) {
+                    effectiveAllowPrivate = true;
+                }
+            } catch  {
+            // Invalid URL handled by validateSafeHttpUrl below
+            }
+        }
+    }
+    const baseCheck = (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["validateSafeHttpUrl"])(rawUrl, {
+        allowPrivateHosts: effectiveAllowPrivate,
+        allowLoopbackOnly: options.allowLoopbackOnly
+    });
     if (!baseCheck.valid || !baseCheck.hostname) {
         return baseCheck;
     }
@@ -375,11 +435,21 @@ async function validateSafeHttpUrlWithDns(rawUrl, options = {}) {
     if (options.skipDnsInOffline) {
         return baseCheck;
     }
+    // Loopback hostname (localhost) does not require external DNS check when loopback is permitted
+    if ((effectiveAllowPrivate || options.allowLoopbackOnly) && (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["isLoopbackHost"])(bareHost)) {
+        return baseCheck;
+    }
     try {
         const records = await (0, __TURBOPACK__imported__module__$5b$externals$5d2f$node$3a$dns$2f$promises__$5b$external$5d$__$28$node$3a$dns$2f$promises$2c$__cjs$29$__["lookup"])(bareHost, {
             all: true,
             verbatim: true
         });
+        if (!records || records.length === 0) {
+            return {
+                valid: false,
+                error: "امکان تفکیک DNS برای نشانی واردشده وجود ندارد."
+            };
+        }
         for (const rec of records){
             if ((0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["isCloudMetadataHost"])(rec.address)) {
                 return {
@@ -387,7 +457,7 @@ async function validateSafeHttpUrlWithDns(rawUrl, options = {}) {
                     error: "نشانی دامنه به آدرس متادیتای کلود اشاره دارد و مسدود شد."
                 };
             }
-            if (!options.allowPrivateHosts && (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["isPrivateOrLoopbackHost"])(rec.address)) {
+            if (!effectiveAllowPrivate && (0, __TURBOPACK__imported__module__$5b$project$5d2f$lib$2f$security$2e$ts__$5b$app$2d$route$5d$__$28$ecmascript$29$__["isPrivateOrLoopbackHost"])(rec.address)) {
                 return {
                     valid: false,
                     error: "نشانی دامنه به شبکه داخلی یا لوکال اشاره دارد و مسدود شد."
@@ -395,10 +465,11 @@ async function validateSafeHttpUrlWithDns(rawUrl, options = {}) {
             }
         }
     } catch  {
-        // Allow non-resolvable mock hostnames in offline unit tests only after static checks pass
-        if (!options.allowPrivateHosts) {
-            return baseCheck;
-        }
+        // Fail closed when DNS resolution fails for non-offline external requests
+        return {
+            valid: false,
+            error: "بررسی DNS نشانی واردشده ناموفق بود؛ از صحت دامنه مطمئن شوید."
+        };
     }
     return baseCheck;
 }
@@ -420,18 +491,19 @@ function canAttachServerSecretForUrl(rawUrl, specificAllowlistEnv) {
     if (parsed.protocol !== "https:") {
         return false;
     }
-    const rawLists = [
-        specificAllowlistEnv ? process.env[specificAllowlistEnv] : undefined,
-        process.env.ALLOWED_OUTBOUND_HOSTS
-    ].filter((v)=>typeof v === "string" && v.trim().length > 0).join(",");
-    if (!rawLists) return false;
-    const allowedHosts = rawLists.split(",").map((entry)=>entry.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "")).filter(Boolean);
-    return allowedHosts.some((allowed)=>hostname === allowed || allowed.startsWith("*.") && hostname.endsWith(allowed.slice(1)));
+    return isHostInEnvAllowlist(hostname, specificAllowlistEnv);
 }
 const GOOGLE_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+const APP_CHECK_JWKS_URL = "https://firebaseappcheck.googleapis.com/v1/jwks";
+const CERT_REFRESH_COOLDOWN_MS = 60_000;
 let cachedCerts = null;
-async function fetchFirebasePublicCerts() {
-    if (cachedCerts && Date.now() < cachedCerts.expiresAt) {
+let cachedAppCheckKeys = null;
+async function fetchFirebasePublicCerts(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && cachedCerts && now < cachedCerts.expiresAt) {
+        return cachedCerts.certs;
+    }
+    if (forceRefresh && cachedCerts && now - cachedCerts.fetchedAt < CERT_REFRESH_COOLDOWN_MS) {
         return cachedCerts.certs;
     }
     try {
@@ -447,12 +519,67 @@ async function fetchFirebasePublicCerts() {
         const ttlMs = (maxAgeMatch ? Number(maxAgeMatch[1]) : 3600) * 1000;
         cachedCerts = {
             certs,
-            expiresAt: Date.now() + Math.min(ttlMs, 6 * 3600 * 1000)
+            fetchedAt: now,
+            expiresAt: now + Math.min(ttlMs, 6 * 3600 * 1000)
         };
         return certs;
     } catch  {
         return null;
     }
+}
+async function fetchAppCheckPublicKeys(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && cachedAppCheckKeys && now < cachedAppCheckKeys.expiresAt) {
+        return cachedAppCheckKeys.keysByKid;
+    }
+    if (forceRefresh && cachedAppCheckKeys && now - cachedAppCheckKeys.fetchedAt < CERT_REFRESH_COOLDOWN_MS) {
+        return cachedAppCheckKeys.keysByKid;
+    }
+    try {
+        const res = await fetch(APP_CHECK_JWKS_URL, {
+            signal: AbortSignal.timeout(6000),
+            redirect: "error"
+        });
+        if (!res.ok) return null;
+        const body = await res.json();
+        if (!body || !Array.isArray(body.keys)) return null;
+        const keysByKid = new Map();
+        for (const jwk of body.keys){
+            if (typeof jwk.kid === "string" && jwk.kid && jwk.kty === "RSA") {
+                try {
+                    keysByKid.set(jwk.kid, (0, __TURBOPACK__imported__module__$5b$externals$5d2f$node$3a$crypto__$5b$external$5d$__$28$node$3a$crypto$2c$__cjs$29$__["createPublicKey"])({
+                        key: jwk,
+                        format: "jwk"
+                    }));
+                } catch  {
+                // Skip malformed JWK entry
+                }
+            }
+        }
+        const cacheControl = res.headers.get("cache-control") ?? "";
+        const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+        const ttlMs = (maxAgeMatch ? Number(maxAgeMatch[1]) : 3600) * 1000;
+        cachedAppCheckKeys = {
+            keysByKid,
+            fetchedAt: now,
+            expiresAt: now + Math.min(ttlMs, 6 * 3600 * 1000)
+        };
+        return keysByKid;
+    } catch  {
+        return null;
+    }
+}
+function setAppCheckPublicKeysForTests(keys) {
+    if (!keys) {
+        cachedAppCheckKeys = null;
+        return;
+    }
+    const now = Date.now();
+    cachedAppCheckKeys = {
+        keysByKid: keys,
+        fetchedAt: now,
+        expiresAt: now + 60_000
+    };
 }
 function base64UrlDecode(input) {
     if (!/^[A-Za-z0-9_-]+$/.test(input)) {
@@ -463,6 +590,7 @@ function base64UrlDecode(input) {
     return Buffer.from(padded + "=".repeat(padLen), "base64");
 }
 const CLOCK_SKEW_SECONDS = 300;
+const MAX_ID_TOKEN_LIFETIME_SECONDS = 7200;
 async function verifyFirebaseIdToken(token, options = {}) {
     if (!token || token.length > 8192) {
         return {
@@ -482,7 +610,7 @@ async function verifyFirebaseIdToken(token, options = {}) {
         const payload = JSON.parse(base64UrlDecode(parts[1]).toString("utf8"));
         const projectId = __TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config$2e$json__$28$json$29$__["default"].projectId;
         const nowSec = Math.floor(Date.now() / 1000);
-        if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid || header.kid.length > 128 || typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 128 || payload.aud !== projectId || payload.iss !== `https://securetoken.google.com/${projectId}` || typeof payload.exp !== "number" || payload.exp <= nowSec || typeof payload.iat !== "number" || payload.iat > nowSec + CLOCK_SKEW_SECONDS || typeof payload.nbf === "number" && payload.nbf > nowSec + CLOCK_SKEW_SECONDS || typeof payload.auth_time === "number" && payload.auth_time > nowSec + CLOCK_SKEW_SECONDS) {
+        if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid || header.kid.length > 128 || typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 128 || payload.aud !== projectId || payload.iss !== `https://securetoken.google.com/${projectId}` || typeof payload.exp !== "number" || payload.exp <= nowSec || typeof payload.iat !== "number" || payload.iat > nowSec + CLOCK_SKEW_SECONDS || payload.exp - payload.iat > MAX_ID_TOKEN_LIFETIME_SECONDS || typeof payload.nbf === "number" && payload.nbf > nowSec + CLOCK_SKEW_SECONDS || typeof payload.auth_time === "number" && payload.auth_time > nowSec + CLOCK_SKEW_SECONDS) {
             return {
                 authenticated: false,
                 error: "توکن احراز هویت منقضی یا نامعتبر است."
@@ -496,8 +624,12 @@ async function verifyFirebaseIdToken(token, options = {}) {
                 error: "نشست احراز هویت قدیمی شده است؛ لطفاً دوباره وارد شوید."
             };
         }
-        const certs = await fetchFirebasePublicCerts();
-        const cert = certs?.[header.kid];
+        let certs = await fetchFirebasePublicCerts(false);
+        let cert = certs && Object.prototype.hasOwnProperty.call(certs, header.kid) ? certs[header.kid] : undefined;
+        if (!cert) {
+            certs = await fetchFirebasePublicCerts(true);
+            cert = certs && Object.prototype.hasOwnProperty.call(certs, header.kid) ? certs[header.kid] : undefined;
+        }
         if (!cert || typeof cert !== "string") {
             return {
                 authenticated: false,
@@ -525,6 +657,70 @@ async function verifyFirebaseIdToken(token, options = {}) {
         return {
             authenticated: false,
             error: "بررسی توکن احراز هویت با خطا مواجه شد."
+        };
+    }
+}
+async function verifyFirebaseAppCheckToken(token) {
+    if (!token || token.length > 8192) {
+        return {
+            valid: false,
+            error: "توکن App Check نامعتبر است."
+        };
+    }
+    const parts = token.split(".");
+    if (parts.length !== 3) {
+        return {
+            valid: false,
+            error: "قالب توکن App Check نامعتبر است."
+        };
+    }
+    try {
+        const header = JSON.parse(base64UrlDecode(parts[0]).toString("utf8"));
+        const payload = JSON.parse(base64UrlDecode(parts[1]).toString("utf8"));
+        const projectId = __TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config$2e$json__$28$json$29$__["default"].projectId;
+        const projectNumber = __TURBOPACK__imported__module__$5b$project$5d2f$firebase$2d$applet$2d$config$2e$json__$28$json$29$__["default"].messagingSenderId;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const expectedIss = `https://firebaseappcheck.googleapis.com/${projectNumber}`;
+        const audList = Array.isArray(payload.aud) ? payload.aud : typeof payload.aud === "string" ? [
+            payload.aud
+        ] : [];
+        const expectedAudMatch = audList.includes(`projects/${projectNumber}`) || audList.includes(`projects/${projectId}`);
+        if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid || header.kid.length > 128 || payload.iss !== expectedIss || !expectedAudMatch || typeof payload.sub !== "string" || payload.sub.length < 1 || payload.sub.length > 256 || typeof payload.exp !== "number" || payload.exp <= nowSec || typeof payload.iat !== "number" || payload.iat > nowSec + CLOCK_SKEW_SECONDS) {
+            return {
+                valid: false,
+                error: "ادعاهای امنیتی توکن App Check نامعتبر یا منقضی است."
+            };
+        }
+        let keys = await fetchAppCheckPublicKeys(false);
+        let pubKey = keys?.get(header.kid);
+        if (!pubKey) {
+            keys = await fetchAppCheckPublicKeys(true);
+            pubKey = keys?.get(header.kid);
+        }
+        if (!pubKey) {
+            return {
+                valid: false,
+                error: "کلید عمومی App Check یافت نشد."
+            };
+        }
+        const verifier = (0, __TURBOPACK__imported__module__$5b$externals$5d2f$node$3a$crypto__$5b$external$5d$__$28$node$3a$crypto$2c$__cjs$29$__["createVerify"])("RSA-SHA256");
+        verifier.update(`${parts[0]}.${parts[1]}`);
+        verifier.end();
+        const validSig = verifier.verify(pubKey, base64UrlDecode(parts[2]));
+        if (!validSig) {
+            return {
+                valid: false,
+                error: "امضای دیجیتال توکن App Check معتبر نیست."
+            };
+        }
+        return {
+            valid: true,
+            appId: payload.sub
+        };
+    } catch  {
+        return {
+            valid: false,
+            error: "بررسی توکن App Check با خطا مواجه شد."
         };
     }
 }
@@ -584,12 +780,12 @@ async function authorizeApiRequest(req, options = {}) {
     }
     if (process.env.REQUIRE_APP_CHECK === "true") {
         const appCheckToken = req.headers.get("x-firebase-appcheck")?.trim() ?? "";
-        const segments = appCheckToken.split(".");
-        if (!appCheckToken || appCheckToken.length > 8192 || segments.length !== 3 || !segments.every((s)=>/^[A-Za-z0-9_-]+$/.test(s))) {
+        const appCheckRes = await verifyFirebaseAppCheckToken(appCheckToken);
+        if (!appCheckRes.valid) {
             return {
                 allowed: false,
                 status: 401,
-                error: "تأیید اصالت کلاینت (App Check) برای این درخواست الزامی است."
+                error: appCheckRes.error ?? "تأیید اصالت کلاینت (App Check) برای این درخواست الزامی است."
             };
         }
     }
@@ -639,15 +835,22 @@ async function authorizeApiRequest(req, options = {}) {
 }
 const rateLimitStore = new Map();
 const MAX_RATE_LIMIT_KEYS = 5000;
+function sanitizeIpSegment(raw) {
+    return raw.trim().replace(/[^a-fA-F0-9.:]/g, "").slice(0, 64);
+}
 function extractClientKey(req, callerUid) {
-    if (callerUid) return `uid:${callerUid}`;
+    if (callerUid) return `uid:${callerUid.slice(0, 128)}`;
+    const realIp = req.headers.get("x-real-ip");
+    if (realIp) {
+        const clean = sanitizeIpSegment(realIp);
+        if (clean) return `ip:${clean}`;
+    }
     const forwarded = req.headers.get("x-forwarded-for");
     if (forwarded) {
-        const firstIp = forwarded.split(",")[0]?.trim();
-        if (firstIp) return `ip:${firstIp}`;
+        const parts = forwarded.split(",").map((p)=>sanitizeIpSegment(p)).filter(Boolean);
+        const rightmostIp = parts[parts.length - 1];
+        if (rightmostIp) return `ip:${rightmostIp}`;
     }
-    const realIp = req.headers.get("x-real-ip")?.trim();
-    if (realIp) return `ip:${realIp}`;
     return "ip:local";
 }
 function checkApiRateLimit(req, options) {
@@ -693,6 +896,50 @@ function checkApiRateLimit(req, options) {
 function resetRateLimitStoreForTests() {
     rateLimitStore.clear();
 }
+async function readBoundedTextStream(req, maxBytes) {
+    if (req.body && typeof req.body.getReader === "function") {
+        const reader = req.body.getReader();
+        const chunks = [];
+        let totalBytes = 0;
+        try {
+            while(true){
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value) {
+                    totalBytes += value.byteLength;
+                    if (totalBytes > maxBytes) {
+                        await reader.cancel().catch(()=>{});
+                        return {
+                            ok: false,
+                            status: 413,
+                            error: "حجم بدنه درخواست بیش از سقف مجاز است."
+                        };
+                    }
+                    chunks.push(value);
+                }
+            }
+        } finally{
+            reader.releaseLock();
+        }
+        const merged = Buffer.concat(chunks.map((c)=>Buffer.from(c)));
+        return {
+            ok: true,
+            text: merged.toString("utf8")
+        };
+    }
+    const rawText = await req.text();
+    if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+        return {
+            ok: false,
+            status: 413,
+            error: "حجم بدنه درخواست بیش از سقف مجاز است."
+        };
+    }
+    return {
+        ok: true,
+        text: rawText
+    };
+}
 async function readBoundedJson(req, maxBytes) {
     const contentLengthHeader = req.headers.get("content-length");
     if (contentLengthHeader) {
@@ -706,15 +953,11 @@ async function readBoundedJson(req, maxBytes) {
         }
     }
     try {
-        const rawText = await req.text();
-        const actualBytes = Buffer.byteLength(rawText, "utf8");
-        if (actualBytes > maxBytes) {
-            return {
-                ok: false,
-                status: 413,
-                error: "حجم بدنه درخواست بیش از سقف مجاز است."
-            };
+        const streamed = await readBoundedTextStream(req, maxBytes);
+        if (!streamed.ok) {
+            return streamed;
         }
+        const rawText = streamed.text;
         if (!rawText.trim()) {
             return {
                 ok: true,
@@ -775,18 +1018,7 @@ async function GET(req) {
         latestVersion: "۲.۵.۰",
         upToDate: true,
         remoteGeminiConfigured,
-        endpoints: [
-            "/api/research",
-            "/api/rag/embed-probe",
-            "/api/rag/ingest",
-            "/api/rag/eval",
-            "/api/artifacts",
-            "/api/documents/transform",
-            "/api/documents/web-import",
-            "/api/jobs/questionnaire",
-            "/api/connections/test",
-            "/api/system/status"
-        ]
+        serviceCount: 10
     });
 }
 }),

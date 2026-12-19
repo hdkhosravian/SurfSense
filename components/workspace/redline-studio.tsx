@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FilenameLabel } from "@/components/workspace/filename-label";
+import { buildDocxBlob, buildXlsxBlob } from "@/lib/export-builders";
 import {
   compileCleanDocument,
   toPersianDigits,
@@ -41,19 +42,23 @@ import type {
   QuestionnaireRow,
   RedlineClause,
   RedlineDecision,
+  SourceDocument,
 } from "@/lib/types";
 
 interface RedlineStudioProps {
   clauses: RedlineClause[];
   onDecideClause: (clauseId: string, decision: RedlineDecision) => void;
   onResetAll: () => void;
+  documents?: SourceDocument[];
+  onAnalyzeRedline?: (docId: string, playbook: string) => Promise<void>;
+  isAnalyzingRedline?: boolean;
   questionnaireRows: QuestionnaireRow[];
   onRunQuestionnaire: () => Promise<void>;
   isRunningQuestionnaire: boolean;
   onToggleConfirmRow: (rowId: string) => void;
   onConfirmAllSuggestions: () => void;
   jobPacks: JobPack[];
-  onImportJobPack: (fileName: string) => void;
+  onImportJobPack: (file: File) => Promise<{ ok: boolean; message: string }>;
   scopedReadyCount?: number;
   globalReadyCount?: number;
   globalLibraryEnabled?: boolean;
@@ -70,6 +75,9 @@ export const RedlineStudio = React.memo(function RedlineStudio({
   clauses,
   onDecideClause,
   onResetAll,
+  documents = [],
+  onAnalyzeRedline,
+  isAnalyzingRedline = false,
   questionnaireRows,
   onRunQuestionnaire,
   isRunningQuestionnaire,
@@ -87,7 +95,18 @@ export const RedlineStudio = React.memo(function RedlineStudio({
   const [qFilter, setQFilter] = useState<"all" | "confirmed" | "review">("all");
   const [jobSettingsOpen, setJobSettingsOpen] = useState(false);
   const [checkerModel, setCheckerModel] = useState("Qwen3 8B (بازبین محلی)");
+  const readyDocs = useMemo(
+    () => documents.filter((d) => d.status === "ready" && !d.deletedAt),
+    [documents]
+  );
+  const [selectedDocId, setSelectedDocId] = useState<string>(readyDocs[0]?.id ?? "");
+  const [playbookHint, setPlaybookHint] = useState("");
   const packInputRef = useRef<HTMLInputElement | null>(null);
+
+  const activeDocForRedline = useMemo(
+    () => readyDocs.find((d) => d.id === selectedDocId) ?? readyDocs[0] ?? null,
+    [readyDocs, selectedDocId]
+  );
 
   const redlineStats = useMemo(() => {
     const pending = clauses.filter((c) => c.decision === "pending").length;
@@ -114,17 +133,49 @@ export const RedlineStudio = React.memo(function RedlineStudio({
 
   const compiledText = useMemo(() => compileCleanDocument(clauses), [clauses]);
 
-  const handleDownloadCopy = () => {
-    const blob = new Blob([compiledText], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "contract-1405-revised-copy.txt";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast.success("نسخه کپی ویرایش‌شده با حفظ فایل اصلی ذخیره شد.");
+  const handleDownloadCopy = async () => {
+    try {
+      const docTitle = activeDocForRedline?.title
+        ? `${activeDocForRedline.title.replace(/\.[^.]+$/, "")} (نسخه اصلاحی)`
+        : "نسخه اصلاح‌شده قرارداد";
+      const blob = await buildDocxBlob(docTitle, compiledText.split(/\n{2,}/));
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${docTitle.replace(/[\\/:*?"<>|]+/g, "-")}.docx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success("نسخه Word (DOCX) اصلاح‌شده با حفظ فایل اصلی ذخیره شد.");
+    } catch {
+      toast.error("تولید فایل Word اصلاح‌شده ناموفق بود.");
+    }
+  };
+
+  const handleExportQuestionnaireXlsx = async () => {
+    try {
+      const headers = ["ردیف", "حوزه", "پرسش", "پاسخ", "توضیح", "منبع", "وضعیت"];
+      const rows = questionnaireRows.map((r) => [
+        r.rowNumber,
+        r.category,
+        r.question,
+        r.answer,
+        r.detail,
+        r.sourceTitle,
+        r.confirmed ? "تأییدشده" : "پیشنهادی",
+      ]);
+      const blob = await buildXlsxBlob("پرسش‌نامه امنیتی", headers, rows);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "security-questionnaire-filled.xlsx";
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success("فایل استاندارد Excel (XLSX) پرسش‌نامه ذخیره شد.");
+    } catch {
+      toast.error("ساخت فایل Excel ناموفق بود.");
+    }
   };
 
   const handleExportQuestionnaireCsv = () => {
@@ -151,7 +202,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
     link.download = "security-questionnaire-filled.csv";
     link.click();
     URL.revokeObjectURL(url);
-    toast.success("کاربرگ امن و تکمیل‌شده پرسش‌نامه ذخیره شد.");
+    toast.success("فایل CSV پرسش‌نامه ذخیره شد.");
   };
 
   return (
@@ -199,11 +250,15 @@ export const RedlineStudio = React.memo(function RedlineStudio({
               type="file"
               accept=".zip"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                  onImportJobPack(file.name);
-                  toast.success(`بسته وظیفه «${file.name}» با موفقیت نصب شد.`);
+                  const res = await onImportJobPack(file);
+                  if (res.ok) {
+                    toast.success(res.message);
+                  } else {
+                    toast.error(res.message);
+                  }
                   e.target.value = "";
                 }
               }}
@@ -250,14 +305,56 @@ export const RedlineStudio = React.memo(function RedlineStudio({
         <div className="flex flex-col flex-1 lg:min-h-0 gap-4">
           <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 space-y-2">
                 <FilenameLabel
-                  title="قرارداد توسعه سامانه هوش مصنوعی سازمانی ۱۴۰۵.docx"
+                  title={
+                    activeDocForRedline?.title ??
+                    "قرارداد توسعه سامانه هوش مصنوعی سازمانی ۱۴۰۵.docx"
+                  }
                   className="text-sm font-bold text-foreground"
                 />
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  شیوه‌نامه مرجع: گزارش ممیزی امنیت و استاندارد قراردادهای سازمانی
-                </p>
+                {readyDocs.length > 0 && onAnalyzeRedline && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="انتخاب سند برای تحلیل قراردادی"
+                      value={activeDocForRedline?.id ?? ""}
+                      onChange={(e) => setSelectedDocId(e.target.value)}
+                      className="h-9 max-w-[260px] rounded-lg border border-border bg-background px-2.5 text-xs text-foreground"
+                    >
+                      {readyDocs.map((doc) => (
+                        <option key={doc.id} value={doc.id}>
+                          {doc.title}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={playbookHint}
+                      onChange={(e) => setPlaybookHint(e.target.value)}
+                      placeholder="معیارهای کتابچه حقوقی (اختیاری)…"
+                      className="h-9 min-w-[180px] flex-1 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="min-h-9"
+                      disabled={isAnalyzingRedline || !activeDocForRedline}
+                      onClick={() => {
+                        if (activeDocForRedline) {
+                          void onAnalyzeRedline(activeDocForRedline.id, playbookHint);
+                        }
+                      }}
+                    >
+                      {isAnalyzingRedline ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5" />
+                      )}
+                      <span>تحلیل بندهای سند</span>
+                    </Button>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -290,10 +387,10 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   type="button"
                   size="sm"
                   className="min-h-9"
-                  onClick={handleDownloadCopy}
+                  onClick={() => void handleDownloadCopy()}
                 >
                   <Download className="h-4 w-4" />
-                  <span>دریافت نسخه پاک</span>
+                  <span>دریافت Word (DOCX)</span>
                 </Button>
               </div>
             </div>
@@ -523,10 +620,19 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   size="sm"
                   variant="outline"
                   className="min-h-10 sm:min-h-9"
-                  onClick={handleExportQuestionnaireCsv}
+                  onClick={() => void handleExportQuestionnaireXlsx()}
                 >
                   <Download className="h-4 w-4" />
-                  <span>خروجی Excel/CSV</span>
+                  <span>خروجی Excel (XLSX)</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="min-h-10 sm:min-h-9"
+                  onClick={handleExportQuestionnaireCsv}
+                >
+                  <span>CSV</span>
                 </Button>
               </div>
             </div>

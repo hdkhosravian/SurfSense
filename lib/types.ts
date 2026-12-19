@@ -13,6 +13,106 @@ export type DocumentFormat =
 
 export type DocumentStatus = "ready" | "indexing" | "transcribing" | "failed";
 
+export type UniversalEntityType =
+  | "person"
+  | "character"
+  | "organization"
+  | "location"
+  | "concept"
+  | "medication"
+  | "biomarker"
+  | "financial_metric"
+  | "clause"
+  | "event"
+  | "product"
+  | "other";
+
+export interface ExtractedEntity {
+  name: string;
+  type: UniversalEntityType;
+  role?: string;
+  aliases?: string[];
+}
+
+export type TemporalDateRole =
+  | "effective"
+  | "expiry"
+  | "reporting_period"
+  | "lab_date"
+  | "amendment_date"
+  | "narrative_time"
+  | "event_date"
+  | "other";
+
+export interface ExtractedTemporalSpan {
+  rawText: string;
+  jalaliDate?: string;
+  isoDate?: string;
+  validFrom?: string;
+  validTo?: string;
+  dateRole: TemporalDateRole;
+}
+
+export interface DefinedTermEntry {
+  term: string;
+  definition: string;
+}
+
+export interface AdaptiveAttribute {
+  key: string;
+  value: string;
+  category?: string;
+}
+
+export type SensitivityFlag =
+  | "phi"
+  | "pii"
+  | "financial_confidential"
+  | "privileged_legal"
+  | "none";
+
+export type PrivacyCloudGateMode = "off" | "warn" | "redact_before_cloud";
+
+export type SectionExtractionSource = "llm" | "deterministic_fallback";
+
+export interface TableColumnSemantic {
+  header: string;
+  role: string;
+  unit?: string;
+  currency?: string;
+  scale?: string;
+}
+
+export interface DocumentSection {
+  id: string;
+  documentId: string;
+  position: number;
+  title: string;
+  headingPath: string;
+  text: string;
+  startLine: number;
+  endLine: number;
+  pageStart?: number;
+  pageEnd?: number;
+  childChunkIds: string[];
+  isTableSection?: boolean;
+  tokenEstimate: number;
+  /** Multi-label detected domains (e.g. finance, legal, health, narrative, technical, general). */
+  domains: string[];
+  /** Concise bilingual LLM retrieval summary for this parent section. */
+  sectionSummary: string;
+  entities?: ExtractedEntity[];
+  temporalSpans?: ExtractedTemporalSpan[];
+  definedTerms?: DefinedTermEntry[];
+  /** Atomic claims, obligations, clinical findings, or narrative plot beats. */
+  keyClaimsOrEvents?: string[];
+  crossReferences?: string[];
+  adaptiveAttributes?: AdaptiveAttribute[];
+  sensitivityFlags?: SensitivityFlag[];
+  extractionSource: SectionExtractionSource;
+  extractionError?: string;
+}
+
 export interface DocumentChunk {
   id: string;
   section: string;
@@ -21,12 +121,18 @@ export interface DocumentChunk {
   position?: number;
   startLine?: number;
   endLine?: number;
+  pageStart?: number;
+  pageEnd?: number;
+  parentSectionId?: string;
   headingPath?: string;
   llmContext?: string;
   embedding?: number[];
   embeddingIndexId?: string;
   isTable?: boolean;
   crossReferences?: string[];
+  inheritedDomains?: string[];
+  inheritedEntities?: string[];
+  boundDefinitions?: string[];
 }
 
 export type ParseStrategy =
@@ -49,6 +155,7 @@ export interface ExtractedTable {
   id: string;
   documentId: string;
   documentTitle: string;
+  parentSectionId?: string;
   sheetName?: string;
   headers: string[];
   rows: Record<string, string>[];
@@ -57,6 +164,11 @@ export interface ExtractedTable {
   currencyUnit?: string;
   jalaliDate?: string;
   isoDate?: string;
+  tablePurpose?: string;
+  columnSemantics?: TableColumnSemantic[];
+  footnotes?: string[];
+  keyTakeaways?: string[];
+  extractionSource?: SectionExtractionSource;
 }
 
 export interface ExtractedFact {
@@ -129,7 +241,20 @@ export interface SourceDocument {
   isoDate?: string;
   fiscalPeriod?: string;
   documentCategory?: DocumentCategory;
+  domains?: string[];
+  detectedGenres?: string[];
+  timelineSummary?: {
+    earliestIso?: string;
+    latestIso?: string;
+    jalaliSpan?: string;
+  };
+  sectionCount?: number;
+  entityCount?: number;
+  glossaryCount?: number;
+  sensitivitySummary?: SensitivityFlag[];
+  extractionStatus?: "complete" | "partial" | "fallback";
   supersedesDocId?: string;
+  sections?: DocumentSection[];
   extractedTables?: ExtractedTable[];
   extractedFacts?: ExtractedFact[];
   chunks: DocumentChunk[];
@@ -207,6 +332,15 @@ export interface CitationHit {
   supersededByTitle?: string;
   startLine?: number;
   endLine?: number;
+  pageStart?: number;
+  pageEnd?: number;
+  parentSectionId?: string;
+  parentSectionTitle?: string;
+  parentSectionText?: string;
+  parentSectionSummary?: string;
+  parentDomains?: string[];
+  boundDefinitions?: DefinedTermEntry[];
+  sensitivityFlags?: SensitivityFlag[];
 }
 
 export type ResearchMode = "grounded" | "agentic";
@@ -316,6 +450,7 @@ export interface ResearchMessage {
   thinkingEnabled?: boolean;
   thinkingSummary?: string;
   attachedImageName?: string;
+  attachedImageDataUrl?: string;
   mentionedDocIds?: string[];
   mentionedDocTitles?: string[];
   mentionedFolderIds?: string[];
@@ -329,6 +464,9 @@ export interface ResearchMessage {
   abstentionReason?: string;
   mathComputations?: MathComputationResult[];
   numericAudit?: NumericAuditReport;
+  numericWarning?: string;
+  graphPaths?: string[];
+  hopCount?: number;
   multiHopTrace?: MultiHopTraceStep[];
 }
 
@@ -455,7 +593,12 @@ export interface RedlineClause {
   decision: RedlineDecision;
 }
 
-export type QuestionnaireAnswerValue = "بله" | "خیر" | "نامربوط" | "نیاز به بررسی";
+export type QuestionnaireAnswerValue =
+  | "بله"
+  | "خیر"
+  | "بخشی"
+  | "نامربوط"
+  | "نیاز به بررسی";
 
 export interface QuestionnaireRow {
   id: string;
@@ -620,6 +763,16 @@ export interface PersianRagConfig {
   enableNeighborExpansion: boolean;
   neighborWindowSize: number;
   topK: number;
+  /** Target max tokens per Parent Section in the unified hierarchical chunker (default 1400). */
+  parentMaxTokens?: number;
+  /** Target max tokens per Child Chunk in the unified hierarchical chunker (default 340). */
+  childMaxTokens?: number;
+  /** Split oversized heading-less prose at embedding-cosine valleys when true. */
+  enableSemanticBoundarySplit?: boolean;
+  /** Run full LLM JSON-schema extraction on every parent section and every table. */
+  enableFullSchemaExtraction?: boolean;
+  /** Controls warning or automatic redaction when PHI/PII is detected prior to cloud calls. */
+  privacyCloudGate?: PrivacyCloudGateMode;
 }
 
 export interface PersianTriageReport {
@@ -672,4 +825,5 @@ export type NavSection =
   | "vault"
   | "atelier"
   | "redline"
+  | "access"
   | "privacy";

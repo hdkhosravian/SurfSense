@@ -10,6 +10,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  ShieldAlert,
   Sparkles,
   Wrench,
 } from "lucide-react";
@@ -18,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import type { EmbedProbeApiResponse } from "@/lib/api-client";
+import type { EmbedProbeApiResponse } from "@/lib/v2-client";
 import { toPersianDigits } from "@/lib/research-engine";
 import { validateSafeHttpUrl } from "@/lib/security";
 import type {
@@ -26,6 +27,7 @@ import type {
   EmbeddingRunnerKind,
   PersianEvalReport,
   PersianRagConfig,
+  PrivacyCloudGateMode,
   RagEndpointConfig,
   RagProfile,
   RerankerConfig,
@@ -355,6 +357,246 @@ export function PersianRagSettings({
               }
               aria-label="تغییر وضعیت گسترش پنجره همسایگی"
             />
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Unified Adaptive Hierarchical Chunking & Full Schema Extraction Controls */}
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+              <Layers className="h-4 w-4 text-primary" />
+              <span>
+                بخش‌بندی سلسله‌مراتبی یکپارچه و استخراج کامل فراداده (Unified v4)
+              </span>
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              یک خط لوله واحد برای متون کوتاه تا اسناد بسیار بلند چندحوزه‌ای:
+              بخش‌های والد، قطعات فرزند، اتصال جداول بین‌صفحه‌ای و استخراج
+              ساختاریافته موجودیت، واژه‌نامه و زمان‌بندی روی هر بخش.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border bg-background/60 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="rag-parent-max-tokens"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  سقف توکن بخش والد (Parent Section)
+                </label>
+                <span className="text-[11px] text-primary font-medium persian-nums">
+                  {toPersianDigits(ragConfig.parentMaxTokens ?? 1400)} توکن
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="rag-parent-max-tokens"
+                  type="number"
+                  min={400}
+                  max={4000}
+                  step={100}
+                  dir="ltr"
+                  value={ragConfig.parentMaxTokens ?? 1400}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    if (!Number.isFinite(parsed)) return;
+                    const clamped = Math.max(400, Math.min(4000, parsed));
+                    onUpdateRagConfig((prev) => ({
+                      ...prev,
+                      parentMaxTokens: clamped,
+                    }));
+                  }}
+                  className="h-8 text-xs font-mono"
+                />
+                <div className="flex items-center gap-1 shrink-0">
+                  {[1000, 1400, 2000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        onUpdateRagConfig((prev) => ({
+                          ...prev,
+                          parentMaxTokens: preset,
+                        }))
+                      }
+                      className={`h-8 rounded-md border px-2 text-[11px] persian-nums cursor-pointer transition-colors ${
+                        (ragConfig.parentMaxTokens ?? 1400) === preset
+                          ? "border-primary bg-primary/10 text-primary font-medium"
+                          : "border-border bg-card text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {toPersianDigits(preset)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                بازه پیشنهادی ۱٬۰۰۰ تا ۱٬۶۰۰ توکن برای پوشش کامل بندها و فصل‌ها
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-border bg-background/60 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="rag-child-max-tokens"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  سقف توکن قطعه فرزند (Child Chunk)
+                </label>
+                <span className="text-[11px] text-primary font-medium persian-nums">
+                  {toPersianDigits(ragConfig.childMaxTokens ?? 340)} توکن
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="rag-child-max-tokens"
+                  type="number"
+                  min={160}
+                  max={1000}
+                  step={20}
+                  dir="ltr"
+                  value={ragConfig.childMaxTokens ?? 340}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    if (!Number.isFinite(parsed)) return;
+                    const clamped = Math.max(160, Math.min(1000, parsed));
+                    onUpdateRagConfig((prev) => ({
+                      ...prev,
+                      childMaxTokens: clamped,
+                    }));
+                  }}
+                  className="h-8 text-xs font-mono"
+                />
+                <div className="flex items-center gap-1 shrink-0">
+                  {[256, 340, 512].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        onUpdateRagConfig((prev) => ({
+                          ...prev,
+                          childMaxTokens: preset,
+                        }))
+                      }
+                      className={`h-8 rounded-md border px-2 text-[11px] persian-nums cursor-pointer transition-colors ${
+                        (ragConfig.childMaxTokens ?? 340) === preset
+                          ? "border-primary bg-primary/10 text-primary font-medium"
+                          : "border-border bg-card text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {toPersianDigits(preset)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                بازه پیشنهادی ۲۴۰ تا ۳۶۰ توکن برای دقت بالای جست‌وجوی برداری و واژگانی
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5">
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-foreground">
+                  برش معنایی در دره شباهت (Semantic Valley Split)
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  تفکیک خودکار متون بلند بدون تیتر و داستان‌ها در نقاط تغییر موضوع
+                </p>
+              </div>
+              <Switch
+                checked={ragConfig.enableSemanticBoundarySplit !== false}
+                onCheckedChange={(checked) =>
+                  onUpdateRagConfig((prev) => ({
+                    ...prev,
+                    enableSemanticBoundarySplit: checked,
+                  }))
+                }
+                aria-label="تغییر وضعیت برش معنایی خودکار"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5">
+              <div className="space-y-0.5">
+                <p className="text-xs font-semibold text-foreground">
+                  استخراج کامل طرحواره LLM روی همه بخش‌ها و جداول
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  استخراج موجودیت، واژه‌نامه، بازه زمانی و معناشناسی ستون‌های جدول بدون سقف ۲۰۰ قطعه
+                </p>
+              </div>
+              <Switch
+                checked={ragConfig.enableFullSchemaExtraction !== false}
+                onCheckedChange={(checked) =>
+                  onUpdateRagConfig((prev) => ({
+                    ...prev,
+                    enableFullSchemaExtraction: checked,
+                  }))
+                }
+                aria-label="تغییر وضعیت استخراج کامل طرحواره LLM"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border bg-background/60 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                <span>دروازه حریم خصوصی پیش از فراخوانی ابری (Privacy Cloud Gate)</span>
+              </p>
+              <span className="text-[11px] text-muted-foreground">
+                اعمال هنگام تشخیص داده‌های PHI / PII
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    id: "off",
+                    title: "غیرفعال",
+                    desc: "ارسال مستقیم بدون فیلتر اضافه",
+                  },
+                  {
+                    id: "warn",
+                    title: "هشدار و برچسب‌گذاری",
+                    desc: "ثبت پرچم حساسیت در بخش و سند",
+                  },
+                  {
+                    id: "redact_before_cloud",
+                    title: "سانسور خودکار پیش از ابر",
+                    desc: "حذف کد ملی، شبا و شماره تماس پیش از ارسال ابری (متن اصلی دست‌نخورده)",
+                  },
+                ] as { id: PrivacyCloudGateMode; title: string; desc: string }[]
+              ).map((mode) => {
+                const active = (ragConfig.privacyCloudGate ?? "warn") === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateRagConfig((prev) => ({
+                        ...prev,
+                        privacyCloudGate: mode.id,
+                      }))
+                    }
+                    className={`rounded-lg border p-2.5 text-right transition-colors cursor-pointer space-y-0.5 ${
+                      active
+                        ? "border-primary bg-primary/10"
+                        : "border-border bg-card hover:bg-muted/60"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-foreground">
+                      {mode.title}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      {mode.desc}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>

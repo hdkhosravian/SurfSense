@@ -6,6 +6,7 @@ export interface ParsedXlsxSheet {
 }
 
 const MAX_SHEETS = 64;
+const MAX_ZIP_ENTRIES = 500;
 const MAX_XML_CHARS = 64 * 1024 * 1024; // 64 MB decompressed XML cap against ZIP bombs
 const MAX_TOTAL_DECOMPRESSED_CHARS = 128 * 1024 * 1024;
 const MAX_COLUMNS_PER_ROW = 256;
@@ -63,10 +64,10 @@ function assertSafeXml(xml: string, label: string): void {
 
 function parseAttributes(tagAttrs: string): Map<string, string> {
   const attrs = new Map<string, string>();
-  const attrRe = /([A-Za-z0-9:_-]+)\s*=\s*"([^"]*)"/g;
+  const attrRe = /([A-Za-z0-9:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
   let m: RegExpExecArray | null;
   while ((m = attrRe.exec(tagAttrs)) !== null) {
-    attrs.set(m[1], decodeXmlEntities(m[2]));
+    attrs.set(m[1], decodeXmlEntities(m[2] ?? m[3] ?? ""));
   }
   return attrs;
 }
@@ -158,11 +159,12 @@ function parseDateStyleIndices(stylesXml: string): Set<number> {
   return dateStyles;
 }
 
-function formatExcelSerialDate(serial: number): string {
-  if (!Number.isFinite(serial) || serial < 1 || serial > 2958465) {
+function formatExcelSerialDate(serial: number, use1904DateSystem = false): string {
+  if (!Number.isFinite(serial) || serial < 0 || serial > 2958465) {
     return String(serial);
   }
-  const utcMs = Math.round((serial - 25569) * 86400 * 1000);
+  const adjustedSerial = use1904DateSystem ? serial + 1462 : serial;
+  const utcMs = Math.round((adjustedSerial - 25569) * 86400 * 1000);
   const d = new Date(utcMs);
   if (Number.isNaN(d.getTime())) return String(serial);
   const yyyy = d.getUTCFullYear();
@@ -174,7 +176,8 @@ function formatExcelSerialDate(serial: number): string {
 function parseWorksheetMatrix(
   xml: string,
   sharedStrings: string[],
-  dateStyleIndices: Set<number>
+  dateStyleIndices: Set<number>,
+  use1904DateSystem = false
 ): string[][] {
   assertSafeXml(xml, "worksheet");
   const sheetDataStart = xml.indexOf("<sheetData");
@@ -263,7 +266,7 @@ function parseWorksheetMatrix(
             } else {
               const styleIdx = attrs.has("s") ? Number(attrs.get("s")) : -1;
               if (dateStyleIndices.has(styleIdx)) {
-                value = formatExcelSerialDate(Number(rawVal));
+                value = formatExcelSerialDate(Number(rawVal), use1904DateSystem);
               } else {
                 value = rawVal;
               }
@@ -289,24 +292,50 @@ function parseWorksheetMatrix(
 }
 
 function normalizeZipPath(target: string): string {
+  if (!target || target.includes("\0") || target.includes("\\")) {
+    throw new Error("Unsafe path in XLSX relationship target");
+  }
   const cleaned = target.replace(/^\/+/, "");
-  if (cleaned.startsWith("xl/")) return cleaned;
-  return `xl/${cleaned.replace(/^\.\//, "")}`;
+  const segments = cleaned.split("/").filter(Boolean);
+  if (segments.some((seg) => seg === "..")) {
+    throw new Error("Path traversal rejected in XLSX relationship target");
+  }
+  const normalizedSegments = segments.filter((seg) => seg !== ".");
+  const joined = normalizedSegments.join("/");
+  if (!joined) {
+    throw new Error("Empty path in XLSX relationship target");
+  }
+  if (joined.startsWith("xl/")) return joined;
+  return `xl/${joined}`;
 }
 
 /**
  * Parses an OOXML `.xlsx` buffer safely using JSZip + linear XML parsing.
- * Immune to SheetJS prototype pollution & ReDoS CVEs, XXE declarations, and ZIP bombs.
+ * Immune to SheetJS prototype pollution & ReDoS CVEs, XXE declarations, path traversal, and ZIP bombs.
  */
 export async function parseSafeXlsxBuffer(buffer: Buffer): Promise<ParsedXlsxSheet[]> {
   if (!Buffer.isBuffer(buffer) || buffer.byteLength < 4) {
     throw new Error("Empty or invalid XLSX buffer");
+  }
+  if (
+    buffer[0] === 0xd0 &&
+    buffer[1] === 0xcf &&
+    buffer[2] === 0x11 &&
+    buffer[3] === 0xe0
+  ) {
+    throw new Error(
+      "قالب قدیمی اکسل (.xls باینری OLE2) پشتیبانی نمی‌شود؛ لطفاً فایل را با فرمت .xlsx ذخیره و دوباره بارگذاری کنید."
+    );
   }
   if (buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
     throw new Error("Unsupported legacy binary spreadsheet format; expected OOXML .xlsx");
   }
 
   const zip = await JSZip.loadAsync(buffer);
+  const entryNames = Object.keys(zip.files);
+  if (entryNames.length > MAX_ZIP_ENTRIES) {
+    throw new Error("XLSX archive exceeded safe ZIP entry count limit");
+  }
   let totalDecompressed = 0;
 
   const readZipText = async (path: string): Promise<string | null> => {
@@ -343,9 +372,16 @@ export async function parseSafeXlsxBuffer(buffer: Buffer): Promise<ParsedXlsxShe
   }
 
   const sheetSpecs: Array<{ name: string; path: string }> = [];
+  let use1904DateSystem = false;
   const workbookXml = await readZipText("xl/workbook.xml");
   if (workbookXml) {
     assertSafeXml(workbookXml, "xl/workbook.xml");
+    const wbPrMatch = workbookXml.match(/<workbookPr\b([^>]*?)\/?>/);
+    if (wbPrMatch) {
+      const wbPrAttrs = parseAttributes(wbPrMatch[1]);
+      const d1904 = wbPrAttrs.get("date1904");
+      use1904DateSystem = d1904 === "1" || d1904 === "true";
+    }
     const sheetRe = /<sheet\b([^>]*?)\/>/g;
     let m: RegExpExecArray | null;
     let idx = 1;
@@ -373,7 +409,12 @@ export async function parseSafeXlsxBuffer(buffer: Buffer): Promise<ParsedXlsxShe
   for (const spec of sheetSpecs) {
     const sheetXml = await readZipText(spec.path);
     if (!sheetXml) continue;
-    const matrix = parseWorksheetMatrix(sheetXml, sharedStrings, dateStyleIndices);
+    const matrix = parseWorksheetMatrix(
+      sheetXml,
+      sharedStrings,
+      dateStyleIndices,
+      use1904DateSystem
+    );
     sheets.push({ name: spec.name, matrix });
   }
 

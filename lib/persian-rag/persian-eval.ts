@@ -65,41 +65,17 @@ function buildBenchmarkCorpus(): SourceDocument[] {
     documentTitle: "پرونده بالینی و آزمایش خون بیمار ۴۴۲۱",
     maxTokens: 160,
   });
-  // Attach contextual enrichment metadata (simulating ingest-time Utility LLM enrichment)
-  const medContextHints = [
-    "گزارش آزمایش خون ناشتا FBS و قند سه ماهه HbA1c، قند خون، کراتینین Creatinine و تیروئید TSH بیمار ۴۴۲۱.",
-    "نسخه دارویی متخصص غدد شامل دوز قرص متفورمین Metformin 500mg روزی دو عدد و آتورواستاتین Atorvastatin 20mg و زمان تکرار آزمایش.",
-    "گزارش تصویربرداری ام آر آی کمر MRI ستون فقرات، دیسک L4-L5 و L5-S1، بیرون زدگی دیسک و فیزیوتراپی.",
-  ];
-  medChunks.forEach((c, i) => {
-    c.llmContext = medContextHints[i] ?? c.headingPath;
-  });
 
   const legalChunks = chunkPersianDocument(legalRaw, {
     documentId: "eval-legal",
     documentTitle: "قرارداد توسعه سامانه هوش مصنوعی ۱۴۰۵",
     maxTokens: 150,
   });
-  const legalContextHints = [
-    "ماده ۴ قرارداد ۱۴۰۵ درباره محرمانگی اطلاعات، پردازش محلی روی سرور داخلی و ممنوعیت ارسال سند به بیرون.",
-    "ماده ۷ قرارداد ۱۴۰۵ درباره شرایط فسخ قرارداد، فسخ یک طرفه بعد از ۴۵ روز و جریمه تاخیر یا تأخیر تا سقف ۱۰ درصد.",
-    "ماده ۹ قرارداد ۱۴۰۵ درباره مالکیت فکری، کد منبع، افزونه های اختصاصی و انتقال حقوق به کارفرما پس از تسویه.",
-  ];
-  legalChunks.forEach((c, i) => {
-    c.llmContext = legalContextHints[i] ?? c.headingPath;
-  });
 
   const techChunks = chunkPersianDocument(techRaw, {
     documentId: "eval-tech",
     documentTitle: "راهنمای معماری موتور جست‌وجوی ترکیبی فارسی",
     maxTokens: 140,
-  });
-  const techContextHints = [
-    "معماری پایگاه داده محلی SQLite با WAL، نمایه‌سازی واژگانی FTS5 unicode61 و جستجوی برداری sqlite-vec با ابعاد دلخواه dimensions.",
-    "بهینه سازی سرعت پاسخ، KV-Cache در مدل های محلی و قرار دادن retrieved_context در پیام کاربر برای کاهش تاخیر.",
-  ];
-  techChunks.forEach((c, i) => {
-    c.llmContext = techContextHints[i] ?? c.headingPath;
   });
 
   return [

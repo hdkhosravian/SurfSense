@@ -18,7 +18,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useFirebaseAuth } from "@/components/providers/firebase-provider";
+import { useAuth } from "@/components/providers/auth-provider";
 import {
   type IdleTimeoutOption,
   useVault,
@@ -26,16 +26,66 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { v2Client } from "@/lib/v2-client";
 import { toPersianDigits } from "@/lib/research-engine";
 import { evaluatePassphraseStrength } from "@/lib/vault-crypto/envelope";
+import {
+  type PiiCategory,
+  redactPiiForServerIndexing,
+} from "@/lib/vault-crypto/pii-redactor";
 import type { SecurityAuditEventType } from "@/lib/vault-crypto/types";
 
 interface SecurityCenterPanelProps {
+  activeWorkspaceId: string;
   activeWorkspaceName: string;
   onRotateActiveWorkspaceDek: () => Promise<boolean>;
   onRotateGlobalLibraryDek?: () => Promise<boolean>;
   onWipeEncryptedLocalCache: () => Promise<void>;
 }
+
+const PII_CATEGORY_LABELS: Record<PiiCategory, string> = {
+  iran_national_id: "کد ملی",
+  iran_sheba: "شماره شبا",
+  bank_card: "کارت بانکی",
+  iran_mobile: "شماره موبایل",
+  iran_landline: "تلفن ثابت",
+  email: "ایمیل",
+  medical_record_number: "شماره پرونده پزشکی",
+  tagged_person_name: "نام شخص",
+};
+
+const VAULT_OPT_IN_STORAGE_KEY = "lenz_vault_opt_in_by_ws_v1";
+
+function loadPersistedOptInMap(): Record<string, boolean> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(VAULT_OPT_IN_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const PII_TEST_PRESETS: Array<{ id: string; label: string; text: string }> = [
+  {
+    id: "medical",
+    label: "نمونه پزشکی",
+    text: "بیمار: سارا محمدی · کد ملی: ۰۰۱۳۵۲۰۸۴۹ · پرونده پزشکی: MRN-88412 · موبایل: ۰۹۱۲۳۴۵۶۷۸۹ · هزینه درمان: ۱۵۰۰۰۰۰۰ ریال",
+  },
+  {
+    id: "banking",
+    label: "نمونه بانکی",
+    text: "مشتری: رضا کریمی · شبا: IR820540102680020817909002 · کارت: ۶۰۳۷-۹۹۷۱-۱۲۳۴-۵۶۷۸ · مبلغ واریز: ۴۲۰ میلیون ریال",
+  },
+  {
+    id: "contract",
+    label: "نمونه قراردادی",
+    text: "نماینده: مریم حسینی · ایمیل: m.hosseini@example.ir · موبایل: ۰۹۳۵۷۶۵۴۳۲۱ · سقف جریمه تأخیر: ۵ درصد مبلغ کل قرارداد",
+  },
+];
 
 type AuditFilter = "all" | "auth" | "crypto" | "warnings";
 
@@ -66,19 +116,29 @@ const EVENT_TYPE_LABELS: Record<SecurityAuditEventType, string> = {
   global_file_purged: "حذف دائمی از مخزن سراسری",
   global_dek_rotated: "چرخش کلید مخزن سراسری",
   workspace_global_toggle: "تغییر اتصال مخزن سراسری",
+  access_granted: "اعطای دسترسی جدید",
+  access_role_changed: "تغییر نقش همکار",
+  access_override_set: "ثبت استثنای پوشه یا سند",
+  access_revoked: "لغو دسترسی همکار",
+  share_link_created: "ایجاد لینک اشتراک‌گذاری",
+  share_link_redeemed: "فعال‌سازی لینک اشتراک‌گذاری",
+  share_link_revoked: "لغو لینک اشتراک‌گذاری",
 };
 
-function formatPersianTimestamp(iso: string): string {
+export function formatPersianTimestamp(iso: string): string {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    const timeStr = d.toLocaleTimeString("en-GB", {
+    const formatted = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-    });
-    const dateStr = d.toLocaleDateString("en-CA");
-    return toPersianDigits(`${dateStr} · ${timeStr}`);
+      hour12: false,
+    }).format(d);
+    return toPersianDigits(formatted.replace(/,\s*/g, " · "));
   } catch {
     return iso;
   }
@@ -104,6 +164,7 @@ function downloadRecoveryKeyTxt(key: string, label: string) {
 }
 
 export function SecurityCenterPanel({
+  activeWorkspaceId,
   activeWorkspaceName,
   onRotateActiveWorkspaceDek,
   onRotateGlobalLibraryDek,
@@ -113,9 +174,8 @@ export function SecurityCenterPanel({
     user,
     authBusy,
     sessionAuthTimeSec,
-    signIn,
-    performStepUpReauth,
-  } = useFirebaseAuth();
+    logoutAll,
+  } = useAuth();
   const vault = useVault();
 
   const [newPassphrase, setNewPassphrase] = useState("");
@@ -128,8 +188,31 @@ export function SecurityCenterPanel({
     null
   );
   const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedRedacted, setCopiedRedacted] = useState(false);
   const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
   const [isVerifyingChain, setIsVerifyingChain] = useState(false);
+  const [optInByWorkspace, setOptInByWorkspace] = useState<Record<string, boolean>>(
+    () => loadPersistedOptInMap()
+  );
+  const [isUpdatingIndexingPolicy, setIsUpdatingIndexingPolicy] = useState(false);
+  const [piiSampleInput, setPiiSampleInput] = useState(PII_TEST_PRESETS[0].text);
+  const vaultServerOptIn = Boolean(optInByWorkspace[activeWorkspaceId]);
+
+  const updateOptInByWorkspace = (workspaceId: string, enabled: boolean) => {
+    setOptInByWorkspace((prev) => {
+      const next = { ...prev, [workspaceId]: enabled };
+      try {
+        window.localStorage.setItem(VAULT_OPT_IN_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
+  const piiPreview = useMemo(
+    () => redactPiiForServerIndexing(piiSampleInput),
+    [piiSampleInput]
+  );
 
   const strength = useMemo(
     () => evaluatePassphraseStrength(newPassphrase),
@@ -248,7 +331,10 @@ export function SecurityCenterPanel({
             </div>
             <div className="space-y-1">
               <h2 className="text-base font-bold text-foreground">
-                گاوصندوق رمزنگاری صفر-دانش (Zero-Knowledge Envelope)
+                گاوصندوق رمزنگاری صفر-دانش{" "}
+                <span dir="ltr" className="inline-block">
+                  (Zero-Knowledge Envelope)
+                </span>
               </h2>
               <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
                 {vault.status === "unlocked"
@@ -322,6 +408,181 @@ export function SecurityCenterPanel({
             </span>
           </div>
         )}
+      </section>
+
+      {/* 1.5 Opt-In Server Indexing + Browser-Local PII/PHI Redaction for Vault */}
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-foreground">
+              نمایه‌سازی اختیاری سرور{" "}
+              <span dir="ltr" className="inline-block">
+                (Qdrant)
+              </span>{" "}
+              با حذف محلی اطلاعات هویتی{" "}
+              <span dir="ltr" className="inline-block">
+                (PII / PHI)
+              </span>
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+              فضای کاری فعال:{" "}
+              <strong className="text-foreground">{activeWorkspaceName}</strong>.
+              به‌طور پیش‌فرض خاموش است و در حالت گاوصندوق صفر-دانش هیچ متنی به
+              موتور برداری سرور ارسال نمی‌شود. در صورت فعال‌سازی، پیش از ارسال
+              متن، کد ملی (Mod-11)، شماره شبا، کارت بانکی، موبایل، ایمیل، شماره
+              پرونده پزشکی و نام افراد به‌صورت قطعی در مرورگر شما سانسور می‌شود.
+            </p>
+          </div>
+          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 rounded-xl bg-background/70 border border-border px-3.5 py-2.5">
+            <span className="text-xs font-semibold text-foreground whitespace-nowrap">
+              {vaultServerOptIn ? "فعال (سانسور محلی اجباری)" : "خاموش (صفر-دانش کامل)"}
+            </span>
+            <Switch
+              checked={vaultServerOptIn}
+              disabled={isUpdatingIndexingPolicy}
+              aria-label="فعال‌سازی نمایه‌سازی سرور با حذف محلی PII"
+              onCheckedChange={async (nextChecked) => {
+                updateOptInByWorkspace(activeWorkspaceId, nextChecked);
+                if (!user) {
+                  toast.info(
+                    nextChecked
+                      ? "سیاست حذف محلی PII به‌صورت محلی فعال شد (پس از ورود و اتصال به بک‌اند همگام می‌شود)."
+                      : "سیاست صفر-دانش کامل فعال شد."
+                  );
+                  return;
+                }
+                setIsUpdatingIndexingPolicy(true);
+                try {
+                  await v2Client.updateVaultIndexingPolicy(activeWorkspaceId, {
+                    vaultServerIndexingOptIn: nextChecked,
+                    piiRedactionMode: nextChecked ? "local_strict" : "none",
+                  });
+                  toast.success(
+                    nextChecked
+                      ? `نمایه‌سازی سرور با حذف اجباری PII محلی برای «${activeWorkspaceName}» فعال شد.`
+                      : `نمایه‌سازی سرور برای «${activeWorkspaceName}» غیرفعال شد و پاک‌سازی بردارهای Qdrant ثبت گردید.`
+                  );
+                } catch {
+                  toast.info(
+                    nextChecked
+                      ? "سیاست حذف محلی PII به‌صورت محلی فعال شد (پس از اتصال به بک‌اند همگام می‌شود)."
+                      : "سیاست صفر-دانش کامل فعال شد و بردارهای سرور پس از اتصال پاک‌سازی می‌شوند."
+                  );
+                } finally {
+                  setIsUpdatingIndexingPolicy(false);
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        {vaultServerOptIn && (
+          <div
+            role="status"
+            className="rounded-xl border border-saffron/40 bg-saffron/10 px-3.5 py-2.5 text-xs text-foreground flex items-center gap-2"
+          >
+            <ShieldAlert className="h-4 w-4 text-saffron shrink-0" />
+            <span>
+              متن سانسورشده این فضای کاری برای جست‌وجوی سریع در Qdrant نمایه‌سازی
+              می‌شود؛ با خاموش‌کردن این گزینه، کل بردارهای این فضای کاری بلافاصله
+              از Qdrant پاک می‌شوند.
+            </span>
+          </div>
+        )}
+
+        <div className="border-t border-border pt-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="pii-redactor-preview"
+              className="text-xs font-semibold text-foreground"
+            >
+              آزمایش زنده فیلتر سانسور محلی (پیش از ارسال به سرور)
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PII_TEST_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setPiiSampleInput(preset.text);
+                    setCopiedRedacted(false);
+                  }}
+                  className="min-h-8 rounded-lg border border-border bg-background px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:border-primary/40 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {piiSampleInput.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPiiSampleInput("");
+                    setCopiedRedacted(false);
+                  }}
+                  className="min-h-8 rounded-lg border border-border bg-background px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  پاک کردن
+                </button>
+              )}
+            </div>
+          </div>
+          <Input
+            id="pii-redactor-preview"
+            value={piiSampleInput}
+            onChange={(e) => {
+              setPiiSampleInput(e.target.value);
+              setCopiedRedacted(false);
+            }}
+            placeholder="متن نمونه شامل کد ملی، موبایل، شبا یا شماره پرونده پزشکی وارد کنید..."
+            className="text-xs"
+          />
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 rounded-lg border border-border/70 bg-background/60 px-3 py-2.5 text-xs text-muted-foreground leading-relaxed">
+            <div className="space-y-1 min-w-0">
+              <div>
+                <span className="font-semibold text-foreground ml-1.5">خروجی امن:</span>
+                <span>
+                  {piiPreview.redactedText || "متنی برای آزمایش وارد نشده است."}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground persian-nums tabular-nums">
+                <strong className="text-primary">
+                  {toPersianDigits(piiPreview.replacementCount)} مورد حساس
+                </strong>{" "}
+                جایگزین شد
+                {piiPreview.categoriesDetected.length > 0 && (
+                  <>
+                    {" · "}
+                    {piiPreview.categoriesDetected
+                      .map((cat) => PII_CATEGORY_LABELS[cat])
+                      .join(" · ")}
+                  </>
+                )}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!piiPreview.redactedText}
+              className="shrink-0 whitespace-nowrap"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(piiPreview.redactedText)
+                  .then(() => {
+                    setCopiedRedacted(true);
+                    toast.success("متن سانسورشده کپی شد.");
+                  });
+              }}
+            >
+              {copiedRedacted ? (
+                <Check className="h-3.5 w-3.5 text-primary" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              <span>{copiedRedacted ? "کپی شد" : "کپی خروجی"}</span>
+            </Button>
+          </div>
+        </div>
       </section>
 
       {/* 2. Session Freshness, Idle Auto-Lock & Encrypted Local Cache */}
@@ -398,44 +659,39 @@ export function SecurityCenterPanel({
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {user ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={authBusy}
-                onClick={() => {
-                  void performStepUpReauth()
-                    .then(() =>
-                      toast.success("احراز هویت مجدد گوگل با موفقیت تازه‌سازی شد.")
-                    )
-                    .catch(() =>
-                      toast.error("تأیید مجدد نشست گوگل تکمیل نشد.")
-                    );
-                }}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>تازه‌سازی نشست گوگل</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={authBusy}
-                onClick={() => {
-                  void signIn()
-                    .then(() =>
-                      toast.success("ورود با حساب گوگل انجام شد.")
-                    )
-                    .catch(() =>
-                      toast.error("ورود با حساب گوگل تکمیل نشد.")
-                    );
-                }}
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>ورود با گوگل</span>
-              </Button>
+            {user && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={() => {
+                    void vault
+                      .requestStepUp("تازه‌سازی نشست امنیتی")
+                      .then((ok) => {
+                        if (ok) toast.success("نشست امنیتی با موفقیت تازه‌سازی شد.");
+                      });
+                  }}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>تازه‌سازی نشست امنیتی</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={authBusy}
+                  onClick={() => {
+                    void logoutAll()
+                      .then(() => toast.info("تمام نشست‌های فعال شما ابطال شدند."))
+                      .catch(() => toast.error("ابطال نشست‌ها ناموفق بود."));
+                  }}
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>خروج از همه دستگاه‌ها</span>
+                </Button>
+              </>
             )}
             <Button
               type="button"
@@ -582,7 +838,10 @@ export function SecurityCenterPanel({
             <div className="space-y-4">
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-foreground">
-                  چرخش کلید اختصاصی فضای کاری (Workspace DEK)
+                  چرخش کلید اختصاصی فضای کاری{" "}
+                  <span dir="ltr" className="inline-block">
+                    (Workspace DEK)
+                  </span>
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   فضای کاری فعال:{" "}
@@ -625,7 +884,10 @@ export function SecurityCenterPanel({
               {onRotateGlobalLibraryDek && (
                 <div className="space-y-2 border-t border-border pt-3">
                   <h3 className="text-sm font-semibold text-foreground">
-                    چرخش کلید اختصاصی مخزن سراسری (Global DEK)
+                    چرخش کلید اختصاصی مخزن سراسری{" "}
+                    <span dir="ltr" className="inline-block">
+                      (Global DEK)
+                    </span>
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     کلید مستقل AES-256-GCM مخزن سراسری را بازتولید کرده و تمام اسناد مشترک سیستم را مجدداً رمزنگاری می‌کند.

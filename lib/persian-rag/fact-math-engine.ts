@@ -621,15 +621,32 @@ export function parseNumericWithUnit(
     /هزار\s*(?:ریال|تومان|دلار|یورو)|\bthousands?\b/i.test(ascii) ||
     (hasCurrencyContext && /هزار(?:\s|$)/.test(ascii));
 
+  // Detect non-monetary metrics (percentages, counts, ratios, clinical units) BEFORE applying
+  // sheet/header currency scale multipliers so "نرخ رشد (%)" or "تعداد نفر" on a "میلیون ریال" sheet
+  // is NEVER multiplied by 1,000,000.
+  const isPercentOrCountCell =
+    /%|٪|درصد|نفر|عدد|فقره|ساعت|روز|هفته|ماه|سال|قرص|کپسول|mg\/dL|g\/dL|mIU|IU\/L|mmHg|mmol|bpm/i.test(
+      ascii
+    );
+  const isNonMonetaryHeader =
+    /(?:%|٪|درصد|نرخ|ضریب|نسبت|سهم\s*بازار|تعداد|نفر|عدد|فقره|ساعت|روز|سن|امتیاز|رتبه|وزن|قد|mg\/dL|g\/dL|mIU|IU\/L|mmHg|mmol|bpm|\bratio\b|\brate\b|\bpercent|\bcount\b|\bqty\b|\bquantity\b|\bheadcount\b|\bage\b|\bscore\b|\brank\b|\bindex\b|\bbmi\b)/i.test(
+      hintContext
+    ) && !/ریال|تومان|دلار|یورو|\bIRR\b|\bIRT\b|\bUSD\b|\bEUR\b/i.test(ascii);
+
+  const allowHeaderMultiplier = !isPercentOrCountCell && !isNonMonetaryHeader;
+
   const headerHasBillion =
+    allowHeaderMultiplier &&
     /(?:\(|به\s+)میلیارد\s*(?:ریال|تومان|دلار|یورو)?\)?|(?:in\s+billions|\(\$B\)|\(\s*billions?\s*(?:USD|EUR)?\s*\))/i.test(
       hintContext
     );
   const headerHasMillion =
+    allowHeaderMultiplier &&
     /(?:\(|به\s+)میلیون\s*(?:ریال|تومان|دلار|یورو)?\)?|(?:in\s+millions|\(\$M\)|\(\s*millions?\s*(?:USD|EUR)?\s*\))/i.test(
       hintContext
     );
   const headerHasThousand =
+    allowHeaderMultiplier &&
     /(?:\(|به\s+)هزار\s*(?:ریال|تومان|دلار|یورو)?\)?|(?:in\s+thousands|\(000s?\)|\(\$K\)|\(\s*thousands?\s*(?:USD|EUR)?\s*\))/i.test(
       hintContext
     );
@@ -874,7 +891,14 @@ export function extractFactsFromDocument(params: {
           ? String(row[dateCol] ?? "").trim()
           : "";
       if (entityLabel && TOTAL_SUMMARY_ROW_RE.test(entityLabel)) continue;
-      if (Object.values(row).some((v) => TOTAL_SUMMARY_ROW_RE.test(String(v).trim()))) {
+      // Only check leading label/identifier columns for summary-row markers so descriptive notes
+      // (e.g., "جمع‌آوری زباله" or "تایید مجموع") never drop legitimate data rows.
+      const firstCellVal = String(row[table.headers[0] ?? ""] ?? "").trim();
+      const secondCellVal = String(row[table.headers[1] ?? ""] ?? "").trim();
+      if (
+        (firstCellVal && TOTAL_SUMMARY_ROW_RE.test(firstCellVal)) ||
+        (!labelCol && secondCellVal && TOTAL_SUMMARY_ROW_RE.test(secondCellVal))
+      ) {
         continue;
       }
 
@@ -912,11 +936,16 @@ export function extractFactsFromDocument(params: {
         const cellVal = String(row[header] ?? "").trim();
         if (!cellVal) continue;
 
+        const isNonMonetaryCol =
+          /(?:%|٪|درصد|نرخ|ضریب|نسبت|سهم|تعداد|نفر|عدد|فقره|ساعت|روز|سن|امتیاز|رتبه|mg\/dL|g\/dL|mIU|IU\/L|mmHg|mmol|bpm|\bratio\b|\brate\b|\bpercent|\bcount\b|\bqty\b|\bquantity\b|\bheadcount\b)/i.test(
+            `${header} ${cellVal}`
+          ) && !/ریال|تومان|دلار|یورو|\bIRR\b|\bIRT\b|\bUSD\b|\bEUR\b/i.test(`${header} ${cellVal}`);
+
         const hint = [
           header,
           rowUnitHint,
-          rowUnitHint ? "" : table.currencyUnit ?? "",
-          table.sheetName ?? "",
+          rowUnitHint || isNonMonetaryCol ? "" : table.currencyUnit ?? "",
+          isNonMonetaryCol ? "" : table.sheetName ?? "",
         ]
           .filter(Boolean)
           .join(" ");
@@ -1690,7 +1719,7 @@ const SIGNIFICANT_SINGLE_DIGIT_AFTER_RE =
   /^\s*(?:%|٪|درصد|mg|mcg|mL|g\b|IU|U\/L|قرص|کپسول|واحد|میلی‌گرم|میلیگرم|میلی‌لیتر|میلیون|میلیارد|هزار|ریال|تومان|دلار|یورو|USD|EUR|IRR|IRT|روز|هفته|ماه|سال|نوبت|بار|درجه|مرتبه|tablets?|capsules?|pills?|units?|days?|weeks?|months?|years?)/i;
 
 const SIGNIFICANT_SINGLE_DIGIT_BEFORE_RE =
-  /(?:دوز|مقدار|سقف|جریمه|HbA1c|INR|Stage|Grade|درجه|روزانه|هر|تعداد\s*قرص|dose|dosage)\s*[:=]?\s*$/i;
+  /(?:دوز|مقدار|سقف|جریمه|ماده|تبصره|بند|فصل|شماره|بخش|مرحله|فاز|الحاقیه|مدت|حداقل|حداکثر|HbA1c|INR|Stage|Grade|درجه|روزانه|هر|تعداد\s*قرص|dose|dosage|article|clause|section|phase|tier|step)\s*[:=]?\s*$/i;
 
 const NEGATIVE_SEMANTIC_CLAUSE_RE =
   /(?:زیان|کاهش|افت|کسری|منفی|loss|deficit|decrease|decline|drop)(?!.*(?:سود|درآمد|رشد|افزایش|مثبت|مازاد|profit|gain|increase|growth|surplus))/i;
@@ -1702,7 +1731,7 @@ const RIAL_TOMAN_CONTEXT_RE = /ریال|تومان|\bIRR\b|\bIRT\b/i;
  * Verifies that every significant numeric value in the generated answer is grounded
  * in at least one retrieved citation or deterministic MathComputationResult:
  * - Enforces sign preservation (catches `-20%` vs `+20%` or `-15M` loss flipped to `+15M` profit)
- * - Audits single-digit clinical/financial/legal numbers (`5 قرص`, `2 mg`, `Stage 4`, `8%`)
+ * - Audits single-digit clinical/financial/legal numbers (`5 قرص`, `2 mg`, `ماده 3`, `Stage 4`, `8%`)
  * - Restricts 10x Rial<->Toman tolerance STRICTLY to tokens with explicit Rial/Toman currency context
  * - Supports Persian & English scale words (میلیون/میلیارد/هزار & million/billion/thousand)
  */
@@ -1714,14 +1743,11 @@ export function auditNumericGrounding(params: {
   const { answerText, citations, mathComputations = [] } = params;
   const asciiAnswer = toAsciiDigitsOnly(answerText).replace(/\u2212|\u2013/g, "-");
 
-  // Strip bracketed citation markers [1], [2], markdown list ordinals, dates, and year labels
+  // Strip ONLY bracketed citation markers [1], [2] and leading markdown list ordinals (1. / 2))
+  // Keep years/dates auditable unless they appear verbatim in the cited evidence.
   const cleanedForScan = asciiAnswer
     .replace(/\[\d+\]/g, " ")
-    .replace(/^\s*\d+[.)]\s+/gm, " ")
-    .replace(/\b1[34]\d{2}[\/\-]\d{1,2}[\/\-]\d{1,2}\b/g, " ")
-    .replace(/\b(?:19|20)\d{2}[\-\/]\d{1,2}[\-\/]\d{1,2}\b/g, " ")
-    .replace(/(?:سال\s*مالی|سال)\s+(?:1[34]|19|20)\d{2}\b/g, " ")
-    .replace(/\b(?:in|year|FY)\s+(?:19|20)\d{2}\b/gi, " ");
+    .replace(/^\s*\d+[.)]\s+/gm, " ");
 
   const evidenceNumbers = new Set<number>();
 
@@ -1778,6 +1804,12 @@ export function auditNumericGrounding(params: {
     collectNumbers(c.documentTitle);
     collectNumbers(c.section);
     collectNumbers(c.excerpt);
+    if (c.parentSectionText) collectNumbers(c.parentSectionText);
+    if (c.boundDefinitions) {
+      for (const bd of c.boundDefinitions) {
+        collectNumbers(bd.definition);
+      }
+    }
     if (c.contextBefore) collectNumbers(c.contextBefore);
     if (c.contextAfter) collectNumbers(c.contextAfter);
   }

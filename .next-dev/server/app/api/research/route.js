@@ -1,6 +1,6 @@
 var R=require("../../../chunks/[turbopack]_runtime.js")("server/app/api/research/route.js")
 R.c("server/chunks/[root-of-the-server]__161b5538._.js")
-R.c("server/chunks/[root-of-the-server]__a4da59ae._.js")
+R.c("server/chunks/[root-of-the-server]__5ca0c8a8._.js")
 R.c("server/chunks/node_modules_next_76044bf3._.js")
 R.c("server/chunks/node_modules_google-auth-library_57c0ef40._.js")
 R.c("server/chunks/node_modules_ws_4eadb33f._.js")

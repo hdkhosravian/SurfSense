@@ -6,16 +6,32 @@ import {
 } from "../security";
 import type {
   DocumentFormat,
+  DocumentSection,
   EmbeddingIndexRecord,
   EmbeddingIndexState,
   EmbeddingRunnerKind,
   PersianRagConfig,
+  PrivacyCloudGateMode,
   RagEndpointConfig,
   RagProfile,
   RerankerConfig,
+  SensitivityFlag,
   SourceDocument,
 } from "../types";
 import type { ConversationTurn } from "./query-planner";
+
+const VALID_PRIVACY_GATES: PrivacyCloudGateMode[] = [
+  "off",
+  "warn",
+  "redact_before_cloud",
+];
+const VALID_SENSITIVITY_FLAGS: SensitivityFlag[] = [
+  "phi",
+  "pii",
+  "financial_confidential",
+  "privileged_legal",
+  "none",
+];
 
 const VALID_PROFILES: RagProfile[] = ["fast", "balanced", "max_precision"];
 const VALID_RUNNER_KINDS: EmbeddingRunnerKind[] = [
@@ -227,6 +243,31 @@ export function sanitizeRagConfig(raw: unknown): PersianRagConfig {
       2
     ),
     topK: clampInteger(candidate.topK, INITIAL_PERSIAN_RAG_CONFIG.topK, 1, 15),
+    parentMaxTokens: clampInteger(
+      candidate.parentMaxTokens,
+      INITIAL_PERSIAN_RAG_CONFIG.parentMaxTokens ?? 1400,
+      400,
+      4000
+    ),
+    childMaxTokens: clampInteger(
+      candidate.childMaxTokens,
+      INITIAL_PERSIAN_RAG_CONFIG.childMaxTokens ?? 340,
+      160,
+      1000
+    ),
+    enableSemanticBoundarySplit:
+      typeof candidate.enableSemanticBoundarySplit === "boolean"
+        ? candidate.enableSemanticBoundarySplit
+        : (INITIAL_PERSIAN_RAG_CONFIG.enableSemanticBoundarySplit ?? true),
+    enableFullSchemaExtraction:
+      typeof candidate.enableFullSchemaExtraction === "boolean"
+        ? candidate.enableFullSchemaExtraction
+        : (INITIAL_PERSIAN_RAG_CONFIG.enableFullSchemaExtraction ?? true),
+    privacyCloudGate: VALID_PRIVACY_GATES.includes(
+      candidate.privacyCloudGate as PrivacyCloudGateMode
+    )
+      ? (candidate.privacyCloudGate as PrivacyCloudGateMode)
+      : (INITIAL_PERSIAN_RAG_CONFIG.privacyCloudGate ?? "warn"),
   };
 }
 
@@ -303,6 +344,38 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
                 : undefined,
               jalaliDate: t.jalaliDate ? sanitizeBoundedText(t.jalaliDate, 32) : undefined,
               isoDate: t.isoDate ? sanitizeBoundedText(t.isoDate, 32) : undefined,
+              parentSectionId: t.parentSectionId
+                ? sanitizeBoundedText(t.parentSectionId, 128)
+                : undefined,
+              tablePurpose: t.tablePurpose
+                ? sanitizeBoundedText(t.tablePurpose, 400)
+                : undefined,
+              columnSemantics: Array.isArray(t.columnSemantics)
+                ? t.columnSemantics.slice(0, 64).map((col) => ({
+                    header: sanitizeBoundedText(col?.header, 120),
+                    role: sanitizeBoundedText(col?.role, 80) || "value",
+                    unit: col?.unit ? sanitizeBoundedText(col.unit, 48) : undefined,
+                    currency: col?.currency ? sanitizeBoundedText(col.currency, 32) : undefined,
+                    scale: col?.scale ? sanitizeBoundedText(col.scale, 48) : undefined,
+                  }))
+                : undefined,
+              footnotes: Array.isArray(t.footnotes)
+                ? t.footnotes
+                    .slice(0, 16)
+                    .map((fn) => sanitizeBoundedText(fn, 300))
+                    .filter(Boolean)
+                : undefined,
+              keyTakeaways: Array.isArray(t.keyTakeaways)
+                ? t.keyTakeaways
+                    .slice(0, 8)
+                    .map((kt) => sanitizeBoundedText(kt, 280))
+                    .filter(Boolean)
+                : undefined,
+              extractionSource:
+                t.extractionSource === "llm" ||
+                t.extractionSource === "deterministic_fallback"
+                  ? t.extractionSource
+                  : undefined,
             };
           })
         : undefined;
@@ -418,8 +491,176 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
           ? sanitizeBoundedText(doc.fiscalPeriod, 64)
           : undefined,
         documentCategory: doc.documentCategory,
+        domains: Array.isArray(doc.domains)
+          ? doc.domains
+              .slice(0, 16)
+              .map((d) => sanitizeBoundedText(d, 48))
+              .filter(Boolean)
+          : undefined,
+        detectedGenres: Array.isArray(doc.detectedGenres)
+          ? doc.detectedGenres
+              .slice(0, 8)
+              .map((g) => sanitizeBoundedText(g, 48))
+              .filter(Boolean)
+          : undefined,
+        timelineSummary:
+          doc.timelineSummary && typeof doc.timelineSummary === "object"
+            ? {
+                earliestIso: doc.timelineSummary.earliestIso
+                  ? sanitizeBoundedText(doc.timelineSummary.earliestIso, 32)
+                  : undefined,
+                latestIso: doc.timelineSummary.latestIso
+                  ? sanitizeBoundedText(doc.timelineSummary.latestIso, 32)
+                  : undefined,
+                jalaliSpan: doc.timelineSummary.jalaliSpan
+                  ? sanitizeBoundedText(doc.timelineSummary.jalaliSpan, 64)
+                  : undefined,
+              }
+            : undefined,
+        sectionCount:
+          typeof doc.sectionCount === "number" && Number.isFinite(doc.sectionCount)
+            ? Math.max(0, Math.floor(doc.sectionCount))
+            : undefined,
+        entityCount:
+          typeof doc.entityCount === "number" && Number.isFinite(doc.entityCount)
+            ? Math.max(0, Math.floor(doc.entityCount))
+            : undefined,
+        glossaryCount:
+          typeof doc.glossaryCount === "number" && Number.isFinite(doc.glossaryCount)
+            ? Math.max(0, Math.floor(doc.glossaryCount))
+            : undefined,
+        sensitivitySummary: Array.isArray(doc.sensitivitySummary)
+          ? doc.sensitivitySummary.filter((s): s is SensitivityFlag =>
+              VALID_SENSITIVITY_FLAGS.includes(s as SensitivityFlag)
+            )
+          : undefined,
+        extractionStatus:
+          doc.extractionStatus === "complete" ||
+          doc.extractionStatus === "partial" ||
+          doc.extractionStatus === "fallback"
+            ? doc.extractionStatus
+            : undefined,
         supersedesDocId: doc.supersedesDocId
           ? sanitizeBoundedText(doc.supersedesDocId, 128)
+          : undefined,
+        sections: Array.isArray(doc.sections)
+          ? doc.sections
+              .slice(0, 400)
+              .filter((s): s is DocumentSection => Boolean(s && typeof s === "object"))
+              .map((s, sIdx) => ({
+                id: sanitizeBoundedText(s.id, 128) || `${docId}-sec-${sIdx + 1}`,
+                documentId: docId,
+                position:
+                  typeof s.position === "number" && Number.isFinite(s.position)
+                    ? Math.max(0, Math.floor(s.position))
+                    : sIdx,
+                title: sanitizeBoundedText(s.title, 260) || docTitle,
+                headingPath: sanitizeBoundedText(s.headingPath, 400) || docTitle,
+                text: sanitizeBoundedText(s.text, 24_000),
+                startLine:
+                  typeof s.startLine === "number" && Number.isFinite(s.startLine)
+                    ? Math.max(1, Math.floor(s.startLine))
+                    : 1,
+                endLine:
+                  typeof s.endLine === "number" && Number.isFinite(s.endLine)
+                    ? Math.max(1, Math.floor(s.endLine))
+                    : 1,
+                pageStart:
+                  typeof s.pageStart === "number" && Number.isFinite(s.pageStart)
+                    ? Math.max(1, Math.floor(s.pageStart))
+                    : undefined,
+                pageEnd:
+                  typeof s.pageEnd === "number" && Number.isFinite(s.pageEnd)
+                    ? Math.max(1, Math.floor(s.pageEnd))
+                    : undefined,
+                childChunkIds: Array.isArray(s.childChunkIds)
+                  ? s.childChunkIds
+                      .slice(0, 64)
+                      .map((cid) => sanitizeBoundedText(cid, 128))
+                      .filter(Boolean)
+                  : [],
+                isTableSection:
+                  typeof s.isTableSection === "boolean" ? s.isTableSection : undefined,
+                tokenEstimate:
+                  typeof s.tokenEstimate === "number" && Number.isFinite(s.tokenEstimate)
+                    ? Math.max(0, Math.floor(s.tokenEstimate))
+                    : 0,
+                domains: Array.isArray(s.domains)
+                  ? s.domains
+                      .slice(0, 8)
+                      .map((d) => sanitizeBoundedText(d, 48))
+                      .filter(Boolean)
+                  : ["general"],
+                sectionSummary: sanitizeBoundedText(s.sectionSummary, 1000),
+                entities: Array.isArray(s.entities)
+                  ? s.entities.slice(0, 24).map((e) => ({
+                      name: sanitizeBoundedText(e?.name, 140),
+                      type: e?.type || "other",
+                      role: e?.role ? sanitizeBoundedText(e.role, 120) : undefined,
+                      aliases: Array.isArray(e?.aliases)
+                        ? e.aliases
+                            .slice(0, 6)
+                            .map((a) => sanitizeBoundedText(a, 100))
+                            .filter(Boolean)
+                        : undefined,
+                    }))
+                  : undefined,
+                temporalSpans: Array.isArray(s.temporalSpans)
+                  ? s.temporalSpans.slice(0, 12).map((ts) => ({
+                      rawText: sanitizeBoundedText(ts?.rawText, 120),
+                      jalaliDate: ts?.jalaliDate
+                        ? sanitizeBoundedText(ts.jalaliDate, 32)
+                        : undefined,
+                      isoDate: ts?.isoDate
+                        ? sanitizeBoundedText(ts.isoDate, 32)
+                        : undefined,
+                      validFrom: ts?.validFrom
+                        ? sanitizeBoundedText(ts.validFrom, 32)
+                        : undefined,
+                      validTo: ts?.validTo
+                        ? sanitizeBoundedText(ts.validTo, 32)
+                        : undefined,
+                      dateRole: ts?.dateRole || "other",
+                    }))
+                  : undefined,
+                definedTerms: Array.isArray(s.definedTerms)
+                  ? s.definedTerms.slice(0, 16).map((dt) => ({
+                      term: sanitizeBoundedText(dt?.term, 140),
+                      definition: sanitizeBoundedText(dt?.definition, 400),
+                    }))
+                  : undefined,
+                keyClaimsOrEvents: Array.isArray(s.keyClaimsOrEvents)
+                  ? s.keyClaimsOrEvents
+                      .slice(0, 12)
+                      .map((c) => sanitizeBoundedText(c, 320))
+                      .filter(Boolean)
+                  : undefined,
+                crossReferences: Array.isArray(s.crossReferences)
+                  ? s.crossReferences
+                      .slice(0, 16)
+                      .map((r) => sanitizeBoundedText(r, 80))
+                      .filter(Boolean)
+                  : undefined,
+                adaptiveAttributes: Array.isArray(s.adaptiveAttributes)
+                  ? s.adaptiveAttributes.slice(0, 16).map((a) => ({
+                      key: sanitizeBoundedText(a?.key, 80),
+                      value: sanitizeBoundedText(a?.value, 240),
+                      category: a?.category
+                        ? sanitizeBoundedText(a.category, 48)
+                        : undefined,
+                    }))
+                  : undefined,
+                sensitivityFlags: Array.isArray(s.sensitivityFlags)
+                  ? s.sensitivityFlags.filter((f): f is SensitivityFlag =>
+                      VALID_SENSITIVITY_FLAGS.includes(f as SensitivityFlag)
+                    )
+                  : undefined,
+                extractionSource:
+                  s.extractionSource === "llm" ? "llm" : "deterministic_fallback",
+                extractionError: s.extractionError
+                  ? sanitizeBoundedText(s.extractionError, 200)
+                  : undefined,
+              }))
           : undefined,
         extractedTables: sanitizedTables,
         extractedFacts: sanitizedFacts,
@@ -459,6 +700,17 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
                 typeof c.endLine === "number" && Number.isFinite(c.endLine)
                   ? Math.max(0, Math.floor(c.endLine))
                   : undefined,
+              pageStart:
+                typeof c.pageStart === "number" && Number.isFinite(c.pageStart)
+                  ? Math.max(1, Math.floor(c.pageStart))
+                  : undefined,
+              pageEnd:
+                typeof c.pageEnd === "number" && Number.isFinite(c.pageEnd)
+                  ? Math.max(1, Math.floor(c.pageEnd))
+                  : undefined,
+              parentSectionId: c.parentSectionId
+                ? sanitizeBoundedText(c.parentSectionId, 128)
+                : undefined,
               section: sanitizeBoundedText(c.section, 240),
               headingPath: c.headingPath
                 ? sanitizeBoundedText(c.headingPath, 320)
@@ -477,6 +729,24 @@ export function sanitizeSourceDocuments(raw: unknown): SourceDocument[] {
                 validCrossRefs && validCrossRefs.length > 0
                   ? validCrossRefs
                   : undefined,
+              inheritedDomains: Array.isArray(c.inheritedDomains)
+                ? c.inheritedDomains
+                    .slice(0, 8)
+                    .map((d) => sanitizeBoundedText(d, 48))
+                    .filter(Boolean)
+                : undefined,
+              inheritedEntities: Array.isArray(c.inheritedEntities)
+                ? c.inheritedEntities
+                    .slice(0, 16)
+                    .map((e) => sanitizeBoundedText(e, 100))
+                    .filter(Boolean)
+                : undefined,
+              boundDefinitions: Array.isArray(c.boundDefinitions)
+                ? c.boundDefinitions
+                    .slice(0, 8)
+                    .map((d) => sanitizeBoundedText(d, 120))
+                    .filter(Boolean)
+                : undefined,
             };
           }),
       };

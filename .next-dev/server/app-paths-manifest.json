@@ -1,5 +1,4 @@
 {
-  "/api/research/route": "app/api/research/route.js",
-  "/api/system/status/route": "app/api/system/status/route.js",
+  "/api/v2/[...path]/route": "app/api/v2/[...path]/route.js",
   "/page": "app/page.js"
 }

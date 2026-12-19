@@ -228,13 +228,19 @@ export interface UrlValidationResult {
   error?: string;
 }
 
+export interface UrlValidationOptions {
+  allowPrivateHosts?: boolean;
+  /** Permits strictly local loopback (localhost, 127.0.0.1, ::1) while blocking RFC1918 LAN/VPC & *.internal hosts. */
+  allowLoopbackOnly?: boolean;
+}
+
 /**
  * Validates a user-supplied URL, restricting strictly to http/https schemes,
  * blocking credentials-in-URL, and optionally disallowing private/metadata hosts.
  */
 export function validateSafeHttpUrl(
   rawUrl: string,
-  options: { allowPrivateHosts?: boolean } = {}
+  options: UrlValidationOptions = {}
 ): UrlValidationResult {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
@@ -276,12 +282,17 @@ export function validateSafeHttpUrl(
     };
   }
 
+  const isLoopback = isLoopbackHost(parsed.hostname);
   const isInternal = isPrivateOrLoopbackHost(parsed.hostname);
   if (!options.allowPrivateHosts && isInternal) {
-    return {
-      valid: false,
-      error: "نشانی‌های شبکه داخلی یا لوکال برای دریافت مستقیم وب مجاز نیستند.",
-    };
+    if (!(options.allowLoopbackOnly && isLoopback)) {
+      return {
+        valid: false,
+        error: options.allowLoopbackOnly
+          ? "دسترسی به نشانی‌های شبکه داخلی سازمان (RFC1918/Internal) بدون مجوز صریح سرور مسدود است؛ تنها درگاه محلی (localhost) مجاز است."
+          : "نشانی‌های شبکه داخلی یا لوکال برای دریافت مستقیم وب مجاز نیستند.",
+      };
+    }
   }
 
   return {
@@ -319,4 +330,31 @@ export function sanitizeBoundedText(input: unknown, maxLen: number): string {
     .trim()
     .slice(0, maxLen)
     .trim();
+}
+
+const SAFE_RASTER_IMAGE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/gif",
+]);
+
+/** Allows only safe raster image MIME types (blocks image/svg+xml and active content). */
+export function isSafeRasterImageMimeType(mimeType: unknown): mimeType is string {
+  if (typeof mimeType !== "string") return false;
+  return SAFE_RASTER_IMAGE_MIMES.has(mimeType.trim().toLowerCase());
+}
+
+/** Validates a base64 raster image data URL strictly against safe raster MIME types. */
+export function isSafeRasterImageDataUrl(
+  rawUrl: unknown,
+  maxLength = 4_500_000
+): rawUrl is string {
+  if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > maxLength) {
+    return false;
+  }
+  const match = rawUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return false;
+  return isSafeRasterImageMimeType(match[1]);
 }

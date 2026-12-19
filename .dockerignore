@@ -1,0 +1,18 @@
+# Prevent bloated Docker build contexts and secret leakage.
+.git
+.github
+.next
+node_modules
+backend
+.playwright-cli
+.aistudio
+.env
+.env.local
+.env.*.local
+*.log
+npm-debug.log*
+coverage
+dist
+__pycache__
+*.pyc
+.venv

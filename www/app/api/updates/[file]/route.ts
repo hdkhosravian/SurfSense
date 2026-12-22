@@ -5,7 +5,7 @@ import { serveUpdateManifest } from "@/features/desktop-telemetry/update-feed/se
 // keeps its own 15-minute cache.
 export const dynamic = "force-dynamic";
 
-/** The desktop update feed at updates.surfsense.com (docs/contracts/05-desktop-telemetry.md). */
+/** The desktop update feed at updates.lenzresearch.com (docs/contracts/05-desktop-telemetry.md). */
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
 	const { file } = await params;
 	return serveUpdateManifest(request, file, { fetchManifest: fetch, record: recordAfterResponse });

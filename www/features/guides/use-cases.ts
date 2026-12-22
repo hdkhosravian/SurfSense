@@ -78,7 +78,7 @@ const USE_CASES = {
 		title: "Briefing, making and playing a short podcast episode",
 		steps: [
 			"In Studio, click Podcast, and pick a style, a length and the speakers.",
-			"Click Generate. SurfSense writes the script and voices each line.",
+			"Click Generate. Lenz Research writes the script and voices each line.",
 			"Play the episode with its transcript, or Download it as an MP3.",
 		],
 	},
@@ -118,11 +118,11 @@ const USE_CASES = {
 		label: "Control what's sent",
 		heading: "See and control what leaves your computer",
 		title:
-			"Unticking a site in Settings › Network, then the question SurfSense asks before it reaches that site",
+			"Unticking a site in Settings › Network, then the question Lenz Research asks before it reaches that site",
 		steps: [
-			"Open Settings, then Network, to see every destination SurfSense knows.",
+			"Open Settings, then Network, to see every destination Lenz Research knows.",
 			"Untick one to block it: the next call is refused before it leaves your computer.",
-			"When something needs a blocked one, SurfSense asks first: Allow or Cancel.",
+			"When something needs a blocked one, Lenz Research asks first: Allow or Cancel.",
 		],
 	},
 } as const satisfies Record<string, Omit<UseCase, "slug">>;

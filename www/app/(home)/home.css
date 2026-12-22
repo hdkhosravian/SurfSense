@@ -255,7 +255,7 @@ html:has(.ss-home) {
 		color: var(--foreground);
 	}
 
-	/* The SurfSense column is the one being argued for. */
+	/* The Lenz Research column is the one being argued for. */
 	.ss-home-table [data-col="ours"] {
 		color: var(--primary);
 		font-weight: 600;

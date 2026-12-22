@@ -1,6 +1,6 @@
 # Contract 5: desktop telemetry
 
-What the desktop app may send about itself, and only with the user's yes: at most one automatic update check per UTC day, plus the checks the user starts, and an opt-in usage report. Version 1, revision 1.2 (29 Oct 2026). Revision 1.1 adds the first week's setup reports, the report's `trigger` and `hardware.gpu_runtime`. Revision 1.2 adds `install_age`, `active.age` and the week's `days_used_7` and `days_used_28`, so retention and how often an install is used read by cohort with no ID. Revision 1.3 (21 Nov 2026) changes part A for apps from 2.4.0 on: they read a signed manifest straight from GitHub, so the route at `updates.surfsense.com` serves only 2.2.4 to 2.3.1, and the bridge's `updates.fallbackHost` becomes `updates.mirror` ([ADR 0091](../adr/0091-an-update-key-vouches-for-every-update-from-2-4-0-on.md)). The schema number stays 1 and every addition is optional, so the reports of an app from 2.2.4 to 2.3.1 stay valid. The reverse does not hold: the route before revision 1.1 answers 400 to `trigger`, `gpu_runtime`, and `week` or `hardware` outside its flags, and the route before revision 1.2 answers 400 to `install_age`, `active.age` and `days_used_*`, so the `/api/usage` route that accepts a revision is deployed to `usage.surfsense.com` before any app that sends it is released. It binds four parts that ship apart: the Electron main process, the app's UI, the app's local API, and the website routes at `updates.surfsense.com` and `usage.surfsense.com`. Why the app sends anything at all is [ADR 0070](../adr/0070-opt-in-id-less-update-checks-and-usage-statistics.md); how the app does it is [usage statistics](../architecture/usage-statistics.md) and [updates](../architecture/updates.md).
+What the desktop app may send about itself, and only with the user's yes: at most one automatic update check per UTC day, plus the checks the user starts, and an opt-in usage report. Version 1, revision 1.2 (29 Oct 2026). Revision 1.1 adds the first week's setup reports, the report's `trigger` and `hardware.gpu_runtime`. Revision 1.2 adds `install_age`, `active.age` and the week's `days_used_7` and `days_used_28`, so retention and how often an install is used read by cohort with no ID. Revision 1.3 (21 Nov 2026) changes part A for apps from 2.4.0 on: they read a signed manifest straight from GitHub, so the route at `updates.lenzresearch.com` serves only 2.2.4 to 2.3.1, and the bridge's `updates.fallbackHost` becomes `updates.mirror` ([ADR 0091](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0091-an-update-key-vouches-for-every-update-from-2-4-0-on.md)). The schema number stays 1 and every addition is optional, so the reports of an app from 2.2.4 to 2.3.1 stay valid. The reverse does not hold: the route before revision 1.1 answers 400 to `trigger`, `gpu_runtime`, and `week` or `hardware` outside its flags, and the route before revision 1.2 answers 400 to `install_age`, `active.age` and `days_used_*`, so the `/api/usage` route that accepts a revision is deployed to `usage.lenzresearch.com` before any app that sends it is released. It binds four parts that ship apart: the Electron main process, the app's UI, the app's local API, and the website routes at `updates.lenzresearch.com` and `usage.lenzresearch.com`. Why the app sends anything at all is [ADR 0070](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0070-opt-in-id-less-update-checks-and-usage-statistics.md); how the app does it is [usage statistics](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/usage-statistics.md) and [updates](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/updates.md).
 
 No part of this contract carries an identifier. Not `x-user-staging-id`, not a licence key, not an install ID, not a cookie, anywhere.
 
@@ -10,27 +10,27 @@ No part of this contract carries an identifier. Not `x-user-staging-id`, not a l
 
 From 2.4.0:
 
-- electron-updater runs with a custom provider. The feed base is `https://github.com/MODSetter/SurfSense/releases/latest/download/`; an admin policy's `updateFeed` (part C) may replace it with an `https` mirror that serves the same files verbatim.
+- electron-updater runs with a custom provider. The feed base is `https://github.com/hdkhosravian/SurfSense/releases/latest/download/`; an admin policy's `updateFeed` (part C) may replace it with an `https` mirror that serves the same files verbatim.
 - It requests `GET <base><channelFile>`, where `channelFile` is `release.yml` (Windows), `release-mac.yml` (macOS), `release-linux.yml` (Linux x64) or `release-linux-arm64.yml` (Linux arm64).
-- To GitHub that request carries no header of SurfSense's and no staging ID, only the `User-Agent: SurfSense` the outbound session sets. To a mirror, and no other host, it also carries these headers:
+- To GitHub that request carries no header of Lenz Research's and no staging ID, only the `User-Agent: LenzResearch` the outbound session sets. To a mirror, and no other host, it also carries these headers:
 
   | Header | Value |
   |---|---|
-  | `X-SurfSense-Version` | the app's semver |
-  | `X-SurfSense-Platform` | one of `win32-x64`, `win32-arm64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64` |
-  | `X-SurfSense-OS` | one of `windows-10`, `windows-11`, `macos-<major number>`, `linux` |
+  | `X-Lenz-Version` | the app's semver |
+  | `X-Lenz-Platform` | one of `win32-x64`, `win32-arm64`, `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64` |
+  | `X-Lenz-OS` | one of `windows-10`, `windows-11`, `macos-<major number>`, `linux` |
 
-- **The signature.** The manifest's first line is `surfsenseSignature: <signature>`, the signature in canonical standard base64 (88 characters) and the line ending in `\n`. It is Ed25519 over the bytes `surfsense-update-manifest/1\n`, then `channelFile` and `\n`, then every byte of the file after that first line. The app uses the manifest only when one of the two public keys it compiles in verifies it, and parses only those signed bytes. A manifest with no such line, or one neither key verifies, fails the check. There is no fallback, signed or not, and so a manifest's version, files, `sha512` values and URLs are all SurfSense's.
-- Timeout 30 s for GitHub, following redirects, and 10 s for a mirror. A relative file name resolves to `https://github.com/MODSetter/SurfSense/releases/download/v<version>/<name>`, `version` being the signed manifest's, or to the mirror's base. electron-updater then checks each download's sha512 against the manifest.
+- **The signature.** The manifest's first line is `lenzSignature: <signature>`, the signature in canonical standard base64 (88 characters) and the line ending in `\n`. It is Ed25519 over the bytes `lenz-update-manifest/1\n`, then `channelFile` and `\n`, then every byte of the file after that first line. The app uses the manifest only when one of the two public keys it compiles in verifies it, and parses only those signed bytes. A manifest with no such line, or one neither key verifies, fails the check. There is no fallback, signed or not, and so a manifest's version, files, `sha512` values and URLs are all Lenz Research's.
+- Timeout 30 s for GitHub, following redirects, and 10 s for a mirror. A relative file name resolves to `https://github.com/hdkhosravian/SurfSense/releases/download/v<version>/<name>`, `version` being the signed manifest's, or to the mirror's base. electron-updater then checks each download's sha512 against the manifest.
 
-Apps from 2.2.4 to 2.3.1 keep this part's earlier form. They ask `https://updates.surfsense.com/api/updates/<stable channel file>`, with the three headers above and a 10 s timeout. On any failure of that host (a network error, the timeout, a status other than 200, a body that is not a valid manifest, a missing version, or any file URL that is not exactly `https://github.com/MODSetter/SurfSense/releases/download/v<version>/<file name>`), they ask `https://github.com/MODSetter/SurfSense/releases/latest/download/<stable channel file>` directly, with no SurfSense header and no staging ID, and build installer URLs from the version. Every release after 2.4.0 serves them `stable.yml` and `stable-mac.yml` frozen on 2.4.0.
+Apps from 2.2.4 to 2.3.1 keep this part's earlier form. They ask `https://updates.lenzresearch.com/api/updates/<stable channel file>`, with the three headers above and a 10 s timeout. On any failure of that host (a network error, the timeout, a status other than 200, a body that is not a valid manifest, a missing version, or any file URL that is not exactly `https://github.com/hdkhosravian/SurfSense/releases/download/v<version>/<file name>`), they ask `https://github.com/hdkhosravian/SurfSense/releases/latest/download/<stable channel file>` directly, with no Lenz Research header and no staging ID, and build installer URLs from the version. Every release after 2.4.0 serves them `stable.yml` and `stable-mac.yml` frozen on 2.4.0.
 
-### The website route (`www`, served at `updates.surfsense.com`)
+### The website route (`www`, served at `updates.lenzresearch.com`)
 
 - Only apps from 2.2.4 to 2.3.1 ask it; from 2.4.0 the app reads GitHub directly.
 - `GET /api/updates/<file>`. `file` must match `^stable(-mac|-linux(-arm64)?)?\.yml$`; anything else, `latest*.yml` included, answers 404.
-- It fetches `https://github.com/MODSetter/SurfSense/releases/latest/download/<file>`, following redirects, revalidated every 900 s.
-- It requires a `version: x.y.z` line, and every `url:` and `path:` value to be a bare file name matching `^SurfSense[-A-Za-z0-9._]*\.(exe|zip|dmg|AppImage|deb|rpm)$`, or already the exact absolute GitHub prefix for that version. It rewrites each to `https://github.com/MODSetter/SurfSense/releases/download/v<version>/<name>` and leaves `sha512`, `size`, `releaseDate` and `stagingPercentage` untouched. A top-level `tag: v<version>` line, which the frozen `stable*.yml` files carry from 2.4.0 on, passes through untouched only when it is exactly `v` plus the manifest's own `version`; any other `tag:` is a 502.
+- It fetches `https://github.com/hdkhosravian/SurfSense/releases/latest/download/<file>`, following redirects, revalidated every 900 s.
+- It requires a `version: x.y.z` line, and every `url:` and `path:` value to be a bare file name matching `^LenzResearch[-A-Za-z0-9._]*\.(exe|zip|dmg|AppImage|deb|rpm)$`, or already the exact absolute GitHub prefix for that version. It rewrites each to `https://github.com/hdkhosravian/SurfSense/releases/download/v<version>/<name>` and leaves `sha512`, `size`, `releaseDate` and `stagingPercentage` untouched. A top-level `tag: v<version>` line, which the frozen `stable*.yml` files carry from 2.4.0 on, passes through untouched only when it is exactly `v` plus the manifest's own `version`; any other `tag:` is a 502.
 - Success is 200 with `Content-Type: text/yaml` and `Cache-Control: no-store`. Any upstream or validation problem is 502, and the app then falls back to GitHub.
 - It records one personless event, `desktop_update_check`, with `file`, `app_version` (the semver, or `"invalid"`), `platform` (the enum, or `"other"`), `os` (the enum, or `"other"`) and `country` (from `x-vercel-ip-country`, else `"unknown"`).
 - It never reads, logs or stores the IP address or the User-Agent.
@@ -39,8 +39,8 @@ Apps from 2.2.4 to 2.3.1 keep this part's earlier form. They ask `https://update
 
 ### The app (Electron main)
 
-- `POST https://usage.surfsense.com/api/usage` with `Content-Type: application/json`, a body of at most 4 KB, a 10 s timeout, no cookies and no redirect followed. Both kinds of report below use this one request.
-- Only when the user opted in and neither the policy nor `DO_NOT_TRACK` forbids it, and never from an unpackaged development build, unless `SURFSENSE_TELEMETRY_DEV_ENDPOINT` names somewhere to send it.
+- `POST https://usage.lenzresearch.com/api/usage` with `Content-Type: application/json`, a body of at most 4 KB, a 10 s timeout, no cookies and no redirect followed. Both kinds of report below use this one request.
+- Only when the user opted in and neither the policy nor `DO_NOT_TRACK` forbids it, and never from an unpackaged development build, unless `LENZ_TELEMETRY_DEV_ENDPOINT` names somewhere to send it.
 - An install's **first week** runs from `firstRunAt` to `firstRunAt` plus 7 days.
 - **The daily report** (`"trigger": "daily"`): at most one accepted per UTC day, and up to 3 attempts per UTC day. Once accepted it sets `lastReport` and `lastSent`.
 - **The setup report** (`"trigger": "setup"`), revision 1.1: only in the first week, checked every 5 minutes, never after it. The furthest step reported starts at `not_started`, before any report is accepted, so `not_started` never sends one. A setup report is sent when the local summary's `week.onboarding` is a later step than the furthest step reported, in the order `not_started` < `model_chosen` < `model_ready` < `first_source` < `first_answer`; `unknown` never sends one. It carries `week`, and its `active` flags are all false. Once accepted it sets `lastSent`, `at` and `body`, as a daily report does, but never `lastReport` or the day's attempts. The new furthest step is recorded only once the POST is accepted, so at most four setup reports are accepted per install. A try that is not accepted (a network error, the timeout, a 5xx) is tried again at a later check, at most three tries per step per UTC day and an hour apart; a 4xx answer ends that step's tries until the next UTC day, since the same body would be refused again. The budget is kept in `privacy.json` (`setupTries`), so a restart does not reset it. Once `first_answer` is reported, the checks read nothing more. Every accepted report, daily or setup, raises the furthest step reported.
@@ -106,8 +106,8 @@ A setup report in the first week, on a machine whose card the model runtime cann
 
 | Field | Values | Meaning |
 |---|---|---|
-| `platform` | as `X-SurfSense-Platform` | |
-| `os` | as `X-SurfSense-OS` | |
+| `platform` | as `X-Lenz-Platform` | |
+| `os` | as `X-Lenz-OS` | |
 | `ui_language` | `en`, `ja`, `de`, `other` | the interface's language |
 | `install_week` | `YYYY-Www` | the ISO week of `firstRunAt`, stored locally |
 | `install_age` | `0`, `1`, `2-3`, `4-7`, `8-14`, `15-30`, `31-60`, `61+`; optional, revision 1.2 | whole UTC days from `firstRunAt`'s day to the report's day |
@@ -132,7 +132,7 @@ A setup report in the first week, on a machine whose card the model runtime cann
 | `week.days_used_7` | `0`, `1`, `2-3`, `4-6`, `7`, `unknown`; optional, revision 1.2 | of the 7 whole UTC days before the report's day, from `firstRunAt`'s day on, the days with a Basic chat turn, a document added to the library, a Studio output, or an Agentic turn, answer or plugin call |
 | `week.days_used_28` | `0`, `1`, `2-3`, `4-7`, `8-14`, `15-28`, `unknown`; optional, revision 1.2 | the same, over the 28 days before the report's day |
 
-### The website route (`www`, served at `usage.surfsense.com`)
+### The website route (`www`, served at `usage.lenzresearch.com`)
 
 - `POST /api/usage`, validated strictly: an unknown key or value answers 400, a body over 4 KB 413, a wrong content type 415. Success is 204. `trigger`, `hardware.gpu_runtime`, and revision 1.2's `install_age`, `active.age`, `week.days_used_7` and `week.days_used_28` may be absent, and `week` and `hardware` are accepted on any report; when each rides is the app's rule above, not the route's.
 - It records one personless event, `desktop_usage_report`, with the fields flattened (`app_version`, `platform`, `os`, `ui_language`, `install_week`, `install_age`, `trigger`, `active_first`, `active_week`, `active_month`, `active_age`, `hardware_ram_gb`, `hardware_gpu`, `hardware_vram_gb`, `hardware_gpu_runtime`, `week_chat_turns`, `week_agent_turns`, `week_model_source`, `week_sources`, `week_studio_outputs`, `week_plugin_calls`, `week_onboarding`, `week_days_used_7`, `week_days_used_28`) plus `country` from `x-vercel-ip-country`. `trigger` is `daily` when the report left it out; a field the report did not send adds no property.
@@ -176,14 +176,14 @@ The existing `updates.json` keeps `automatic` and `lastCheckedAt`.
 
 ### Policy
 
-- `DO_NOT_TRACK=1` or `SURFSENSE_NO_TELEMETRY=1` in the environment forces usage statistics off.
-- A JSON policy file, read once at startup from `%ProgramData%/SurfSense/policy.json` (Windows), `/Library/Application Support/SurfSense/policy.json` (macOS) or `/etc/surfsense/policy.json` (Linux), may hold `"updates": "off" | "user"`, `"usageStatistics": "off" | "user"` and `"updateFeed": "<https url>"`.
+- `DO_NOT_TRACK=1` or `LENZ_NO_TELEMETRY=1` in the environment forces usage statistics off.
+- A JSON policy file, read once at startup from `%ProgramData%/LenzResearch/policy.json` (Windows), `/Library/Application Support/LenzResearch/policy.json` (macOS) or `/etc/lenz/policy.json` (Linux), may hold `"updates": "off" | "user"`, `"usageStatistics": "off" | "user"` and `"updateFeed": "<https url>"`.
 - A setting the policy forces is locked in the UI.
 - An install a package manager owns turns update checks off and locks them, with `lockedReason: "channel"` and `channel` naming it: `scoop`, `aur`, `snap`, `flatpak`, `nix` or `apt`. Electron main never checks for such an install, so nothing in part A is sent. When the policy also turns updates off, the policy is the reason and `channel` is `null`.
 
 ### The bridge
 
-`window.surfsense.privacy`, from the preload script:
+`window.lenz.privacy`, from the preload script:
 
 ```ts
 getState(): Promise<{
@@ -213,7 +213,7 @@ completeFirstRun(choices: { updates: boolean; usageStatistics: boolean }): Promi
 onStateChanged(listener): () => void
 ```
 
-It reuses the existing `window.surfsense.updates` bridge rather than duplicating it: `setUpdatesAutomatic` is that bridge's switch.
+It reuses the existing `window.lenz.updates` bridge rather than duplicating it: `setUpdatesAutomatic` is that bridge's switch.
 
 `previewUsageReport()` always builds the daily body, in the first week too. A setup report is built from the same summary, with `trigger: "setup"`, its `active` flags false and `hardware` by part B's rule, and Settings shows it as `lastSent` once it is accepted.
 
@@ -229,7 +229,7 @@ It reuses the existing `window.surfsense.updates` bridge rather than duplicating
 }
 ```
 
-with the values of part B, computed at read time from `surfsense.db` and the runtime. Electron main asks with `since` at `firstRunAt` in the first week and 7 days back after it, and adds `schema`, `app_version`, `platform`, `os`, `install_week`, `install_age`, `trigger` and `active`.
+with the values of part B, computed at read time from `lenz.db` and the runtime. Electron main asks with `since` at `firstRunAt` in the first week and 7 days back after it, and adds `schema`, `app_version`, `platform`, `os`, `install_week`, `install_age`, `trigger` and `active`.
 
 From revision 1.1, `hardware.gpu_runtime` is the runtime's view of the graphics card: `reachable` when the model runtime can use it, `unreachable` when the operating system sees a card the runtime cannot reach, `none` when there is no card, and `unknown` when the runtime's view cannot be read. With `unreachable`, `gpu` is the vendor in the operating system's adapter names and `vram_gb` is `unknown`.
 
@@ -242,13 +242,13 @@ Details the first implementation settled, within the contract:
 - `getState()` answers `null` to anything but the app's own window, and `previewUsageReport()` answers `null` on a machine whose platform or OS has no label above, which then sends no report.
 - `privacy.json` also keeps `attempts`, `{ "day", "count" }`, so the three attempts a day hold across restarts. It is never sent.
 - The summary's `hardware` is `null` when the machine's memory cannot be read; Electron main then buckets `os.totalmem()` itself and reports the GPU and its memory as `unknown`. Electron main reads the summary with a 5 s timeout, and a summary it cannot read leaves every `week` value `unknown`.
-- From 2.4.0 Electron main asks GitHub with a 30 s timeout and a mirror with 10 s, following redirects; only a mirror gets the three headers. 2.2.4 to 2.3.1 asked GitHub with 30 s, as the last resort, and refused a redirect from `updates.surfsense.com` so the headers never reached another host.
+- From 2.4.0 Electron main asks GitHub with a 30 s timeout and a mirror with 10 s, following redirects; only a mirror gets the three headers. 2.2.4 to 2.3.1 asked GitHub with 30 s, as the last resort, and refused a redirect from `updates.lenzresearch.com` so the headers never reached another host.
 - `lastRequest` is the last request to `host` since the app started; it is kept in memory only.
-- A packaged app reads its channel once at startup, first match wins: a `resources/install-channel` file holding one of the six ids, which a repackager writes (Scoop, an AUR PKGBUILD, a Nix derivation); then, on Linux only, SurfSense's own snap (`snap`: `SNAP_NAME` is `surfsense-local` and the executable is under `$SNAP`, so another snap's variables inherited by a normal install do not count), `FLATPAK_ID` set or `/.flatpak-info` present (`flatpak`), an executable under `/nix/store/` (`nix`), and `resources/package-type` reading `deb` while `/etc/apt/sources.list.d/surfsense.list` exists (`apt`). Anything unreadable counts as no channel.
+- A packaged app reads its channel once at startup, first match wins: a `resources/install-channel` file holding one of the six ids, which a repackager writes (Scoop, an AUR PKGBUILD, a Nix derivation); then, on Linux only, Lenz Research's own snap (`snap`: `SNAP_NAME` is `lenz-local` and the executable is under `$SNAP`, so another snap's variables inherited by a normal install do not count), `FLATPAK_ID` set or `/.flatpak-info` present (`flatpak`), an executable under `/nix/store/` (`nix`), and `resources/package-type` reading `deb` while `/etc/apt/sources.list.d/lenz.list` exists (`apt`). Anything unreadable counts as no channel.
 
 ## Tests each side owns
 
-- The app's local API (`surfsense_local/backend`): `tests/integration/usage_statistics/test_summary_route.py` and `tests/unit/usage_statistics/` for the summary's buckets, hardware, language and counts.
-- The app's UI (`surfsense_local/frontend`): the privacy step in `src/features/onboarding/onboarding-page.test.tsx`, `src/features/privacy-choices/usage-statistics-settings.test.tsx` and `src/features/egress/network-settings.test.tsx`.
-- Electron main (`surfsense_local/electron`): the feed provider, the manifest signature, the Windows installer check, the usage reporter, the policy reader, the install-channel detector, `privacy.json` and the bridge's IPC, each in a `*.test.ts` beside its module; `scripts/electron-updater-signed-feed.test.mjs` runs electron-updater's own updater against a local server through the provider.
+- The app's local API (`lenz_local/backend`): `tests/integration/usage_statistics/test_summary_route.py` and `tests/unit/usage_statistics/` for the summary's buckets, hardware, language and counts.
+- The app's UI (`lenz_local/frontend`): the privacy step in `src/features/onboarding/onboarding-page.test.tsx`, `src/features/privacy-choices/usage-statistics-settings.test.tsx` and `src/features/egress/network-settings.test.tsx`.
+- Electron main (`lenz_local/electron`): the feed provider, the manifest signature, the Windows installer check, the usage reporter, the policy reader, the install-channel detector, `privacy.json` and the bridge's IPC, each in a `*.test.ts` beside its module; `scripts/electron-updater-signed-feed.test.mjs` runs electron-updater's own updater against a local server through the provider.
 - The website routes (`www`): validation, rewriting and the 404, 502, 400, 413 and 415 answers of both routes.

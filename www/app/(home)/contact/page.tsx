@@ -16,11 +16,11 @@ import {
  * link.
  */
 
-const canonicalUrl = "https://www.surfsense.com/contact";
+const canonicalUrl = "https://www.lenzresearch.com/contact";
 
-const metaTitle = "Contact SurfSense";
+const metaTitle = "Contact Lenz Research";
 const metaDescription =
-	"Send an email, file a GitHub issue or ask in Discord. SurfSense is free and open source, and every message goes to a person, not a form.";
+	"Send an email, file a GitHub issue or ask in Discord. Lenz Research is free and open source, and every message goes to a person, not a form.";
 
 export const metadata: Metadata = {
 	title: metaTitle,
@@ -32,9 +32,9 @@ export const metadata: Metadata = {
 		title: metaTitle,
 		description: metaDescription,
 		url: canonicalUrl,
-		siteName: "SurfSense",
+		siteName: "Lenz Research",
 		type: "website",
-		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Contact SurfSense" }],
+		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Contact Lenz Research" }],
 	},
 	twitter: {
 		card: "summary_large_image",

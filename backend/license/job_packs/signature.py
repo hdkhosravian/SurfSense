@@ -18,7 +18,7 @@ from license.job_packs.manifest import PackRefusedError
 # The app's list (its PACK_PUBLIC_KEYS_HEX), newest first: both change together.
 # Raw 32-byte keys in hex, never read from configuration.
 PACK_PUBLIC_KEYS_HEX = (
-    "1545536e7caeffd794d26d01cfc22e5ef01d07ddf10894dfe517c2d6afdb9230",  # pragma: allowlist secret
+    "51734fd4a7766f86f915ff0bf9ab6120ea2daf331fb1ef3eaf0eabc7e475cac7",  # pragma: allowlist secret
 )
 
 # Signed before the manifest, so a signature made for anything else never passes for a pack's.

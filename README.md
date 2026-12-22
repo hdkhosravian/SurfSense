@@ -1,122 +1,67 @@
-<!--
-  Rationale and how to change it: plans/community-local/seo/06-repo-readme.md. Anything
-  added replaces something (AGENTS.md). The agent copy holds from v2.2.0, the first
-  release whose installers carry the agent.
-  The format table is checked against origin/dev 3da73d28e, which v2.3.0 contains; re-check
-  each cell against the release commit before a release.
-  The demo videos under the header are GitHub uploads, not files in the repo, each under a bold
-  caption on its own line. To replace one, drag an MP4 under 10 MB into any comment box in this
-  repo, copy the user-attachments link and swap the URL.
-  Every README.<locale>.md follows this file section for section and names the app's UI in
-  the words of lenz_local/frontend/translations/<locale>.json (Arabic: the English in
-  parentheses); change them together.
--->
+# Lenz Research
 
-<div align="center">
+[فارسی](README.fa.md)
 
-[![Stars](https://img.shields.io/github/stars/MODSetter/Lenz Research?style=social)](https://github.com/MODSetter/Lenz Research/stargazers)
-[![Latest release](https://img.shields.io/github/v/release/MODSetter/Lenz Research?sort=semver)](https://github.com/MODSetter/Lenz Research/releases)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![Discord](https://img.shields.io/discord/1359368468260192417?label=Discord)](https://discord.gg/ejRNvftDp9)
+Lenz Research is a private research workspace for Persian and English documents. You put contracts, financial reports, board papers or patient files in a workspace, ask questions, and get answers that cite the passage they came from. When the evidence is too weak, it says so instead of guessing.
 
-  <a href="https://www.lenzresearch.com/"><img alt="Lenz Research: air-gapped, private AI for confidential documents" src="www/public/homepage/banner.png" /></a>
+The interface is Persian and right to left. You run it on your own machines, and it can work with local models only.
 
-  <h1>Lenz Research</h1>
+## What it does
 
-  <p>
-    <b>Air-gapped, private AI for confidential documents.</b>
-    <br />
-    Open-source NotebookLM alternative that runs on your computer.
-  </p>
-
-  <p>
-    <a href="https://www.lenzresearch.com/downloads"><b>Download</b></a> ·
-    <a href="#what-it-does-with-each-format">Formats</a> ·
-    <a href="#quick-start">Quick start</a> ·
-    <a href="#how-it-compares">Compare</a> ·
-    <a href="#plugins">Plugins</a> ·
-    <a href="https://www.lenzresearch.com/pricing">Pricing</a> ·
-    <a href="https://discord.gg/ejRNvftDp9">Discord</a>
-  </p>
-
-  <a href="https://trendshift.io/repositories/13606" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13606" alt="MODSetter/Lenz Research | Trendshift" width="250" height="55" /></a>
-
-  <p>
-    English | <a href="README.ar.md">العربية</a> | <a href="README.de.md">Deutsch</a> | <a href="README.es.md">Español</a> | <a href="README.fr.md">Français</a> | <a href="README.hi.md">हिन्दी</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.pt-BR.md">Português</a> | <a href="README.ru.md">Русский</a> | <a href="README.zh-CN.md">简体中文</a>
-  </p>
-</div>
-
-**Redline a contract with tracked changes and comments**
-
-https://github.com/user-attachments/assets/88326b9d-e763-46db-9635-75f9df9e8682
-
-**Add sources from the web, then turn them into a web page**
-
-https://github.com/user-attachments/assets/073577b7-f055-4f59-8540-330bd764aeb0
-
-Lenz Research is a free, open-source desktop app for confidential documents. A private, NotebookLM-style AI agent that researches, transforms and edits your documents, on your machine. The index stays on your disk, you pick the model, local or remote, and there is no account.
-
-| Platform | Download |
+| Section | What you do there |
 |---|---|
-| **Windows** x64 | [LenzResearch-Setup.exe](https://www.lenzresearch.com/downloads/windows?src=readme) |
-| **macOS** Apple Silicon | [LenzResearch-arm64.dmg](https://www.lenzresearch.com/downloads/mac?src=readme) |
-| **Linux** x64 | [AppImage](https://www.lenzresearch.com/downloads/linux-appimage?src=readme) · [deb](https://www.lenzresearch.com/downloads/linux-deb?src=readme) |
-| **Docker** Linux, macOS | `curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh \| bash` |
-| **Docker** Windows (Docker Desktop) | `irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 \| iex` |
+| Research desk (میز پژوهش) | Ask questions over chosen documents and folders. Every answer carries citations and a check of its numbers. |
+| Documents (کتابخانه اسناد) | Upload files, organise folders, import web pages, inspect how a document was split, run PDF and spreadsheet tools. |
+| Atelier (کارگاه تولید) | Turn sources into a mind map, podcast script, summary, quiz, slides, flashcards, web page, infographic or document. |
+| Tasks (وظایف و ویرایش) | Review a contract clause by clause, and fill in compliance questionnaires from your own evidence. |
+| Global library (مخزن سراسری) | Keep files that every workspace can use, with folder rules and a storage quota. |
+| Access (کاربران و دسترسی‌ها) | Share a workspace, folder or single file by invitation or link. |
+| Settings (تنظیمات و امنیت) | Choose models, connections, allowed hosts, prompts, MCP servers and vault keys. |
 
-> [!NOTE]
-> Docker self-hosts it on a server you open from any device on your network. Run the same command again to update.
+Workspaces start from one of five domains: finance and accounting, management, corporate governance, patient care, or general. A domain sets the vocabulary, checklists and prompts, and you can change all of them.
 
-## Quick start
+## Run it
 
-1. Install Lenz Research and do the initial onboarding setup.
-2. Drop your files or folders in your sources.
-3. Ask the agent to search or extract or edit your files.
+You need Docker with Compose.
 
-## What it does with each format
+```bash
+cp .env.example .env
+```
 
-| Format | Research (cited answers) | Create | Edit (as a copy) | Transform |
-|---|---|---|---|---|
-| **PDF** | ✓ scanned pages too³ | ✓ | Fill and flatten forms; stamp watermarks, page numbers, headers, footers | Merge, split, extract, rotate, reorder pages |
-| **Word** `.docx` | ✓ | ✓ or from your own `.docx` as a template | ✓ body text, as tracked changes and comments | To PDF¹ |
-| **Excel** `.xlsx` | ✓ the agent also reads formulas | ✓ with formulas and native charts | ✓ cell values and formulas | Analyse with pandas, chart the results |
-| **PowerPoint** `.pptx` | ✓ | ✓ or from your own `.pptx` as a template | Replace text on slides and notes; delete or duplicate slides | To PDF¹ |
-| **CSV** | ✓ | — | — | Analyse with pandas, chart the results |
-| **Images** PNG, JPEG, TIFF, BMP, WebP | ✓ text read by OCR³ | Images and infographics, edited by instruction² | — | Place in new documents |
-| **Markdown**, plain text | ✓ | ✓ Markdown | — | — |
-| **HTML** | ✓ | ✓ web page | — | — |
-| **Books** EPUB, MOBI, AZW3 | ✓ without DRM | — | — | — |
-| **Recordings** WAV, MP3, FLAC, Ogg Vorbis | ✓ transcribed on your machine | — | — | — |
-| **Podcast** (audio) | — | ✓ with a transcript, voiced on your machine by default | — | — |
-| **Mind maps, flashcards, quizzes** | — | ✓ in the app | — | — |
+Fill in these values in `.env`. Compose refuses to start without them:
 
-<sub>¹ With Office support (LibreOffice), turned on in Settings; it is never in the installer. ² Needs an image model, local or remote; none is chosen by default. ³ OCR reads Latin, Chinese and Japanese script.</sub>
+```
+POSTGRES_ADMIN_PASSWORD=
+POSTGRES_APP_PASSWORD=
+POSTGRES_WORKER_PASSWORD=
+QDRANT_API_KEY=
+REDIS_PASSWORD=
+AUTH_TOKEN_SECRET=        # at least 32 characters, for example: openssl rand -hex 32
+```
 
-Edits, conversions and PDF tools always make a new file; your original is never changed. PDF, Word and Excel do the most today, and support for the other formats keeps improving.
+If you open the app over plain `http://`, also set `AUTH_COOKIE_SECURE=false`. Then:
 
-## Plugins
+```bash
+docker compose up -d --build
+```
 
-Connect them in **Settings › Plugins**: MCP servers from the [plugin registry](backend/plugins/registry), such as DeepWiki and Notion, or any you add by URL. They stay off until you allow them.
+Open <http://localhost:3000>. The first visit asks you to create the administrator account.
 
-**Built in, free:** the agent and **Add from the web**, in Sources, search the web through a SearXNG server you add in Settings › Network, and read pages and YouTube transcripts on your own connection, with no plugin and no license.
+Without a model, Lenz Research still searches and shows the passages it found. To get written answers, follow [connecting models](docs/configuration.md#models). The model settings screen does not reach the backend yet, so this step uses the API; see [known gaps](docs/known-gaps.md).
 
-## How it compares
+## Try the interface only
 
-| | NotebookLM (now Gemini Notebook) | Lenz Research |
-|---|---|---|
-| Runs offline / air-gapped | No | **Yes** |
-| Your documents leave your machine | Yes | **No**, unless you pick a remote model |
-| Can edit your files | No | **Yes** |
-| Open source | No | **Apache-2.0** |
-| Models | Gemini only | Any OpenAI-compatible API, or a local one |
+```bash
+npm install
+npm run dev
+```
 
-## Community
+With `LENZ_BACKEND_URL` unset, the app answers its own API with sample data and keeps changes in a temporary file. This is a preview, with no Postgres, no Qdrant and no real document search.
 
-- [Discord](https://discord.gg/ejRNvftDp9) for help, [Issues](https://github.com/MODSetter/Lenz Research/issues) for bugs, [Discussions](https://github.com/MODSetter/Lenz Research/discussions) for ideas.
-- **Contributing:** PRs go against `dev`; see [CONTRIBUTING.md](CONTRIBUTING.md) and [`lenz_local/`](./lenz_local) for the dev loop. How it works is in [`docs/`](docs/README.md).
+## Documentation
 
-<a href="https://github.com/MODSetter/Lenz Research/graphs/contributors"><img src="https://contrib.rocks/image?repo=MODSetter/Lenz Research" alt="Lenz Research contributors" /></a>
+Start at [docs/README.md](docs/README.md). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
-## License
+## Origin and licence
 
-Apache-2.0. See [LICENSE](LICENSE).
+Lenz Research began as a fork of [SurfSense](https://github.com/MODSetter/SurfSense). Some folders still come from it; [inherited code](docs/inherited-code.md) lists them. The code is licensed under [Apache-2.0](LICENSE).

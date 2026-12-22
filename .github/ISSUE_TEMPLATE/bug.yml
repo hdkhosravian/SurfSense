@@ -8,13 +8,15 @@ body:
     attributes:
       label: Which part?
       options:
-        - Desktop app
-        - Docker
-        - Plugins
-        - MCP
-        - Backend / scraper API
-        - Web UI
-        - Docs / repo
+        - Research
+        - Documents
+        - Atelier
+        - Tasks
+        - Global library
+        - Access
+        - Settings
+        - Installation
+        - Documentation
         - Not sure
     validations:
       required: true
@@ -39,5 +41,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: In the desktop app, Report issue copies this session's log to your clipboard. Paste it here, and remove anything you would rather not share.
+      description: Paste the output of `docker compose logs backend worker`. Remove passwords, names and document text first.
       render: text

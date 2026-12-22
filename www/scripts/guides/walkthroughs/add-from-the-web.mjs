@@ -49,7 +49,7 @@ export const addFromTheWeb = {
 
 		const ask = page.getByRole("alertdialog");
 		await ask.waitFor();
-		await g.caption("SurfSense asks before it reaches a site");
+		await g.caption("Lenz Research asks before it reaches a site");
 		await g.hold(1500);
 		await g.shot("allow-site", { clip: ask });
 		await g.click(ask.getByRole("button", { name: "Allow" }));
@@ -62,7 +62,7 @@ export const addFromTheWeb = {
 				await readySource(page, PAGE.title).waitFor({ timeout: 300_000 });
 				await readySource(page, VIDEO.title).waitFor({ timeout: 300_000 });
 			},
-			{ caption: "SurfSense reads the page, and the video’s transcript (sped up)" }
+			{ caption: "Lenz Research reads the page, and the video’s transcript (sped up)" }
 		);
 		await g.caption("The page and the video are sources now");
 		await g.hold(1700);

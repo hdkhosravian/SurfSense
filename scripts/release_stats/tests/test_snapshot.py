@@ -48,7 +48,7 @@ def release(tag, assets, *, draft=False, prerelease=False):
 def releases_over_two_pages():
     return {
         RELEASES: (
-            [release("v2.2.3", [("SurfSense-Setup.exe", 50), ("stable.yml", 22)])],
+            [release("v2.2.3", [("LenzResearch-Setup.exe", 50), ("stable.yml", 22)])],
             f'<{PAGE_2}>; rel="next", <{PAGE_2}>; rel="last"',
         ),
         PAGE_2: ([release("v0.0.40", [("latest.yml", 2481)])], None),
@@ -64,7 +64,7 @@ def test_every_page_of_releases_is_read_into_flat_rows():
         (r["tag"], r["asset"], r["kind"], r["download_count"])
         for r in snapshot["assets"]
     ] == [
-        ("v2.2.3", "SurfSense-Setup.exe", "installer_windows", 50),
+        ("v2.2.3", "LenzResearch-Setup.exe", "installer_windows", 50),
         ("v2.2.3", "stable.yml", "manifest_stable_windows", 22),
         ("v0.0.40", "latest.yml", "manifest_legacy_windows", 2481),
     ]
@@ -76,7 +76,7 @@ def test_a_draft_release_is_left_out():
     opener = FakeOpener(
         {
             RELEASES: (
-                [release("v2.2.4", [("SurfSense-Setup.exe", 3)], draft=True)],
+                [release("v2.2.4", [("LenzResearch-Setup.exe", 3)], draft=True)],
                 None,
             ),
             **TRAFFIC,

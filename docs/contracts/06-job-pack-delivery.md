@@ -1,12 +1,12 @@
 # Contract 6: job pack delivery
 
-How a SurfSense license gets its job plugins: the desktop app asks the license server for the newest job pack its license may run, and the server answers with that pack's signed zip, from its own host. Version 1 (3 Nov 2026). Why it works this way is [ADR 0082](../adr/0082-the-license-server-delivers-job-packs-from-private-releases.md); why a job is a paid plugin is [ADR 0067](../adr/0067-b2b-jobs-ship-as-paid-plugins.md); which license unlocks it is [ADR 0080](../adr/0080-surfsense-sells-one-business-license-priced-per-person.md) (one Business license, priced per person).
+How a Lenz Research license gets its job plugins: the desktop app asks the license server for the newest job pack its license may run, and the server answers with that pack's signed zip, from its own host. Version 1 (3 Nov 2026). Why it works this way is [ADR 0082](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0082-the-license-server-delivers-job-packs-from-private-releases.md); why a job is a paid plugin is [ADR 0067](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0067-b2b-jobs-ship-as-paid-plugins.md); which license unlocks it is [ADR 0080](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0080-lenz-sells-one-business-license-priced-per-person.md) (one Business license, priced per person).
 
 | Side | Who | Built |
 |---|---|---|
-| Producer | The license server's `POST /api/v1/license/job-pack` ([portal](../architecture/license/portal.md#post-licensejob-pack)), in `backend/license/job_packs/` | Yes |
+| Producer | The license server's `POST /api/v1/license/job-pack` ([portal](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/license/portal.md#post-licensejob-pack)), in `backend/license/job_packs/` | Yes |
 | Producer | The pack publisher, `tools/publish_pack.py` in the private pack repository, whose GitHub releases the server reads | Yes, outside this repository |
-| Consumer | The desktop app's pack delivery and hand import, in `surfsense_local/backend/modules/jobs/packs/delivery/` | No: it comes with the app's Jobs screen |
+| Consumer | The desktop app's pack delivery and hand import, in `lenz_local/backend/modules/jobs/packs/delivery/` | No: it comes with the app's Jobs screen |
 
 ## Format
 
@@ -15,7 +15,7 @@ How a SurfSense license gets its job plugins: the desktop app asks the license s
 ```
 POST /api/v1/license/job-pack
 Content-Type: application/json
-User-Agent: SurfSense
+User-Agent: LenzResearch
 
 {"key": "<data.attributes.key>", "entitlement": "JOB_QUESTIONNAIRE", "installed_version": "0.4.3", "runners": ["workbook-rows/1"]}
 ```
@@ -40,13 +40,13 @@ The server ignores a field it does not know, so a later app may add an optional 
 | `403` | `pack_not_covered` | Every pack with a job for `entitlement` also has a job whose entitlement the license's jobs do not list |
 | `404` | `license_not_found` | No license has the key |
 | `409` | `needs_newer_app` | The packs this license may get have a job for `entitlement`, but each names a runner outside `runners` |
-| `422` | `unknown_job` | `entitlement` is not a job SurfSense sells |
+| `422` | `unknown_job` | `entitlement` is not a job Lenz Research sells |
 | `429` | `rate_limited` | The caller's address, or the key, has asked too often this hour |
 | `503` | `job_packs_unavailable` | Keygen or the pack store cannot be read, or no pack with a job for `entitlement` is published |
 
 A refusal's body is `{"detail": {"code": "<code>", "message": "<a sentence a person can read>"}}`. A body that breaks the request's rules gets `422` whose `detail` is a list of `{type, loc, msg}`; it never echoes the request, and it is always the caller's bug.
 
-The server checks in this order and answers at the first check that fails: the request's rules, the rate limit, `entitlement` among the jobs SurfSense sells, the license's validation, the license's jobs, the pack store, the license's jobs against every job of the packs, the runners.
+The server checks in this order and answers at the first check that fails: the request's rules, the rate limit, `entitlement` among the jobs Lenz Research sells, the license's validation, the license's jobs, the pack store, the license's jobs against every job of the packs, the runners.
 
 | Header | On | Value |
 |---|---|---|
@@ -69,18 +69,18 @@ A file imported by hand may also wrap the pack, as zipping its folder does: when
 
 | Field | Meaning |
 |---|---|
-| `schema` | `surfsense-job-pack/1` |
+| `schema` | `lenz-job-pack/1` |
 | `id` | `^[a-z][a-z0-9-]{0,63}$`, the same in every version of the pack |
 | `version` | `x.y.z`, each part 1 to 9 ASCII digits, compared as three integers, left to right |
 | `name`, `publisher`, `description` | non-empty strings |
 | `access` | `paid` for every pack this route serves |
 | `license_file` | a listed file: the pack's license terms |
-| `jobs` | one or more objects, each with a `key` unique in the pack (`^[a-z][a-z0-9-]{0,63}$`), `name`, `description`, `runner` (a name and a version matching the pattern of the request's `runners`, such as `workbook-rows/1`), `config` (a listed file), optionally `skill` (a folder named `surfsense-job-...` whose `SKILL.md` is listed), and `entitlement` (`^[A-Z][A-Z0-9_]{0,63}$`, the license code that unlocks the job), which every job of a `paid` pack has |
+| `jobs` | one or more objects, each with a `key` unique in the pack (`^[a-z][a-z0-9-]{0,63}$`), `name`, `description`, `runner` (a name and a version matching the pattern of the request's `runners`, such as `workbook-rows/1`), `config` (a listed file), optionally `skill` (a folder named `lenz-job-...` whose `SKILL.md` is listed), and `entitlement` (`^[A-Z][A-Z0-9_]{0,63}$`, the license code that unlocks the job), which every job of a `paid` pack has |
 | `files` | every file in the pack but these two, by path, to its sha256 in 64 lowercase hex digits |
 
 Both sides read `id`, `version`, `name`, `publisher`, `description` and `license_file`, and a job's `key`, `name`, `description`, `runner` and `config`, with white space at their ends trimmed, and hold what is left to the patterns above. Other fields are signed and ignored.
 
-- **`job-pack.sig`** holds one to eight lines, each the standard base64 of a 64-byte Ed25519 signature; blank lines and a final newline are ignored. Each signs the bytes `surfsense-job-pack/1\n` followed by the manifest in canonical JSON: the value `job-pack.json` parses to, written with sorted keys, `,` and `:` as separators and no ASCII escaping, in UTF-8 (in Python, `json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`). The keys are SurfSense's pack public keys: raw 32-byte Ed25519 keys in hex, newest first, compiled into both sides (`PACK_PUBLIC_KEYS_HEX`), never read from configuration. An app accepts a pack when any line verifies with one of its keys; the server serves it only when every line verifies with one of its keys. A pack signed with an old key and a new one installs on apps that trust either.
+- **`job-pack.sig`** holds one to eight lines, each the standard base64 of a 64-byte Ed25519 signature; blank lines and a final newline are ignored. Each signs the bytes `lenz-job-pack/1\n` followed by the manifest in canonical JSON: the value `job-pack.json` parses to, written with sorted keys, `,` and `:` as separators and no ASCII escaping, in UTF-8 (in Python, `json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`). The keys are Lenz Research's pack public keys: raw 32-byte Ed25519 keys in hex, newest first, compiled into both sides (`PACK_PUBLIC_KEYS_HEX`), never read from configuration. An app accepts a pack when any line verifies with one of its keys; the server serves it only when every line verifies with one of its keys. A pack signed with an old key and a new one installs on apps that trust either.
 
 A pack is its `id` and `version`; once published, that pair never names other bytes.
 
@@ -97,11 +97,11 @@ A pack is its `id` and `version`; once published, that pair never names other by
 9. **Versions only grow, under one id.** A published release's asset is never replaced; a fix is a new, higher version. Once a pack with a job for an entitlement is published, every later pack with a job for it has the same `id` and a higher `version`.
 10. No analytics event is sent for a delivery.
 
-## Consumer rules (`surfsense_local`)
+## Consumer rules (`lenz_local`)
 
 1. **When.** One request per code in the license's `metadata.jobs` that matches the `entitlement` pattern, only while the license is `active`, a trial included: on the user's action (adding or replacing a license, Check for renewal, Download, Check for updates), at startup, once a day, and once a run that held a check back ends (rule 5). Any other code is reported as `unknown_job` without a request.
-2. **Consent.** Before connecting, the app checks the license server's host, `host:api.surfsense.com` unless a developer or a mirror sets another, with purpose `job_packs`. A user's action asks; background work never asks, and logs the refusal and stops ([ADR 0017](../adr/0017-egress-off-by-default.md), [ADR 0060](../adr/0060-one-consent-question-per-user-action.md)).
-3. **The request.** `POST <license server>/api/v1/license/job-pack` with the body above and `User-Agent: SurfSense`; `runners` is exactly the runners the app ships. The key goes nowhere else for a pack, and the app never asks Keygen or GitHub. It follows no redirect, so a `3xx` is a failure, and allows 10 s to connect and 60 s per read.
+2. **Consent.** Before connecting, the app checks the license server's host, `host:api.lenzresearch.com` unless a developer or a mirror sets another, with purpose `job_packs`. A user's action asks; background work never asks, and logs the refusal and stops ([ADR 0017](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0017-egress-off-by-default.md), [ADR 0060](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0060-one-consent-question-per-user-action.md)).
+3. **The request.** `POST <license server>/api/v1/license/job-pack` with the body above and `User-Agent: LenzResearch`; `runners` is exactly the runners the app ships. The key goes nowhere else for a pack, and the app never asks Keygen or GitHub. It follows no redirect, so a `3xx` is a failure, and allows 10 s to connect and 60 s per read.
 4. **The body.** On `200` the app requires `Content-Type: application/zip` (parameters ignored), streams the body to a temporary file, and stops past 52,428,800 bytes. The headers are hints for logs and the screen; the zip's own manifest decides.
 5. **Install.** The app installs the zip only when it passes the app's own checks of the zip section (names, manifest, signature, files), its manifest has a job for the requested `entitlement`, every job's `entitlement` is in the license's jobs, and its version is newer than the installed pack with a job for that entitlement. A file the user imports by hand may also be the same version, when it is the same signed pack. It never replaces a pack while a run of it is pending or processing, checking again once the run ends, installs one pack at a time, and keeps the installed version until the new one is in place. Anything that fails leaves the installed pack as it was. A download refused because it holds a job the license's file does not list says the license has changed and to check for renewal.
 6. **Answers.**
@@ -115,7 +115,7 @@ A pack is its `id` and `version`; once published, that pair never names other by
 | `403` `pack_not_covered` | keeps any installed pack and says the job comes only in a pack with a job the license does not include |
 | `403` with another code | keeps any installed pack and says the license server did not accept the license |
 | `404` `license_not_found` | keeps any installed pack and says no license has the key |
-| `409` `needs_newer_app` | keeps the installed pack and says the job needs a newer SurfSense |
+| `409` `needs_newer_app` | keeps the installed pack and says the job needs a newer Lenz Research |
 | `422` `unknown_job` | keeps the installed pack and logs it |
 | `422` whose `detail` is a list | keeps the installed pack and logs only the status and each error's `type` and `loc`: it is the app's own bug |
 | `404` or `405` whose `detail` is not an object (a server without this route), `429`, `503`, any other status, no answer, a timeout, a body too large | keeps the installed pack and tries again at the next check or user action, never in a loop |

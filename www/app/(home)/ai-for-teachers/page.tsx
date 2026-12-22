@@ -49,14 +49,14 @@ const PAGE: AudiencePageMeta = {
 		"ai quiz maker",
 		"quiz generator from pdf",
 	],
-	imageAlt: "SurfSense, free AI for teachers",
+	imageAlt: "Lenz Research, free AI for teachers",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
 
 const QUESTIONS: AudienceQuestion[] = [
 	{
-		question: "Is SurfSense free for teachers?",
+		question: "Is Lenz Research free for teachers?",
 		answer:
 			"Yes. The app and every update are free, with no account and no usage cap, for your classroom or anything else. You only pay a provider if you choose to connect a hosted model of your own.",
 	},
@@ -68,12 +68,12 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Is student work uploaded anywhere?",
 		answer:
-			"Not with a local model: SurfSense keeps your files and everything it makes on your computer, and sends nothing. With a hosted model you connect, that provider receives what each request needs, such as the question and the passages behind it.",
+			"Not with a local model: Lenz Research keeps your files and everything it makes on your computer, and sends nothing. With a hosted model you connect, that provider receives what each request needs, such as the question and the passages behind it.",
 	},
 	{
 		question: "Can my students use it too?",
 		answer:
-			"Yes, and it is free for them as well. Each student installs SurfSense on their own computer, with no account, and makes their own flashcards and quizzes from their notes.",
+			"Yes, and it is free for them as well. Each student installs Lenz Research on their own computer, with no account, and makes their own flashcards and quizzes from their notes.",
 	},
 ];
 
@@ -86,7 +86,7 @@ export default function AiForTeachersPage() {
 				badge="AI for teachers"
 				title="Free AI for teachers: quizzes, worksheets and lesson plans from your"
 				highlight="own materials"
-				lede="SurfSense is a free, open-source app that runs on your own computer. Add your syllabus, readings and slides, then make quizzes, worksheets, lesson plans and slide decks from them, or ask questions across them with a citation for every point."
+				lede="Lenz Research is a free, open-source app that runs on your own computer. Add your syllabus, readings and slides, then make quizzes, worksheets, lesson plans and slide decks from them, or ask questions across them with a citation for every point."
 				note="No account, no school sign-up and no subscription."
 				link={{ label: "How the quiz generator works", href: QUIZ_URL }}
 			/>
@@ -126,7 +126,7 @@ export default function AiForTeachersPage() {
 					{
 						heading: "Flashcards and a podcast recap for your students",
 						icon: Cards01Icon,
-						body: "Make a flashcard deck from a chapter, or a short podcast recap of about 3 minutes, voiced on your computer with the voice model SurfSense ships.",
+						body: "Make a flashcard deck from a chapter, or a short podcast recap of about 3 minutes, voiced on your computer with the voice model Lenz Research ships.",
 						link: { label: "Podcast generator", href: PODCAST_URL },
 					},
 					{
@@ -147,28 +147,28 @@ export default function AiForTeachersPage() {
 				]}
 			>
 				<p>
-					SurfSense keeps your files, its index and everything it makes in a folder on your
+					Lenz Research keeps your files, its index and everything it makes in a folder on your
 					computer, and has no server of its own. With the free local model, nothing is sent
 					anywhere. If you connect a hosted model with your own key, that provider receives what
 					each request needs.
 				</p>
 				<p>
 					Whether a tool fits your school's rules on student data is for your school to decide. What
-					SurfSense can tell you is where every file is.
+					Lenz Research can tell you is where every file is.
 				</p>
 			</AudienceAnswer>
 
 			<AudienceNotes heading="What you need to run it">
 				<p>
-					SurfSense runs on Windows, on a Mac with Apple silicon, and on Linux. On first launch it
-					offers a small model that runs on your computer's processor, free. A bigger model, or a
+					Lenz Research runs on Windows, on a Mac with Apple silicon, and on Linux. On first launch
+					it offers a small model that runs on your computer's processor, free. A bigger model, or a
 					key for a hosted one, makes richer Word documents and PDFs, so use one for worksheets and
 					lesson plans if you can.
 				</p>
 				<p>
 					Your students can use it too, free, on their own computers.{" "}
 					<Link className={siteText.link} href={STUDENTS_URL}>
-						See what SurfSense does for students
+						See what Lenz Research does for students
 					</Link>
 					.
 				</p>

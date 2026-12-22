@@ -7,12 +7,12 @@
 	"rewrites": [
 		{
 			"source": "/health",
-			"has": [{ "type": "host", "value": "plugins.surfsense.com" }],
+			"has": [{ "type": "host", "value": "plugins.lenzresearch.com" }],
 			"destination": "/_health/plugins.txt"
 		},
 		{
 			"source": "/health",
-			"has": [{ "type": "host", "value": "api.surfsense.com" }],
+			"has": [{ "type": "host", "value": "api.lenzresearch.com" }],
 			"destination": "/_health/api.json"
 		},
 		{ "source": "/oauth/callback", "destination": "/oauth/callback.html" }
@@ -31,12 +31,12 @@
 		},
 		{
 			"source": "/health",
-			"has": [{ "type": "host", "value": "plugins.surfsense.com" }],
+			"has": [{ "type": "host", "value": "plugins.lenzresearch.com" }],
 			"headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }]
 		},
 		{
 			"source": "/health",
-			"has": [{ "type": "host", "value": "api.surfsense.com" }],
+			"has": [{ "type": "host", "value": "api.lenzresearch.com" }],
 			"headers": [{ "key": "Content-Type", "value": "application/json" }]
 		},
 		{

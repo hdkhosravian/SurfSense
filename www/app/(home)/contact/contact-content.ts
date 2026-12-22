@@ -21,7 +21,7 @@ export type Channel = {
 };
 
 /**
- * Three ways in. SurfSense is free and kept up by its creator as a side project, so there
+ * Three ways in. Lenz Research is free and kept up by its creator as a side project, so there
  * are no licences, sales calls or procurement to route; each cell says plainly what it is
  * for rather than leaving the visitor to guess which address to use.
  */
@@ -41,7 +41,7 @@ export const CHANNELS: Channel[] = [
 	{
 		eyebrow: "Help and ideas",
 		title: "Ask the community",
-		body: "Setup questions, model choices and workflow advice get answered fastest in Discord, where other people running SurfSense locally can weigh in too.",
+		body: "Setup questions, model choices and workflow advice get answered fastest in Discord, where other people running Lenz Research locally can weigh in too.",
 		action: { label: "Join the Discord", href: DISCORD_URL, external: true },
 	},
 ];

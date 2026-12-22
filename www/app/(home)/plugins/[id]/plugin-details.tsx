@@ -9,7 +9,7 @@ import type { PluginListing, PluginSignIn } from "../plugin-listing";
 function signInLabel(signIn: PluginSignIn, plugin: string) {
 	switch (signIn) {
 		case "license":
-			return "SurfSense licence";
+			return "Lenz Research licence";
 		case "token":
 			return "API key";
 		case "oauth":
@@ -61,7 +61,7 @@ export function PluginDetails({ plugin }: { plugin: PluginListing }) {
 			{isBuiltIn(plugin) ? (
 				<>
 					<Fact term="Licence">None needed</Fact>
-					<Fact term="Runs in">The SurfSense desktop app</Fact>
+					<Fact term="Runs in">The Lenz Research desktop app</Fact>
 				</>
 			) : (
 				<>

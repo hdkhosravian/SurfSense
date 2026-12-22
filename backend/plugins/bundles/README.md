@@ -1,6 +1,6 @@
 # Bundles
 
-> Deferred. This is the earlier design's guide, kept with its SDK and tooling as the base for bundles ([proposal](../../../docs/proposals/plugins/bundles/README.md)). The desktop runner still uses the SDK and the manifest rules, but nothing in the app offers bundles to users. Plugins are being built as remote MCP servers ([plugins proposal](../../../docs/proposals/plugins/README.md)).
+> Deferred. This is the earlier design's guide, kept with its SDK and tooling as the base for bundles ([proposal](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/proposals/plugins/bundles/README.md)). The desktop runner still uses the SDK and the manifest rules, but nothing in the app offers bundles to users. Plugins are being built as remote MCP servers ([plugins proposal](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/proposals/plugins/README.md)).
 
 A plugin adds something to Lenz Research: a sidebar action that fetches, converts or writes documents into the user's workspace. Each plugin is a folder here, `backend/plugins/bundles/<id>/`, and you add one with a pull request. It ships with the next Lenz Research release, and users install it from the app.
 

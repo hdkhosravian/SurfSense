@@ -8,13 +8,15 @@ body:
     attributes:
       label: Which part?
       options:
-        - Desktop app
-        - Docker
-        - Plugins
-        - MCP
-        - Backend / scraper API
-        - Web UI
-        - Docs / repo
+        - Research
+        - Documents
+        - Atelier
+        - Tasks
+        - Global library
+        - Access
+        - Settings
+        - Installation
+        - Documentation
         - Not sure
     validations:
       required: true

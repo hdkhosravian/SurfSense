@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, test } from "node:test"
 
 const REPO = resolve(import.meta.dirname, "../..")
-const LEGACY_COMPOSE = "name: lenz\nservices:\n  backend:\n    image: ghcr.io/modsetter/lenz-backend:latest\n"
+const LEGACY_COMPOSE = "name: lenz\nservices:\n  backend:\n    image: ghcr.io/hdkhosravian/lenz-backend:latest\n"
 
 // Answers what the installers ask, from files in its folder, and logs every call.
 const FAKE_DOCKER = `#!/usr/bin/env bash
@@ -24,7 +24,7 @@ case "$*" in
   ps\\ -aq\\ *) flag found && echo c0ffee; exit 0 ;;
   ps\\ *) cat "$here/found" 2>/dev/null; exit 0 ;;
   "inspect c0ffee") printf '[{"Config":{"Labels":{"com.docker.compose.project.working_dir":"%s"}}}]' "$(cat "$here/found")" ;;
-  "compose config --images") echo ghcr.io/modsetter/lenz:latest ;;
+  "compose config --images") echo ghcr.io/hdkhosravian/lenz:latest ;;
   image\\ inspect\\ *) flag image-id && cat "$here/image-id" || exit 1 ;;
   "compose pull") flag pull-fails && exit 1; flag next-id && cp "$here/next-id" "$here/image-id"; exit 0 ;;
   compose\\ up\\ *) flag up-fails && exit 1; exit 0 ;;

@@ -154,7 +154,7 @@ async def test_github_is_asked_as_its_api_documents(
     assert download.headers["accept"] == "application/octet-stream"
     for request in (listing, download):
         assert request.headers["x-github-api-version"] == "2022-11-28"
-        assert request.headers["user-agent"] == "Lenz Research-license-server"
+        assert request.headers["user-agent"] == "LenzResearch-license-server"
         assert request.headers["authorization"] == f"Bearer {github.token}"
 
 
@@ -170,7 +170,7 @@ async def test_the_assets_redirect_is_followed_without_the_token(
     assert served(packs) == [("sample-jobs", "1.0.0")]
     assert fetch.url.scheme == "https"
     assert "authorization" not in fetch.headers
-    assert fetch.headers["user-agent"] == "Lenz Research-license-server"
+    assert fetch.headers["user-agent"] == "LenzResearch-license-server"
 
 
 async def test_a_redirect_to_plain_http_is_refused_and_tried_again_in_a_minute(

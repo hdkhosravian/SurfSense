@@ -50,7 +50,7 @@ export function SiteFooter() {
 					<div className="max-w-sm">
 						<Link href="/" className="inline-flex items-center gap-2 select-none">
 							<Image src="/icon-128.svg" alt="" width={32} height={32} className="size-8" />
-							<span className={cn(WORDMARK_CLASS, "text-2xl text-foreground")}>SurfSense</span>
+							<span className={cn(WORDMARK_CLASS, "text-2xl text-foreground")}>Lenz Research</span>
 						</Link>
 						<p className="mt-5 text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">
 							One private workspace for everything you read, save and ask.
@@ -97,7 +97,7 @@ export function SiteFooter() {
 				</div>
 
 				<div className="mt-16 flex flex-col gap-3 border-t border-foreground/15 pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-					<p>&copy; {new Date().getFullYear()} SurfSense. All rights reserved.</p>
+					<p>&copy; {new Date().getFullYear()} Lenz Research. All rights reserved.</p>
 					<p>
 						Free and{" "}
 						<a

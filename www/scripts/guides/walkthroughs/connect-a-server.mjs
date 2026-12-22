@@ -70,13 +70,13 @@ export const connectAServer = {
 		const ask = page.getByRole("alertdialog");
 		await Promise.race([ask.waitFor(), form.waitFor({ state: "detached" })]);
 		if (await ask.count()) {
-			await g.caption("SurfSense asks before it sends anything to the server");
+			await g.caption("Lenz Research asks before it sends anything to the server");
 			await g.hold(1400);
 			await g.shot("allow-server", { clip: ask });
 			await g.click(ask.getByRole("button", { name: "Allow" }));
 		}
 		await g.waitFor(() => form.waitFor({ state: "detached", timeout: 60_000 }), {
-			caption: "SurfSense checks the server and lists its models",
+			caption: "Lenz Research checks the server and lists its models",
 		});
 
 		const search = settings.getByPlaceholder("Search chat models");

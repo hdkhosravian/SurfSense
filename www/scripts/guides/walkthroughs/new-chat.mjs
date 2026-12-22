@@ -4,7 +4,7 @@ export async function startChat(g, mode, { caption } = {}) {
 	const { page } = g;
 	const sidebar = page
 		.getByRole("complementary")
-		.filter({ has: page.getByRole("heading", { name: "SurfSense" }) });
+		.filter({ has: page.getByRole("heading", { name: "Lenz Research" }) });
 	await g.click(sidebar.getByRole("button", { name: "New chat" }), {
 		caption: caption ?? "Click New chat",
 	});

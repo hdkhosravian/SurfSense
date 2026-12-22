@@ -5,8 +5,8 @@ after the Coolify VM (4.242.19.145) shuts down with SurfSense Inc. on 27 Novembe
 
 | Host | Serves | For |
 |---|---|---|
-| `plugins.surfsense.com` | `/plugins.json`, `/plugins.json.sig`, `/icons/*`, `/oauth/client.json`, `/oauth/callback`, `/health` | Every installed 2.x app: the third-party plugin list, its icons, and OAuth plugin sign-in |
-| `api.surfsense.com` | `/health` only, as `{"sunset": true, "sunset_url": "https://www.surfsense.com/sunset"}` | Legacy 0.0.x desktop apps, which check it at startup and then open the "get the new app" page |
+| `plugins.lenzresearch.com` | `/plugins.json`, `/plugins.json.sig`, `/icons/*`, `/oauth/client.json`, `/oauth/callback`, `/health` | Every installed 2.x app: the third-party plugin list, its icons, and OAuth plugin sign-in |
+| `api.lenzresearch.com` | `/health` only, as `{"sunset": true, "sunset_url": "https://www.lenzresearch.com/sunset"}` | Legacy 0.0.x desktop apps, which check it at startup and then open the "get the new app" page |
 
 Anything else is a 404, including the paid scraper plugins (`/<name>/mcp`), which were live
 servers and are gone.
@@ -25,7 +25,7 @@ on these hosts and the files are served exactly as committed, with no Next.js in
   its URL is the OAuth client id every installed 2.x app uses;
 - each path gets the Caddyfile's headers, the callback with `no-store` and
   `frame-ancestors 'none'`;
-- `api.surfsense.com/health` returns the sunset JSON.
+- `api.lenzresearch.com/health` returns the sunset JSON.
 
 `.gitattributes` marks `public/` as `-text`, so no checkout converts line endings.
 
@@ -42,7 +42,7 @@ Copy changed icons the same way, with `git show`, never a file copy from a Windo
 
 ## Vercel setup (once)
 
-1. In Vercel, **Add New › Project**, import `MODSetter/SurfSense` again.
+1. In Vercel, **Add New › Project**, import `hdkhosravian/SurfSense` again.
 2. **Root Directory:** `www/static-hosts`. **Framework Preset:** Other. Leave the build,
    output and install commands empty; `vercel.json` sets the output directory to `public`.
 3. Production branch: `main`, like the website.
@@ -51,6 +51,6 @@ Copy changed icons the same way, with `git show`, never a file copy from a Windo
 5. Deploy, then check the `*.vercel.app` address: `/plugins.json`, `/oauth/client.json`
    and `/oauth/callback` answer, and `/health` is a 404 there (it answers only on the two
    hostnames).
-6. **Settings › Domains:** add `plugins.surfsense.com` and `api.surfsense.com`. Vercel
+6. **Settings › Domains:** add `plugins.lenzresearch.com` and `api.lenzresearch.com`. Vercel
    shows the DNS record each needs; change the records in GoDaddy as it says (see the
    launch-day checklist).

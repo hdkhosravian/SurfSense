@@ -15,7 +15,7 @@ export const setUp = {
 	slug: "set-up",
 	async run(g) {
 		const { page } = g;
-		await g.caption("Open SurfSense for the first time");
+		await g.caption("Open Lenz Research for the first time");
 		await g.hold(1200);
 		await g.shot("welcome", {
 			clip: [
@@ -48,7 +48,7 @@ export const setUp = {
 		await g.click(smallest, { caption: "Click Download beside the model you want" });
 		const ask = page.getByRole("alertdialog");
 		await ask.waitFor();
-		await g.caption("SurfSense asks before it downloads anything");
+		await g.caption("Lenz Research asks before it downloads anything");
 		await g.hold(1200);
 		await g.shot("allow-download", { clip: ask });
 		await g.click(ask.getByRole("button", { name: "Allow" }));

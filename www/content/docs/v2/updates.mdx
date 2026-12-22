@@ -1,19 +1,19 @@
 ---
 title: Updates
-description: How SurfSense checks for updates, installs them, and what a check sends
+description: How Lenz Research checks for updates, installs them, and what a check sends
 ---
 
-Updates are free for everyone, with or without a [license](/docs/v2/license). SurfSense doesn't check for them until you allow it.
+Updates are free for everyone, with or without a [license](/docs/v2/license). Lenz Research doesn't check for them until you allow it.
 
-Step-by-step guide, with a video: [Update SurfSense](/docs/v2/guides/updates).
+Step-by-step guide, with a video: [Update Lenz Research](/docs/v2/guides/updates).
 
 ## Turn on update checks
 
 A new install asks during setup, in **Privacy choices**: answer **Yes** to **Check for updates**.
 
-If you answered **No**, you can still check by hand at any time. The first time, SurfSense asks **Allow SurfSense to check for updates?** and names the server it will ask. **Allow** also turns on the daily check.
+If you answered **No**, you can still check by hand at any time. The first time, Lenz Research asks **Allow Lenz Research to check for updates?** and names the server it will ask. **Allow** also turns on the daily check.
 
-Once allowed, SurfSense checks at most once a day: when it starts, or later that day if it stays open. To stop, untick **App updates** in Settings › Network.
+Once allowed, Lenz Research checks at most once a day: when it starts, or later that day if it stays open. To stop, untick **App updates** in Settings › Network.
 
 ## Check by hand
 
@@ -21,18 +21,18 @@ You can check from three places:
 
 - **The title bar**, on every platform. The small button beside the right-panel toggle shows **Check for updates** when you point at it. It spins while a check runs. It doesn't appear when your organization or a package manager handles updates, or in Docker.
 - **Settings › About**, with **Check now** under **App updates**.
-- **The macOS menu bar**, with **SurfSense › Check for Updates…**.
+- **The macOS menu bar**, with **Lenz Research › Check for Updates…**.
 
 A check from the title bar or the menu tells you the result once. The button in the title bar shows **Up to date** for a moment, or **Couldn't check** if the check failed. Settings › About shows the result too, and why a check failed.
 
 ## Install an update
 
-When a newer version exists, SurfSense downloads it straight away. The title bar button fills a ring as it downloads, and shows the percentage when you point at it.
+When a newer version exists, Lenz Research downloads it straight away. The title bar button fills a ring as it downloads, and shows the percentage when you point at it.
 
 When the download finishes, the button turns into **Update**, and Settings › About says the new version is ready and installs when you restart or the next time you quit.
 
-- Click **Update** in the title bar, or **Restart to update** in Settings › About, to install now. SurfSense restarts into the new version.
-- Or carry on working. The update installs the next time you quit SurfSense.
+- Click **Update** in the title bar, or **Restart to update** in Settings › About, to install now. Lenz Research restarts into the new version.
+- Or carry on working. The update installs the next time you quit Lenz Research.
 
 Your data folder is not touched by an update. See [data folder](/docs/v2/data-folder).
 
@@ -40,25 +40,25 @@ Most updates download only the parts of the app that changed, so they're much sm
 
 What's new in each version is on the [changelog](/changelog).
 
-### On a Mac with SurfSense 2.3.0 or earlier
+### On a Mac with Lenz Research 2.3.0 or earlier
 
-These versions can't install a newer version themselves: the update downloads, then SurfSense closes when it tries to install it. Install the new version once by hand: download it from the [downloads page](/downloads) and replace the app in Applications, or run `brew upgrade` if you installed it with Homebrew. Your data folder stays as it is. From then on, updates install in the app as usual.
+These versions can't install a newer version themselves: the update downloads, then Lenz Research closes when it tries to install it. Install the new version once by hand: download it from the [downloads page](/downloads) and replace the app in Applications, or run `brew upgrade` if you installed it with Homebrew. Your data folder stays as it is. From then on, updates install in the app as usual.
 
 ## What a check sends
 
 A check asks `github.com` for the newest release file for your system. It sends:
 
 - your IP address, as every request does
-- the user agent `SurfSense`, with no version
+- the user agent `Lenz Research`, with no version
 - which operating system the file is for
 
-No cookies and no ID. SurfSense installs an update only when SurfSense signed that file, so a file from anywhere else is refused, and the update itself downloads from GitHub. Versions before 2.4.0 ask `updates.surfsense.com` first, which also hears the app's version, your system and processor, and your OS version.
+No cookies and no ID. Lenz Research installs an update only when Lenz Research signed that file, so a file from anywhere else is refused, and the update itself downloads from GitHub. Versions before 2.4.0 ask `updates.lenzresearch.com` first, which also hears the app's version, your system and processor, and your OS version.
 
 To see the last request exactly as it was sent, open Settings › About and choose **Show exactly what's sent** under **App updates**. More on this in [privacy](/docs/v2/privacy#update-checks).
 
-## How you installed SurfSense
+## How you installed Lenz Research
 
-Most ways of [installing SurfSense](/docs/v2/install) use the app's own installer, so the in-app updater works the same. The exception is the one-line install script on Linux with apt, which adds SurfSense's apt repository: apt then updates SurfSense.
+Most ways of [installing Lenz Research](/docs/v2/install) use the app's own installer, so the in-app updater works the same. The exception is the one-line install script on Linux with apt, which adds Lenz Research's apt repository: apt then updates Lenz Research.
 
 | Installed with | Update with |
 |---|---|
@@ -69,7 +69,7 @@ Most ways of [installing SurfSense](/docs/v2/install) use the app's own installe
 
 A deb or rpm update installs as an administrator, so expect a password prompt.
 
-If a package manager installed SurfSense, it keeps SurfSense up to date itself and the app never checks for updates. Settings › About then says where updates come from instead.
+If a package manager installed Lenz Research, it keeps Lenz Research up to date itself and the app never checks for updates. Settings › About then says where updates come from instead.
 
 ## Locked by your organization
 
@@ -79,6 +79,6 @@ An administrator can turn update checks off for everyone on a computer, or point
 
 The [Docker image](/docs/v2/docker) has no in-app updater. To update, run the install command again.
 
-## Coming from SurfSense 0.0.x
+## Coming from Lenz Research 0.0.x
 
-SurfSense 2 is a new app, not an update to the old 0.0.x desktop app. The old app's updater only offers its own last version, so it never moves you to 2. Install SurfSense 2 from the [downloads page](/downloads).
+Lenz Research 2 is a new app, not an update to the old 0.0.x desktop app. The old app's updater only offers its own last version, so it never moves you to 2. Install Lenz Research 2 from the [downloads page](/downloads).

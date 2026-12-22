@@ -3,7 +3,7 @@ title: Sources
 description: Add files, folders, notes, recordings and web pages, and choose which ones chat and Studio use
 ---
 
-Sources are what SurfSense answers from. Each workspace has its own **Sources** panel on the left. SurfSense copies what you add into its data folder, reads it, and indexes it on your computer. A source is ready once it is searchable.
+Sources are what Lenz Research answers from. Each workspace has its own **Sources** panel on the left. Lenz Research copies what you add into its data folder, reads it, and indexes it on your computer. A source is ready once it is searchable.
 
 Step-by-step guides, with videos: [Add files and folders](/docs/v2/guides/add-sources), [Add web pages and YouTube videos](/docs/v2/guides/add-from-the-web) and [Choose which sources to use](/docs/v2/guides/pick-sources).
 
@@ -27,9 +27,9 @@ A file dropped onto a folder in the panel goes into that folder.
 
 ### What gets skipped
 
-- A file of a type SurfSense cannot read. A folder upload tells you how many it skipped.
+- A file of a type Lenz Research cannot read. A folder upload tells you how many it skipped.
 - A file over 500 MB.
-- A file that is already in the same folder. SurfSense compares the contents, not the name, so two different files called `report.pdf` are both added, and the same file saved twice is added once.
+- A file that is already in the same folder. Lenz Research compares the contents, not the name, so two different files called `report.pdf` are both added, and the same file saved twice is added once.
 - When you add a folder: `.git`, `node_modules`, `__pycache__`, `.obsidian` and `.trash` folders, `.DS_Store`, and the hidden lock files Office keeps beside a document it has open.
 - A file another app holds open and won't share. It is listed as "Couldn’t be read; it may be open in another app", and the rest of the folder still arrives.
 
@@ -57,13 +57,13 @@ The file's contents must match its extension. Older Office formats (`.doc`, `.pp
 Everything is read on your computer, with no network.
 
 - **PDFs with text.** A PDF made by a program, such as an exported report or paper, is read from the text it already holds. This is fast.
-- **Scans and photos.** A scanned page, or an uploaded image, is read with OCR (text recognition). On a Mac, SurfSense uses the Mac's own text recognition. A page that OCR cannot read well goes to a slower, more thorough reader, Docling, which also reads layout and tables. A PDF that mixes text pages and scanned pages is read page by page.
+- **Scans and photos.** A scanned page, or an uploaded image, is read with OCR (text recognition). On a Mac, Lenz Research uses the Mac's own text recognition. A page that OCR cannot read well goes to a slower, more thorough reader, Docling, which also reads layout and tables. A PDF that mixes text pages and scanned pages is read page by page.
 - **Word files** are read with their headings, numbered lists, tables and footnotes. Tracked changes are read as if accepted.
 - **PowerPoint, Excel, EPUB and HTML** are read by Docling.
 - **Kindle books** (MOBI and AZW3) are read as their text and headings.
 - **Recordings** are turned into a transcript by the speech recognition model. See [Recordings](#recordings).
 
-SurfSense also keeps the pictures it finds in a source, so the [agent](/docs/v2/agent) can place a source's chart or logo in a document it makes.
+Lenz Research also keeps the pictures it finds in a source, so the [agent](/docs/v2/agent) can place a source's chart or logo in a document it makes.
 
 <Callout type="info">
   OCR reads Latin, Chinese and Japanese text. Scanned Korean, Cyrillic,
@@ -89,15 +89,15 @@ Folders come first in the panel, then sources, newest first.
 - **Rename**, **Move to…** and **Delete** are in each row's **⋯** menu. You can also drag a source onto a folder.
 - **New folder** inside a folder is in that folder's menu.
 - The search button at the top filters the panel by name.
-- Folders you open stay open when you close and reopen SurfSense, separately for each workspace.
+- Folders you open stay open when you close and reopen Lenz Research, separately for each workspace.
 - **Edit note** reopens a note you wrote. Files cannot be edited, only renamed.
 
 Deleting a folder deletes everything in it, including Studio outputs you filed there, for good. The dialog says how many sources go with it.
 
 ## Open and preview a source
 
-- **Preview** shows a PDF inside SurfSense, in place of the left sidebar.
-- **Open** opens SurfSense's copy of the file in its own app, and **Show in folder** shows it in your file manager. Your original stays as it was. Edits you save to the copy are lost when you delete the source.
+- **Preview** shows a PDF inside Lenz Research, in place of the left sidebar.
+- **Open** opens Lenz Research's copy of the file in its own app, and **Show in folder** shows it in your file manager. Your original stays as it was. Edits you save to the copy are lost when you delete the source.
 - In the [Docker image](/docs/v2/docker), **Download** saves a copy instead.
 
 ## Notes
@@ -112,7 +112,7 @@ A recording becomes a source through the speech recognition model, on your compu
 - With no speech recognition model chosen, it waits and reads **Waiting for speech recognition**. Click **Set up** to choose one. The recording is transcribed as soon as you do: you don't need to upload it again.
 - In **Settings › Speech recognition**, **Spoken language** sets the language your recordings are in, or **Detect automatically**.
 
-A recording cannot be played back in SurfSense yet. See [Voice](/docs/v2/voice) for the speech models.
+A recording cannot be played back in Lenz Research yet. See [Voice](/docs/v2/voice) for the speech models.
 
 <Callout type="info">
   Search finds a recording best with questions in the recording's own
@@ -125,7 +125,7 @@ Each row in the **Sources** panel has a tick box. Ticked sources are the ones a 
 
 - Tick a folder to include everything in it, including files you add to it later.
 - Untick a source inside a ticked folder to leave just that one out.
-- Nothing is ticked when you first open a workspace. Your ticks are kept when you close and reopen SurfSense, separately for each workspace.
+- Nothing is ticked when you first open a workspace. Your ticks are kept when you close and reopen Lenz Research, separately for each workspace.
 - A new source outside a ticked folder starts unticked.
 - **Select all** at the top ticks everything. **Clear** unticks it.
 - The composer shows how many sources are ticked.
@@ -147,16 +147,16 @@ What each link becomes:
 | YouTube video | its transcript, in the language the video speaks, with its title, channel and description |
 | Any other page | the page's text |
 
-SurfSense reads each page on your own computer and connection, as your browser would, then indexes it like any source. No license is needed. Each one is ready once SurfSense has read it.
+Lenz Research reads each page on your own computer and connection, as your browser would, then indexes it like any source. No license is needed. Each one is ready once Lenz Research has read it.
 
 <Callout title="It asks before reaching a site">
-  The first time you add a page from a site, SurfSense asks to allow that
+  The first time you add a page from a site, Lenz Research asks to allow that
   site in **Settings › Network**; a YouTube video asks for
   `www.youtube.com`. The site gets the page's address and your IP
   address, nothing from your documents. If a page has moved to another
   site, the source says so, and **Retry** asks to allow that site too.
 </Callout>
 
-Searches go to a SearXNG server, which asks search engines for you: SurfSense's own, unless you enter your organization's under **Web search** in **Settings › Network**. The server must answer in JSON.
+Searches go to a SearXNG server, which asks search engines for you: Lenz Research's own, unless you enter your organization's under **Web search** in **Settings › Network**. The server must answer in JSON.
 
 Some pages can't be read without a browser, such as pages behind a login or ones that show a check before they load. For those, save the page as a PDF from your browser and add the file. A link to a file, such as a PDF, is added the same way: download it and add the file. A source added from the web is not refreshed from its link later.

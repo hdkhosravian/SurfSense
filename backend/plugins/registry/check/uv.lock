@@ -744,7 +744,7 @@ wheels = [
 ]
 
 [[package]]
-name = "surfsense-registry-check"
+name = "lenz-registry-check"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

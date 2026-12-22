@@ -31,7 +31,7 @@ const MIRRORED: Record<string, string> = {
  * Installed 2.x apps sign in to OAuth plugins with this file's URL as their client id, and
  * the authorization servers they registered with hold this exact document. Never edit it.
  */
-const CLIENT_JSON_SHA256 = "fc49091951aa892b008b472f32302236e40682353ca792d9c34938b504ece669";
+const CLIENT_JSON_SHA256 = "c5ecc6a6361bea514a38621633719c088aea02864921089db8d5b5fe6f7d9938";
 
 // A Windows checkout may hold the registry sources with CRLF; what Caddy served is the blob.
 const asCommitted = (bytes: Buffer) =>
@@ -45,7 +45,7 @@ function matches(rule: { source: string; has?: Has }, pathname: string, host: st
 }
 
 /** Vercel's answer for a path: the file a rewrite (or the path itself) names, and its headers. */
-function serve(pathname: string, host = "plugins.surfsense.com") {
+function serve(pathname: string, host = "plugins.lenzresearch.com") {
 	const rewrite = config.rewrites.find((rule) => matches(rule, pathname, host));
 	const file = rewrite ? rewrite.destination : pathname;
 	const headers: Record<string, string> = {};
@@ -94,8 +94,8 @@ test("client.json is the exact document installed apps sign in with", () => {
 		CLIENT_JSON_SHA256
 	);
 	const client = JSON.parse(served("/oauth/client.json").toString("utf8"));
-	assert.equal(client.client_id, "https://plugins.surfsense.com/oauth/client.json");
-	assert.deepEqual(client.redirect_uris, ["https://plugins.surfsense.com/oauth/callback"]);
+	assert.equal(client.client_id, "https://plugins.lenzresearch.com/oauth/client.json");
+	assert.deepEqual(client.redirect_uris, ["https://plugins.lenzresearch.com/oauth/callback"]);
 });
 
 test("nothing is served that the registry container did not serve", () => {
@@ -153,19 +153,19 @@ test("the OAuth callback is the registry's callback page", () => {
 	assert.equal(serve("/oauth/callback").file, "/oauth/callback.html");
 });
 
-test("plugins.surfsense.com/health answers ok, as the plugin host did", () => {
+test("plugins.lenzresearch.com/health answers ok, as the plugin host did", () => {
 	const { file } = serve("/health");
 	assert.equal(served(file).toString("utf8"), "ok");
 });
 
-test("api.surfsense.com/health tells legacy 0.0.x apps to open the sunset page", () => {
-	const { file, headers } = serve("/health", "api.surfsense.com");
+test("api.lenzresearch.com/health tells legacy 0.0.x apps to open the sunset page", () => {
+	const { file, headers } = serve("/health", "api.lenzresearch.com");
 	assert.equal(headers["content-type"], "application/json");
 	assert.equal(headers["cache-control"], "no-store");
 	// The archived app reads exactly these two fields, with a 3 s timeout.
 	assert.deepEqual(JSON.parse(served(file).toString("utf8")), {
 		sunset: true,
-		sunset_url: "https://www.surfsense.com/sunset",
+		sunset_url: "https://www.lenzresearch.com/sunset",
 	});
 });
 

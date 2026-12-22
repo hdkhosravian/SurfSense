@@ -5,7 +5,7 @@ description: Connect vLLM, llama.cpp, LocalAI or any other OpenAI-compatible ser
 
 import { Step, Steps } from 'fumadocs-ui/components/steps';
 
-SurfSense works with any server that implements the OpenAI API: vLLM, SGLang, llama.cpp's `llama-server`, LocalAI, an organization's gateway, and many more. The server can run on your computer, on another computer in your network, or in your company's data center.
+Lenz Research works with any server that implements the OpenAI API: vLLM, SGLang, llama.cpp's `llama-server`, LocalAI, an organization's gateway, and many more. The server can run on your computer, on another computer in your network, or in your company's data center.
 
 ## What the server must offer
 
@@ -19,7 +19,7 @@ SurfSense works with any server that implements the OpenAI API: vLLM, SGLang, ll
 
 A server only needs the routes for what you use it for. If one server does chat and another does images, connect both.
 
-SurfSense sends no settings specific to one server, so a strict server accepts its requests. Embedding and speech recognition can't come from a server. See [Image, voice and search models](/docs/v2/models/other-models).
+Lenz Research sends no settings specific to one server, so a strict server accepts its requests. Embedding and speech recognition can't come from a server. See [Image, voice and search models](/docs/v2/models/other-models).
 
 ## Connect it
 
@@ -51,7 +51,7 @@ If the server needs a key, enter it under **API key**. Otherwise leave it empty.
 </Step>
 <Step>
 
-Click **Save server**. SurfSense checks the server by asking for its model list, then opens it.
+Click **Save server**. Lenz Research checks the server by asking for its model list, then opens it.
 
 </Step>
 <Step>
@@ -65,11 +65,11 @@ Click **Use** on a model, test it, then click **Use this model** or **Use withou
 
 Some servers don't answer `/v1/models`. Saving then fails with **The endpoint's model list could not be verified.** If you trust the server, click **Save anyway**. Then type the model's ID under **Exact model ID** and click **Use for chat** (or **Use for image**, and so on).
 
-SurfSense asks **Use an unlisted model?** before it uses an ID the server didn't list. Check the ID is exactly right.
+Lenz Research asks **Use an unlisted model?** before it uses an ID the server didn't list. Check the ID is exactly right.
 
 ## Testing a model
 
-A server may not say what its models can do. Then the model shows **Capability unknown**, and SurfSense offers it in every section. Testing shows whether it really works before you rely on it:
+A server may not say what its models can do. Then the model shows **Capability unknown**, and Lenz Research offers it in every section. Testing shows whether it really works before you rely on it:
 
 - **Test chat** sends one short prompt.
 - **Test image** makes one picture of a blue circle.
@@ -81,7 +81,7 @@ A test is a real request. On a paid server it may cost money.
 
 A server on the same computer (`localhost` or `127.0.0.1`) needs no permission: nothing leaves your computer.
 
-Any other address counts as sending data out, including a computer on your own network. When you save, SurfSense asks **Allow sending data to** that host. Allow it to continue. The permission is per host, and you can turn it off in **Settings › Network**. Then chats that use the server stop until you allow it again.
+Any other address counts as sending data out, including a computer on your own network. When you save, Lenz Research asks **Allow sending data to** that host. Allow it to continue. The permission is per host, and you can turn it off in **Settings › Network**. Then chats that use the server stop until you allow it again.
 
 ## Edit or remove a server
 
@@ -94,12 +94,12 @@ Each server is a group in every model section it serves.
 
 ### Connection refused, or nothing answers
 
-Check the server is running and the port is right. From the computer running SurfSense, `curl <base URL>/models` should answer. If SurfSense runs in [Docker](/docs/v2/docker), `localhost` means the container itself: use the server computer's network address.
+Check the server is running and the port is right. From the computer running Lenz Research, `curl <base URL>/models` should answer. If Lenz Research runs in [Docker](/docs/v2/docker), `localhost` means the container itself: use the server computer's network address.
 
 ### Endpoint returned 404
 
-Check the Base URL. It must be the address the API lives under, usually ending in `/v1`. SurfSense uses it exactly as entered.
+Check the Base URL. It must be the address the API lives under, usually ending in `/v1`. Lenz Research uses it exactly as entered.
 
 ### Replies time out
 
-SurfSense waits up to five minutes for a model's first word, since a server may still be loading it, and then up to 30 seconds between words.
+Lenz Research waits up to five minutes for a model's first word, since a server may still be loading it, and then up to 30 seconds between words.

@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-FORMAT = "surfsense-export/1"
+FORMAT = "lenz-export/1"
 ROLES = {"user", "assistant"}
 SKIP_REASONS = {"pending", "processing", "empty"}
 OKF_FILES = {"index.md", "log.md"}

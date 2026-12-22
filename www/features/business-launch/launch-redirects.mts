@@ -54,14 +54,14 @@ function pluginRedirects(): Redirect[] {
 	];
 }
 
-/** SurfSense is free, so the old checkout pages hand over to `/pricing`, which says so. */
+/** Lenz Research is free, so the old checkout pages hand over to `/pricing`, which says so. */
 const PRICING_REDIRECTS: Redirect[] = [
 	{ source: "/pricing/individual", destination: "/pricing", permanent: false },
 	{ source: "/pricing/business", destination: "/pricing", permanent: false },
 ];
 
 /**
- * `/mcp-server` advertised SurfSense's hosted MCP server, which closes with SurfSense Inc. on
+ * `/mcp-server` advertised Lenz Research's hosted MCP server, which closes with SurfSense Inc. on
  * 27 November 2026. The page is retired for now, so its visitors go to the home page.
  */
 const RETIRED_PAGE_REDIRECTS: Redirect[] = [

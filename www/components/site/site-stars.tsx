@@ -47,8 +47,8 @@ export function SiteStars({
 			// screen reader announces, and it says what the link does either way.
 			aria-label={
 				count === null
-					? "SurfSense on GitHub"
-					: `SurfSense on GitHub, ${count.toLocaleString("en-US")} stars`
+					? "Lenz Research on GitHub"
+					: `Lenz Research on GitHub, ${count.toLocaleString("en-US")} stars`
 			}
 		>
 			<GithubLogo aria-hidden="true" className="size-4 shrink-0" />

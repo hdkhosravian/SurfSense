@@ -24,7 +24,7 @@ import { formatAnnouncementDate } from "../format-announcement-date";
  * Site design from `app/(home)/layout.tsx`.
  */
 
-const BASE_URL = "https://www.surfsense.com";
+const BASE_URL = "https://www.lenzresearch.com";
 
 // Hourly, so a scheduled announcement's page opens without a redeploy.
 export const revalidate = 3600;
@@ -46,7 +46,7 @@ export async function generateMetadata(props: {
 	const image = post.image?.og ?? post.image?.src ?? "/og-image.png";
 
 	return {
-		title: `${post.title} | SurfSense`,
+		title: `${post.title} | Lenz Research`,
 		description: post.description,
 		alternates: {
 			canonical: url,
@@ -55,7 +55,7 @@ export async function generateMetadata(props: {
 			title: post.title,
 			description: post.description,
 			url,
-			siteName: "SurfSense",
+			siteName: "Lenz Research",
 			locale: "en_US",
 			type: "article",
 			publishedTime: post.date,
@@ -88,7 +88,7 @@ export default async function AnnouncementPage(props: { params: Promise<{ slug: 
 				description={post.description}
 				url={`${BASE_URL}${announcementPath(post.id)}`}
 				datePublished={post.date}
-				author="SurfSense Team"
+				author="Lenz Research Team"
 				image={post.image ? new URL(post.image.src, BASE_URL).toString() : undefined}
 			/>
 

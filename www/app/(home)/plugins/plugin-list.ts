@@ -15,8 +15,8 @@ import firstPartyList from "./first-party-plugins.json";
 import { listingFromEntry, type PluginListing } from "./plugin-listing";
 
 /**
- * SurfSense's own plugins, from a copy of the app's list,
- * `surfsense_local/backend/modules/plugins/lists/first_party/plugins.json`; copy the
+ * Lenz Research's own plugins, from a copy of the app's list,
+ * `lenz_local/backend/modules/plugins/lists/first_party/plugins.json`; copy the
  * file over whenever it changes. Other publishers' are read from the registry, in
  * `registry-plugins.ts`.
  *
@@ -51,7 +51,7 @@ const BUILT_IN_LOGOS: Partial<Record<string, Logo>> = {
 
 function listedPlugins(list: { plugins: unknown[] }): PluginListing[] {
 	return list.plugins.flatMap((entry) => {
-		const listing = listingFromEntry(entry, "surfsense");
+		const listing = listingFromEntry(entry, "lenz");
 		if (!listing) return [];
 		const Logo = LOGOS[listing.id];
 		return [Logo ? { ...listing, logo: { kind: "inline", Logo } } : listing];
@@ -64,10 +64,10 @@ function builtInListing(source: BuiltInSource): PluginListing {
 		id: source.id,
 		name: source.name,
 		description: source.description,
-		author: "SurfSense",
+		author: "Lenz Research",
 		href: `/plugins/${source.id}`,
 		logo: Logo ? { kind: "inline", Logo } : { kind: "letter", letter: source.name.charAt(0) },
-		publisher: "surfsense",
+		publisher: "lenz",
 		access: "free",
 		accessNote: null,
 		signIn: "none",
@@ -84,13 +84,13 @@ function builtInListing(source: BuiltInSource): PluginListing {
 }
 
 /** An app list that still carries a built-in id lists it once, as built in. */
-export function surfsensePlugins(appList: { plugins: unknown[] }) {
+export function lenzPlugins(appList: { plugins: unknown[] }) {
 	const builtIn = BUILT_IN_SOURCES.map(builtInListing);
 	const builtInIds = new Set(builtIn.map((plugin) => plugin.id));
 	return [...builtIn, ...listedPlugins(appList).filter((plugin) => !builtInIds.has(plugin.id))];
 }
 
-export const SURFSENSE_PLUGINS: PluginListing[] = surfsensePlugins(firstPartyList);
+export const LENZ_PLUGINS: PluginListing[] = lenzPlugins(firstPartyList);
 
 /** Hand picked, ours and other publishers'; an id the registry no longer lists is skipped. */
 export const FEATURED_IDS = ["google-search", "youtube", "deepwiki", "notion"];

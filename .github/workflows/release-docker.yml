@@ -1,6 +1,6 @@
 name: Release Docker
 
-# ghcr.io/modsetter/lenz releases with the desktop app (release-local.yml):
+# ghcr.io/hdkhosravian/lenz releases with the desktop app (release-local.yml):
 # a vX.Y.Z tag pushes X.Y.Z; publishing that release moves latest and X.Y.
 
 on:
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/modsetter/lenz
+  IMAGE: ghcr.io/hdkhosravian/lenz
 
 jobs:
   image:
@@ -51,7 +51,7 @@ jobs:
             fi
           fi
           # Only the main repository publishes.
-          if [ "$GITHUB_REPOSITORY" != "MODSetter/Lenz Research" ]; then version=""; fi
+          if [ "$GITHUB_REPOSITORY" != "hdkhosravian/SurfSense" ]; then version=""; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
@@ -73,9 +73,9 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: lenz:release
-          cache-from: type=registry,ref=ghcr.io/modsetter/lenz:buildcache
+          cache-from: type=registry,ref=ghcr.io/hdkhosravian/lenz:buildcache
           # A release's layers start the next release's build warm.
-          cache-to: ${{ steps.version.outputs.version != '' && 'type=registry,ref=ghcr.io/modsetter/lenz:buildcache,mode=max' || '' }}
+          cache-to: ${{ steps.version.outputs.version != '' && 'type=registry,ref=ghcr.io/hdkhosravian/lenz:buildcache,mode=max' || '' }}
 
       # Node 24 runs the TypeScript test as it is.
       - uses: actions/setup-node@v7
@@ -104,7 +104,7 @@ jobs:
     timeout-minutes: 15
     if: >-
       github.event_name == 'release' && !github.event.release.prerelease &&
-      github.repository == 'MODSetter/Lenz Research' &&
+      github.repository == 'hdkhosravian/SurfSense' &&
       startsWith(github.event.release.tag_name, 'v') &&
       !contains(github.event.release.tag_name, '-')
     permissions:

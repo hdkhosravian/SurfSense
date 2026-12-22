@@ -52,7 +52,7 @@ export function installBridge({
 		},
 	};
 
-	window.surfsense = {
+	window.lenz = {
 		apiUrl,
 		platform: "win32",
 		databaseIdentity: () => "guides",

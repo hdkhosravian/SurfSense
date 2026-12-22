@@ -56,7 +56,7 @@ import { UseCaseSection } from "@/features/guides/use-case-section";
  * `app/(home)/layout.tsx`.
  */
 
-const canonicalUrl = "https://www.surfsense.com/private-ai-for-business";
+const canonicalUrl = "https://www.lenzresearch.com/private-ai-for-business";
 
 /**
  * 58 characters, inside the brief's 60-character budget. The brief writes the
@@ -86,7 +86,7 @@ export const metadata: Metadata = {
 		title: metaTitle,
 		description: metaDescription,
 		url: canonicalUrl,
-		siteName: "SurfSense",
+		siteName: "Lenz Research",
 		type: "website",
 		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Private AI for business" }],
 	},

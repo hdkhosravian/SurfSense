@@ -11,12 +11,12 @@ import { serveUpdateManifest } from "./serve-update-manifest";
 
 // Fetched once from releases/latest/download on 21 Oct 2026 (v2.2.3).
 const fixture = (name: string) => readFileSync(path.join(__dirname, "fixtures", name), "utf8");
-const PINNED = "https://github.com/MODSetter/SurfSense/releases/download/v2.2.3/";
+const PINNED = "https://github.com/hdkhosravian/SurfSense/releases/download/v2.2.3/";
 
 const CLIENT_HEADERS = {
-	"x-surfsense-version": "2.2.4",
-	"x-surfsense-platform": "win32-x64",
-	"x-surfsense-os": "windows-11",
+	"x-lenz-version": "2.2.4",
+	"x-lenz-platform": "win32-x64",
+	"x-lenz-os": "windows-11",
 	"x-vercel-ip-country": "DE",
 	"x-forwarded-for": "203.0.113.7",
 	"x-real-ip": "203.0.113.7",
@@ -47,7 +47,7 @@ async function check(
 ) {
 	const events: PersonlessEvent[] = [];
 	const { calls, fetchManifest } = upstream(manifest, status);
-	const request = new Request(`https://updates.surfsense.com/api/updates/${file}?noCache=1`, {
+	const request = new Request(`https://updates.lenzresearch.com/api/updates/${file}?noCache=1`, {
 		method,
 		headers,
 	});
@@ -88,20 +88,20 @@ for (const file of ["stable.yml", "stable-mac.yml", "stable-linux.yml"]) {
 // electron-builder's rpm target writes itself into stable-linux.yml beside the
 // deb, with a sha512 and size but no blockMapSize.
 const LINUX_WITH_RPM = fixture("stable-linux.yml").replace(
-	"path: SurfSense.AppImage",
+	"path: LenzResearch.AppImage",
 	[
-		"  - url: SurfSense.rpm",
+		"  - url: LenzResearch.rpm",
 		"    sha512: 8DeRyFZuqd1BnqF98baazD7Yp9DHjBBVW9TRfd+a3NH7SrxXIgAHEZyIneBSanCYgX0hAMxfyw5lyHVmq2k75w==",
 		"    size: 1301442310",
-		"path: SurfSense.AppImage",
+		"path: LenzResearch.AppImage",
 	].join("\n")
 );
 
 test("stable-linux.yml listing the rpm is served with the rpm pinned to its release too", async () => {
-	assert.ok(LINUX_WITH_RPM.includes("url: SurfSense.rpm"));
+	assert.ok(LINUX_WITH_RPM.includes("url: LenzResearch.rpm"));
 	const { response, body } = await check("stable-linux.yml", LINUX_WITH_RPM);
 	assert.equal(response.status, 200);
-	assert.ok(body.split("\n").includes(`  - url: ${PINNED}SurfSense.rpm`), body);
+	assert.ok(body.split("\n").includes(`  - url: ${PINNED}LenzResearch.rpm`), body);
 });
 
 test("stable-linux-arm64.yml is a channel file too", async () => {
@@ -132,8 +132,8 @@ test("a frozen manifest's tag line, its own version, passes through with the fil
 	assert.equal(response.status, 200);
 	const lines = body.trimEnd().split("\n");
 	assert.equal(lines[0], "tag: v2.2.3");
-	assert.ok(lines.includes(`  - url: ${PINNED}SurfSense-Setup.exe`), body);
-	assert.ok(lines.includes(`path: ${PINNED}SurfSense-Setup.exe`), body);
+	assert.ok(lines.includes(`  - url: ${PINNED}LenzResearch-Setup.exe`), body);
+	assert.ok(lines.includes(`path: ${PINNED}LenzResearch-Setup.exe`), body);
 });
 
 test("the tag line may sit anywhere at the top level, as in the mac file", async () => {
@@ -148,7 +148,7 @@ test("GitHub's latest release is fetched with nothing from the app's request", a
 	assert.equal(calls.length, 1);
 	assert.equal(
 		calls[0].url,
-		"https://github.com/MODSetter/SurfSense/releases/latest/download/stable-mac.yml"
+		"https://github.com/hdkhosravian/SurfSense/releases/latest/download/stable-mac.yml"
 	);
 	assert.equal(calls[0].init.redirect, "follow");
 	assert.equal(calls[0].init.next?.revalidate, 900);
@@ -181,47 +181,50 @@ for (const file of [
 const stable = fixture("stable.yml");
 const HOSTILE: Record<string, string> = {
 	"an absolute url off GitHub": stable.replace(
-		"url: SurfSense-Setup.exe",
-		"url: https://evil.example/SurfSense-Setup.exe"
+		"url: LenzResearch-Setup.exe",
+		"url: https://evil.example/LenzResearch-Setup.exe"
 	),
 	"a GitHub url for another release": stable.replace(
-		"url: SurfSense-Setup.exe",
-		"url: https://github.com/MODSetter/SurfSense/releases/download/v2.2.2/SurfSense-Setup.exe"
+		"url: LenzResearch-Setup.exe",
+		"url: https://github.com/hdkhosravian/SurfSense/releases/download/v2.2.2/LenzResearch-Setup.exe"
 	),
 	"a GitHub url for another repository": stable.replace(
-		"path: SurfSense-Setup.exe",
-		"path: https://github.com/someone/SurfSense/releases/download/v2.2.3/SurfSense-Setup.exe"
+		"path: LenzResearch-Setup.exe",
+		"path: https://github.com/someone/SurfSense/releases/download/v2.2.3/LenzResearch-Setup.exe"
 	),
 	"path traversal in a url": stable.replace(
-		"url: SurfSense-Setup.exe",
-		"url: ../../../evil/SurfSense-Setup.exe"
+		"url: LenzResearch-Setup.exe",
+		"url: ../../../evil/LenzResearch-Setup.exe"
 	),
 	"path traversal after the name": stable.replace(
-		"path: SurfSense-Setup.exe",
-		"path: SurfSense/../../x/SurfSense-Setup.exe"
+		"path: LenzResearch-Setup.exe",
+		"path: LenzResearch/../../x/LenzResearch-Setup.exe"
 	),
 	"a file that is not an installer": stable.replace(
-		"url: SurfSense-Setup.exe",
-		"url: SurfSense-Setup.sh"
+		"url: LenzResearch-Setup.exe",
+		"url: LenzResearch-Setup.sh"
 	),
 	// The snap updates from the Snap Store, so no manifest of ours names it.
-	"a snap": stable.replace("url: SurfSense-Setup.exe", "url: SurfSense.snap"),
-	"a file not named SurfSense": stable.replace("path: SurfSense-Setup.exe", "path: Setup.exe"),
+	"a snap": stable.replace("url: LenzResearch-Setup.exe", "url: LenzResearch.snap"),
+	"a file not named Lenz Research": stable.replace(
+		"path: LenzResearch-Setup.exe",
+		"path: Setup.exe"
+	),
 	"a quoted url": stable.replace(
-		"url: SurfSense-Setup.exe",
-		"url: 'https://evil.example/SurfSense-Setup.exe'"
+		"url: LenzResearch-Setup.exe",
+		"url: 'https://evil.example/LenzResearch-Setup.exe'"
 	),
 	"a missing version": stable.replace("version: 2.2.3\n", ""),
 	"a version that is not x.y.z": stable.replace("version: 2.2.3", "version: 2.2.3-evil"),
 	"two versions": `version: 9.9.9\n${stable}`,
-	"two paths": `${stable}path: SurfSense-Setup.exe\n`,
+	"two paths": `${stable}path: LenzResearch-Setup.exe\n`,
 	"a flow mapping file entry": stable.replace(
-		"  - url: SurfSense-Setup.exe",
+		"  - url: LenzResearch-Setup.exe",
 		"  - {url: 'https://evil.example/x.exe', sha512: x}"
 	),
 	"a folded url": stable.replace(
-		"  - url: SurfSense-Setup.exe",
-		"  - url: SurfSense-Setup.exe\n      https://evil.example/x.exe"
+		"  - url: LenzResearch-Setup.exe",
+		"  - url: LenzResearch-Setup.exe\n      https://evil.example/x.exe"
 	),
 	"an unknown key": `${stable}releaseNotes: hello\n`,
 	"a tag for another version": `tag: v2.2.2\n${stable}`,
@@ -241,7 +244,7 @@ const HOSTILE: Record<string, string> = {
 	"a document marker": `---\n${stable}`,
 	"windows line endings": stable.replace(/\n/g, "\r\n"),
 	"a file field outside files:": stable.replace("releaseDate:", "    size: 1\nreleaseDate:"),
-	"no files at all": "version: 2.2.3\npath: SurfSense-Setup.exe\n",
+	"no files at all": "version: 2.2.3\npath: LenzResearch-Setup.exe\n",
 	"an empty body": "",
 	"an HTML error page": "<html><body>Not Found</body></html>",
 };
@@ -312,9 +315,9 @@ test("a check is recorded even when GitHub fails, since the app still checked", 
 test("headers outside the contract fold into invalid, other and unknown", async () => {
 	const { events } = await check("stable-linux.yml", fixture("stable-linux.yml"), {
 		headers: {
-			"x-surfsense-version": "2.2.4-beta+alice",
-			"x-surfsense-platform": "freebsd-x64",
-			"x-surfsense-os": "windows-7",
+			"x-lenz-version": "2.2.4-beta+alice",
+			"x-lenz-platform": "freebsd-x64",
+			"x-lenz-os": "windows-7",
 			"x-vercel-ip-country": "not a country",
 		},
 	});
@@ -327,7 +330,7 @@ test("headers outside the contract fold into invalid, other and unknown", async 
 	});
 });
 
-test("a check with no SurfSense headers still counts, as invalid, other and unknown", async () => {
+test("a check with no Lenz Research headers still counts, as invalid, other and unknown", async () => {
 	const { events } = await check("stable.yml", stable, { headers: {} });
 	assert.deepEqual(events[0].properties, {
 		file: "stable.yml",
@@ -341,7 +344,7 @@ test("a check with no SurfSense headers still counts, as invalid, other and unkn
 test("every macOS major is accepted as its own OS", async () => {
 	for (const os of ["macos-11", "macos-15", "macos-26"]) {
 		const { events } = await check("stable-mac.yml", fixture("stable-mac.yml"), {
-			headers: { "x-surfsense-os": os, "x-surfsense-platform": "darwin-arm64" },
+			headers: { "x-lenz-os": os, "x-lenz-platform": "darwin-arm64" },
 		});
 		assert.equal(events[0].properties.os, os);
 		assert.equal(events[0].properties.platform, "darwin-arm64");

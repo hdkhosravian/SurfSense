@@ -36,11 +36,11 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
 	const plugin = await findPlugin((await params).id);
-	if (!plugin) return { title: "Plugin not found | SurfSense" };
+	if (!plugin) return { title: "Plugin not found | Lenz Research" };
 	const title = isBuiltIn(plugin)
-		? `${plugin.name}, built into SurfSense`
-		: `${plugin.name} plugin for SurfSense`;
-	const canonicalUrl = `https://www.surfsense.com${plugin.href}`;
+		? `${plugin.name}, built into Lenz Research`
+		: `${plugin.name} plugin for Lenz Research`;
+	const canonicalUrl = `https://www.lenzresearch.com${plugin.href}`;
 	return {
 		title,
 		description: plugin.description,
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 			title,
 			description: plugin.description,
 			url: canonicalUrl,
-			siteName: "SurfSense",
+			siteName: "Lenz Research",
 			type: "website",
 			images: [{ url: "/og-image.png", width: 1200, height: 630, alt: title }],
 		},
@@ -110,17 +110,17 @@ export default async function PluginPage({ params }: PageProps) {
 					</div>
 				</div>
 				<HomeButton asChild size="lg" className="shrink-0 self-start">
-					<Link href={DOWNLOADS_URL}>Get SurfSense</Link>
+					<Link href={DOWNLOADS_URL}>Get Lenz Research</Link>
 				</HomeButton>
 			</header>
 
 			<p className={cn(siteText.lede, "mt-8")}>{plugin.description}</p>
 			<p className={cn(siteText.body, "mt-3 text-sm")}>
 				{thirdParty
-					? "Connect it in the SurfSense desktop app: turn on Allow third-party plugins in Settings › Plugins, then find it in Browse."
+					? "Connect it in the Lenz Research desktop app: turn on Allow third-party plugins in Settings › Plugins, then find it in Browse."
 					: builtIn
-						? "Built into the SurfSense desktop app: free, with no licence and nothing to connect. The agent uses it in chats, and Add from the web in Sources uses it to add sources."
-						: "Connect it in the SurfSense desktop app, in Settings › Plugins."}
+						? "Built into the Lenz Research desktop app: free, with no licence and nothing to connect. The agent uses it in chats, and Add from the web in Sources uses it to add sources."
+						: "Connect it in the Lenz Research desktop app, in Settings › Plugins."}
 			</p>
 
 			<div className="mt-12 flex flex-col gap-10">

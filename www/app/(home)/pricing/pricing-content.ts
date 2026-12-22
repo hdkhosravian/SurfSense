@@ -1,5 +1,5 @@
 /**
- * `/pricing`'s copy. SurfSense has been free since SurfSense Inc. wound down on 27 November
+ * `/pricing`'s copy. Lenz Research has been free since SurfSense Inc. wound down on 27 November
  * 2026: no licences, trials, checkout or Business plan, and every job is part of the free app.
  *
  * The URL stays because installed apps, old emails and search results link to it, so the
@@ -14,9 +14,9 @@
  */
 export type PricingQuestion = { question: string; answer: string };
 
-export const PRICING_META_TITLE = "SurfSense Pricing: Free and Open Source";
+export const PRICING_META_TITLE = "Lenz Research Pricing: Free and Open Source";
 export const PRICING_META_DESCRIPTION =
-	"SurfSense is free: the app, every update and every job, with no licence, account, trial or usage cap. Open source under Apache-2.0.";
+	"Lenz Research is free: the app, every update and every job, with no licence, account, trial or usage cap. Open source under Apache-2.0.";
 
 /** What the free app includes, one line each. */
 export const FREE_INCLUDES: string[] = [
@@ -31,25 +31,25 @@ export const FREE_INCLUDES: string[] = [
 ];
 
 const FAQ_IS_IT_FREE: PricingQuestion = {
-	question: "Is SurfSense free?",
+	question: "Is Lenz Research free?",
 	answer:
 		"Yes. The app, every update and every feature, the security questionnaire and contract redline jobs included, are free, with no licence, no account, no trial and no usage cap. You download it, install it and use it, for personal or commercial work.",
 };
 
 const FAQ_WHY_FREE: PricingQuestion = {
-	question: "Why is SurfSense free now?",
+	question: "Why is Lenz Research free now?",
 	answer:
-		"SurfSense Inc., the company that sold SurfSense licences, wound down on 27 November 2026. SurfSense carries on as a free, open-source project, maintained by its creator, Rohan Verma, as a side project for the time being. From version 2.4.0 the app needs no licence for anything.",
+		"SurfSense Inc., the company that sold Lenz Research licences, wound down on 27 November 2026. Lenz Research carries on as a free, open-source project, maintained by its creator, Rohan Verma, as a side project for the time being. From version 2.4.0 the app needs no licence for anything.",
 };
 
 const FAQ_BOUGHT_A_LICENCE: PricingQuestion = {
 	question: "I bought a licence. What happens now?",
 	answer:
-		"Nothing more is charged: every renewal has been cancelled. Update to SurfSense 2.4.0 or later and every feature is unlocked with no licence file, so there is nothing to import or renew. Your files and chats stay on your computer and are not affected.",
+		"Nothing more is charged: every renewal has been cancelled. Update to Lenz Research 2.4.0 or later and every feature is unlocked with no licence file, so there is nothing to import or renew. Your files and chats stay on your computer and are not affected.",
 };
 
 const FAQ_STUDENTS_AND_TEACHERS: PricingQuestion = {
-	question: "Is SurfSense free for students and teachers?",
+	question: "Is Lenz Research free for students and teachers?",
 	answer:
 		"Yes, like it is for everyone: chat across your sources with a citation for every point, and Studio's flashcards, quizzes, mind maps, slides and podcasts. There is no licence or education plan to apply for.",
 };
@@ -57,11 +57,11 @@ const FAQ_STUDENTS_AND_TEACHERS: PricingQuestion = {
 const FAQ_MODEL_COSTS: PricingQuestion = {
 	question: "Do I pay for the AI model?",
 	answer:
-		"Only if you choose a hosted one. SurfSense runs a model on your own computer for nothing, or uses your own key for a provider such as OpenAI, Anthropic or OpenRouter, which that provider bills you for directly. SurfSense takes no cut and sees none of it.",
+		"Only if you choose a hosted one. Lenz Research runs a model on your own computer for nothing, or uses your own key for a provider such as OpenAI, Anthropic or OpenRouter, which that provider bills you for directly. Lenz Research takes no cut and sees none of it.",
 };
 
 const FAQ_OPEN_SOURCE: PricingQuestion = {
-	question: "Is SurfSense open source?",
+	question: "Is Lenz Research open source?",
 	answer:
 		"Yes. The whole app, including the code that used to be under the Business Source License, is under the Apache-2.0 licence on GitHub. You can read it, build it yourself and change it.",
 };
@@ -75,7 +75,7 @@ const FAQ_SUPPORT: PricingQuestion = {
 const FAQ_NOTEBOOKLM_LOCALLY: PricingQuestion = {
 	question: "Can I run NotebookLM locally?",
 	answer:
-		"No. NotebookLM is a Google cloud service: it requires a Google account, uploads your sources to Google's servers, and cannot be installed on your own machine. Running the same workflow locally means using an alternative built for it, such as SurfSense, which keeps sources and answers on your computer.",
+		"No. NotebookLM is a Google cloud service: it requires a Google account, uploads your sources to Google's servers, and cannot be installed on your own machine. Running the same workflow locally means using an alternative built for it, such as Lenz Research, which keeps sources and answers on your computer.",
 };
 
 export const PRICING_FAQ: PricingQuestion[] = [
@@ -93,12 +93,12 @@ export const PRICING_FAQ: PricingQuestion[] = [
 export const PRICING_SCHEMA = {
 	"@context": "https://schema.org",
 	"@type": "SoftwareApplication",
-	name: "SurfSense",
+	name: "Lenz Research",
 	applicationCategory: "BusinessApplication",
 	operatingSystem: "Windows, macOS, Linux",
 	description:
 		"A private, open-source research notebook that runs on your own machine. Free, with every feature and every update, under Apache-2.0.",
-	url: "https://www.surfsense.com/pricing",
+	url: "https://www.lenzresearch.com/pricing",
 	offers: {
 		"@type": "Offer",
 		name: "Free",

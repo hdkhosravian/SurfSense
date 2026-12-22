@@ -1,6 +1,6 @@
 /**
  * /docs/v2/guides/privacy-network: Settings › Network lists every place
- * SurfSense can send data. Untick one to block it, and SurfSense asks again the
+ * Lenz Research can send data. Untick one to block it, and Lenz Research asks again the
  * next time you do something that needs it. The site is the one the web
  * research guide allowed; nothing is fetched, since the question is cancelled.
  */
@@ -28,7 +28,7 @@ export const privacyNetwork = {
 			caption: "Open Settings, then Network",
 		});
 		await settings.getByRole("heading", { name: "Network", exact: true }).waitFor();
-		await g.caption("Every place SurfSense can send data, and its last call");
+		await g.caption("Every place Lenz Research can send data, and its last call");
 		await g.hold(2200);
 		await g.shot("network", { clip: settings });
 
@@ -63,7 +63,7 @@ export const privacyNetwork = {
 
 		const ask = page.getByRole("alertdialog", { name: `Allow reading pages from ${SITE}?` });
 		await ask.waitFor();
-		await g.caption("…SurfSense asks first, and says what the site gets");
+		await g.caption("…Lenz Research asks first, and says what the site gets");
 		await g.hold(2400);
 		await g.shot("ask", { clip: ask });
 		await g.click(ask.getByRole("button", { name: "Cancel" }), {

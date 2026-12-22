@@ -7,7 +7,7 @@ import {
 } from "@/features/downloads/app-release";
 
 export function releaseApiUrl(tag: string): string {
-	return `https://api.github.com/repos/MODSetter/SurfSense/releases/tags/${tag}`;
+	return `https://api.github.com/repos/hdkhosravian/SurfSense/releases/tags/${tag}`;
 }
 
 export function parseAssets(data: unknown): ReleaseAsset[] {

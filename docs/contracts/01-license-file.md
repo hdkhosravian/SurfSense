@@ -44,7 +44,7 @@ The payload (`enc` decoded) is a Keygen JSON:API document. The app reads these f
 6. **Validate before every check-out.** Keygen checks no license status when a product or admin token checks a file out, so each check-out follows an unscoped `POST /licenses/{id}/actions/validate` (or `validate-key`) and happens only when its `meta.code` is `VALID` or `EXPIRED`. A suspended or banned license gets no new file.
 7. **A renewal extends the same license.** A paid renewal sets the license's `expiry` to the new period's end plus 30 days and never mints another license, so the key and the license id stay. `POST /api/v1/license/refresh` with `{"key": "<data.attributes.key>"}` answers the license's current file, `text/plain` like the success page: `404` for a key no license has, `403` for a license that is suspended or banned, `429` when rate-limited, `503` when Keygen is unreachable. The key goes in the body, never in the URL.
 
-## Consumer rules (`surfsense_local` license module)
+## Consumer rules (`lenz_local` license module)
 
 Verify in this order and stop at the first failure:
 
@@ -52,13 +52,13 @@ Verify in this order and stop at the first failure:
 2. `alg != "base64+ed25519"` → `unsupported_algorithm`.
 3. Verify `sig` over `"license/" + enc` with the compiled-in public key. Fails → `bad_signature`. **Do not read `enc` before this step passes.**
 4. Base64-decode `enc`, parse JSON.
-5. `meta.issued` later than now → `clock_untrusted`. `meta.expiry` non-null and past → `file_expired`. The app allows five minutes of drift in the first check (`MAX_CLOCK_DRIFT` in `surfsense_local/backend/modules/license/verify.py`), since a laptop clock a few minutes fast is not tampering.
+5. `meta.issued` later than now → `clock_untrusted`. `meta.expiry` non-null and past → `file_expired`. The app allows five minutes of drift in the first check (`MAX_CLOCK_DRIFT` in `lenz_local/backend/modules/license/verify.py`), since a laptop clock a few minutes fast is not tampering.
 6. `data.attributes.expiry` past → `license_expired`. This is a state, not a rejection: the file is still stored and shown, with the plan marked expired.
 
 Then persist the parsed fields and update the clock watermark (highest timestamp ever seen; a clock earlier than the watermark marks the license `clock_untrusted` until it catches up).
 
 7. **A file may be replaced by another file for the same key.** Producer rule 5 means a resend produces a fresh certificate with a later `meta.issued` for a license already imported, and a renewal one with a later `expiry` too. Importing it replaces the stored file and advances the watermark; it is never treated as a second license or rejected as a duplicate. Match on `data.attributes.key`, not on file bytes.
-8. **Fetching a renewed file** is producer rule 7's route, an outbound call that falls under egress consent ([ADR 0017](../adr/0017-egress-off-by-default.md)). A file it returns is imported under rule 7; a `403` means the license was suspended, which the app may show but which never disables the app.
+8. **Fetching a renewed file** is producer rule 7's route, an outbound call that falls under egress consent ([ADR 0017](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0017-egress-off-by-default.md)). A file it returns is imported under rule 7; a `403` means the license was suspended, which the app may show but which never disables the app.
 
 The public key is **hard-coded in the app source**, never read from config, environment, or a file at runtime. Tests inject the test key from `license-sample/public-key.hex` through a test-only seam.
 

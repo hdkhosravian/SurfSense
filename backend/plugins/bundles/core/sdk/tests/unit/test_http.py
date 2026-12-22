@@ -177,7 +177,7 @@ def echo(text: str) -> None:
 @pytest.mark.parametrize(
     ("headers", "user_agent"),
     [
-        ("{}", "Lenz Research-Plugin/example"),
+        ("{}", "LenzResearch-Plugin/example"),
         ('{"User-Agent": "hn-bot/1.0"}', "hn-bot/1.0"),
     ],
 )

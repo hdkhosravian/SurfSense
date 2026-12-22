@@ -20,7 +20,7 @@ import {
  * with the title's dash taken out as every string on this site is.
  *
  * The differentiator is that the voices are made on the user's computer, with the voice
- * model SurfSense ships, so there is no cloud text-to-speech and no per-minute cost. It
+ * model Lenz Research ships, so there is no cloud text-to-speech and no per-minute cost. It
  * leads with the briefing use, the most common podcast request, and keeps study second.
  * The brief's options and the voice models come from the user guide (`content/docs/v2/`
  * `studio.mdx` and `voice.mdx`).
@@ -28,9 +28,9 @@ import {
 
 const PAGE: AudiencePageMeta = {
 	path: PODCAST_URL,
-	title: "Offline AI Podcast Generator From Your Documents | SurfSense",
+	title: "Offline AI Podcast Generator From Your Documents | Lenz Research",
 	description:
-		"Turn reports, notes and readings into a podcast, voiced on your own computer with the voice model SurfSense ships. Free, with no account.",
+		"Turn reports, notes and readings into a podcast, voiced on your own computer with the voice model Lenz Research ships. Free, with no account.",
 	keywords: [
 		"ai podcast generator",
 		"notebooklm podcast",
@@ -39,7 +39,7 @@ const PAGE: AudiencePageMeta = {
 		"notebooklm audio overview",
 		"ai podcast from notes",
 	],
-	imageAlt: "SurfSense podcast generator",
+	imageAlt: "Lenz Research podcast generator",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
@@ -48,12 +48,12 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Is the podcast generator free?",
 		answer:
-			"Yes, with the voice model SurfSense ships, which runs on your computer. A voice model from a server is billed by its provider, and the podcast brief says so.",
+			"Yes, with the voice model Lenz Research ships, which runs on your computer. A voice model from a server is billed by its provider, and the podcast brief says so.",
 	},
 	{
 		question: "Does it work offline?",
 		answer:
-			"Yes, with a local chat model and the voice model SurfSense ships. Kokoro 82M comes with the app and is chosen for you, so podcasts work offline from the start.",
+			"Yes, with a local chat model and the voice model Lenz Research ships. Kokoro 82M comes with the app and is chosen for you, so podcasts work offline from the start.",
 	},
 	{
 		question: "What languages can it speak?",
@@ -75,13 +75,13 @@ export default function PodcastGeneratorPage() {
 				badge="Podcast generator"
 				title="Turn your sources into a"
 				highlight="podcast"
-				lede="SurfSense turns the sources you pick into a podcast episode with its transcript. It is voiced on your own computer with Kokoro, the voice model SurfSense ships, so there is no cloud text-to-speech and no per-minute cost. It's free, with no account."
+				lede="Lenz Research turns the sources you pick into a podcast episode with its transcript. It is voiced on your own computer with Kokoro, the voice model Lenz Research ships, so there is no cloud text-to-speech and no per-minute cost. It's free, with no account."
 				link={{ label: "Make a study guide too", href: STUDY_GUIDE_URL }}
 			/>
 
 			<AudienceSteps
 				badge="How it works"
-				heading="How to make a podcast with SurfSense"
+				heading="How to make a podcast with Lenz Research"
 				video="podcast"
 				steps={[
 					{
@@ -133,7 +133,7 @@ export default function PodcastGeneratorPage() {
 
 			<AudienceNotes heading="Voices on your computer, or from a server">
 				<p>
-					SurfSense ships Kokoro 82M and chooses it for you, so podcasts work offline from the
+					Lenz Research ships Kokoro 82M and chooses it for you, so podcasts work offline from the
 					start. Supertonic 3 and KittenTTS Mini 0.8 are other voice models you can download in
 					Settings › Audio, and each lists its voices and languages.
 				</p>

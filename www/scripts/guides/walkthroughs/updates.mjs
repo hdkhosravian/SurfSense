@@ -8,7 +8,7 @@
 import { closeSettings, openSettingsSection } from "./open-settings.mjs";
 import { closeArtifact } from "./studio.mjs";
 
-const UP_TO_DATE = "SurfSense is up to date";
+const UP_TO_DATE = "Lenz Research is up to date";
 
 export const updates = {
 	slug: "updates",
@@ -21,7 +21,7 @@ export const updates = {
 			caption: "Click Check for updates, at the top right",
 		});
 		await page.locator("[data-sonner-toast]").filter({ hasText: UP_TO_DATE }).waitFor();
-		await g.caption("SurfSense says whether a newer version is out");
+		await g.caption("Lenz Research says whether a newer version is out");
 		await g.hold(1600);
 		await g.shot("check", {
 			region: { x: 820, y: 0, width: 460, height: 110 },

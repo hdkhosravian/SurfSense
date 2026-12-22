@@ -188,7 +188,7 @@ wheels = [
 ]
 
 [[package]]
-name = "surfsense-plugin-manifest"
+name = "lenz-plugin-manifest"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [

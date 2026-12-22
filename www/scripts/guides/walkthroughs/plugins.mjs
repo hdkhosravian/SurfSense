@@ -57,11 +57,11 @@ export const plugins = {
 		await g.click(form.getByRole("button", { name: "Add" }), { caption: "Click Add" });
 		const host = page.getByRole("alertdialog");
 		await host.waitFor();
-		await g.caption("SurfSense asks before it contacts the server");
+		await g.caption("Lenz Research asks before it contacts the server");
 		await g.hold(1500);
 		await g.shot("allow-server", { clip: host });
 		await g.click(host.getByRole("button", { name: "Allow" }));
-		// SurfSense opens the new plugin's page; an older build listed it under Yours first.
+		// Lenz Research opens the new plugin's page; an older build listed it under Yours first.
 		const connected = settings.getByText("Connected");
 		const row = settings.getByRole("button", { name: NAME, exact: true });
 		await g.waitFor(() => connected.or(row).first().waitFor({ timeout: 60_000 }), {

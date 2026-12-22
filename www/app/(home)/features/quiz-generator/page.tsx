@@ -21,7 +21,7 @@ import {
  *
  * "From your own material" is the difference from quiz makers that start from a blank form.
  * Studio's quiz is multiple choice, four options with one right answer and an explanation
- * (`surfsense_local/backend/worker/studio/content/quiz/`), and it has no download, so a
+ * (`lenz_local/backend/worker/studio/content/quiz/`), and it has no download, so a
  * printable test is a Word or PDF file.
  */
 
@@ -39,7 +39,7 @@ const PAGE: AudiencePageMeta = {
 		"practice test generator",
 		"ai question generator",
 	],
-	imageAlt: "SurfSense quiz generator",
+	imageAlt: "Lenz Research quiz generator",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
@@ -48,7 +48,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Is the quiz generator free?",
 		answer:
-			"Yes. SurfSense and every update are free, with no account and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
+			"Yes. Lenz Research and every update are free, with no account and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
 	},
 	{
 		question: "What kind of questions does it write?",
@@ -78,13 +78,13 @@ export default function QuizGeneratorPage() {
 				badge="Quiz generator"
 				title="Generate a practice quiz from your"
 				highlight="own material"
-				lede="SurfSense writes a multiple-choice quiz from the sources you pick, with an explanation for every answer, a score, and Retake quiz for all the questions or only the ones you missed. It runs on your own laptop, it's free, and with the free local model nothing is sent anywhere."
+				lede="Lenz Research writes a multiple-choice quiz from the sources you pick, with an explanation for every answer, a score, and Retake quiz for all the questions or only the ones you missed. It runs on your own laptop, it's free, and with the free local model nothing is sent anywhere."
 				link={{ label: "Make a full study guide", href: STUDY_GUIDE_URL }}
 			/>
 
 			<AudienceSteps
 				badge="How it works"
-				heading="How to make a quiz with SurfSense"
+				heading="How to make a quiz with Lenz Research"
 				video="study-materials"
 				steps={[
 					{

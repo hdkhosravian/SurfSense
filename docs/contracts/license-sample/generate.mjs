@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 
 // Ed25519 private key = 32-byte seed wrapped in a fixed PKCS#8 DER prefix.
-const SEED = Buffer.from("surfsense-contract-1-test-seed!!"); // exactly 32 bytes
+const SEED = Buffer.from("lenzresearch-contract-1-testseed"); // exactly 32 bytes
 const PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 const SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 

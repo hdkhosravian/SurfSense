@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lenz Research in Docker: installs it, and updates it when run again (docs/architecture/docker.md).
 #
-#   curl -fsSL https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/hdkhosravian/SurfSense/main/docker/scripts/install.sh | bash
 #
 # The install lives in ./lenz: docker-compose.yml, which each run replaces,
 # and .env, which only the first run writes.
@@ -12,7 +12,7 @@ set -euo pipefail
 main() {
 
 # A test points this at a local copy of the repository.
-SOURCE="${LENZ_INSTALL_SOURCE:-https://raw.githubusercontent.com/MODSetter/Lenz Research/main}"
+SOURCE="${LENZ_INSTALL_SOURCE:-https://raw.githubusercontent.com/hdkhosravian/SurfSense/main}"
 PROJECT="lenz"
 # Another project's containers in "lenz" are none of this install's business.
 export COMPOSE_IGNORE_ORPHANS=1

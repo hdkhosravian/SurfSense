@@ -19,10 +19,10 @@ app's own updates.
 - installer_deb: ``*.deb``. Fresh downloads and install.sh's fallback, plus,
   probably, the app's own deb updates. Once the apt repository exists, apt
   fetches the deb from the release too, so every ``apt upgrade`` and apt
-  install of SurfSense counts here, as does every AUR (surfsense-bin) install,
+  install of Lenz Research counts here, as does every AUR (lenz-bin) install,
   upgrade or rebuild, since its PKGBUILD downloads the deb.
-- installer_rpm: ``*.rpm``, the 2.x ``SurfSense.rpm`` and the 0.0.x
-  ``SurfSense-0.0.N-x86_64.rpm``. Fresh downloads, install.sh on dnf and
+- installer_rpm: ``*.rpm``, the 2.x ``LenzResearch.rpm`` and the 0.0.x
+  ``LenzResearch-0.0.N-x86_64.rpm``. Fresh downloads, install.sh on dnf and
   zypper, and the app's own rpm updates. Snapshots taken before this reached
   main carry ``other`` for the 0.0.x rpms.
 - update_zip_mac: the macOS ``*.zip``. electron-updater and install.sh fetch
@@ -30,7 +30,7 @@ app's own updates.
 - manifest_stable_*: ``stable*.yml``. One per 2.x update check that reaches
   GitHub: a launch of 2.2.3 or older with automatic updates on, a Check now
   click in those versions, or a check from 2.2.4 or later falling back after
-  updates.surfsense.com failed. That proxy also fetches each file from GitHub
+  updates.lenzresearch.com failed. That proxy also fetches each file from GitHub
   itself, at most once per 15-minute cache while installs ask it, so it adds
   about 96 a day per file (more if Vercel caches per region). Launches and
   refreshes, not installs.
@@ -83,7 +83,7 @@ _BY_NAME: dict[str, AssetKind] = {
     "release": "apt_index",
     "release.gpg": "apt_index",
     "inrelease": "apt_index",
-    "surfsense-archive-keyring.gpg": "apt_index",
+    "lenz-archive-keyring.gpg": "apt_index",
     "sha256sums": "checksums",
 }
 

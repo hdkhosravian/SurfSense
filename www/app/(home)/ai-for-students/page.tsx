@@ -54,14 +54,14 @@ const PAGE: AudiencePageMeta = {
 		"ai quiz generator",
 		"notebooklm for students",
 	],
-	imageAlt: "SurfSense, free AI for students",
+	imageAlt: "Lenz Research, free AI for students",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
 
 const QUESTIONS: AudienceQuestion[] = [
 	{
-		question: "Is SurfSense free for students?",
+		question: "Is Lenz Research free for students?",
 		answer:
 			"Yes. The app and every update are free, with no account, no subscription and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
 	},
@@ -73,17 +73,17 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Can it read my lecture slides and scans?",
 		answer:
-			"Yes. SurfSense reads PDF, Word, PowerPoint and Excel files, and reads scanned pages and photos with text recognition. A recording, such as a lecture, is transcribed on your laptop once you download a speech recognition model in Settings › Speech recognition.",
+			"Yes. Lenz Research reads PDF, Word, PowerPoint and Excel files, and reads scanned pages and photos with text recognition. A recording, such as a lecture, is transcribed on your laptop once you download a speech recognition model in Settings › Speech recognition.",
 	},
 	{
 		question: "Are my files uploaded anywhere?",
 		answer:
-			"Your files and everything SurfSense makes stay in a folder on your laptop. With a local model nothing is sent anywhere. With a hosted model you connect, that provider receives what each request needs.",
+			"Your files and everything Lenz Research makes stay in a folder on your laptop. With a local model nothing is sent anywhere. With a hosted model you connect, that provider receives what each request needs.",
 	},
 	{
-		question: "Is SurfSense the same as NotebookLM?",
+		question: "Is Lenz Research the same as NotebookLM?",
 		answer:
-			"It works the same way: add sources, ask questions with citations, and make study material from them. NotebookLM runs on Google's servers and needs a Google account. SurfSense runs on your own laptop with no account, and works offline with a local model.",
+			"It works the same way: add sources, ask questions with citations, and make study material from them. NotebookLM runs on Google's servers and needs a Google account. Lenz Research runs on your own laptop with no account, and works offline with a local model.",
 	},
 ];
 
@@ -96,7 +96,7 @@ export default function AiForStudentsPage() {
 				badge="AI for students"
 				title="Free AI for students: turn your notes and PDFs into flashcards, quizzes and"
 				highlight="study guides"
-				lede="SurfSense is a free, open-source study app that runs on your own laptop. Add your lecture slides, readings, notes and recordings, ask questions with a citation for every point, and make flashcards, practice quizzes, mind maps and podcasts from them. With the free local model, nothing is sent anywhere."
+				lede="Lenz Research is a free, open-source study app that runs on your own laptop. Add your lecture slides, readings, notes and recordings, ask questions with a citation for every point, and make flashcards, practice quizzes, mind maps and podcasts from them. With the free local model, nothing is sent anywhere."
 				note="No account, no subscription and no usage cap."
 				link={{ label: "Make a study guide", href: STUDY_GUIDE_URL }}
 			/>
@@ -133,7 +133,7 @@ export default function AiForStudentsPage() {
 					{
 						heading: "Turn a chapter into a podcast to listen to",
 						icon: PodcastIcon,
-						body: "Pick a style and a length, from about 3 to about 15 minutes, and SurfSense voices it on your laptop with the voice model it ships.",
+						body: "Pick a style and a length, from about 3 to about 15 minutes, and Lenz Research voices it on your laptop with the voice model it ships.",
 						link: { label: "Podcast generator", href: PODCAST_URL },
 					},
 					{
@@ -159,9 +159,10 @@ export default function AiForStudentsPage() {
 				]}
 			>
 				<p>
-					SurfSense works the way NotebookLM does: add your sources, ask questions with a citation
-					for every point, and turn the sources into study material. The difference is where it
-					runs. SurfSense is an app on your own laptop, with no Google account and no usage limits.
+					Lenz Research works the way NotebookLM does: add your sources, ask questions with a
+					citation for every point, and turn the sources into study material. The difference is
+					where it runs. Lenz Research is an app on your own laptop, with no Google account and no
+					usage limits.
 				</p>
 				<p>
 					With the free local model, nothing you add is sent anywhere. If you want a bigger model,
@@ -180,15 +181,15 @@ export default function AiForStudentsPage() {
 
 			<AudienceNotes heading="What you need to run it">
 				<p>
-					A Windows PC, a Mac with Apple silicon, or a Linux computer. On first launch, SurfSense
-					offers a small model that runs on your laptop's processor, free, with no internet needed
-					once it is downloaded. A bigger local model, or a key for a hosted one, makes richer Word
-					documents and PDFs.
+					A Windows PC, a Mac with Apple silicon, or a Linux computer. On first launch, Lenz
+					Research offers a small model that runs on your laptop's processor, free, with no internet
+					needed once it is downloaded. A bigger local model, or a key for a hosted one, makes
+					richer Word documents and PDFs.
 				</p>
 				<p>
-					Podcasts use the voice model SurfSense ships, so they work offline too. A recording, such
-					as a lecture, is transcribed on your laptop once you download a speech recognition model
-					in Settings › Speech recognition.
+					Podcasts use the voice model Lenz Research ships, so they work offline too. A recording,
+					such as a lecture, is transcribed on your laptop once you download a speech recognition
+					model in Settings › Speech recognition.
 				</p>
 			</AudienceNotes>
 

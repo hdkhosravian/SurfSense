@@ -26,7 +26,7 @@ import { LinkSquare02Icon } from "@/components/ui/icons";
  */
 
 export const metadata: Metadata = {
-	title: "Free AI Chat, No Login Required | SurfSense",
+	title: "Free AI Chat, No Login Required | Lenz Research",
 	description:
 		"Use ChatGPT free online without login. Chat with GPT-4, Claude AI, Gemini and more for free. No sign-up required. Open source NotebookLM alternative with free AI chat and document Q&A.",
 	keywords: [
@@ -72,27 +72,27 @@ export const metadata: Metadata = {
 		"notebooklm alternative",
 	],
 	alternates: {
-		canonical: "https://www.surfsense.com/free",
+		canonical: "https://www.lenzresearch.com/free",
 	},
 	openGraph: {
-		title: "Free AI Chat, No Login Required | SurfSense",
+		title: "Free AI Chat, No Login Required | Lenz Research",
 		description:
 			"Use ChatGPT free online without login. Chat with GPT-4, Claude AI, Gemini and 100+ AI models. Open source NotebookLM alternative.",
-		url: "https://www.surfsense.com/free",
-		siteName: "SurfSense",
+		url: "https://www.lenzresearch.com/free",
+		siteName: "Lenz Research",
 		type: "website",
 		images: [
 			{
 				url: "/og-image.png",
 				width: 1200,
 				height: 630,
-				alt: "SurfSense - ChatGPT Free Online, Claude AI Free, No Login Required",
+				alt: "Lenz Research - ChatGPT Free Online, Claude AI Free, No Login Required",
 			},
 		],
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "Free AI Chat, No Login Required | SurfSense",
+		title: "Free AI Chat, No Login Required | Lenz Research",
 		description:
 			"Use ChatGPT free online without login. Chat with GPT-4, Claude AI, Gemini and more. No sign-up needed.",
 		images: ["/og-image.png"],
@@ -103,47 +103,47 @@ const FAQ_ITEMS = [
 	{
 		question: "Can I use ChatGPT without login?",
 		answer:
-			"Yes. SurfSense lets you use ChatGPT without login or any sign-up. Just pick a model and start chatting. No email, no password, no account needed. You get 500,000 free tokens to use across ChatGPT, Claude AI, Gemini, and other models.",
+			"Yes. Lenz Research lets you use ChatGPT without login or any sign-up. Just pick a model and start chatting. No email, no password, no account needed. You get 500,000 free tokens to use across ChatGPT, Claude AI, Gemini, and other models.",
 	},
 	{
-		question: "Is ChatGPT really free on SurfSense?",
+		question: "Is ChatGPT really free on Lenz Research?",
 		answer:
-			"Yes. SurfSense gives you free access to ChatGPT (GPT-4), Claude AI, Gemini, and other models without login. You get 500,000 free tokens across any model with no sign-up required.",
+			"Yes. Lenz Research gives you free access to ChatGPT (GPT-4), Claude AI, Gemini, and other models without login. You get 500,000 free tokens across any model with no sign-up required.",
 	},
 	{
 		question: "How do I use ChatGPT no login?",
 		answer:
-			"Go to any model page on SurfSense and start typing your message. There is no login wall, no account creation, and no verification step. ChatGPT no login works instantly in your browser.",
+			"Go to any model page on Lenz Research and start typing your message. There is no login wall, no account creation, and no verification step. ChatGPT no login works instantly in your browser.",
 	},
 	{
 		question: "What AI models can I use for free without login?",
 		answer:
-			"SurfSense offers free access without login to models from OpenAI (GPT-4, GPT-4 Turbo), Anthropic (Claude 3, Claude free), Google (Gemini), DeepSeek, Mistral, Llama, and more. All available as a free ChatGPT alternative online with no login required.",
+			"Lenz Research offers free access without login to models from OpenAI (GPT-4, GPT-4 Turbo), Anthropic (Claude 3, Claude free), Google (Gemini), DeepSeek, Mistral, Llama, and more. All available as a free ChatGPT alternative online with no login required.",
 	},
 	{
 		question: "What happens after I use my free tokens?",
 		answer:
-			"After your free tokens, create a free SurfSense account to unlock $5 of premium credit. Additional credit can be topped up at $1 for $1 of credit, billed at the actual provider cost. Non-premium models remain unlimited for registered users.",
+			"After your free tokens, create a free Lenz Research account to unlock $5 of premium credit. Additional credit can be topped up at $1 for $1 of credit, billed at the actual provider cost. Non-premium models remain unlimited for registered users.",
 	},
 	{
 		question: "Is Claude AI available without login?",
 		answer:
-			"Yes. You can use Claude AI free without login on SurfSense. Both Claude 3 and other Anthropic models are available with no sign-up, alongside ChatGPT and Gemini.",
+			"Yes. You can use Claude AI free without login on Lenz Research. Both Claude 3 and other Anthropic models are available with no sign-up, alongside ChatGPT and Gemini.",
 	},
 	{
-		question: "How is SurfSense different from ChatGPT?",
+		question: "How is Lenz Research different from ChatGPT?",
 		answer:
-			"SurfSense is an open source NotebookLM alternative that gives you access to multiple AI models in one place without login. Unlike ChatGPT alone, SurfSense includes document Q&A with citations, integrations with Slack, Google Drive, Notion, and Confluence, plus team collaboration features.",
+			"Lenz Research is an open source NotebookLM alternative that gives you access to multiple AI models in one place without login. Unlike ChatGPT alone, Lenz Research includes document Q&A with citations, integrations with Slack, Google Drive, Notion, and Confluence, plus team collaboration features.",
 	},
 	{
-		question: "Is SurfSense a free ChatGPT alternative?",
+		question: "Is Lenz Research a free ChatGPT alternative?",
 		answer:
-			"Yes. SurfSense is a free, open source alternative to ChatGPT that works without login. It gives you access to Claude AI free, Gemini, and other AI models alongside document Q&A with citations, team collaboration, and 30+ integrations.",
+			"Yes. Lenz Research is a free, open source alternative to ChatGPT that works without login. It gives you access to Claude AI free, Gemini, and other AI models alongside document Q&A with citations, team collaboration, and 30+ integrations.",
 	},
 	{
 		question: "Is my data private when using free AI chat without login?",
 		answer:
-			"Anonymous chat sessions are not stored in any database. No account means no personal data collected. SurfSense is open source, so you can self-host for complete data control and privacy.",
+			"Anonymous chat sessions are not stored in any database. No account means no personal data collected. Lenz Research is open source, so you can self-host for complete data control and privacy.",
 	},
 ];
 
@@ -154,11 +154,15 @@ export default function FreeHubPage() {
 				data={{
 					"@context": "https://schema.org",
 					"@type": "CollectionPage",
-					name: "ChatGPT Free Online Without Login - SurfSense",
+					name: "ChatGPT Free Online Without Login - Lenz Research",
 					description:
 						"Use ChatGPT, Claude AI, Gemini and more AI models free online without login or sign-up. Open source NotebookLM alternative with no login required.",
-					url: "https://www.surfsense.com/free",
-					isPartOf: { "@type": "WebSite", name: "SurfSense", url: "https://www.surfsense.com" },
+					url: "https://www.lenzresearch.com/free",
+					isPartOf: {
+						"@type": "WebSite",
+						name: "Lenz Research",
+						url: "https://www.lenzresearch.com",
+					},
 					mainEntity: {
 						"@type": "ItemList",
 						numberOfItems: FREE_MODELS.length,
@@ -166,7 +170,7 @@ export default function FreeHubPage() {
 							"@type": "ListItem",
 							position: i + 1,
 							name: model.name,
-							url: `https://www.surfsense.com/free/${model.slug}`,
+							url: `https://www.lenzresearch.com/free/${model.slug}`,
 						})),
 					},
 				}}
@@ -248,10 +252,10 @@ export default function FreeHubPage() {
 				</section>
 			</section>
 
-			{/* Why SurfSense */}
+			{/* Why Lenz Research */}
 			<section className="border-t border-border">
 				<div className="border-b border-border pt-10 pb-8 md:pt-40">
-					<h2 className={siteText.h2}>Why Use SurfSense as Your Free ChatGPT Alternative</h2>
+					<h2 className={siteText.h2}>Why Use Lenz Research as Your Free ChatGPT Alternative</h2>
 				</div>
 
 				<div className="ss-home-grid md:grid-cols-3">
@@ -274,7 +278,7 @@ export default function FreeHubPage() {
 					<div className="px-6 py-8 md:px-10">
 						<h3 className={siteText.h3}>Open Source NotebookLM Alternative</h3>
 						<p className={cn(siteText.body, "mt-2 text-sm")}>
-							SurfSense is a free, open source NotebookLM alternative with document Q&A and
+							Lenz Research is a free, open source NotebookLM alternative with document Q&A and
 							citations, integrations with Slack, Google Drive, Notion, and Confluence, plus team
 							collaboration and self-hosting support.
 						</p>
@@ -287,9 +291,9 @@ export default function FreeHubPage() {
 				<div className="mx-auto max-w-2xl text-center">
 					<h2 className={siteText.h2}>Want More Features?</h2>
 					<p className={cn(siteText.body, "mt-3")}>
-						Create a free SurfSense account to unlock $5 of premium credit, document uploads with
-						citations, team collaboration, and integrations with Slack, Google Drive, Notion, and
-						30+ more tools.
+						Create a free Lenz Research account to unlock $5 of premium credit, document uploads
+						with citations, team collaboration, and integrations with Slack, Google Drive, Notion,
+						and 30+ more tools.
 					</p>
 					<div className="mt-8 flex justify-center">
 						<HomeButton asChild size="xl">
@@ -318,7 +322,7 @@ export default function FreeHubPage() {
 
 			{/* Internal links */}
 			<nav aria-label="Related pages" className="border-t border-border py-12">
-				<h2 className={siteText.h3}>Explore SurfSense</h2>
+				<h2 className={siteText.h3}>Explore Lenz Research</h2>
 				<ul className="mt-4 flex list-none flex-wrap gap-2 p-0">
 					<li>
 						<HomeButton variant="outline" size="lg" asChild>

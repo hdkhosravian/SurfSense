@@ -1,9 +1,9 @@
 {
-  "client_id": "https://plugins.surfsense.com/oauth/client.json",
-  "client_name": "SurfSense",
-  "client_uri": "https://surfsense.com",
+  "client_id": "https://plugins.lenzresearch.com/oauth/client.json",
+  "client_name": "Lenz Research",
+  "client_uri": "https://lenzresearch.com",
   "redirect_uris": [
-    "https://plugins.surfsense.com/oauth/callback"
+    "https://plugins.lenzresearch.com/oauth/callback"
   ],
   "grant_types": [
     "authorization_code",

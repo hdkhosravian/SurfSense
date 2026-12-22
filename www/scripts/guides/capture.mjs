@@ -1,9 +1,9 @@
 /**
- * Captures the guides at /docs/v2/guides: boots a throwaway SurfSense, runs each
+ * Captures the guides at /docs/v2/guides: boots a throwaway Lenz Research, runs each
  * walkthrough in a recorded browser, and writes its screenshots to
  * `public/guides/<slug>/` and its video to the capture folder, for upload.
  *
- * From `www`, after building the renderer (`surfsense_local/frontend`:
+ * From `www`, after building the renderer (`lenz_local/frontend`:
  * `pnpm translations`, then `vite build`):
  *
  *   node scripts/guides/capture.mjs --fresh            every walkthrough, from a new install
@@ -60,7 +60,7 @@ if (fresh) {
 	rmSync(BRIDGE_STATE, { force: true });
 }
 const docsDir = await fetchDemoDocuments(join(CAPTURE, "docs"));
-const version = readFileSync(join(REPO, "surfsense_local", "VERSION"), "utf8").trim();
+const version = readFileSync(join(REPO, "lenz_local", "VERSION"), "utf8").trim();
 
 const app = await bootApp({ dataDir: DATA });
 // Chromium's own microphone, fed a spoken question, for the dictation walkthrough.
@@ -138,7 +138,7 @@ try {
 		await walkthrough.after?.(session);
 
 		// The privacy answers live in Electron, which the stub stands in for: carry them to the next walkthrough.
-		const privacy = await page.evaluate(() => window.surfsense.privacy.getState());
+		const privacy = await page.evaluate(() => window.lenz.privacy.getState());
 		writeFileSync(
 			BRIDGE_STATE,
 			JSON.stringify({

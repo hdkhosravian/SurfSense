@@ -1,12 +1,12 @@
 {
-	"name": "surfsense-website",
+	"name": "lenz-website",
 	"version": "2.0.0",
 	"private": true,
 	"packageManager": "pnpm@10.26.0",
 	"engines": {
 		"node": "24.x"
 	},
-	"description": "SurfSense's website at www.surfsense.com: the homepage, docs, blog, changelog, pricing and license pages, and the update feed and usage routes the desktop app calls",
+	"description": "Lenz Research's website at www.lenzresearch.com: the homepage, docs, blog, changelog, pricing and license pages, and the update feed and usage routes the desktop app calls",
 	"scripts": {
 		"dev": "next dev --turbopack",
 		"dev:turbo": "next dev --turbopack",

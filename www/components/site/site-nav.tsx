@@ -96,7 +96,7 @@ function Wordmark() {
 				className="size-6 invert in-[.ss-home]:invert-0"
 			/>
 			<span className="font-[family-name:var(--font-brand)] text-lg font-semibold text-foreground [font-variation-settings:'SOFT'_75,'WONK'_0]">
-				SurfSense
+				Lenz Research
 			</span>
 		</Link>
 	);

@@ -6,20 +6,20 @@ import test from "node:test";
 import { isBuiltIn } from "./built-in";
 import firstPartyList from "./first-party-plugins.json";
 import listBeforeBusiness from "./first-party-plugins-before-business.json";
-import { surfsensePlugins } from "./plugin-list";
+import { lenzPlugins } from "./plugin-list";
 import { listingFromEntry } from "./plugin-listing";
 
 const ids = (plugins: { id: string }[]) => plugins.map((plugin) => plugin.id);
 
 test("web search, Web Crawl and YouTube are free and built into the app", () => {
-	const plugins = surfsensePlugins(firstPartyList);
+	const plugins = lenzPlugins(firstPartyList);
 	assert.deepEqual(ids(plugins), ["google-search", "web-crawl", "youtube"]);
 	for (const plugin of plugins) {
 		assert.equal(isBuiltIn(plugin), true, plugin.id);
 		assert.equal(plugin.access, "free", plugin.id);
 		assert.equal(plugin.href, `/plugins/${plugin.id}`, "each keeps the page its plugin had");
 	}
-	assert.deepEqual(firstPartyList.plugins, [], "the app lists no SurfSense hosted plugin");
+	assert.deepEqual(firstPartyList.plugins, [], "the app lists no Lenz Research hosted plugin");
 });
 
 test("an app list that still carries the three, licensed, lists each once, as built in", () => {
@@ -29,7 +29,7 @@ test("an app list that still carries the three, licensed, lists each once, as bu
 			["google-search", "web-crawl", "youtube"].includes(entry.id)
 		),
 	};
-	const plugins = surfsensePlugins(interim);
+	const plugins = lenzPlugins(interim);
 	assert.deepEqual(ids(plugins), ["google-search", "web-crawl", "youtube"]);
 	assert.ok(plugins.every(isBuiltIn));
 });

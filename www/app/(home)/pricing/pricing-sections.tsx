@@ -22,7 +22,7 @@ export function PricingHero() {
 			<HomeBadge>Free</HomeBadge>
 			<h1 className={cn(siteText.display, "mt-4")}>Pricing</h1>
 			<p className={cn(siteText.lede, "mx-auto mt-8 max-w-2xl")}>
-				SurfSense is <span className="text-primary">free</span>: the app, every update and every
+				Lenz Research is <span className="text-primary">free</span>: the app, every update and every
 				job, with no licence, no account, no trial and no usage cap.
 			</p>
 			<div className="mt-10 flex justify-center">

@@ -16,7 +16,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * GET /api/updates/<file> (docs/contracts/05-desktop-telemetry.md, part A).
  * Every failure is a 502, which sends the app to GitHub directly, so this
  * route can be down or wrong without blocking an update. Reads only the
- * X-SurfSense-* headers and the country header: never the address or the
+ * X-Lenz-* headers and the country header: never the address or the
  * User-Agent.
  */
 export async function serveUpdateManifest(

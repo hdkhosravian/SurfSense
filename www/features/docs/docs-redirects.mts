@@ -12,15 +12,15 @@
 
 /**
  * Path segment for the docs written before the pivot. The sidebar label lives
- * in `content/docs/legacy/meta.json` and reads "SurfSense Legacy"; the segment
+ * in `content/docs/legacy/meta.json` and reads "Lenz Research Legacy"; the segment
  * stays version-free so patch releases do not each strand a URL.
  */
 export const LEGACY_DOCS_PATH = "legacy";
 
-/** Path segment that bare `/docs` points at, labelled "SurfSense 2.0". */
+/** Path segment that bare `/docs` points at, labelled "Lenz Research 2.0". */
 export const CURRENT_DOCS_PATH = "v2";
 
-/** SurfSense plugins the app no longer lists, whose pages were removed. */
+/** Lenz Research plugins the app no longer lists, whose pages were removed. */
 export const RETIRED_PLUGINS = [
 	"reddit",
 	"instagram",
@@ -31,8 +31,8 @@ export const RETIRED_PLUGINS = [
 	"indeed",
 ];
 
-/** Pages of SurfSense's plugins that became the agent's own web tools. */
-export const BUILT_IN_PLUGIN_PAGES = ["surfsense-plugins", "google-search", "web-crawl", "youtube"];
+/** Pages of Lenz Research's plugins that became the agent's own web tools. */
+export const BUILT_IN_PLUGIN_PAGES = ["lenz-plugins", "google-search", "web-crawl", "youtube"];
 
 /** Segments that are version folders rather than pages, so never re-prefixed. */
 const versionSegments = [LEGACY_DOCS_PATH, CURRENT_DOCS_PATH];
@@ -54,13 +54,13 @@ export const docsRedirects = [
 		destination: `/docs/${LEGACY_DOCS_PATH}/:path`,
 		permanent: true,
 	},
-	// SurfSense's own plugins moved up out of their subfolder; the overview kept its address.
+	// Lenz Research's own plugins moved up out of their subfolder; the overview kept its address.
 	{
-		source: `/docs/${CURRENT_DOCS_PATH}/plugins/surfsense-plugins/:plugin`,
+		source: `/docs/${CURRENT_DOCS_PATH}/plugins/lenz-plugins/:plugin`,
 		destination: `/docs/${CURRENT_DOCS_PATH}/plugins/:plugin`,
 		permanent: true,
 	},
-	// SurfSense's scraper plugins left the app in November 2026, and their pages with
+	// Lenz Research's scraper plugins left the app in November 2026, and their pages with
 	// them: seven retired, and three became the agent's own web tools.
 	{
 		source: `/docs/${CURRENT_DOCS_PATH}/plugins/:plugin(${RETIRED_PLUGINS.join("|")})`,

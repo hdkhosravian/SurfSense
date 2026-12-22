@@ -13,7 +13,7 @@ import {
 import { JsonLd } from "@/components/site/json-ld";
 
 /**
- * Pricing page: SurfSense is free.
+ * Pricing page: Lenz Research is free.
  *
  * Rendered in the site design: the palette, ruled column, navigation and footer all come
  * from `app/(home)/layout.tsx`, and every style on this page resolves from
@@ -22,14 +22,14 @@ import { JsonLd } from "@/components/site/json-ld";
  * The URL stays: installed apps, old licence emails and search results open it.
  */
 
-const canonicalUrl = "https://www.surfsense.com/pricing";
+const canonicalUrl = "https://www.lenzresearch.com/pricing";
 
 export const metadata: Metadata = {
 	title: PRICING_META_TITLE,
 	description: PRICING_META_DESCRIPTION,
 	keywords: [
-		"surfsense pricing",
-		"is surfsense free",
+		"lenz pricing",
+		"is lenz free",
 		"is notebooklm free",
 		"notebooklm pricing",
 		"open source notebooklm alternative",
@@ -43,9 +43,9 @@ export const metadata: Metadata = {
 		title: PRICING_META_TITLE,
 		description: PRICING_META_DESCRIPTION,
 		url: canonicalUrl,
-		siteName: "SurfSense",
+		siteName: "Lenz Research",
 		type: "website",
-		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "SurfSense pricing" }],
+		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Lenz Research pricing" }],
 	},
 	twitter: {
 		card: "summary_large_image",

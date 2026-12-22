@@ -1,13 +1,13 @@
 # Lenz Research in Docker: installs it, and updates it when run again (docs/architecture/docker.md).
 #
-#   irm https://raw.githubusercontent.com/MODSetter/Lenz Research/main/docker/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/hdkhosravian/SurfSense/main/docker/scripts/install.ps1 | iex
 #
 # The install lives in .\lenz: docker-compose.yml, which each run replaces,
 # and .env, which only the first run writes. Needs Docker Desktop.
 
-function Install-Lenz Research {
+function Install-LenzResearch {
     # A test points this at a local copy of the repository.
-    $Source = if ($env:LENZ_INSTALL_SOURCE) { $env:LENZ_INSTALL_SOURCE } else { 'https://raw.githubusercontent.com/MODSetter/Lenz Research/main' }
+    $Source = if ($env:LENZ_INSTALL_SOURCE) { $env:LENZ_INSTALL_SOURCE } else { 'https://raw.githubusercontent.com/hdkhosravian/SurfSense/main' }
     # Another project's containers in "lenz" are none of this install's business.
     $env:COMPOSE_IGNORE_ORPHANS = '1'
 
@@ -90,12 +90,12 @@ function Install-Lenz Research {
     Write-Host ''
     Write-Host "$Primary" -NoNewline
     Write-Host @'
-███████╗██╗   ██╗██████╗ ███████╗███████╗███████╗███╗   ██╗███████╗███████╗
-██╔════╝██║   ██║██╔══██╗██╔════╝██╔════╝██╔════╝████╗  ██║██╔════╝██╔════╝
-███████╗██║   ██║██████╔╝█████╗  ███████╗█████╗  ██╔██╗ ██║███████╗█████╗
-╚════██║██║   ██║██╔══██╗██╔══╝  ╚════██║██╔══╝  ██║╚██╗██║╚════██║██╔══╝
-███████║╚██████╔╝██║  ██║██║     ███████║███████╗██║ ╚████║███████║███████╗
-╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚══════╝╚══════╝╚═╝  ╚═══╝╚══════╝╚══════╝
+██╗     ███████╗███╗   ██╗███████╗
+██║     ██╔════╝████╗  ██║╚══███╔╝
+██║     █████╗  ██╔██╗ ██║  ███╔╝
+██║     ██╔══╝  ██║╚██╗██║ ███╔╝
+███████╗███████╗██║ ╚████║███████╗
+╚══════╝╚══════╝╚═╝  ╚═══╝╚══════╝
 '@
     Write-Host "$Reset" -NoNewline
 
@@ -220,9 +220,9 @@ function Install-Lenz Research {
 }
 
 try {
-    Install-Lenz Research
+    Install-LenzResearch
 } catch {
-    # destructive #ef4444, as Install-Lenz Research paints it; its variables stay out of the caller's session.
+    # destructive #ef4444, as Install-LenzResearch paints it; its variables stay out of the caller's session.
     $paint = if ($Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected -and -not $env:NO_COLOR) { @("$([char]27)[38;2;239;68;68m", "$([char]27)[0m") } else { @('', '') }
     Write-Host "$($paint[0])[Lenz Research] ERROR: $($_.Exception.Message)$($paint[1])"
     # Piped into iex, exit would close the user's window; run as a file, it reports failure.

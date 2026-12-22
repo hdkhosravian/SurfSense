@@ -4,11 +4,11 @@ A contract is a frozen file describing something that crosses from one tree to a
 
 | # | Contract | Producer | Consumer | In use since |
 |---|---|---|---|---|
-| 1 | [License file](01-license-file.md) | `surfsense_backend` license routes | `surfsense_local` license module | 2.0.0 |
-| 2 | [Scraper API auth](02-scraper-api-auth.md) | the plugin host; `surfsense_backend` capabilities routes | the desktop app; `surfsense_mcp` | plugin host and app since 2.2.1; backend and MCP not built |
-| 3 | [Export bundle](03-export-bundle.md) | `surfsense_backend` export | `surfsense_local` import | 2.0.0 |
-| 5 | [Desktop telemetry](05-desktop-telemetry.md) | Electron main (the update check and the usage report); `surfsense_local` backend (the local summary) | `www`'s `/api/updates` and `/api/usage` routes; the app's UI (the bridge) | released in 2.2.4; revision 1.1 in 2.2.5 |
-| 6 | [Job pack delivery](06-job-pack-delivery.md) | the license server's job-pack route (`backend/license/job_packs/`), and the private pack repository's releases it reads | `surfsense_local` job pack delivery | not released |
+| 1 | [License file](01-license-file.md) | `lenz_backend` license routes | `lenz_local` license module | 2.0.0 |
+| 2 | [Scraper API auth](02-scraper-api-auth.md) | the plugin host; `lenz_backend` capabilities routes | the desktop app; `lenz_mcp` | plugin host and app since 2.2.1; backend and MCP not built |
+| 3 | [Export bundle](03-export-bundle.md) | `lenz_backend` export | `lenz_local` import | 2.0.0 |
+| 5 | [Desktop telemetry](05-desktop-telemetry.md) | Electron main (the update check and the usage report); `lenz_local` backend (the local summary) | `www`'s `/api/updates` and `/api/usage` routes; the app's UI (the bridge) | released in 2.2.4; revision 1.1 in 2.2.5 |
+| 6 | [Job pack delivery](06-job-pack-delivery.md) | the license server's job-pack route (`backend/license/job_packs/`), and the private pack repository's releases it reads | `lenz_local` job pack delivery | not released |
 
 ## Fixtures
 
@@ -18,7 +18,7 @@ A contract is a frozen file describing something that crosses from one tree to a
 
 The first two checks are dependency-free and run from this folder.
 
-Eight test files read this folder by path. `surfsense_local/backend/tests/integration/migration/test_import.py` and `surfsense_local/backend/tests/integration/documents/test_every_source_has_a_folder.py` read the export sample; `surfsense_local/backend/tests/license_samples.py`, `surfsense_local/backend/tests/integration/license/test_license.py` and the release build's test-key guard, `surfsense_local/backend/tests/packaging/test_license_key.py`, read the license sample; and `backend/license/tests/test_job_pack_contract.py`, `backend/license/tests/test_job_pack_verify.py`, whose test-key guard reads its public key, and `surfsense_local/backend/tests/unit/jobs/test_job_pack_sample.py` read the job pack sample. Moving this folder means updating all eight in the same change, plus the skip entry in `scripts/check_docs.py`, the `docs/contracts/**` path filter in `.github/workflows/desktop-tests.yml`, the `docs/contracts/job-pack-sample/**` path filter in `.github/workflows/plugins-pull-request-checks.yml` and the folder's mount in `.github/workflows/docker-tests.yml`.
+Eight test files read this folder by path. `lenz_local/backend/tests/integration/migration/test_import.py` and `lenz_local/backend/tests/integration/documents/test_every_source_has_a_folder.py` read the export sample; `lenz_local/backend/tests/license_samples.py`, `lenz_local/backend/tests/integration/license/test_license.py` and the release build's test-key guard, `lenz_local/backend/tests/packaging/test_license_key.py`, read the license sample; and `backend/license/tests/test_job_pack_contract.py`, `backend/license/tests/test_job_pack_verify.py`, whose test-key guard reads its public key, and `lenz_local/backend/tests/unit/jobs/test_job_pack_sample.py` read the job pack sample. Moving this folder means updating all eight in the same change, plus the skip entry in `scripts/check_docs.py`, the `docs/contracts/**` path filter in `.github/workflows/desktop-tests.yml`, the `docs/contracts/job-pack-sample/**` path filter in `.github/workflows/plugins-pull-request-checks.yml` and the folder's mount in `.github/workflows/docker-tests.yml`.
 
 ## Changing a contract
 

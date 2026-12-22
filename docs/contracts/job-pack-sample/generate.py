@@ -27,18 +27,18 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 HERE = Path(__file__).resolve().parent
 ZIP_NAME = "sample-jobs-1.0.0.zip"
-SEED = b"surfsense-contract-6-test-seed!!"
-DOMAIN = b"surfsense-job-pack/1\n"
+SEED = b"lenzresearch-contract-6-testseed"
+DOMAIN = b"lenz-job-pack/1\n"
 FILES = {
     "LICENSE.txt": b"Test pack for contract 6. Not for use.\n",
     "jobs/sample-questionnaire/job.json": b"{}\n",
 }
 MANIFEST = {
-    "schema": "surfsense-job-pack/1",
+    "schema": "lenz-job-pack/1",
     "id": "sample-jobs",
     "version": "1.0.0",
     "name": "Sample jobs",
-    "publisher": "SurfSense contract 6",
+    "publisher": "Lenz Research contract 6",
     "description": "A made-up pack for contract 6's tests.",
     "access": "paid",
     "license_file": "LICENSE.txt",

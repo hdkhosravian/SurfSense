@@ -1,5 +1,5 @@
 {
-	"title": "SurfSense 2.0",
+	"title": "Lenz Research 2.0",
 	"description": "The desktop app, and its Docker image",
 	"icon": "Laptop",
 	"root": true,
@@ -11,7 +11,7 @@
 		"install",
 		"quick-start",
 		"models",
-		"---Using SurfSense---",
+		"---Using Lenz Research---",
 		"workspaces",
 		"sources",
 		"chat",

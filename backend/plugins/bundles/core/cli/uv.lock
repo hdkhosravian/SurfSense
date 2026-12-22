@@ -195,11 +195,11 @@ wheels = [
 ]
 
 [[package]]
-name = "surfsense-plugin-cli"
+name = "lenz-plugin-cli"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [
-    { name = "surfsense-plugin-manifest" },
+    { name = "lenz-plugin-manifest" },
     { name = "typer" },
     { name = "uv" },
 ]
@@ -212,7 +212,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "surfsense-plugin-manifest", editable = "../manifest" },
+    { name = "lenz-plugin-manifest", editable = "../manifest" },
     { name = "typer", specifier = ">=0.15" },
     { name = "uv", specifier = ">=0.8" },
 ]
@@ -224,7 +224,7 @@ dev = [
 ]
 
 [[package]]
-name = "surfsense-plugin-manifest"
+name = "lenz-plugin-manifest"
 version = "0.0.0"
 source = { editable = "../manifest" }
 dependencies = [

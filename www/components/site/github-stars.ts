@@ -24,7 +24,7 @@ import { REPO_URL } from "@/components/site/site-content";
  */
 
 const OWNER = "MODSetter";
-const REPO = "SurfSense";
+const REPO = "Lenz Research";
 const ONE_HOUR = 3600;
 
 export const STARS_HREF = REPO_URL;

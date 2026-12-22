@@ -13,8 +13,8 @@ export function LegalDraftNotice({ reviewed }: { reviewed: boolean }) {
 			role="note"
 			className="mx-auto mb-10 max-w-3xl rounded-2xl border border-amber-300 bg-amber-100 px-5 py-4 text-sm font-medium text-amber-950"
 		>
-			Draft for review: this page has been rewritten for the free SurfSense app and is waiting for
-			its maintainer's review. It may still change before it takes effect.
+			Draft for review: this page has been rewritten for the free Lenz Research app and is waiting
+			for its maintainer's review. It may still change before it takes effect.
 		</p>
 	);
 }

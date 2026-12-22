@@ -21,7 +21,7 @@ from .posthog_capture import DEFAULT_HOST, send_batches
 from .posthog_events import snapshot_events
 from .snapshot import Snapshot, take_snapshot
 
-_DEFAULT_REPO = "MODSetter/SurfSense"
+_DEFAULT_REPO = "hdkhosravian/SurfSense"
 
 
 def main(argv: list[str] | None = None) -> int:

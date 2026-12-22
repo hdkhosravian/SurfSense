@@ -500,7 +500,7 @@ def test_no_test_key_is_trusted_in_production() -> None:
     assert (
         signature.PACK_PUBLIC_KEYS_HEX
         == (
-            "1545536e7caeffd794d26d01cfc22e5ef01d07ddf10894dfe517c2d6afdb9230",  # pragma: allowlist secret
+            "51734fd4a7766f86f915ff0bf9ab6120ea2daf331fb1ef3eaf0eabc7e475cac7",  # pragma: allowlist secret
         )
     )
     assert all(re.fullmatch(r"[0-9a-f]{64}", k) for k in signature.PACK_PUBLIC_KEYS_HEX)

@@ -17,26 +17,28 @@ import { FeaturedAnnouncement } from "./featured-announcement";
  * audience: this is the public archive.
  */
 
-const description = "Latest product updates, feature releases, and news from SurfSense.";
+const description = "Latest product updates, feature releases, and news from Lenz Research.";
 
 export const metadata: Metadata = {
-	title: "What's New | SurfSense",
+	title: "What's New | Lenz Research",
 	description,
 	alternates: {
-		canonical: "https://www.surfsense.com/announcements",
+		canonical: "https://www.lenzresearch.com/announcements",
 	},
 	openGraph: {
-		title: "What's New | SurfSense",
+		title: "What's New | Lenz Research",
 		description,
-		url: "https://www.surfsense.com/announcements",
-		siteName: "SurfSense",
+		url: "https://www.lenzresearch.com/announcements",
+		siteName: "Lenz Research",
 		locale: "en_US",
 		type: "website",
-		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "What's new in SurfSense" }],
+		images: [
+			{ url: "/og-image.png", width: 1200, height: 630, alt: "What's new in Lenz Research" },
+		],
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "What's New | SurfSense",
+		title: "What's New | Lenz Research",
 		description,
 		creator: "@SurfSenseAI",
 		site: "@SurfSenseAI",

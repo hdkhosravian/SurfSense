@@ -11,10 +11,10 @@ import { formatDate } from "@/components/site/format-date";
 import { getMDXComponents } from "@/mdx-components";
 
 export const metadata: Metadata = {
-	title: "Changelog | SurfSense",
-	description: "See what's new in SurfSense. Latest updates, features, and improvements.",
+	title: "Changelog | Lenz Research",
+	description: "See what's new in Lenz Research. Latest updates, features, and improvements.",
 	alternates: {
-		canonical: "https://www.surfsense.com/changelog",
+		canonical: "https://www.lenzresearch.com/changelog",
 	},
 };
 
@@ -55,7 +55,7 @@ export default async function ChangelogPage() {
 	return (
 		<ChangelogTimeline
 			title="Changelog"
-			description="Stay up to date with the latest updates and improvements to SurfSense."
+			description="Stay up to date with the latest updates and improvements to Lenz Research."
 			entries={entries}
 		/>
 	);

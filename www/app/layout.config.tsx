@@ -7,8 +7,14 @@ export const baseOptions: BaseLayoutProps = {
 	nav: {
 		title: (
 			<>
-				<Image src="/icon-128.svg" alt="SurfSense" width={24} height={24} className="dark:invert" />
-				SurfSense Docs
+				<Image
+					src="/icon-128.svg"
+					alt="Lenz Research"
+					width={24}
+					height={24}
+					className="dark:invert"
+				/>
+				Lenz Research Docs
 			</>
 		),
 	},

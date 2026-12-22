@@ -131,9 +131,9 @@ test("the docs split into exactly the two sections", () => {
 	assert.deepEqual(roots.toSorted(), [CURRENT_DOCS_PATH, LEGACY_DOCS_PATH].toSorted());
 });
 
-test("a SurfSense plugin's page from before it moved up a folder still finds its way", () => {
+test("a Lenz Research plugin's page from before it moved up a folder still finds its way", () => {
 	assert.equal(
-		redirect(`/docs/${CURRENT_DOCS_PATH}/plugins/surfsense-plugins/youtube`),
+		redirect(`/docs/${CURRENT_DOCS_PATH}/plugins/lenz-plugins/youtube`),
 		`/docs/${CURRENT_DOCS_PATH}/plugins/youtube`
 	);
 });

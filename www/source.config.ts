@@ -24,7 +24,7 @@ export const blog = defineDocs({
 		schema: frontmatterSchema.extend({
 			date: z.string(),
 			image: z.string().optional(),
-			author: z.string().default("SurfSense Team"),
+			author: z.string().default("Lenz Research Team"),
 			authorAvatar: z.string().optional(),
 			tags: z.array(z.string()).optional(),
 			// Pin this post into the featured section above the archive grid.

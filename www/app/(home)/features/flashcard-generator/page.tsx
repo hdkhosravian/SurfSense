@@ -38,7 +38,7 @@ const PAGE: AudiencePageMeta = {
 		"notebooklm flashcards",
 		"flashcards for revision",
 	],
-	imageAlt: "SurfSense flashcard generator",
+	imageAlt: "Lenz Research flashcard generator",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
@@ -47,7 +47,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Is the flashcard generator free?",
 		answer:
-			"Yes. SurfSense and every update are free, with no account and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
+			"Yes. Lenz Research and every update are free, with no account and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
 	},
 	{
 		question: "Can I export the flashcards to Anki?",
@@ -57,7 +57,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Can it make flashcards from a lecture recording?",
 		answer:
-			"Yes, once you download a speech recognition model in Settings › Speech recognition. SurfSense transcribes the recording on your laptop, and the transcript becomes a source like any other.",
+			"Yes, once you download a speech recognition model in Settings › Speech recognition. Lenz Research transcribes the recording on your laptop, and the transcript becomes a source like any other.",
 	},
 ];
 
@@ -77,13 +77,13 @@ export default function FlashcardGeneratorPage() {
 				badge="Flashcard generator"
 				title="Make flashcards from your PDFs, notes and"
 				highlight="lectures"
-				lede="SurfSense makes a flashcard deck from the sources you pick: PDFs, Word files, slides, notes and recordings of your lectures. You go through it one card at a time, mark each one Got it or Needs review, and shuffle. It's free, it runs on your own laptop, and with the free local model nothing is sent anywhere."
+				lede="Lenz Research makes a flashcard deck from the sources you pick: PDFs, Word files, slides, notes and recordings of your lectures. You go through it one card at a time, mark each one Got it or Needs review, and shuffle. It's free, it runs on your own laptop, and with the free local model nothing is sent anywhere."
 				link={{ label: "Make a full study guide", href: STUDY_GUIDE_URL }}
 			/>
 
 			<AudienceSteps
 				badge="How it works"
-				heading="How to make flashcards with SurfSense"
+				heading="How to make flashcards with Lenz Research"
 				video="study-materials"
 				steps={[
 					{
@@ -117,12 +117,12 @@ export default function FlashcardGeneratorPage() {
 					{
 						heading: "PDF to flashcards, scans included",
 						icon: File02Icon,
-						body: "SurfSense reads text PDFs and scanned pages alike, so a photographed handout becomes a deck too.",
+						body: "Lenz Research reads text PDFs and scanned pages alike, so a photographed handout becomes a deck too.",
 					},
 					{
 						heading: "Flashcards from a lecture recording",
 						icon: Mic01Icon,
-						body: "Add the recording and SurfSense transcribes it on your laptop, then makes cards from what was said.",
+						body: "Add the recording and Lenz Research transcribes it on your laptop, then makes cards from what was said.",
 					},
 					{
 						heading: "Flashcards for revision",

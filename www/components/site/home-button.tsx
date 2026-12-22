@@ -14,7 +14,7 @@ const TRANSITION =
 /**
  * Homepage button.
  *
- * Ported from the desktop app's button (`surfsense_local/frontend/src/components/ui/button.tsx`)
+ * Ported from the desktop app's button (`lenz_local/frontend/src/components/ui/button.tsx`)
  * so the marketing site and the product press the same way: the same size
  * ladder, the same scale press, the same focus ring, the same `--radius` corners.
  *

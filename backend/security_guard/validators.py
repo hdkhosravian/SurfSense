@@ -1,4 +1,4 @@
-"""Strict input validators enforcing security_spec.md ID, URL, and text bounds."""
+"""Strict input validators for IDs, URLs, and text bounds."""
 
 from __future__ import annotations
 

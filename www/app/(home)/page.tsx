@@ -27,23 +27,23 @@ import { JsonLd } from "@/components/site/json-ld";
  */
 
 export const metadata: Metadata = {
-	title: "Air-Gapped Private AI for Confidential Documents | SurfSense",
+	title: "Air-Gapped Private AI for Confidential Documents | Lenz Research",
 	description:
-		"SurfSense is free, open-source private AI that runs on your computer: a NotebookLM-style notebook for files you can't upload. No account, works offline.",
-	alternates: { canonical: "https://www.surfsense.com" },
+		"Lenz Research is free, open-source private AI that runs on your computer: a NotebookLM-style notebook for files you can't upload. No account, works offline.",
+	alternates: { canonical: "https://www.lenzresearch.com" },
 	openGraph: {
-		title: "Air-Gapped Private AI for Confidential Documents | SurfSense",
+		title: "Air-Gapped Private AI for Confidential Documents | Lenz Research",
 		description:
-			"SurfSense is free, open-source private AI that runs on your computer: a NotebookLM-style notebook for files you can't upload. No account, works offline.",
-		url: "https://www.surfsense.com",
-		siteName: "SurfSense",
+			"Lenz Research is free, open-source private AI that runs on your computer: a NotebookLM-style notebook for files you can't upload. No account, works offline.",
+		url: "https://www.lenzresearch.com",
+		siteName: "Lenz Research",
 		type: "website",
 		images: [
 			{
 				url: "/og-image.png",
 				width: 1200,
 				height: 630,
-				alt: "SurfSense, air-gapped private AI for confidential documents",
+				alt: "Lenz Research, air-gapped private AI for confidential documents",
 			},
 		],
 	},
@@ -53,12 +53,12 @@ export const metadata: Metadata = {
 const APPLICATION_SCHEMA = {
 	"@context": "https://schema.org",
 	"@type": "SoftwareApplication",
-	name: "SurfSense",
+	name: "Lenz Research",
 	applicationCategory: "productivity",
 	operatingSystem: "Windows, macOS, Linux",
 	description:
 		"Free, open-source private AI for confidential documents: a NotebookLM-style notebook that runs on your own computer, air-gapped with a local model.",
-	url: "https://www.surfsense.com",
+	url: "https://www.lenzresearch.com",
 	isAccessibleForFree: true,
 	offers: {
 		"@type": "Offer",

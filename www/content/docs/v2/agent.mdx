@@ -37,7 +37,7 @@ Ask for a comic, a manga, a webtoon, a comic strip, a storyboard or a picture bo
 
 - **It draws only when you ask.** A remote model bills each picture. A model on a computer without a graphics card takes several minutes each.
 - **A slow picture may finish after the agent replies.** It appears in Studio when it's ready. A document that uses it, such as a comic, waits for it and appears in Studio once its pictures are drawn.
-- **Pictures used in a document stay until the document is gone.** If the agent placed a picture in a Word document, PDF, deck or workbook, delete that document before deleting the picture, because SurfSense needs the picture to make the document again.
+- **Pictures used in a document stay until the document is gone.** If the agent placed a picture in a Word document, PDF, deck or workbook, delete that document before deleting the picture, because Lenz Research needs the picture to make the document again.
 - **Exact words go in the document.** Image models can garble lettering, so check any words in a picture. When a comic page's speech bubbles come out wrong, the comic prints that page's lines under it. Data charts stay real charts.
 
 ### Start from your own template
@@ -92,7 +92,7 @@ A page runs with no network: it can't load anything from the internet, and links
 
 ## Search and read the web
 
-When your question needs more than your sources, such as recent facts or a page you name, the agent can search the web and read pages and YouTube videos. It needs no license and no plugin. SurfSense reads each page on your own computer and connection, and a video's transcript in the language the video speaks. Searches go to a SearXNG server: SurfSense's own, unless you enter your organization's under **Web search** in **Settings › Network**.
+When your question needs more than your sources, such as recent facts or a page you name, the agent can search the web and read pages and YouTube videos. It needs no license and no plugin. Lenz Research reads each page on your own computer and connection, and a video's transcript in the language the video speaks. Searches go to a SearXNG server: Lenz Research's own, unless you enter your organization's under **Web search** in **Settings › Network**.
 
 The first time the agent reaches a site, its step says the site isn't allowed yet and offers **Allow** with the site's name. Allow it, then ask the agent again. The site gets the page's address and your IP address, and it stays listed in **Settings › Network**, where you can turn it off. The agent writes the addresses it reads and the searches it sends, so they can carry words from your chats or documents, but nothing else from them is sent.
 
@@ -104,9 +104,9 @@ The agent can also start any other [Studio](/docs/v2/studio) format from the cha
 
 ## Code the agent writes
 
-To make a document or run an analysis, the agent writes a short script, and SurfSense runs it without asking. The agent has no shell: it cannot run other programs.
+To make a document or run an analysis, the agent writes a short script, and Lenz Research runs it without asking. The agent has no shell: it cannot run other programs.
 
-- The script runs in a separate process, with a time limit, an empty folder and only the libraries SurfSense ships.
+- The script runs in a separate process, with a time limit, an empty folder and only the libraries Lenz Research ships.
 - The script behind each version is kept, so the next change edits that script.
 
 <Callout type="warn">
@@ -132,17 +132,17 @@ See [Plugins](/docs/v2/plugins) to connect them.
 
 ## Office support
 
-Office support is LibreOffice, run by SurfSense on copies of your files. It's optional and free, and nothing downloads until you turn it on. With it, SurfSense:
+Office support is LibreOffice, run by Lenz Research on copies of your files. It's optional and free, and nothing downloads until you turn it on. With it, Lenz Research:
 
 - shows Word and PowerPoint pages as Office lays them out, when the agent checks its work;
 - puts real totals in the workbooks the agent makes;
 - converts Word documents and decks to PDF.
 
-Without it, the agent checks its pages in SurfSense's own viewer, the one you see in Studio, and a workbook's formulas show the values the script stored until Excel recalculates them.
+Without it, the agent checks its pages in Lenz Research's own viewer, the one you see in Studio, and a workbook's formulas show the values the script stored until Excel recalculates them.
 
-To turn it on, open **Settings › Office support** and click **Turn on**. SurfSense asks before downloading LibreOffice from The Document Foundation. If LibreOffice is already installed, choose **Use the LibreOffice I have** instead. After the agent makes an Office file, the chat may offer **Turn on Office support** too.
+To turn it on, open **Settings › Office support** and click **Turn on**. Lenz Research asks before downloading LibreOffice from The Document Foundation. If LibreOffice is already installed, choose **Use the LibreOffice I have** instead. After the agent makes an Office file, the chat may offer **Turn on Office support** too.
 
-SurfSense runs LibreOffice with macros, links to other files and its own updates off.
+Lenz Research runs LibreOffice with macros, links to other files and its own updates off.
 
 ## Limits
 

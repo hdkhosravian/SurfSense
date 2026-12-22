@@ -66,7 +66,7 @@ export const securityQuestionnaire = {
 
 		const sidebar = page
 			.getByRole("complementary")
-			.filter({ has: page.getByRole("heading", { name: "SurfSense" }) });
+			.filter({ has: page.getByRole("heading", { name: "Lenz Research" }) });
 		await g.click(sidebar.getByRole("button", { name: /^Jobs/ }), {
 			caption: "Open Jobs, in the sidebar",
 		});
@@ -125,7 +125,7 @@ export const securityQuestionnaire = {
 		await page.mouse.wheel(120, 0);
 		await g.hold(2400);
 		await g.shot("answers", { clip: viewer, pad: 0, quality: 80 });
-		await g.click(viewer.getByRole("button", { name: "SurfSense exceptions" }), {
+		await g.click(viewer.getByRole("button", { name: "Lenz Research exceptions" }), {
 			caption: "What it couldn’t back is listed for a person to check",
 		});
 		await g.hold(2400);

@@ -23,7 +23,7 @@ export function PluginLine({ plugin }: { plugin: PluginListing }) {
 				<span className="flex min-w-0 items-center gap-1.5">
 					<span className="truncate font-medium">{plugin.name}</span>
 					<VerifiedMark plugin={plugin} />
-					{/* SurfSense's own sit under their own heading, so only another publisher is named. */}
+					{/* Lenz Research's own sit under their own heading, so only another publisher is named. */}
 					{plugin.publisher === "third-party" ? (
 						<span className="ml-1 min-w-0 truncate text-sm text-muted-foreground">
 							by {plugin.author}

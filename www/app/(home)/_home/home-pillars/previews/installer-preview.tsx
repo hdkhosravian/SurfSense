@@ -1,6 +1,6 @@
 import { type DockApp, MacOSDock } from "@/app/(home)/_home/home-pillars/previews/mac-os-dock";
 
-// The 21st.dev demo's icons, with SurfSense among them as the running app.
+// The 21st.dev demo's icons, with Lenz Research among them as the running app.
 const APPS: DockApp[] = [
 	{
 		id: "finder",
@@ -12,7 +12,7 @@ const APPS: DockApp[] = [
 		name: "Notes",
 		icon: "https://cdn.21st.dev/assets/mirror/cb/cbfa4e5db383bbb86683edc2f7d309e9fd7000d07833f6449837be51b77558fa.png",
 	},
-	{ id: "surfsense", name: "SurfSense", icon: "/homepage/surfsense-dock-icon.svg" },
+	{ id: "lenz", name: "Lenz Research", icon: "/homepage/lenz-dock-icon.svg" },
 	{
 		id: "mail",
 		name: "Mail",
@@ -30,13 +30,13 @@ const APPS: DockApp[] = [
 	},
 ];
 
-/** Installed like any app: SurfSense running in a desktop dock among the others. */
+/** Installed like any app: Lenz Research running in a desktop dock among the others. */
 export function InstallerPreview() {
 	return (
 		<div aria-hidden="true" className="flex flex-col items-center">
 			<MacOSDock
 				apps={APPS}
-				openApps={["surfsense"]}
+				openApps={["lenz"]}
 				iconSize={36}
 				maxScale={1.6}
 				effectWidth={140}

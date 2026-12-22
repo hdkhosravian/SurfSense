@@ -41,36 +41,36 @@ const PAGE: AudiencePageMeta = {
 		"ai contract review",
 		"private legal ai",
 	],
-	imageAlt: "SurfSense, private AI for lawyers",
+	imageAlt: "Lenz Research, private AI for lawyers",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
 
 const QUESTIONS: AudienceQuestion[] = [
 	{
-		question: "Does SurfSense give legal advice?",
+		question: "Does Lenz Research give legal advice?",
 		answer:
-			"No. SurfSense is software that works from the documents you add and, for the contract redline, from your firm's own playbook. It never makes up a position, and every answer cites the passage it came from so you can check it. A lawyer decides what to rely on.",
+			"No. Lenz Research is software that works from the documents you add and, for the contract redline, from your firm's own playbook. It never makes up a position, and every answer cites the passage it came from so you can check it. A lawyer decides what to rely on.",
 	},
 	{
-		question: "How is SurfSense different from using ChatGPT for legal work?",
+		question: "How is Lenz Research different from using ChatGPT for legal work?",
 		answer:
-			"ChatGPT runs on OpenAI's servers, so a document you upload to it goes to them. SurfSense is an app on your own computer: it answers from the documents you add, cites the passage behind each point, and with a local model sends nothing anywhere. You can still use an OpenAI model in SurfSense with your firm's own key.",
+			"ChatGPT runs on OpenAI's servers, so a document you upload to it goes to them. Lenz Research is an app on your own computer: it answers from the documents you add, cites the passage behind each point, and with a local model sends nothing anywhere. You can still use an OpenAI model in Lenz Research with your firm's own key.",
 	},
 	{
-		question: "Does SurfSense work offline?",
+		question: "Does Lenz Research work offline?",
 		answer:
-			"Yes, with a local model. SurfSense installs with a model runner built in, and once a model is downloaded it answers questions about the sources you already added with no network connection. A hosted model needs the internet.",
+			"Yes, with a local model. Lenz Research installs with a model runner built in, and once a model is downloaded it answers questions about the sources you already added with no network connection. A hosted model needs the internet.",
 	},
 	{
 		question: "Where are my client files stored?",
 		answer:
-			"In a folder in your user directory on your own computer, with a database file in it. You can back it up, keep it on an encrypted disk, or delete everything by deleting the folder. SurfSense has no server that keeps a copy.",
+			"In a folder in your user directory on your own computer, with a database file in it. You can back it up, keep it on an encrypted disk, or delete everything by deleting the folder. Lenz Research has no server that keeps a copy.",
 	},
 	{
 		question: "How much does the contract redline cost?",
 		answer:
-			"Nothing. The contract redline is part of the free app, with no licence, trial or account, like everything else SurfSense does.",
+			"Nothing. The contract redline is part of the free app, with no licence, trial or account, like everything else Lenz Research does.",
 	},
 ];
 
@@ -83,7 +83,7 @@ export default function AiForLawyersPage() {
 				badge="AI for lawyers"
 				title="Private AI for lawyers: client files stay on"
 				highlight="your computer"
-				lede="SurfSense is a free, open-source AI app that runs on your own computer. Add a matter's documents, ask questions across them with a citation for every point, and turn them into memos, chronologies and decks. With a local model, nothing is sent anywhere."
+				lede="Lenz Research is a free, open-source AI app that runs on your own computer. Add a matter's documents, ask questions across them with a citation for every point, and turn them into memos, chronologies and decks. With a local model, nothing is sent anywhere."
 				note="No account, and no vendor copy of your files. The contract redline job is free too."
 				link={{ label: "See pricing", href: "/pricing" }}
 			/>
@@ -99,17 +99,17 @@ export default function AiForLawyersPage() {
 				heading="Can lawyers use AI with client documents?"
 				points={[
 					"The index and your chats stay in a folder you control",
-					"No SurfSense account, server or copy",
+					"No Lenz Research account, server or copy",
 					"A local model sends nothing anywhere",
 					"A hosted model gets only what a request needs",
 					"Open source, so your IT team can check it",
 				]}
 			>
 				<p>
-					It turns on where the documents go, so here is exactly where they go. SurfSense keeps its
-					index, your chats and everything it makes in a folder on your computer. There is no
-					SurfSense account and no SurfSense server, so we never hold a copy of your files or your
-					chats.
+					It turns on where the documents go, so here is exactly where they go. Lenz Research keeps
+					its index, your chats and everything it makes in a folder on your computer. There is no
+					Lenz Research account and no Lenz Research server, so we never hold a copy of your files
+					or your chats.
 				</p>
 				<p>
 					With a model that runs on your computer, nothing leaves it. With a hosted model you

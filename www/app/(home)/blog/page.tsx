@@ -4,10 +4,10 @@ import { blog } from "@/.source/server";
 import { BlogWithSearchMagazine } from "./blog-magazine";
 
 export const metadata: Metadata = {
-	title: "Blog | SurfSense - AI Search & Knowledge Management",
-	description: "Product updates, tutorials, and tips from the SurfSense team.",
+	title: "Blog | Lenz Research - AI Search & Knowledge Management",
+	description: "Product updates, tutorials, and tips from the Lenz Research team.",
 	alternates: {
-		canonical: "https://www.surfsense.com/blog",
+		canonical: "https://www.lenzresearch.com/blog",
 	},
 };
 
@@ -53,7 +53,7 @@ export default async function BlogPage() {
 			slug: page.slugs.join("/"),
 			url: page.url,
 			image: page.data.image ?? "/og-image.png",
-			author: page.data.author ?? "SurfSense Team",
+			author: page.data.author ?? "Lenz Research Team",
 			authorAvatar: page.data.authorAvatar ?? "/logo.png",
 			featured: page.data.featured ?? false,
 			featuredOrder: page.data.featured_order,

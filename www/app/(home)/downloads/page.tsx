@@ -13,10 +13,10 @@ import { AllReleasesLink, OSDownloadGrid } from "./download-panels";
  */
 
 export const metadata: Metadata = {
-	title: "Download SurfSense | Windows, macOS, Linux",
+	title: "Download Lenz Research | Windows, macOS, Linux",
 	description:
-		"Download the free SurfSense desktop app for Windows, macOS and Linux. Every feature, no licence, runs entirely on your machine.",
-	alternates: { canonical: "https://www.surfsense.com/downloads" },
+		"Download the free Lenz Research desktop app for Windows, macOS and Linux. Every feature, no licence, runs entirely on your machine.",
+	alternates: { canonical: "https://www.lenzresearch.com/downloads" },
 };
 
 export default async function DownloadsPage() {
@@ -26,7 +26,7 @@ export default async function DownloadsPage() {
 		<>
 			<section className={cn("text-center", sectionSpacing.head)}>
 				<HomeBadge>Free desktop app</HomeBadge>
-				<h1 className={cn(siteText.display, "mt-4")}>Download SurfSense</h1>
+				<h1 className={cn(siteText.display, "mt-4")}>Download Lenz Research</h1>
 				<p className={cn(siteText.lede, "mx-auto mt-6 max-w-xl")}>
 					One installer, every feature, no licence, no account, no cloud.
 				</p>

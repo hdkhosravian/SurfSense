@@ -1,0 +1,244 @@
+import { useState } from "react"
+
+import { Button } from "@/components/ui/button"
+import { ArrowRightIcon } from "@/components/ui/icons"
+import lenzLogo from "@/lenz-logo.svg"
+
+import { Progress } from "@/components/ui/progress"
+import type { ModelSelection } from "@/features/models/selection/api"
+import { usePrivacyState } from "@/features/privacy-choices/use-privacy-state"
+import { intl } from "@/i18n/intl"
+
+import { ModelStep } from "./model-step/model-step"
+import type { OnboardingStepKind } from "./model-step/kinds/step-kind"
+import { WelcomeBackdrop } from "./welcome-backdrop/welcome-backdrop"
+import { PrivacyStep } from "./privacy-step/privacy-step"
+import { useFinishOnboarding } from "./use-finish-onboarding"
+
+/**
+ * The model steps, in order. The privacy choices come before them as the first
+ * step the progress bar counts. The welcome is still onboarding, and still gated
+ * by the same marker, but it is an introduction, not a step to complete.
+ * Whichever step is last finishes onboarding. Every other kind of model is
+ * chosen later, in Settings.
+ *
+ * The embedding model comes last and is not a slot: its choice is sent with the
+ * finish that fixes it, never held across steps.
+ */
+const MODEL_STEPS = [
+  "text_gen",
+  "embedding",
+] as const satisfies readonly OnboardingStepKind[]
+
+type ModelStepKind = (typeof MODEL_STEPS)[number]
+type Step = "privacy" | ModelStepKind
+type Screen = "welcome" | Step
+
+/** Finishing needs a chat model, so only this step cannot be skipped. */
+const REQUIRED_STEP: ModelStepKind = "text_gen"
+
+function OnboardingBrand() {
+  return (
+    <div className="flex items-center justify-center gap-2 px-1">
+      <span
+        aria-hidden="true"
+        className="size-11 bg-foreground"
+        style={{
+          maskImage: `url(${lenzLogo})`,
+          maskPosition: "center",
+          maskRepeat: "no-repeat",
+          maskSize: "contain",
+        }}
+      />
+      <span className="translate-y-[-0.08em] brand-wordmark text-2xl">
+        Lenz Research
+      </span>
+    </div>
+  )
+}
+
+function OnboardingProgress({
+  screen,
+  steps,
+}: {
+  screen: Step
+  steps: readonly Step[]
+}) {
+  const step = steps.indexOf(screen) + 1
+  const label = intl.formatMessage(
+    {
+      id: "onboarding_progress_aria",
+      defaultMessage: "Onboarding step {step, number} of {total, number}",
+    },
+    {
+      step,
+      total: steps.length,
+    }
+  )
+  return (
+    <Progress
+      value={step}
+      max={steps.length}
+      aria-label={label}
+      getAriaValueText={() => label}
+      className="mx-auto w-full max-w-28 **:data-[slot=progress-indicator]:rounded-full **:data-[slot=progress-indicator]:duration-300 **:data-[slot=progress-indicator]:ease-out **:data-[slot=progress-track]:bg-border **:data-[slot=progress-indicator]:motion-reduce:transition-none"
+    />
+  )
+}
+
+/**
+ * The hero's call to action: a solid `--primary` pill. On hover a light streak
+ * crosses it once; it only animates on the way in, so leaving does not sweep
+ * it back.
+ */
+function FlowButton({ text, onClick }: { text: string; onClick: () => void }) {
+  return (
+    <Button
+      type="button"
+      size="xl"
+      onClick={onClick}
+      className="group relative isolate overflow-hidden rounded-full px-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 -z-1 w-1/3 -translate-x-full -skew-x-20 bg-linear-to-r from-transparent via-white/45 to-transparent group-hover:translate-x-[400%] group-hover:transition-transform group-hover:duration-700 group-hover:ease-out motion-reduce:hidden"
+      />
+      {text}
+      <ArrowRightIcon
+        aria-hidden="true"
+        className="size-4 transition-transform duration-150 group-hover:translate-x-0.75 motion-reduce:transition-none"
+      />
+    </Button>
+  )
+}
+
+/**
+ * The site's hero, rebuilt as the first thing the app ever shows: same
+ * headline, same lede, same pill. The backdrop is the app's own, an ASCII
+ * horizon, not the site's dithered wave. Where the site sends a visitor off to
+ * download, this one starts the setup.
+ *
+ * Kept in step with `HomeHero` in `www/app/(home)/_home/home-sections.tsx`,
+ * whose headline and lede these are, word for word in English. The two type
+ * scales are the site's display and lede sizes written as utilities. The site's
+ * headline has no accent clause, so this one has none either.
+ */
+function WelcomeStep({ onNext }: { onNext: () => void }) {
+  return (
+    <div className="text-center">
+      <h1 className="relative -top-10 text-[clamp(2.25rem,6vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
+        {intl.formatMessage({
+          id: "onboarding_welcome_title",
+          defaultMessage: "Air-gapped private AI for confidential documents",
+        })}
+      </h1>
+      <p className="mx-auto mt-8 max-w-2xl text-[clamp(1rem,1.6vw,1.25rem)] leading-[1.6] text-pretty text-muted-foreground">
+        {intl.formatMessage({
+          id: "onboarding_welcome_body",
+          defaultMessage:
+            "A NotebookLM-style notebook that runs on your own computer, with no account and no Lenz Research cloud.",
+        })}
+      </p>
+      <div className="mt-10 flex justify-center">
+        <FlowButton
+          text={intl.formatMessage({
+            id: "onboarding_welcome_start_button",
+            defaultMessage: "Start setting up",
+          })}
+          onClick={onNext}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** One model step in the order of `steps`: the last one finishes, the rest move on. */
+function OnboardingStep({
+  step,
+  steps,
+  onGo,
+  onComplete,
+}: {
+  step: ModelStepKind
+  steps: readonly Step[]
+  onGo: (step: Step) => void
+  onComplete: (selection: ModelSelection) => void
+}) {
+  const { finish, finishing } = useFinishOnboarding(onComplete)
+  const index = steps.indexOf(step)
+  const previous = steps[index - 1]
+  const next = steps[index + 1]
+  // The last step finishes, sending its value: the embedding choice, or null.
+  const advance = (value: string | null) =>
+    next ? onGo(next) : void finish(value)
+  return (
+    <ModelStep
+      modelType={step}
+      last={!next}
+      finishing={finishing}
+      onBack={previous ? () => onGo(previous) : undefined}
+      onNext={advance}
+      onSkip={step === REQUIRED_STEP ? undefined : () => advance(null)}
+    />
+  )
+}
+
+export function OnboardingPage({
+  onComplete,
+}: {
+  onComplete: (selection: ModelSelection) => void
+}) {
+  const [chosen, setScreen] = useState<Screen>("welcome")
+  const { state: privacy, failed: privacyUnreadable } = usePrivacyState()
+  // Always asked in the desktop app. Outside it there is nothing to save to,
+  // and an unreadable state skips it, leaving both off, rather than holding
+  // setup on an empty card.
+  const asksPrivacy = privacy !== null && !privacyUnreadable
+  const steps: readonly Step[] = asksPrivacy
+    ? ["privacy", ...MODEL_STEPS]
+    : MODEL_STEPS
+  // Left the welcome before the state was read, and it could not be.
+  const screen: Screen =
+    chosen === "privacy" && !asksPrivacy ? MODEL_STEPS[0] : chosen
+
+  return (
+    <main
+      data-onboarding-page
+      data-onboarding-welcome={screen === "welcome" || undefined}
+      className="relative isolate flex h-full min-h-0 items-center overflow-hidden bg-muted/30 p-3 select-none sm:p-6"
+    >
+      <WelcomeBackdrop visible={screen === "welcome"} />
+      <div className="mx-auto flex h-full max-h-190 min-h-0 w-full max-w-3xl flex-col gap-3">
+        <OnboardingBrand />
+        {screen === "welcome" ? (
+          // The progress bar's height, kept so the hero sits exactly where it did.
+          <div aria-hidden="true" className="h-1" />
+        ) : (
+          <OnboardingProgress screen={screen} steps={steps} />
+        )}
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          {screen === "welcome" ? (
+            <WelcomeStep onNext={() => setScreen(steps[0])} />
+          ) : screen === "privacy" ? (
+            // Shown once read; `screen` moves on by itself if it cannot be.
+            privacy ? (
+              <PrivacyStep
+                state={privacy}
+                onDone={() => setScreen(MODEL_STEPS[0])}
+              />
+            ) : null
+          ) : (
+            // Keyed so each step starts fresh rather than inheriting the last.
+            <OnboardingStep
+              key={screen}
+              step={screen}
+              steps={steps}
+              onGo={setScreen}
+              onComplete={onComplete}
+            />
+          )}
+        </div>
+      </div>
+    </main>
+  )
+}

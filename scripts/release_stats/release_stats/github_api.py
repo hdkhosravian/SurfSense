@@ -64,7 +64,7 @@ class GitHubApi:
         headers = {
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "surfsense-release-stats",
+            "User-Agent": "lenz-release-stats",
         }
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"

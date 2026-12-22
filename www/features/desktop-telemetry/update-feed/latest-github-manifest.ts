@@ -1,4 +1,4 @@
-const LATEST_DOWNLOAD = "https://github.com/MODSetter/SurfSense/releases/latest/download";
+const LATEST_DOWNLOAD = "https://github.com/hdkhosravian/SurfSense/releases/latest/download";
 // Real manifests are about 500 bytes.
 const MAX_MANIFEST_CHARS = 64 * 1024;
 

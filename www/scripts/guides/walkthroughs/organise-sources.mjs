@@ -100,7 +100,7 @@ export const organiseSources = {
 		});
 		await g.click(page.getByRole("menuitem", { name: "Preview" }));
 		await page.waitForTimeout(3500);
-		await g.caption("The PDF opens inside SurfSense");
+		await g.caption("The PDF opens inside Lenz Research");
 		await g.hold(1500);
 		await g.shot("preview");
 	},

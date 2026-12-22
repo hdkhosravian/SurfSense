@@ -14,7 +14,7 @@ def snapshot(traffic=None):
         "assets": [
             {
                 "tag": "v2.2.3",
-                "asset": "SurfSense-arm64.zip",
+                "asset": "LenzResearch-arm64.zip",
                 "kind": "update_zip_mac",
                 "download_count": 4,
                 "published_at": "2026-10-21T10:21:34Z",
@@ -52,7 +52,7 @@ def test_each_asset_becomes_one_personless_event_with_its_count():
     assert event["timestamp"] == "2026-10-22T06:00:00Z"
     assert event["properties"] == {
         "tag": "v2.2.3",
-        "asset": "SurfSense-arm64.zip",
+        "asset": "LenzResearch-arm64.zip",
         "kind": "update_zip_mac",
         "download_count": 4,
         "published_at": "2026-10-21T10:21:34Z",

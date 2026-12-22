@@ -96,7 +96,7 @@ export const ON_YOUR_MACHINE: (Cell & { node: AirGapNode })[] = [
 	},
 	{
 		title: "Your model, or your own key",
-		body: "Use SurfSense with a local model, or paste a key for a provider you already pay for. The key stays on the machine that uses it.",
+		body: "Use Lenz Research with a local model, or paste a key for a provider you already pay for. The key stays on the machine that uses it.",
 		node: "model",
 	},
 	{
@@ -113,7 +113,7 @@ export const ON_YOUR_MACHINE: (Cell & { node: AirGapNode })[] = [
  * heading count.
  *
  * The twelve formats and their order come straight from the backend's own
- * catalog (`surfsense_local/backend/modules/artifacts/formats.py`), and each
+ * catalog (`lenz_local/backend/modules/artifacts/formats.py`), and each
  * `key` matches that file's format keys exactly; `HomeFormats` places each
  * one by key.
  */
@@ -216,7 +216,7 @@ export const USE_CASES: { eyebrow: string; headline: string; slugs: UseCaseSlug[
 
 /** The jobs, in the user guide's words: a job does paperwork from your firm's own documents. */
 export const JOBS_STRIP: { body: string; actions: Action[] } = {
-	body: "SurfSense's jobs do paperwork from your firm's own documents, free like the rest of the app.",
+	body: "Lenz Research's jobs do paperwork from your firm's own documents, free like the rest of the app.",
 	actions: [
 		{ label: "Contract redline", href: CONTRACT_REDLINE_URL },
 		{ label: "Security questionnaire", href: SECURITY_QUESTIONNAIRE_URL },
@@ -325,7 +325,7 @@ export const FEATURES: {
 export const CONFIDENTIAL: { eyebrow: string; heading: string; body: string; action: Action } = {
 	eyebrow: "For confidential work",
 	heading: "Private AI for business, with no vendor holding a copy",
-	body: "Lawyers, accountants, consultants and engineers all have files they are not allowed to upload. SurfSense turns them into a deck, a report or a briefing anyway. The deliverable is built on the same machine the source sits on, so no vendor ever holds a copy of the contract, the ledger or the inspection report.",
+	body: "Lawyers, accountants, consultants and engineers all have files they are not allowed to upload. Lenz Research turns them into a deck, a report or a briefing anyway. The deliverable is built on the same machine the source sits on, so no vendor ever holds a copy of the contract, the ledger or the inspection report.",
 	action: { label: "Learn more", href: BUSINESS_URL },
 };
 
@@ -337,7 +337,7 @@ export type CompareCell = { text: string; verdict: CompareVerdict };
 export type CompareProduct = "ours" | "notebooklm" | "openNotebook";
 
 export const COMPARE_PRODUCTS: { key: CompareProduct; name: string }[] = [
-	{ key: "ours", name: "SurfSense" },
+	{ key: "ours", name: "Lenz Research" },
 	{ key: "notebooklm", name: "NotebookLM" },
 	{ key: "openNotebook", name: "Open Notebook" },
 ];
@@ -346,7 +346,7 @@ export type CompareRow = { label: string } & Record<CompareProduct, CompareCell>
 
 /** Compared at the thing the brief says this page converts on: getting started
  * without an account, a cloud, or a container runtime. Verdicts are judged the
- * same way for every column; SurfSense does not win every row. */
+ * same way for every column; Lenz Research does not win every row. */
 export const COMPARE_ROWS: CompareRow[] = [
 	{
 		label: "Runs offline",
@@ -393,26 +393,26 @@ export const HOME_FAQ = [
 	{
 		question: "Can I self-host an AI?",
 		answer:
-			"Yes. A self-hosted AI runs the model and stores its data on hardware you control rather than a provider's servers. SurfSense is a desktop application that does this without a server at all: it installs like any other app, keeps its index in your user directory, and can run a local model so that no request ever leaves the machine.",
+			"Yes. A self-hosted AI runs the model and stores its data on hardware you control rather than a provider's servers. Lenz Research is a desktop application that does this without a server at all: it installs like any other app, keeps its index in your user directory, and can run a local model so that no request ever leaves the machine.",
 	},
 	{
 		question: "Is there an AI I can use without internet?",
 		answer:
-			"Yes. SurfSense installs with llama.cpp built in, and its one-time setup screen has you pick a small language model that runs on the CPU. Once that one download finishes, you can add documents and ask questions with no network connection. An internet connection is only needed for that initial model download, if you choose a hosted model such as GPT or Claude, or when you download an update.",
+			"Yes. Lenz Research installs with llama.cpp built in, and its one-time setup screen has you pick a small language model that runs on the CPU. Once that one download finishes, you can add documents and ask questions with no network connection. An internet connection is only needed for that initial model download, if you choose a hosted model such as GPT or Claude, or when you download an update.",
 	},
 	{
 		question: "Can I run NotebookLM locally?",
 		answer:
-			"No. NotebookLM is a Google cloud service: it requires a Google account, uploads your sources to Google's servers, and cannot be installed on your own machine. Running the same workflow locally means using an alternative built for it, such as SurfSense, which keeps sources and answers on your computer.",
+			"No. NotebookLM is a Google cloud service: it requires a Google account, uploads your sources to Google's servers, and cannot be installed on your own machine. Running the same workflow locally means using an alternative built for it, such as Lenz Research, which keeps sources and answers on your computer.",
 	},
 	{
 		question: "Is there an open-source alternative to NotebookLM?",
 		answer:
-			"Yes. SurfSense is an open-source NotebookLM alternative: the source is public and auditable, it runs air-gapped on Windows, macOS and Linux, it works with any model you choose rather than Gemini alone, and it turns your sources into summaries, study guides and podcasts entirely offline.",
+			"Yes. Lenz Research is an open-source NotebookLM alternative: the source is public and auditable, it runs air-gapped on Windows, macOS and Linux, it works with any model you choose rather than Gemini alone, and it turns your sources into summaries, study guides and podcasts entirely offline.",
 	},
 	{
 		question: "Is there a free version of NotebookLM?",
 		answer:
-			"NotebookLM has a free tier with usage limits and requires a Google account. SurfSense is free and open source with no account, no quota and no trial: you download it, install it, pick a local model in the one-time setup screen, and chat at no cost. You only pay a provider if you choose to connect a hosted model of your own.",
+			"NotebookLM has a free tier with usage limits and requires a Google account. Lenz Research is free and open source with no account, no quota and no trial: you download it, install it, pick a local model in the one-time setup screen, and chat at no cost. You only pay a provider if you choose to connect a hosted model of your own.",
 	},
 ];

@@ -30,7 +30,7 @@ export const podcast = {
 		await g.waitFor(
 			() => brief.getByRole("combobox", { name: "Style" }).waitFor({ timeout: 120_000 }),
 			{
-				caption: "SurfSense prepares a brief from your sources",
+				caption: "Lenz Research prepares a brief from your sources",
 			}
 		);
 		// A native select: its open list never reaches a screenshot, so the pointer only shows where it is.

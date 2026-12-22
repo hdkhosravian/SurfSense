@@ -10,22 +10,22 @@ export const BUILT_IN_SOURCES: BuiltInSource[] = [
 	{
 		id: "google-search",
 		name: "Web Search",
-		description: "Search the web from SurfSense and read the results.",
+		description: "Search the web from Lenz Research and read the results.",
 		about:
-			"Search the web from SurfSense, so answers can draw on what the web says today, not only on your files. Searches go through SearXNG, an open-source metasearch engine: SurfSense’s own instance, unless you set your firm’s. The agent searches as it answers, and Add from the web saves the results worth keeping as sources. Useful for checking current facts, comparing options, or finding the pages worth reading on a topic.",
+			"Search the web from Lenz Research, so answers can draw on what the web says today, not only on your files. Searches go through SearXNG, an open-source metasearch engine: Lenz Research’s own instance, unless you set your firm’s. The agent searches as it answers, and Add from the web saves the results worth keeping as sources. Useful for checking current facts, comparing options, or finding the pages worth reading on a topic.",
 	},
 	{
 		id: "web-crawl",
 		name: "Web Crawl",
 		description: "Read a public web page as clean text.",
 		about:
-			"Read the web as clean, readable text. SurfSense opens a public page from your own computer, so the agent can summarize it, compare it with others or answer questions from it, and Add from the web can save it to your sources. Useful for summarizing articles, comparing products across sites, or answering questions from a product’s documentation. Pages behind a login or a paywall stay out of reach.",
+			"Read the web as clean, readable text. Lenz Research opens a public page from your own computer, so the agent can summarize it, compare it with others or answer questions from it, and Add from the web can save it to your sources. Useful for summarizing articles, comparing products across sites, or answering questions from a product’s documentation. Pages behind a login or a paywall stay out of reach.",
 	},
 	{
 		id: "youtube",
 		name: "YouTube",
 		description: "Read a YouTube video through its transcript.",
 		about:
-			"Work with YouTube videos without watching every one. SurfSense fetches a public video’s transcript over your own connection, so the agent can summarize a talk or tutorial or pull quotes from an interview, and Add from the web can save the video to your sources.",
+			"Work with YouTube videos without watching every one. Lenz Research fetches a public video’s transcript over your own connection, so the agent can summarize a talk or tutorial or pull quotes from an interview, and Add from the web can save the video to your sources.",
 	},
 ];

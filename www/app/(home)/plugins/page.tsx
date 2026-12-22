@@ -10,28 +10,28 @@ import {
 import { siteText } from "@/components/site/site-text";
 import { cn } from "@/components/ui/cn";
 import { PluginBrowser } from "./plugin-browser";
-import { SURFSENSE_PLUGINS } from "./plugin-list";
+import { LENZ_PLUGINS } from "./plugin-list";
 import { registryPlugins } from "./registry-plugins";
 
 /**
- * Plugins page: every plugin SurfSense lists, as a browsable gallery.
+ * Plugins page: every plugin Lenz Research lists, as a browsable gallery.
  *
  * Rendered in the site design from `app/(home)/layout.tsx`. Replaces the old
  * `/connectors` index, which redirects here from `next.config.mts`. Other publishers'
  * plugins are read from the registry container when the page is rendered.
  */
 
-const canonicalUrl = "https://www.surfsense.com/plugins";
+const canonicalUrl = "https://www.lenzresearch.com/plugins";
 const registryUrl = `${REPO_URL}/tree/main/backend/plugins/registry`;
 /** A form a bot checks and turns into the registry pull request; no git for the publisher. */
 const submitUrl = `${REPO_URL}/issues/new?template=plugin-submit.yml`;
 
 // Web search, YouTube and Web Crawl are built into the app and free (ADR 0081).
-const metaTitle = "SurfSense Plugins: Web Search, YouTube and Web Crawl Built In";
+const metaTitle = "Lenz Research Plugins: Web Search, YouTube and Web Crawl Built In";
 const metaDescription =
-	"Web search, YouTube and Web Crawl are built into SurfSense and free, with no licence. Plugins from other publishers, and any MCP server you add, give its agent more.";
+	"Web search, YouTube and Web Crawl are built into Lenz Research and free, with no licence. Plugins from other publishers, and any MCP server you add, give its agent more.";
 const lede =
-	"Plugins give SurfSense's agent live data and tools. Web search, YouTube and Web Crawl are built into the app and free; other plugins come from their publishers through the registry.";
+	"Plugins give Lenz Research's agent live data and tools. Web search, YouTube and Web Crawl are built into the app and free; other plugins come from their publishers through the registry.";
 
 export const metadata: Metadata = {
 	title: metaTitle,
@@ -41,9 +41,9 @@ export const metadata: Metadata = {
 		title: metaTitle,
 		description: metaDescription,
 		url: canonicalUrl,
-		siteName: "SurfSense",
+		siteName: "Lenz Research",
 		type: "website",
-		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "SurfSense plugins" }],
+		images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Lenz Research plugins" }],
 	},
 	twitter: {
 		card: "summary_large_image",
@@ -55,8 +55,8 @@ export const metadata: Metadata = {
 
 export default async function PluginsPage() {
 	const listed = await registryPlugins();
-	const pluginCount = SURFSENSE_PLUGINS.length + listed.length;
-	const publisherCount = new Set([...SURFSENSE_PLUGINS, ...listed].map((p) => p.author)).size;
+	const pluginCount = LENZ_PLUGINS.length + listed.length;
+	const publisherCount = new Set([...LENZ_PLUGINS, ...listed].map((p) => p.author)).size;
 	return (
 		<>
 			<section className={sectionSpacing.head}>
@@ -93,7 +93,7 @@ export default async function PluginsPage() {
 						</h2>
 						<p className={cn(siteText.body, "mt-2 max-w-2xl")}>
 							Plugins from other publishers, such as DeepWiki and Notion, and any MCP server you add
-							by URL work too, with no SurfSense licence. They stay off until you allow them in
+							by URL work too, with no Lenz Research licence. They stay off until you allow them in
 							Settings › Plugins. Publishers list theirs in the registry with a short form.
 						</p>
 					</div>

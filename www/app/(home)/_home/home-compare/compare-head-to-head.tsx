@@ -20,7 +20,7 @@ function Cell({ cell, ours }: { cell: CompareCell; ours: boolean }) {
 }
 
 /**
- * The phone layout: SurfSense against one product at a time, so nothing
+ * The phone layout: Lenz Research against one product at a time, so nothing
  * scrolls sideways. The full table stays in the markup for search; this is
  * what a narrow screen shows instead of it.
  */
@@ -46,7 +46,7 @@ export function CompareHeadToHead() {
 					className="mt-4 overflow-hidden rounded-2xl border border-border bg-card shadow-xs"
 				>
 					<div className="grid grid-cols-2 border-b border-border text-sm">
-						<p className="bg-white px-4 py-3 font-semibold text-foreground">SurfSense</p>
+						<p className="bg-white px-4 py-3 font-semibold text-foreground">Lenz Research</p>
 						<p className="px-4 py-3 font-medium text-muted-foreground">{rival.name}</p>
 					</div>
 					<dl className="m-0">

@@ -2,7 +2,7 @@
 
 Thanks for building something for Lenz Research users. This page takes you from an MCP server to a plugin anyone can connect in the app. It is written for people and for coding agents alike; if you are an agent helping someone list a plugin, also read [the checklist for agents](#for-coding-agents).
 
-**The short version:** a Lenz Research plugin *is* an MCP server. You run the server; this folder only holds a short JSON entry pointing at it. Listing a plugin is [one form](https://github.com/MODSetter/Lenz Research/issues/new?template=plugin-submit.yml): a bot checks your server and writes that entry, and a maintainer accepts it.
+**The short version:** a Lenz Research plugin *is* an MCP server. You run the server; this folder only holds a short JSON entry pointing at it. Listing a plugin is [one form](https://github.com/hdkhosravian/SurfSense/issues/new?template=plugin-submit.yml): a bot checks your server and writes that entry, and a maintainer accepts it.
 
 ## What a plugin is
 
@@ -60,7 +60,7 @@ So there is nothing Lenz Research-specific to build. **If your server works in o
 The form is the only step: nothing needs checking before you send it, since the bot checks your server itself.
 
 
-Fill in the **[Submit a plugin](https://github.com/MODSetter/Lenz Research/issues/new?template=plugin-submit.yml)** form. It asks only what your server cannot say about itself: a name, your server's URL, who runs it, a one-line description and a short about, your privacy policy, your tools' names, and an icon you can drag straight into the form. Nothing about keys: if your server takes one, each user pastes their own when they connect.
+Fill in the **[Submit a plugin](https://github.com/hdkhosravian/SurfSense/issues/new?template=plugin-submit.yml)** form. It asks only what your server cannot say about itself: a name, your server's URL, who runs it, a one-line description and a short about, your privacy policy, your tools' names, and an icon you can drag straight into the form. Nothing about keys: if your server takes one, each user pastes their own when they connect.
 
 A bot then connects to your server the way the app does and comments on the issue within a few minutes, with either:
 
@@ -177,21 +177,21 @@ A maintainer decides it, on whatever convinces them that `author` runs the serve
 - **Updating your server needs no pull request.** Deploy whenever you like. A tool you add, or one whose description changes or whose annotations become less safe, is switched off in every app until the user turns it on, so tell your users when you add or reword something.
 - **Changing your entry** (name, URL, hosts, sign-in) is a pull request, [opened yourself](#or-open-the-pull-request-yourself), and another review.
 - **Removing your plugin** moves its entry to `removed`, as `{"id": "acme-docs", "reason": "..."}`. Apps stop offering its tools and show the reason; users keep their connection in case it returns. An id is never reused.
-- **Reports.** Anyone can report a listed plugin that is broken, misleading or unsafe with the [Report a plugin](https://github.com/MODSetter/Lenz Research/issues/new?template=plugin-report.yml) form. A maintainer may then remove it, with the reason users see.
+- **Reports.** Anyone can report a listed plugin that is broken, misleading or unsafe with the [Report a plugin](https://github.com/hdkhosravian/SurfSense/issues/new?template=plugin-report.yml) form. A maintainer may then remove it, with the reason users see.
 
 ## Questions
 
 - **Can I charge for my plugin?** Yes: bill on your own service, set `access: external` with an `access_note`, and sign users in with `token` or `oauth`. The Lenz Research license is only for Lenz Research's own plugins, and your server never sees it.
-- **Can my plugin run on the user's computer?** Not yet. Local plugins are planned as [bundles](../../../docs/proposals/plugins/bundles/README.md).
-- **Where are Lenz Research's own plugins?** In [`../remote/`](../), run by Lenz Research's plugin host and listed in the app itself, not here ([plugin host](../../../docs/architecture/plugin-host.md#adding-a-plugin)). Only maintainers change the paid ones, in `remote/proprietary/`.
-- **How does the app handle all this?** [Plugins](../../../docs/architecture/plugins.md) and the [plugin registry](../../../docs/architecture/plugin-registry.md) describe it in full.
+- **Can my plugin run on the user's computer?** Not yet. Local plugins are planned as [bundles](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/proposals/plugins/bundles/README.md).
+- **Where are Lenz Research's own plugins?** In [`../remote/`](../), run by Lenz Research's plugin host and listed in the app itself, not here ([plugin host](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/plugin-host.md#adding-a-plugin)). Only maintainers change the paid ones, in `remote/proprietary/`.
+- **How does the app handle all this?** [Plugins](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/plugins.md) and the [plugin registry](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/plugin-registry.md) describe it in full.
 
 ## For coding agents
 
 If you are helping someone list a plugin:
 
 1. Confirm the server is remote, Streamable HTTP, on HTTPS. If it only runs from a command or over SSE, stop and say so; it cannot be listed yet.
-2. Prefer the [submission form](https://github.com/MODSetter/Lenz Research/issues/new?template=plugin-submit.yml). From a terminal, open it with `gh issue create --repo MODSetter/Lenz Research --title "[plugin submission] <name>" --body-file <file>`. The body is the form's answers, each under `### <question>` as the form names it in [`plugin-submit.yml`](../../../.github/ISSUE_TEMPLATE/plugin-submit.yml), `_No response_` for a blank one, and the confirmation as a ticked `- [X]` line under `### Before you send`. The title prefix is what marks it, since a label you pass is dropped unless you have write access.
+2. Prefer the [submission form](https://github.com/hdkhosravian/SurfSense/issues/new?template=plugin-submit.yml). From a terminal, open it with `gh issue create --repo hdkhosravian/SurfSense --title "[plugin submission] <name>" --body-file <file>`. The body is the form's answers, each under `### <question>` as the form names it in [`plugin-submit.yml`](../../../.github/ISSUE_TEMPLATE/plugin-submit.yml), `_No response_` for a blank one, and the confirmation as a ticked `- [X]` line under `### Before you send`. The title prefix is what marks it, since a label you pass is dropped unless you have write access.
 3. Never invent tool names. Read every one from the server, signed in where it needs it (the MCP Inspector lists them), and put one per line under **Tool names**, including the ones that appear only after sign-in.
 4. Put no key, token, password or client secret anywhere: not in the issue, a pull request or a commit message.
 5. Read the bot's comment and fix each item by editing the issue body. Do not open a second issue.

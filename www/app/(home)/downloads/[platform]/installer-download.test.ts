@@ -23,8 +23,8 @@ import {
 	platformOfAsset,
 } from "@/features/downloads/app-release";
 
-const RELEASES = "https://github.com/MODSetter/SurfSense/releases/download";
-const LATEST = "https://github.com/MODSetter/SurfSense/releases/latest/download";
+const RELEASES = "https://github.com/hdkhosravian/SurfSense/releases/download";
+const LATEST = "https://github.com/hdkhosravian/SurfSense/releases/latest/download";
 const BROWSER =
 	"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 const ALL_FILES = new Set(Object.values(INSTALLER_FILES));
@@ -41,7 +41,7 @@ function request(
 ): NextRequest {
 	const headers: Record<string, string> = { "user-agent": init.userAgent ?? BROWSER };
 	if (init.country) headers["x-vercel-ip-country"] = init.country;
-	return new NextRequest(`https://www.surfsense.com${path}`, {
+	return new NextRequest(`https://www.lenzresearch.com${path}`, {
 		method: init.method ?? "GET",
 		headers,
 	});
@@ -97,29 +97,29 @@ test("a pinned release still in draft sends every link to Latest instead", async
 	// Vercel deploys the new pin while the release is still a draft, whose assets 404.
 	const redirect = redirectWith(publishedTags("2.2.2"));
 	const response = await redirect.GET(request("/downloads/windows?src=readme"), context("windows"));
-	assert.equal(response.headers.get("location"), `${LATEST}/SurfSense-Setup.exe`);
+	assert.equal(response.headers.get("location"), `${LATEST}/LenzResearch-Setup.exe`);
 	assert.equal((await redirect.counted())[0]?.version, "latest");
 });
 
 test("a release missing one platform's file sends that platform to Latest", async () => {
 	const partial: PublishedInstallers = new Map([
-		[`v${APP_RELEASE_VERSION}`, new Set(["SurfSense-Setup.exe"])],
+		[`v${APP_RELEASE_VERSION}`, new Set(["LenzResearch-Setup.exe"])],
 	]);
-	assert.equal(await locationOf("/downloads/mac", partial), `${LATEST}/SurfSense-arm64.dmg`);
+	assert.equal(await locationOf("/downloads/mac", partial), `${LATEST}/LenzResearch-arm64.dmg`);
 	assert.equal(
 		await locationOf("/downloads/windows", partial),
-		`${RELEASES}/v${APP_RELEASE_VERSION}/SurfSense-Setup.exe`
+		`${RELEASES}/v${APP_RELEASE_VERSION}/LenzResearch-Setup.exe`
 	);
 });
 
 test("with GitHub unreachable the link still reaches an installer", async () => {
-	assert.equal(await locationOf("/downloads/linux-deb", null), `${LATEST}/SurfSense.deb`);
+	assert.equal(await locationOf("/downloads/linux-deb", null), `${LATEST}/LenzResearch.deb`);
 	const response = await redirectWith(new Error("rate limited")).GET(
 		request("/downloads/linux-deb"),
 		context("linux-deb")
 	);
 	assert.equal(response.status, 302);
-	assert.equal(response.headers.get("location"), `${LATEST}/SurfSense.deb`);
+	assert.equal(response.headers.get("location"), `${LATEST}/LenzResearch.deb`);
 });
 
 test("a pinned tag at or after 2.0.2 keeps its build", async () => {
@@ -130,7 +130,7 @@ test("a pinned tag at or after 2.0.2 keeps its build", async () => {
 	]) {
 		assert.equal(
 			await locationOf(`/downloads/mac?v=${v}`, published),
-			`${RELEASES}/v${version}/SurfSense-arm64.dmg`,
+			`${RELEASES}/v${version}/LenzResearch-arm64.dmg`,
 			v
 		);
 	}
@@ -138,7 +138,7 @@ test("a pinned tag at or after 2.0.2 keeps its build", async () => {
 
 test("a tag that was never published goes to Latest", async () => {
 	for (const v of ["v2.0.4", "v10.0.0"]) {
-		assert.equal(await locationOf(`/downloads/mac?v=${v}`), `${LATEST}/SurfSense-arm64.dmg`, v);
+		assert.equal(await locationOf(`/downloads/mac?v=${v}`), `${LATEST}/LenzResearch-arm64.dmg`, v);
 	}
 });
 
@@ -157,7 +157,7 @@ test("an older, prerelease or malformed tag falls back to the pinned release", a
 	]) {
 		assert.equal(
 			await locationOf(`/downloads/windows?v=${encodeURIComponent(v)}`, published),
-			`${RELEASES}/v${APP_RELEASE_VERSION}/SurfSense-Setup.exe`,
+			`${RELEASES}/v${APP_RELEASE_VERSION}/LenzResearch-Setup.exe`,
 			v
 		);
 	}
@@ -165,13 +165,13 @@ test("an older, prerelease or malformed tag falls back to the pinned release", a
 
 test("only published releases count, never a draft", () => {
 	const published = parsePublishedInstallers([
-		{ tag_name: "v2.3.0", draft: true, assets: [{ name: "SurfSense-Setup.exe" }] },
-		{ tag_name: "v2.2.3", draft: false, assets: [{ name: "SurfSense-Setup.exe" }, {}] },
-		{ tag_name: "v2.2.2", assets: [{ name: "SurfSense-Setup.exe" }] },
+		{ tag_name: "v2.3.0", draft: true, assets: [{ name: "LenzResearch-Setup.exe" }] },
+		{ tag_name: "v2.2.3", draft: false, assets: [{ name: "LenzResearch-Setup.exe" }, {}] },
+		{ tag_name: "v2.2.2", assets: [{ name: "LenzResearch-Setup.exe" }] },
 		null,
 	]);
 	assert.deepEqual([...published.keys()], ["v2.2.3"]);
-	assert.deepEqual([...(published.get("v2.2.3") ?? [])], ["SurfSense-Setup.exe"]);
+	assert.deepEqual([...(published.get("v2.2.3") ?? [])], ["LenzResearch-Setup.exe"]);
 	assert.equal(parsePublishedInstallers({ message: "API rate limit exceeded" }).size, 0);
 });
 
@@ -213,14 +213,14 @@ test("a bot, a mail scanner or a HEAD is redirected but never counted", async ()
 		);
 		assert.equal(
 			response.headers.get("location"),
-			`${RELEASES}/v${APP_RELEASE_VERSION}/SurfSense-Setup.exe`
+			`${RELEASES}/v${APP_RELEASE_VERSION}/LenzResearch-Setup.exe`
 		);
 	}
 	const head = await redirect.HEAD(request("/downloads/mac", { method: "HEAD" }), context("mac"));
 	assert.equal(head.status, 302);
 	assert.equal(
 		head.headers.get("location"),
-		`${RELEASES}/v${APP_RELEASE_VERSION}/SurfSense-arm64.dmg`
+		`${RELEASES}/v${APP_RELEASE_VERSION}/LenzResearch-arm64.dmg`
 	);
 	assert.equal(head.headers.get("cache-control"), "no-store");
 	assert.deepEqual(await redirect.counted(), []);
@@ -234,7 +234,7 @@ test("analytics failing never costs the redirect", async () => {
 	assert.equal(response.status, 302);
 	assert.equal(
 		response.headers.get("location"),
-		`${RELEASES}/v${APP_RELEASE_VERSION}/SurfSense-Setup.exe`
+		`${RELEASES}/v${APP_RELEASE_VERSION}/LenzResearch-Setup.exe`
 	);
 });
 
@@ -246,7 +246,7 @@ test("an unknown platform goes back to the downloads page, uncounted", async () 
 			context(platform)
 		);
 		assert.equal(response.status, 302, platform);
-		assert.equal(response.headers.get("location"), "https://www.surfsense.com/downloads");
+		assert.equal(response.headers.get("location"), "https://www.lenzresearch.com/downloads");
 		assert.deepEqual(await redirect.counted(), [], platform);
 	}
 });
@@ -292,38 +292,38 @@ test("ordinary browsers are downloads", () => {
 });
 
 test("the grid's assets map back to their platforms", () => {
-	assert.equal(platformOfAsset("SurfSense-Setup.exe"), "windows");
-	assert.equal(platformOfAsset("SurfSense-arm64.dmg"), "mac");
-	assert.equal(platformOfAsset("SurfSense.AppImage"), "linux-appimage");
-	assert.equal(platformOfAsset("SurfSense.deb"), "linux-deb");
-	assert.equal(platformOfAsset("SurfSense.rpm"), "linux-rpm");
-	assert.equal(platformOfAsset("SurfSense-arm64.zip"), null);
+	assert.equal(platformOfAsset("LenzResearch-Setup.exe"), "windows");
+	assert.equal(platformOfAsset("LenzResearch-arm64.dmg"), "mac");
+	assert.equal(platformOfAsset("LenzResearch.AppImage"), "linux-appimage");
+	assert.equal(platformOfAsset("LenzResearch.deb"), "linux-deb");
+	assert.equal(platformOfAsset("LenzResearch.rpm"), "linux-rpm");
+	assert.equal(platformOfAsset("LenzResearch-arm64.zip"), null);
 	assert.equal(platformOfAsset("latest.yml"), null);
-	assert.equal(platformOfAsset("SurfSense.snap"), null);
+	assert.equal(platformOfAsset("LenzResearch.snap"), null);
 	assert.equal(platformOfAsset("install.sh"), null);
 	assert.equal(platformOfAsset("SHA256SUMS"), null);
 });
 
 test("the site offers each installer a person downloads, rpm included", () => {
 	for (const name of [
-		"SurfSense-Setup.exe",
-		"SurfSense-arm64.dmg",
-		"SurfSense.AppImage",
-		"SurfSense.deb",
-		"SurfSense.rpm",
+		"LenzResearch-Setup.exe",
+		"LenzResearch-arm64.dmg",
+		"LenzResearch.AppImage",
+		"LenzResearch.deb",
+		"LenzResearch.rpm",
 	]) {
 		assert.equal(isOfferedInstaller(name), true, name);
 	}
-	assert.equal(getAssetLabel("SurfSense.rpm"), "Linux (rpm)");
+	assert.equal(getAssetLabel("LenzResearch.rpm"), "Linux (rpm)");
 });
 
 test("update files, checksums, install scripts, the apt index and the snap stay off the site", () => {
 	// The snap installs from the Snap Store, and the rest are read by tools, not people.
 	for (const name of [
-		"SurfSense-arm64.zip",
-		"SurfSense-Setup.exe.blockmap",
+		"LenzResearch-arm64.zip",
+		"LenzResearch-Setup.exe.blockmap",
 		"stable-linux.yml",
-		"SurfSense.snap",
+		"LenzResearch.snap",
 		"SHA256SUMS",
 		"install.sh",
 		"install.ps1",
@@ -332,7 +332,7 @@ test("update files, checksums, install scripts, the apt index and the snap stay 
 		"Release",
 		"Release.gpg",
 		"InRelease",
-		"surfsense-archive-keyring.gpg",
+		"lenz-archive-keyring.gpg",
 	]) {
 		assert.equal(isOfferedInstaller(name), false, name);
 	}

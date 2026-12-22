@@ -21,11 +21,11 @@ function redirect(pathname: string) {
 test("each one-line install script resolves to the asset on GitHub's Latest release", () => {
 	assert.equal(
 		redirect("/install.sh")?.destination,
-		"https://github.com/MODSetter/SurfSense/releases/latest/download/install.sh"
+		"https://github.com/hdkhosravian/SurfSense/releases/latest/download/install.sh"
 	);
 	assert.equal(
 		redirect("/install.ps1")?.destination,
-		"https://github.com/MODSetter/SurfSense/releases/latest/download/install.ps1"
+		"https://github.com/hdkhosravian/SurfSense/releases/latest/download/install.ps1"
 	);
 });
 

@@ -42,8 +42,8 @@ export function ContactHero() {
 				Talk to the person who <span className="text-primary">builds it</span>
 			</h1>
 			<p className={cn(siteText.lede, "mx-auto mt-8 max-w-2xl")}>
-				SurfSense is free and open source, kept up by its creator as a side project, so there is no
-				ticket queue and no contact form that goes nowhere. Pick whichever of the three below
+				Lenz Research is free and open source, kept up by its creator as a side project, so there is
+				no ticket queue and no contact form that goes nowhere. Pick whichever of the three below
 				matches what you need.
 			</p>
 			<div className="mt-10 flex justify-center">
@@ -117,8 +117,8 @@ export function ContactBugReports() {
 				<div className="rounded-2xl bg-card px-6 py-10 md:px-12 md:py-14">
 					<h2 className={siteText.h2}>Reporting something broken</h2>
 					<p className={cn(siteText.body, "mt-6 max-w-3xl")}>
-						SurfSense runs on your machine, which means we cannot look at your logs, your index or
-						your model settings. Everything we know about a bug is what the report tells us.
+						Lenz Research runs on your machine, which means we cannot look at your logs, your index
+						or your model settings. Everything we know about a bug is what the report tells us.
 					</p>
 					<p className={cn(siteText.body, "mt-3 max-w-3xl")}>
 						Four details turn a report into a fix rather than a round trip. Nothing here asks for

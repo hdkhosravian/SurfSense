@@ -1,7 +1,7 @@
 /**
  * The desktop release this site links to, and how its assets are named.
  *
- * `APP_RELEASE_VERSION` is written by `surfsense_local/scripts/bump-version.sh`.
+ * `APP_RELEASE_VERSION` is written by `lenz_local/scripts/bump-version.sh`.
  * It lives here because Vercel builds from `www/` as the root directory,
  * so nothing outside it is a dependency the build can rely on.
  *
@@ -13,7 +13,7 @@ export const APP_RELEASE_VERSION = "2.4.0";
 export const APP_RELEASE_TAG = `v${APP_RELEASE_VERSION}`;
 
 /** The full list, for readers who want an older release or the changelog. */
-export const GITHUB_RELEASES_URL = "https://github.com/MODSetter/SurfSense/releases";
+export const GITHUB_RELEASES_URL = "https://github.com/hdkhosravian/SurfSense/releases";
 
 export interface ReleaseAsset {
 	name: string;
@@ -57,11 +57,11 @@ export function getAssetLabel(name: string): string {
  * already linked.
  */
 export const INSTALLER_FILES = {
-	windows: "SurfSense-Setup.exe",
-	mac: "SurfSense-arm64.dmg",
-	"linux-appimage": "SurfSense.AppImage",
-	"linux-deb": "SurfSense.deb",
-	"linux-rpm": "SurfSense.rpm",
+	windows: "LenzResearch-Setup.exe",
+	mac: "LenzResearch-arm64.dmg",
+	"linux-appimage": "LenzResearch.AppImage",
+	"linux-deb": "LenzResearch.deb",
+	"linux-rpm": "LenzResearch.rpm",
 } as const;
 
 export type InstallerPlatform = keyof typeof INSTALLER_FILES;

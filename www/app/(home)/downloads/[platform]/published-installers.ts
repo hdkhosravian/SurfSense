@@ -5,7 +5,7 @@ export type PublishedInstallers = ReadonlyMap<string, ReadonlySet<string>>;
  * The newest 30 releases, about 0.9 MB, under the 2 MB a cached fetch may hold.
  * A tag older than that falls back to Latest, which is still a working installer.
  */
-const RELEASES_API = "https://api.github.com/repos/MODSetter/SurfSense/releases?per_page=30";
+const RELEASES_API = "https://api.github.com/repos/hdkhosravian/SurfSense/releases?per_page=30";
 
 /** Drafts are skipped: their assets 404 for anyone but the repository's maintainers. */
 export function parsePublishedInstallers(data: unknown): PublishedInstallers {

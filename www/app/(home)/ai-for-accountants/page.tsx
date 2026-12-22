@@ -47,31 +47,31 @@ const PAGE: AudiencePageMeta = {
 		"ai for audit",
 		"private ai for accountants",
 	],
-	imageAlt: "SurfSense, private AI for accountants",
+	imageAlt: "Lenz Research, private AI for accountants",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
 
 const QUESTIONS: AudienceQuestion[] = [
 	{
-		question: "Does SurfSense connect to QuickBooks or Xero?",
+		question: "Does Lenz Research connect to QuickBooks or Xero?",
 		answer:
-			"No. SurfSense reads the files you add: PDF, Word, Excel and PowerPoint files, scans and photos, and web pages. Export a report from your accounting software as a PDF or an Excel file, and add it to Sources.",
+			"No. Lenz Research reads the files you add: PDF, Word, Excel and PowerPoint files, scans and photos, and web pages. Export a report from your accounting software as a PDF or an Excel file, and add it to Sources.",
 	},
 	{
 		question: "Is client data uploaded?",
 		answer:
-			"Not with a local model: SurfSense keeps your files, its index and your chats on your computer, and sends nothing. With a hosted model you choose, that provider receives only what each request needs, such as the question and the passages behind it.",
+			"Not with a local model: Lenz Research keeps your files, its index and your chats on your computer, and sends nothing. With a hosted model you choose, that provider receives only what each request needs, such as the question and the passages behind it.",
 	},
 	{
-		question: "Is SurfSense free for an accounting firm?",
+		question: "Is Lenz Research free for an accounting firm?",
 		answer:
 			"Yes. The app, every update and its jobs, such as the security questionnaire, are free for any use, client work included, with no licence and no account.",
 	},
 	{
-		question: "Does SurfSense work offline?",
+		question: "Does Lenz Research work offline?",
 		answer:
-			"Yes, with a local model. SurfSense installs with a model runner built in, and once a model is downloaded it answers questions about the sources you already added with no network connection. A hosted model needs the internet.",
+			"Yes, with a local model. Lenz Research installs with a model runner built in, and once a model is downloaded it answers questions about the sources you already added with no network connection. A hosted model needs the internet.",
 	},
 ];
 
@@ -84,7 +84,7 @@ export default function AiForAccountantsPage() {
 				badge="AI for accountants"
 				title="Private AI for accountants: client files stay on"
 				highlight="your computer"
-				lede="SurfSense is a free, open-source AI app that runs on your own computer. Add returns, statements, ledgers and engagement letters, ask questions with a citation for every point, and turn them into reports, spreadsheets and client decks. With a local model, nothing is sent anywhere."
+				lede="Lenz Research is a free, open-source AI app that runs on your own computer. Add returns, statements, ledgers and engagement letters, ask questions with a citation for every point, and turn them into reports, spreadsheets and client decks. With a local model, nothing is sent anywhere."
 				note="The security questionnaire job, for the clients who send you one, is free too."
 				link={{ label: "See pricing", href: "/pricing" }}
 			/>
@@ -105,16 +105,17 @@ export default function AiForAccountantsPage() {
 				heading="Can accountants use AI with client financial data?"
 				points={[
 					"Client files stay in a folder you control",
-					"No SurfSense account, server or copy",
+					"No Lenz Research account, server or copy",
 					"A local model sends nothing anywhere",
 					"A hosted model gets only what a request needs",
 					"Open source, so your IT provider can check it",
 				]}
 			>
 				<p>
-					It turns on where the data goes, so here is exactly where it goes. SurfSense keeps its
-					index, your chats and everything it makes in a folder on your computer. There is no
-					SurfSense account and no SurfSense server, so we never hold a copy of a client's figures.
+					It turns on where the data goes, so here is exactly where it goes. Lenz Research keeps its
+					index, your chats and everything it makes in a folder on your computer. There is no Lenz
+					Research account and no Lenz Research server, so we never hold a copy of a client's
+					figures.
 				</p>
 				<p>
 					With a model that runs on your computer, nothing leaves it. With a hosted model you
@@ -123,7 +124,7 @@ export default function AiForAccountantsPage() {
 				</p>
 				<p>
 					Whether a workflow fits your firm's own security plan and obligations is yours to judge.
-					What SurfSense can tell you is where every file is.
+					What Lenz Research can tell you is where every file is.
 				</p>
 			</AudienceAnswer>
 

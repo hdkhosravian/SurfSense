@@ -1,0 +1,29 @@
+{
+  "schema": "lenz-job-pack/1",
+  "id": "lenz-contract-redline",
+  "version": "0.1.1",
+  "name": "Contract redline",
+  "publisher": "Lenz Research",
+  "description": "Reviews a counterparty's Word contract against your firm's own playbook and returns a revised copy with tracked changes and comments.",
+  "access": "paid",
+  "license_file": "LICENSE.md",
+  "jobs": [
+    {
+      "key": "contract-redline",
+      "name": "Contract redline",
+      "description": "Review a Word contract (.docx), such as an NDA, against the firm's playbook and redline it with tracked changes.",
+      "runner": "word-clauses/1",
+      "config": "jobs/contract-redline/job.json",
+      "skill": "skills/lenz-job-contract-redline",
+      "entitlement": "JOB_CONTRACT_REDLINE"
+    }
+  ],
+  "files": {
+    "jobs/contract-redline/job.json": "362287c525b4d8afd0ccf724755ca8a6487c7293878d3d9123b292986a7ddc1c",
+    "jobs/contract-redline/prompts/point.md": "7602bd4fecea37ba9325549cfac5c2fca04facd739ad209ef4de345b96d6e975",
+    "jobs/contract-redline/prompts/repair.md": "7c39561882282608758ea6bba9174a94b8dd6a60485985f6ec8961316d0d0d76",
+    "jobs/contract-redline/prompts/system.md": "86a88321019bac04322bfa9b59c389532e522179f759be68e618cd27b1ac573f",
+    "LICENSE.md": "697f78336d9cb935d3a45802071b92a6fbbc4bab139e1738f0112271e591765e",
+    "skills/lenz-job-contract-redline/SKILL.md": "597a96a70d70bcd4f0ac46bc8421d9699ab10031725d247e2efa712d6e6c0c5e"
+  }
+}

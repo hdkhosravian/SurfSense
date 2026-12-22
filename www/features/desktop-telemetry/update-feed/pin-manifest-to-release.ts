@@ -1,9 +1,9 @@
 import { APP_VERSION } from "../desktop-dimensions";
 
-const RELEASE_DOWNLOAD = "https://github.com/MODSetter/SurfSense/releases/download";
+const RELEASE_DOWNLOAD = "https://github.com/hdkhosravian/SurfSense/releases/download";
 // electron-builder lists the rpm in stable-linux.yml beside the deb; the snap,
 // which updates from the Snap Store, is in no manifest.
-const RELEASE_FILE = /^SurfSense[-A-Za-z0-9._]*\.(exe|zip|dmg|AppImage|deb|rpm)$/;
+const RELEASE_FILE = /^LenzResearch[-A-Za-z0-9._]*\.(exe|zip|dmg|AppImage|deb|rpm)$/;
 
 const SHA512 = /^[A-Za-z0-9+/]{86}==$/;
 const BYTE_COUNT = /^[0-9]{1,13}$/;
@@ -102,7 +102,7 @@ function checkStructure(lines: Line[]): string {
 function releaseFileUrl(value: string, version: string): string {
 	const prefix = `${RELEASE_DOWNLOAD}/v${version}/`;
 	const name = value.startsWith(prefix) ? value.slice(prefix.length) : value;
-	if (!RELEASE_FILE.test(name)) throw new Error("a file is not a SurfSense release file");
+	if (!RELEASE_FILE.test(name)) throw new Error("a file is not a Lenz Research release file");
 	return `${prefix}${name}`;
 }
 

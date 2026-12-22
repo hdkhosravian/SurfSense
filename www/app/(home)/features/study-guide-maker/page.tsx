@@ -45,7 +45,7 @@ const PAGE: AudiencePageMeta = {
 		"notebooklm for studying",
 		"ai study guide",
 	],
-	imageAlt: "SurfSense study guide maker",
+	imageAlt: "Lenz Research study guide maker",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
@@ -54,7 +54,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Is the study guide maker free?",
 		answer:
-			"Yes. SurfSense and every update are free, with no account and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
+			"Yes. Lenz Research and every update are free, with no account and no usage cap. You only pay a provider if you choose to connect a hosted model of your own.",
 	},
 	{
 		question: "Does it work offline?",
@@ -64,7 +64,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "What can I make a study guide from?",
 		answer:
-			"PDF, Word, PowerPoint and Excel files, scanned pages and photos, which SurfSense reads with text recognition, and recordings, which it transcribes on your laptop once you download a speech recognition model.",
+			"PDF, Word, PowerPoint and Excel files, scanned pages and photos, which Lenz Research reads with text recognition, and recordings, which it transcribes on your laptop once you download a speech recognition model.",
 	},
 ];
 
@@ -77,13 +77,13 @@ export default function StudyGuideMakerPage() {
 				badge="Study guide maker"
 				title="Turn your notes and PDFs into a study guide, flashcards and"
 				highlight="a quiz"
-				lede="SurfSense makes a study guide from the PDFs, Word files, slides and notes you already have: a written summary, a flashcard deck and a practice quiz, all from the same sources. It runs on your own laptop, it's free, and with the free local model nothing is sent anywhere."
+				lede="Lenz Research makes a study guide from the PDFs, Word files, slides and notes you already have: a written summary, a flashcard deck and a practice quiz, all from the same sources. It runs on your own laptop, it's free, and with the free local model nothing is sent anywhere."
 				link={{ label: "Make flashcards", href: FLASHCARDS_URL }}
 			/>
 
 			<AudienceSteps
 				badge="How it works"
-				heading="How to make a study guide with SurfSense"
+				heading="How to make a study guide with Lenz Research"
 				video="study-materials"
 				steps={[
 					{
@@ -112,23 +112,23 @@ export default function StudyGuideMakerPage() {
 					{
 						heading: "Can AI create study guides from PDFs?",
 						icon: File02Icon,
-						body: "Yes. SurfSense reads your PDFs, scanned pages included, and writes a summary of the parts you pick, with a flashcard deck and a quiz from the same pages.",
+						body: "Yes. Lenz Research reads your PDFs, scanned pages included, and writes a summary of the parts you pick, with a flashcard deck and a quiz from the same pages.",
 						link: { label: "Quiz generator", href: QUIZ_URL },
 					},
 					{
 						heading: "How can I create my own study guide?",
 						icon: Notebook01Icon,
-						body: "By hand: list the key terms and ideas of each topic, summarise them in your own words, and test yourself. SurfSense drafts all three from your sources, so your time goes on checking and learning.",
+						body: "By hand: list the key terms and ideas of each topic, summarise them in your own words, and test yourself. Lenz Research drafts all three from your sources, so your time goes on checking and learning.",
 					},
 					{
 						heading: "Can ChatGPT create a study guide?",
 						icon: BubbleChatIcon,
-						body: "Yes, from what you paste or upload, which goes to OpenAI's servers. SurfSense makes one from every source you tick, on your own laptop, and keeps it in your workspace with the rest.",
+						body: "Yes, from what you paste or upload, which goes to OpenAI's servers. Lenz Research makes one from every source you tick, on your own laptop, and keeps it in your workspace with the rest.",
 					},
 					{
 						heading: "NotebookLM for studying, offline",
 						icon: WifiOffIcon,
-						body: "SurfSense works like NotebookLM: add sources, ask questions with citations, and make study material from them. It runs on your laptop instead of Google's servers, needs no Google account, and works offline with a local model.",
+						body: "Lenz Research works like NotebookLM: add sources, ask questions with citations, and make study material from them. It runs on your laptop instead of Google's servers, needs no Google account, and works offline with a local model.",
 					},
 				]}
 			/>
@@ -138,7 +138,7 @@ export default function StudyGuideMakerPage() {
 					The same steps make a study guide for a class: a summary of the unit, a deck of flashcards
 					and a quiz to check it, from your own materials.{" "}
 					<Link className={siteText.link} href={TEACHERS_URL}>
-						See what SurfSense does for teachers
+						See what Lenz Research does for teachers
 					</Link>
 					.
 				</p>

@@ -9,7 +9,7 @@
 
 import type { Icon } from "@/components/ui/icons";
 
-export const REPO_URL = "https://github.com/MODSetter/SurfSense";
+export const REPO_URL = "https://github.com/hdkhosravian/SurfSense";
 export const DISCORD_URL = "https://discord.gg/ejRNvftDp9";
 export const DOWNLOADS_URL = "/downloads";
 /** The inbox the contact and pricing pages give out. */

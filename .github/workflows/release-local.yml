@@ -454,7 +454,7 @@ jobs:
           case "$RUNNER_OS" in
             Linux) DIR=release/linux-unpacked/resources/opencode ;;
             Windows) DIR=release/win-unpacked/resources/opencode ;;
-            macOS) DIR=release/mac-arm64/Lenz Research.app/Contents/Resources/opencode ;;
+            macOS) DIR=release/mac-arm64/LenzResearch.app/Contents/Resources/opencode ;;
           esac
           node ../runtimes/opencode/check-stage.mjs "$DIR"
 
@@ -519,7 +519,7 @@ jobs:
           set -e
           case "$RUNNER_OS" in
             Windows) DIR=release/win-unpacked/resources/llamacpp; SERVER=./llama-server.exe ;;
-            macOS) DIR=release/mac-arm64/Lenz Research.app/Contents/Resources/llamacpp; SERVER=./llama-server ;;
+            macOS) DIR=release/mac-arm64/LenzResearch.app/Contents/Resources/llamacpp; SERVER=./llama-server ;;
           esac
           if [ "$RUNNER_OS" = "macOS" ]; then
             codesign --display --verbose=2 "$DIR/llama-server" 2>&1 | grep -E "^(Authority|TeamIdentifier|Runtime)" || true
@@ -628,16 +628,16 @@ jobs:
           MNT=$(mktemp -d)
           time hdiutil attach "$DMG" -nobrowse -readonly -noautoopen -mountpoint "$MNT"
           trap 'hdiutil detach "$MNT" -force >/dev/null 2>&1 || true' EXIT
-          test -d "$MNT/Lenz Research.app"
-          codesign --verify --deep --strict --verbose=2 "$MNT/Lenz Research.app"
-          if codesign -dv --verbose=2 "$MNT/Lenz Research.app" 2>&1 | grep -q '^Authority=Developer ID Application:'; then
-            node scripts/mac-signing/designated-requirement.mjs "$MNT/Lenz Research.app"
-            spctl -a -vv -t exec "$MNT/Lenz Research.app"
-            xcrun stapler validate "$MNT/Lenz Research.app"
+          test -d "$MNT/LenzResearch.app"
+          codesign --verify --deep --strict --verbose=2 "$MNT/LenzResearch.app"
+          if codesign -dv --verbose=2 "$MNT/LenzResearch.app" 2>&1 | grep -q '^Authority=Developer ID Application:'; then
+            node scripts/mac-signing/designated-requirement.mjs "$MNT/LenzResearch.app"
+            spctl -a -vv -t exec "$MNT/LenzResearch.app"
+            xcrun stapler validate "$MNT/LenzResearch.app"
             UNZIPPED=$(mktemp -d)
             ditto -x -k release/LenzResearch-arm64.zip "$UNZIPPED"
-            codesign --verify --deep --strict --verbose=2 "$UNZIPPED/Lenz Research.app"
-            node scripts/mac-signing/designated-requirement.mjs "$UNZIPPED/Lenz Research.app"
+            codesign --verify --deep --strict --verbose=2 "$UNZIPPED/LenzResearch.app"
+            node scripts/mac-signing/designated-requirement.mjs "$UNZIPPED/LenzResearch.app"
             rm -rf "$UNZIPPED"
           elif [ "${{ github.event_name }}" = "push" ]; then
             echo "::error::a tag's Mac app must be Developer ID signed: Gatekeeper and every installed app's updater would refuse this one"
@@ -646,10 +646,10 @@ jobs:
             echo "::notice::not Developer ID signed: the designated requirement, Gatekeeper and notarization are not checked"
           fi
           COPY=$(mktemp -d)
-          time ditto "$MNT/Lenz Research.app" "$COPY/Lenz Research.app"
+          time ditto "$MNT/LenzResearch.app" "$COPY/LenzResearch.app"
           # The backend a Mac user launches: stripped, then signed with the
           # hardened runtime. Every frozen check above ran it before signing.
-          BIN="$COPY/Lenz Research.app/Contents/Resources/backend/lenz-backend"
+          BIN="$COPY/LenzResearch.app/Contents/Resources/backend/lenz-backend"
           test -x "$BIN"
           "$BIN" --check-retrieval-runtime
           "$BIN" --check-vision-runtime
@@ -912,7 +912,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          unsquashfs -l Lenz Research.snap > "$RUNNER_TEMP/snap-files.txt"
+          unsquashfs -l LenzResearch.snap > "$RUNNER_TEMP/snap-files.txt"
           grep -qx 'squashfs-root/app/lenz-local' "$RUNNER_TEMP/snap-files.txt"
           # Strict confinement runs it with --no-sandbox, so the setuid helper must be gone.
           if grep -q '/chrome-sandbox$' "$RUNNER_TEMP/snap-files.txt"; then
@@ -921,9 +921,9 @@ jobs:
           if grep -qE '/resources/(package-type|app-update\.yml)$' "$RUNNER_TEMP/snap-files.txt"; then
             echo "::error::the snap carries an electron-updater file; the store updates it"; exit 1
           fi
-          SNAP_YAML=$(unsquashfs -cat Lenz Research.snap meta/snap.yaml)
+          SNAP_YAML=$(unsquashfs -cat LenzResearch.snap meta/snap.yaml)
           grep -qx 'confinement: strict' <<<"$SNAP_YAML"
-          INFO=$(snap info ./Lenz Research.snap)
+          INFO=$(snap info ./LenzResearch.snap)
           echo "$INFO"
           grep -qE '^name:[[:space:]]+lenz-local$' <<<"$INFO"
           grep -qE "^version:[[:space:]]+${VERSION}([[:space:]]|$)" <<<"$INFO"
@@ -932,7 +932,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: lenz-local-snap
-          path: lenz_local/electron/release/Lenz Research.snap
+          path: lenz_local/electron/release/LenzResearch.snap
           compression-level: 0
           if-no-files-found: error
 
@@ -953,7 +953,7 @@ jobs:
         working-directory: lenz_local/electron/release
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
-        run: snapcraft upload --release=candidate Lenz Research.snap
+        run: snapcraft upload --release=candidate LenzResearch.snap
 
   # While the release is still a draft, after every upload above: the install
   # scripts, the apt repository built from the deb on the draft, and last
@@ -1017,8 +1017,8 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends apt-utils
           fi
-          gh release download "$TAG" --pattern Lenz Research.deb --dir "$RUNNER_TEMP/deb"
-          bash lenz_local/packaging/apt/build-apt-repo.sh "$RUNNER_TEMP/deb/Lenz Research.deb" "$RUNNER_TEMP/apt"
+          gh release download "$TAG" --pattern LenzResearch.deb --dir "$RUNNER_TEMP/deb"
+          bash lenz_local/packaging/apt/build-apt-repo.sh "$RUNNER_TEMP/deb/LenzResearch.deb" "$RUNNER_TEMP/apt"
           gh release upload "$TAG" "$RUNNER_TEMP"/apt/* --clobber
 
       # Drafts are missing from /releases/tags/<tag>, so the list is read whole.
@@ -1041,7 +1041,7 @@ jobs:
           cp lenz_local/packaging/install/install.sh lenz_local/packaging/install/install.ps1 "$RUNNER_TEMP/held/"
           if [ -d "$RUNNER_TEMP/apt" ]; then
             cp "$RUNNER_TEMP"/apt/* "$RUNNER_TEMP/held/"
-            ln "$RUNNER_TEMP/deb/Lenz Research.deb" "$RUNNER_TEMP/held/Lenz Research.deb"
+            ln "$RUNNER_TEMP/deb/LenzResearch.deb" "$RUNNER_TEMP/held/LenzResearch.deb"
           fi
           (cd "$RUNNER_TEMP/held" && sha256sum --check --ignore-missing "$RUNNER_TEMP/SHA256SUMS")
           gh release upload "$TAG" "$RUNNER_TEMP/SHA256SUMS" --clobber

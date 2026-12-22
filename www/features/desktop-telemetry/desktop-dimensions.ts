@@ -38,11 +38,11 @@ export type UpdateCheckDimensions = {
 	os: string;
 };
 
-/** Reads the three X-SurfSense-* headers, folding anything unexpected into one bucket. */
+/** Reads the three X-Lenz-* headers, folding anything unexpected into one bucket. */
 export function readUpdateCheckDimensions(headers: Headers): UpdateCheckDimensions {
-	const version = headers.get("x-surfsense-version");
-	const platform = headers.get("x-surfsense-platform");
-	const os = headers.get("x-surfsense-os");
+	const version = headers.get("x-lenz-version");
+	const platform = headers.get("x-lenz-platform");
+	const os = headers.get("x-lenz-os");
 	return {
 		app_version: isAppVersion(version) ? version : "invalid",
 		platform: isDesktopPlatform(platform) ? platform : "other",

@@ -7,8 +7,8 @@ import { TOP_ANNOUNCEMENT_ENABLED } from "@/features/announcements/announcement-
 /** The one announcement on the homepage; change the copy and link here. */
 const ANNOUNCEMENT = {
 	tag: "New",
-	text: "SurfSense is moving to a local app",
-	href: "/announcements/2026-09-18-surfsense-2-desktop-app",
+	text: "Lenz Research is moving to a local app",
+	href: "/announcements/2026-09-18-lenz-2-desktop-app",
 };
 
 /**

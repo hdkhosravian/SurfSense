@@ -45,7 +45,7 @@ const page = await browser.newPage({
 	deviceScaleFactor: 2,
 });
 await page.addInitScript((apiUrl) => {
-	window.surfsense = {
+	window.lenz = {
 		apiUrl,
 		platform: "win32",
 		updates: {

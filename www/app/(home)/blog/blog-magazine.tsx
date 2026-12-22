@@ -55,7 +55,7 @@ export function BlogWithSearchMagazine({ blogs }: { blogs: BlogEntry[] }) {
 		<section className={sectionSpacing.foot}>
 			<div className={cn("text-center", sectionSpacing.head)}>
 				<HomeBadge>Blog</HomeBadge>
-				<h1 className={cn(siteText.display, "mt-4")}>From the SurfSense team</h1>
+				<h1 className={cn(siteText.display, "mt-4")}>From the Lenz Research team</h1>
 				<p className={cn(siteText.lede, "mx-auto mt-6 max-w-2xl")}>
 					Product updates, benchmarks and guides to keeping your AI private.
 				</p>

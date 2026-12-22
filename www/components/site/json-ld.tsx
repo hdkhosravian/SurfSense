@@ -15,13 +15,13 @@ export function OrganizationJsonLd() {
 			data={{
 				"@context": "https://schema.org",
 				"@type": "Organization",
-				name: "SurfSense",
-				url: "https://www.surfsense.com",
-				logo: "https://www.surfsense.com/logo.png",
+				name: "Lenz Research",
+				url: "https://www.lenzresearch.com",
+				logo: "https://www.lenzresearch.com/logo.png",
 				description:
-					"SurfSense is an open-source NotebookLM alternative for AI agents. It researches the live web with structured data through one API or MCP server.",
+					"Lenz Research is an open-source NotebookLM alternative for AI agents. It researches the live web with structured data through one API or MCP server.",
 				sameAs: [
-					"https://github.com/MODSetter/SurfSense",
+					"https://github.com/hdkhosravian/SurfSense",
 					"https://discord.gg/ejRNvftDp9",
 					"https://www.reddit.com/r/SurfSenseAI/",
 					"https://www.linkedin.com/company/surfsense/",
@@ -42,15 +42,15 @@ export function WebSiteJsonLd() {
 			data={{
 				"@context": "https://schema.org",
 				"@type": "WebSite",
-				name: "SurfSense",
-				url: "https://www.surfsense.com",
+				name: "Lenz Research",
+				url: "https://www.lenzresearch.com",
 				description:
-					"SurfSense is an open-source NotebookLM alternative for AI agents, an open web research platform with live data connectors served through one API or MCP server.",
+					"Lenz Research is an open-source NotebookLM alternative for AI agents, an open web research platform with live data connectors served through one API or MCP server.",
 				potentialAction: {
 					"@type": "SearchAction",
 					target: {
 						"@type": "EntryPoint",
-						urlTemplate: "https://www.surfsense.com/docs?search={search_term_string}",
+						urlTemplate: "https://www.lenzresearch.com/docs?search={search_term_string}",
 					},
 					"query-input": "required name=search_term_string",
 				},
@@ -65,7 +65,7 @@ export function SoftwareApplicationJsonLd() {
 			data={{
 				"@context": "https://schema.org",
 				"@type": "SoftwareApplication",
-				name: "SurfSense",
+				name: "Lenz Research",
 				applicationCategory: "BusinessApplication",
 				operatingSystem: "Windows, macOS, Linux, Web",
 				offers: {
@@ -76,9 +76,9 @@ export function SoftwareApplicationJsonLd() {
 						"Free self-hosted from the open-source repo; cloud starts with $5 of free credit, then pay as you go",
 				},
 				description:
-					"SurfSense is an open-source NotebookLM alternative for AI agents. It researches the live web with platform-native connectors for Reddit, YouTube, TikTok, Amazon, Walmart, Google Maps, Google Search, and any page on the open web, through one API or MCP server.",
-				url: "https://www.surfsense.com",
-				downloadUrl: "https://github.com/MODSetter/SurfSense/releases",
+					"Lenz Research is an open-source NotebookLM alternative for AI agents. It researches the live web with platform-native connectors for Reddit, YouTube, TikTok, Amazon, Walmart, Google Maps, Google Search, and any page on the open web, through one API or MCP server.",
+				url: "https://www.lenzresearch.com",
+				downloadUrl: "https://github.com/hdkhosravian/SurfSense/releases",
 				featureList: [
 					"Platform-native connectors: Reddit, YouTube, TikTok, Amazon, Walmart, Google Maps, Google Search, Web Crawl",
 					"MCP server that exposes every connector as a native agent tool",
@@ -130,13 +130,13 @@ export function ArticleJsonLd({
 				},
 				publisher: {
 					"@type": "Organization",
-					name: "SurfSense",
+					name: "Lenz Research",
 					logo: {
 						"@type": "ImageObject",
-						url: "https://www.surfsense.com/logo.png",
+						url: "https://www.lenzresearch.com/logo.png",
 					},
 				},
-				image: image || "https://www.surfsense.com/og-image.png",
+				image: image || "https://www.lenzresearch.com/og-image.png",
 				mainEntityOfPage: {
 					"@type": "WebPage",
 					"@id": url,

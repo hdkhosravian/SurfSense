@@ -1,6 +1,6 @@
 # www
 
-The site at `www.surfsense.com`, built by Vercel from this folder. Next.js App Router, `pnpm`, Biome. Root `AGENTS.md` owns organization and TDD.
+The site at `www.lenzresearch.com`, built by Vercel from this folder. Next.js App Router, `pnpm`, Biome. Root `AGENTS.md` owns organization and TDD.
 
 Package manager is **pnpm**, not npm or yarn.
 
@@ -30,10 +30,10 @@ New code starts beside the route that uses it and moves to `features/` when a se
 
 ## User docs
 
-`content/docs/v2/` is the SurfSense 2.0 user guide at `/docs/v2`. `content/docs/legacy/` documents the final self-hosted release and takes fixes only, no new pages.
+`content/docs/v2/` is the Lenz Research 2.0 user guide at `/docs/v2`. `content/docs/legacy/` documents the final self-hosted release and takes fixes only, no new pages.
 
 - Readers are users, not engineers. No internals, repo paths or ADR numbers.
-- Quote interface labels exactly as `surfsense_local/frontend/translations/en.json` has them, as Settings › Models.
+- Quote interface labels exactly as `lenz_local/frontend/translations/en.json` has them, as Settings › Models.
 - No em dashes, en dashes or spaced hyphens in prose.
 - Leave out numbers that change every release, such as model counts, sizes and benchmarks. The changelog carries them.
 - Each folder's `meta.json` orders its pages; `---Label---` is a group heading. Folders are one level deep.

@@ -5,7 +5,7 @@ import { cn } from "@/components/ui/cn";
 const LAST_ROW = COMPARE_ROWS.length - 1;
 
 /**
- * The full matrix in a card, with the SurfSense column raised as a white
+ * The full matrix in a card, with the Lenz Research column raised as a white
  * column of its own, the way a pricing table marks its recommended plan.
  *
  * A real `<table>`, because the brief wants a comparison an AI Overview can
@@ -16,7 +16,9 @@ export function CompareTable() {
 	return (
 		<div className="rounded-2xl border border-border bg-card px-4 py-5 shadow-xs md:px-8 md:py-6">
 			<table className="w-full border-separate border-spacing-0 text-sm">
-				<caption className="sr-only">SurfSense compared with NotebookLM and Open Notebook</caption>
+				<caption className="sr-only">
+					Lenz Research compared with NotebookLM and Open Notebook
+				</caption>
 				<thead>
 					<tr>
 						<th scope="col" className="w-40 lg:w-48">

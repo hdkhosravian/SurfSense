@@ -5,7 +5,7 @@ name: lenz
 
 services:
   lenz:
-    image: ${LENZ_IMAGE:-ghcr.io/modsetter/lenz}:${LENZ_VERSION:-latest}${LENZ_VARIANT:+-${LENZ_VARIANT}}
+    image: ${LENZ_IMAGE:-ghcr.io/hdkhosravian/lenz}:${LENZ_VERSION:-latest}${LENZ_VARIANT:+-${LENZ_VARIANT}}
     ports:
       # Every network the server is on, behind the password (ADR 0074);
       # LENZ_BIND=127.0.0.1 keeps it to this machine.

@@ -8,7 +8,7 @@ import { cn } from "@/components/ui/cn";
 import { Search01Icon } from "@/components/ui/icons";
 import { PluginCard } from "./plugin-card";
 import { PluginLine } from "./plugin-line";
-import { FEATURED_IDS, type PluginListing, SURFSENSE_PLUGINS } from "./plugin-list";
+import { FEATURED_IDS, LENZ_PLUGINS, type PluginListing } from "./plugin-list";
 
 function matches(plugin: PluginListing, query: string) {
 	const haystack = `${plugin.name} ${plugin.description} ${plugin.author}`.toLowerCase();
@@ -71,7 +71,7 @@ export function PluginBrowser({
 }) {
 	const [query, setQuery] = useState("");
 	const deferredQuery = useDeferredValue(query.trim());
-	const allPlugins = [...SURFSENSE_PLUGINS, ...registryPlugins];
+	const allPlugins = [...LENZ_PLUGINS, ...registryPlugins];
 	const featured = FEATURED_IDS.flatMap((id) => allPlugins.filter((plugin) => plugin.id === id));
 	const results = deferredQuery
 		? allPlugins.filter((plugin) => matches(plugin, deferredQuery))
@@ -138,16 +138,16 @@ export function PluginBrowser({
 						layout="cards"
 					/>
 					<PluginRow
-						id="plugins-surfsense-label"
-						title="By SurfSense"
+						id="plugins-lenz-label"
+						title="By Lenz Research"
 						subtitle={"Made by us, built into the app and free. No licence needed."}
-						plugins={SURFSENSE_PLUGINS}
+						plugins={LENZ_PLUGINS}
 					/>
 					{registryPlugins.length > 0 ? (
 						<PluginRow
 							id="plugins-third-party-label"
 							title="From other publishers"
-							subtitle="Plugins other companies publish. No SurfSense licence needed."
+							subtitle="Plugins other companies publish. No Lenz Research licence needed."
 							plugins={registryPlugins}
 						/>
 					) : null}

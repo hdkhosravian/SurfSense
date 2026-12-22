@@ -1,6 +1,6 @@
 # Contract 3: export bundle
 
-One ZIP carrying a user's whole hosted account to the local app: every workspace, every ready document as markdown, folder structure, and chat threads. Markdown only: original uploads, generated artifacts, tool calls, agent steps, and live citation links do not travel. The export step on the `/sunset` page says so. In the app, the info tooltip beside Import from SurfSense cloud in Settings says original files and generated artifacts stay in the cloud.
+One ZIP carrying a user's whole hosted account to the local app: every workspace, every ready document as markdown, folder structure, and chat threads. Markdown only: original uploads, generated artifacts, tool calls, agent steps, and live citation links do not travel. The export step on the `/sunset` page says so. In the app, the info tooltip beside Import from Lenz Research cloud in Settings says original files and generated artifacts stay in the cloud.
 
 ## Layout
 
@@ -18,7 +18,7 @@ workspaces/<workspace_id>/chats.json
 
 ```json
 {
-  "format": "surfsense-export/1",
+  "format": "lenz-export/1",
   "exported_at": "2026-09-10T08:00:00+00:00",
   "workspaces": [
     {
@@ -45,7 +45,7 @@ workspaces/<workspace_id>/chats.json
 
 | Field | Rules |
 |---|---|
-| `format` | Exactly `surfsense-export/1`. Import rejects any other value. Bumped only by a change to this file. |
+| `format` | Exactly `lenz-export/1`. Import rejects any other value. Bumped only by a change to this file. |
 | `exported_at`, `created_at` | ISO 8601 with UTC offset, as the exporter's `isoformat()` already emits. |
 | `id` | Hosted integer ids, for `document_metadata.cloud` on the local side. Never reused as local ids. |
 | `name`, `title` | Original strings, unsanitised. The sanitised form is in `path`. |
@@ -56,7 +56,7 @@ workspaces/<workspace_id>/chats.json
 
 ## Document files
 
-What `surfsense_backend/app/services/export_service.py` already writes: an OKF concept, i.e. YAML frontmatter (`type`, optional `resource`, `title`, `description`, `tags`, `timestamp`) followed by the markdown body. Titles are sanitised to 80 characters, allowing alphanumerics, space, `-`, `_`, `.`; collisions in one directory get `_2`, `_3`; a document titled `index` or `log` becomes `index_.md` / `log_.md`. Unicode letters survive sanitisation.
+What `lenz_backend/app/services/export_service.py` already writes: an OKF concept, i.e. YAML frontmatter (`type`, optional `resource`, `title`, `description`, `tags`, `timestamp`) followed by the markdown body. Titles are sanitised to 80 characters, allowing alphanumerics, space, `-`, `_`, `.`; collisions in one directory get `_2`, `_3`; a document titled `index` or `log` becomes `index_.md` / `log_.md`. Unicode letters survive sanitisation.
 
 Import keeps the frontmatter in the stored file. It is a few lines and carries useful context.
 
@@ -84,16 +84,16 @@ Import keeps the frontmatter in the stored file. It is a few lines and carries u
 
 Import stores each message as `{"text": text, "citations": []}`, appending `\n\nSources: A, B` to assistant text when `citations` is non-empty. Local citations are chunk-backed and clickable; imported ones cannot be, so they become text rather than dead chips.
 
-## Producer rules (`surfsense_backend` export)
+## Producer rules (`lenz_backend` export)
 
 - One bundle for the whole account, all workspaces, streamed synchronously as today.
 - Every listed `path` exists in the ZIP; every `.md` under `documents/` that is not `index.md`/`log.md` is listed.
 - `manifest.json` is the first entry in the ZIP so a streaming reader can find it without reading to the end.
 - Regenerate `export-sample/` from a seeded account once the real exporter runs, and diff against the committed fixture.
 
-## Consumer rules (`surfsense_local` import)
+## Consumer rules (`lenz_local` import)
 
-- Reject `format` other than `surfsense-export/1`.
+- Reject `format` other than `lenz-export/1`.
 - **Path validation is a trust boundary.** Reject any `path` or `chats` that is absolute, contains `..` or a backslash, or does not start with `workspaces/<that workspace's id>/documents/` (or equals its `chats` entry). Reject before extracting anything.
 - Cap ZIP entries and unpacked size with import-specific limits; the upload limits in `documents/storage.py` (10,000 entries) are too small for a large account once OKF index/log files are counted.
 - Write each document through the existing upload path so it gets a content-hash `dedup_key`; store `folder_path` (directory part of `path` under `documents/`), `source`, and `cloud: {workspace_id, document_id}` in `document_metadata`.

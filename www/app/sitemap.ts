@@ -14,7 +14,7 @@ const blogSource = loader({
 	source: blog.toFumadocsSource(),
 });
 
-const BASE_URL = "https://www.surfsense.com";
+const BASE_URL = "https://www.lenzresearch.com";
 
 // Hourly, like the announcement pages, so a scheduled one is listed without a redeploy.
 export const revalidate = 3600;
@@ -65,7 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		{ url: `${BASE_URL}/announcements`, lastModified, changeFrequency: "weekly", priority: 0.6 },
 		// /docs itself redirects to the current version section, so the version
 		// roots come from `docsPages` below instead of being listed here.
-		// No /license pages: SurfSense needs no licence, and all three are noindex.
+		// No /license pages: Lenz Research needs no licence, and all three are noindex.
 		{ url: `${BASE_URL}/privacy`, lastModified, changeFrequency: "monthly", priority: 0.3 },
 		{ url: `${BASE_URL}/terms`, lastModified, changeFrequency: "monthly", priority: 0.3 },
 	];

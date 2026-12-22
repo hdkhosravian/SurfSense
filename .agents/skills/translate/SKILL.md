@@ -5,7 +5,7 @@ description: Adding, changing or translating interface strings in the Lenz Resea
 
 # Translate
 
-The desktop app's interface text lives in `lenz_local/frontend/translations/`, one ICU MessageFormat file per language. English is the source; every other language in `LOCALES` is translated from it. How it works: [`docs/architecture/localization.md`](../../../docs/architecture/localization.md).
+The desktop app's interface text lives in `lenz_local/frontend/translations/`, one ICU MessageFormat file per language. English is the source; every other language in `LOCALES` is translated from it. How it works: [`docs/architecture/localization.md`](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/architecture/localization.md).
 
 | File | Holds |
 |---|---|
@@ -84,5 +84,5 @@ To check layout before any translation exists, pick **English (Pseudo-Accents)**
 - Never reword English while translating. A problem with the English is a separate change.
 - Never translate a key name, a placeholder name or a tag name.
 - Never guess. When a key's meaning is unclear from its component, stop and say which key and why.
-- Never send strings to an outside translation service or CLI. Nothing leaves without a decision ([ADR 0017](../../../docs/adr/0017-egress-off-by-default.md)).
+- Never send strings to an outside translation service or CLI. Nothing leaves without a decision ([ADR 0017](https://github.com/hdkhosravian/SurfSense/blob/dc2299c96/docs/adr/0017-egress-off-by-default.md)).
 - A new term that will recur goes into [`glossary.md`](glossary.md) in the same change.

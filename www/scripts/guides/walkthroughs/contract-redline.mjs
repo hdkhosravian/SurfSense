@@ -77,7 +77,7 @@ export const contractRedline = {
 
 		const sidebar = page
 			.getByRole("complementary")
-			.filter({ has: page.getByRole("heading", { name: "SurfSense" }) });
+			.filter({ has: page.getByRole("heading", { name: "Lenz Research" }) });
 		await g.click(sidebar.getByRole("button", { name: /^Jobs/ }), {
 			caption: "Open Jobs, in the sidebar",
 		});

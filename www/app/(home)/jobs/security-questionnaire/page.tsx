@@ -39,7 +39,7 @@ const PAGE: AudiencePageMeta = {
 	path: SECURITY_QUESTIONNAIRE_URL,
 	title: "Answer Security Questionnaires From Your Own Policies",
 	description:
-		"SurfSense fills a customer's security questionnaire in their own spreadsheet from your firm's policies, cites each answer and flags what needs a person.",
+		"Lenz Research fills a customer's security questionnaire in their own spreadsheet from your firm's policies, cites each answer and flags what needs a person.",
 	keywords: [
 		"security questionnaire",
 		"security questionnaire automation",
@@ -47,7 +47,7 @@ const PAGE: AudiencePageMeta = {
 		"security questionnaire software",
 		"answer security questionnaires",
 	],
-	imageAlt: "SurfSense security questionnaire",
+	imageAlt: "Lenz Research security questionnaire",
 };
 
 export const metadata = audiencePageMetadata(PAGE);
@@ -66,7 +66,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "What are suggested answers?",
 		answer:
-			"Answers SurfSense found passages for but leaves for you to choose. They're on the exceptions sheet with the rest of what a person should look at. Once you've checked them, confirm them in Jobs or in Studio, and each one is written into its cell in a new version of the copy.",
+			"Answers Lenz Research found passages for but leaves for you to choose. They're on the exceptions sheet with the rest of what a person should look at. Once you've checked them, confirm them in Jobs or in Studio, and each one is written into its cell in a new version of the copy.",
 	},
 	{
 		question: "Which model should I use?",
@@ -76,7 +76,7 @@ const QUESTIONS: AudienceQuestion[] = [
 	{
 		question: "Are my policies uploaded anywhere?",
 		answer:
-			"Running a job sends SurfSense nothing. The questionnaire and your policies are read on your computer, and go only to the models you chose for the job, when they don't run on your computer.",
+			"Running a job sends Lenz Research nothing. The questionnaire and your policies are read on your computer, and go only to the models you chose for the job, when they don't run on your computer.",
 	},
 ];
 
@@ -89,14 +89,14 @@ export default function SecurityQuestionnairePage() {
 				badge="Security questionnaire"
 				title="Answer a security questionnaire in the customer's own spreadsheet, from"
 				highlight="your own policies"
-				lede="Add the questionnaire a customer sent you, as an Excel workbook, and your firm's policies. SurfSense fills in a copy, gives the source of each answer, and leaves what it can't back with a quote for a person to check."
-				note="A job built into SurfSense, free for everyone, with no licence or account."
+				lede="Add the questionnaire a customer sent you, as an Excel workbook, and your firm's policies. Lenz Research fills in a copy, gives the source of each answer, and leaves what it can't back with a quote for a person to check."
+				note="A job built into Lenz Research, free for everyone, with no licence or account."
 				link={{ label: "Read the guide", href: GUIDE_URL }}
 			/>
 
 			<AudienceSteps
 				badge="How it works"
-				heading="How to answer a security questionnaire with SurfSense"
+				heading="How to answer a security questionnaire with Lenz Research"
 				video="security-questionnaire"
 				steps={[
 					{
@@ -109,11 +109,11 @@ export default function SecurityQuestionnairePage() {
 					},
 					{
 						title: "Let it work through the questions",
-						body: "Jobs shows how far the run has got, then how many questions SurfSense answered, how many need a person, and how many suggested answers wait for you.",
+						body: "Jobs shows how far the run has got, then how many questions Lenz Research answered, how many need a person, and how many suggested answers wait for you.",
 					},
 					{
 						title: "Check the copy and download it",
-						body: "Open the copy in Studio, check SurfSense's two sheets, confirm the suggested answers you agree with, and download it with With changes.",
+						body: "Open the copy in Studio, check Lenz Research's two sheets, confirm the suggested answers you agree with, and download it with With changes.",
 					},
 				]}
 			/>
@@ -135,7 +135,7 @@ export default function SecurityQuestionnairePage() {
 					{
 						heading: "Yes only where your policies say so",
 						icon: CheckmarkBadgeIcon,
-						body: "SurfSense writes Yes only where a passage in your documents says so, word for word, and a second check agrees. A question it can't back is left for a person.",
+						body: "Lenz Research writes Yes only where a passage in your documents says so, word for word, and a second check agrees. A question it can't back is left for a person.",
 					},
 					{
 						heading: "An answers sheet and an exceptions sheet",
@@ -146,16 +146,16 @@ export default function SecurityQuestionnairePage() {
 			/>
 
 			<AudienceAnswer
-				heading="SurfSense never receives your policies"
+				heading="Lenz Research never receives your policies"
 				points={[
 					"Runs in the app on your computer",
-					"Sends SurfSense nothing",
+					"Sends Lenz Research nothing",
 					"Never changes your own file",
 					"Works with a local model or your firm's key",
 				]}
 			>
 				<p>
-					Running a job sends SurfSense nothing. The questionnaire and your policies are read on
+					Running a job sends Lenz Research nothing. The questionnaire and your policies are read on
 					your computer, and go only to the models you chose for the job, the one that answers and
 					the one that checks, when they don't run on your computer.
 				</p>
@@ -168,12 +168,12 @@ export default function SecurityQuestionnairePage() {
 			<AudienceNotes heading="Which questionnaires it fills in">
 				<p>
 					Any questionnaire that arrives as an Excel workbook with a column of questions and a
-					column for answers, or answer dropdowns. A workbook in which SurfSense finds no questions
-					stops the run at once.
+					column for answers, or answer dropdowns. A workbook in which Lenz Research finds no
+					questions stops the run at once.
 				</p>
 				<p>
-					Each run fills in one workbook. While it runs you can keep working, as long as SurfSense
-					stays open, and choosing Cancel run stops it with nothing written.
+					Each run fills in one workbook. While it runs you can keep working, as long as Lenz
+					Research stays open, and choosing Cancel run stops it with nothing written.
 				</p>
 			</AudienceNotes>
 
@@ -183,10 +183,10 @@ export default function SecurityQuestionnairePage() {
 				link={{ label: "Read the guide", href: GUIDE_URL }}
 			>
 				<p>
-					The security questionnaire is built into SurfSense, with the contract redline, and is free
-					like the rest of the app: no licence, no account and no card. Run an accounting firm?{" "}
+					The security questionnaire is built into Lenz Research, with the contract redline, and is
+					free like the rest of the app: no licence, no account and no card. Run an accounting firm?{" "}
 					<Link className={siteText.link} href={ACCOUNTANTS_URL}>
-						See what else SurfSense does for accountants
+						See what else Lenz Research does for accountants
 					</Link>
 					.
 				</p>

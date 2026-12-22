@@ -17,13 +17,13 @@ import {
 } from "@/components/ui/icons";
 import { Separator } from "@/components/ui/separator";
 
-const canonicalUrl = "https://www.surfsense.com/external-mcp-connectors";
+const canonicalUrl = "https://www.lenzresearch.com/external-mcp-connectors";
 
 const metaDescription =
-	"External MCP connectors let your SurfSense agents use any MCP server. Paste a config, tools are auto-discovered, and every call runs with per-tool approval. Try it free.";
+	"External MCP connectors let your Lenz Research agents use any MCP server. Paste a config, tools are auto-discovered, and every call runs with per-tool approval. Try it free.";
 
 export const metadata: Metadata = {
-	title: "External MCP Connectors: Add Any MCP Server | SurfSense",
+	title: "External MCP Connectors: Add Any MCP Server | Lenz Research",
 	description: metaDescription,
 	keywords: [
 		"mcp connector",
@@ -36,18 +36,23 @@ export const metadata: Metadata = {
 	],
 	alternates: { canonical: canonicalUrl },
 	openGraph: {
-		title: "External MCP Connectors: Add Any MCP Server | SurfSense",
+		title: "External MCP Connectors: Add Any MCP Server | Lenz Research",
 		description: metaDescription,
 		url: canonicalUrl,
-		siteName: "SurfSense",
+		siteName: "Lenz Research",
 		type: "website",
 		images: [
-			{ url: "/og-image.png", width: 1200, height: 630, alt: "SurfSense external MCP connectors" },
+			{
+				url: "/og-image.png",
+				width: 1200,
+				height: 630,
+				alt: "Lenz Research external MCP connectors",
+			},
 		],
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "External MCP Connectors: Add Any MCP Server | SurfSense",
+		title: "External MCP Connectors: Add Any MCP Server | Lenz Research",
 		description: metaDescription,
 		images: ["/og-image.png"],
 	},
@@ -78,7 +83,7 @@ const STEPS = [
 		icon: Wrench01Icon,
 		title: "Tools are auto-discovered",
 		description:
-			"SurfSense tests the connection and pulls the full tool list from the server. No manual tool configuration, no schema files to maintain.",
+			"Lenz Research tests the connection and pulls the full tool list from the server. No manual tool configuration, no schema files to maintain.",
 	},
 	{
 		icon: SecurityCheckIcon,
@@ -103,7 +108,7 @@ const FAQ: FaqItem[] = [
 	{
 		question: "What is an external MCP connector?",
 		answer:
-			"An external MCP connector links SurfSense to an outside MCP (Model Context Protocol) server, so your agents can call that server's tools. You add a server config once, its tools are auto-discovered, and every agent in your workspace can use them with per-tool approval.",
+			"An external MCP connector links Lenz Research to an outside MCP (Model Context Protocol) server, so your agents can call that server's tools. You add a server config once, its tools are auto-discovered, and every agent in your workspace can use them with per-tool approval.",
 	},
 	{
 		question: "Which MCP transports are supported?",
@@ -113,12 +118,12 @@ const FAQ: FaqItem[] = [
 	{
 		question: "Is it safe to give an agent MCP tools?",
 		answer:
-			"Every MCP tool runs through SurfSense's permission layer. Read-only tools are allowed automatically, while any tool that can write or act asks for your approval before it executes. You can mark tools you rely on as trusted so they skip the prompt on later calls.",
+			"Every MCP tool runs through Lenz Research's permission layer. Read-only tools are allowed automatically, while any tool that can write or act asks for your approval before it executes. You can mark tools you rely on as trusted so they skip the prompt on later calls.",
 	},
 	{
 		question: "Can I connect Notion or Slack without writing a config?",
 		answer:
-			"Yes. Notion, Slack, Jira, Confluence, Linear, ClickUp, and Airtable connect through their official hosted MCP servers with one-click OAuth. SurfSense handles the token exchange and curates each app's tool list, so you sign in once and your agents can use them immediately.",
+			"Yes. Notion, Slack, Jira, Confluence, Linear, ClickUp, and Airtable connect through their official hosted MCP servers with one-click OAuth. Lenz Research handles the token exchange and curates each app's tool list, so you sign in once and your agents can use them immediately.",
 	},
 ];
 
@@ -148,7 +153,7 @@ export default function ExternalMcpConnectorsPage() {
 				data={{
 					"@context": "https://schema.org",
 					"@type": "SoftwareApplication",
-					name: "SurfSense External MCP Connectors",
+					name: "Lenz Research External MCP Connectors",
 					applicationCategory: "DeveloperApplication",
 					operatingSystem: "Web",
 					description: metaDescription,
@@ -161,10 +166,14 @@ export default function ExternalMcpConnectorsPage() {
 					},
 					provider: {
 						"@type": "Organization",
-						name: "SurfSense",
-						url: "https://www.surfsense.com",
+						name: "Lenz Research",
+						url: "https://www.lenzresearch.com",
 					},
-					isPartOf: { "@type": "WebSite", name: "SurfSense", url: "https://www.surfsense.com" },
+					isPartOf: {
+						"@type": "WebSite",
+						name: "Lenz Research",
+						url: "https://www.lenzresearch.com",
+					},
 				}}
 			/>
 			<FAQJsonLd questions={FAQ} />
@@ -189,8 +198,8 @@ export default function ExternalMcpConnectorsPage() {
 								Bring any external MCP server to your agents
 							</h1>
 							<p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-								External MCP connectors turn your SurfSense workspace into an MCP client. Add any
-								MCP server with the same config you'd use in Cursor, and its tools are
+								External MCP connectors turn your Lenz Research workspace into an MCP client. Add
+								any MCP server with the same config you'd use in Cursor, and its tools are
 								auto-discovered and handed to your agents, guarded by per-tool approval. Notion,
 								Slack, Jira, and more connect with one-click OAuth.
 							</p>
@@ -206,7 +215,7 @@ export default function ExternalMcpConnectorsPage() {
 								</HomeButton>
 								<HomeButton asChild variant="ghost" size="lg">
 									<Link
-										href="https://github.com/MODSetter/SurfSense"
+										href="https://github.com/hdkhosravian/SurfSense"
 										target="_blank"
 										rel="noopener noreferrer"
 									>
@@ -251,8 +260,8 @@ export default function ExternalMcpConnectorsPage() {
 							Your work apps, no config required
 						</h2>
 						<p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
-							These apps run on their official hosted MCP servers. Sign in once with OAuth and
-							SurfSense manages the tokens and curates each tool list, so your agents can search
+							These apps run on their official hosted MCP servers. Sign in once with OAuth and Lenz
+							Research manages the tokens and curates each tool list, so your agents can search
 							Notion, read Slack threads, or file Jira issues alongside your live web research.
 						</p>
 					</Reveal>
@@ -293,7 +302,7 @@ export default function ExternalMcpConnectorsPage() {
 								Give your agents every tool they need
 							</h2>
 							<p className="mx-auto mt-3 max-w-xl text-muted-foreground leading-relaxed">
-								External MCP connectors are part of the SurfSense{" "}
+								External MCP connectors are part of the Lenz Research{" "}
 								<Link href="/" className="font-medium text-foreground underline underline-offset-4">
 									open web research platform
 								</Link>

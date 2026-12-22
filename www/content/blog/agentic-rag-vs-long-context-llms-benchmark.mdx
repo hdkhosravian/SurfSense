@@ -3,7 +3,7 @@ title: "Agentic RAG vs Long-Context LLMs: A 171-Question Benchmark on 30 Long PD
 description: "We benchmarked agentic RAG against long-context LLMs and native PDF attachment on 171 real questions across 30 long, multimodal PDFs, using Claude Sonnet 4.5 on every arm. Accuracy, cost per query, failure modes, and a vision-LLM-vs-OCR finding the internet still expects to go the other way."
 date: "2026-05-15"
 image: "/images/blog/agentic-rag-vs-long-context-llms-benchmark/placeholder-01-hero-image.png"
-author: "SurfSense Team"
+author: "Lenz Research Team"
 authorAvatar: "/logo.png"
 tags:
   - "Agentic RAG"
@@ -108,11 +108,11 @@ The full MMLongBench-Doc corpus has 135 PDFs. Processing the entire dataset acro
 | `azure_premium_lc` | Same as above, premium parser (preserves layout) | $10 per 1,000 pages | The whole markdown, every question |
 | `llamacloud_basic_lc` | Parses the PDF with LlamaParse (cheap mode) | $1 per 1,000 pages | The whole markdown, every question |
 | `llamacloud_premium_lc` | LlamaParse premium with layout/table preservation | $10 per 1,000 pages | The whole markdown, every question |
-| `surfsense_agentic` | Full agentic RAG pipeline | $10 per 1,000 pages (one-time ingest) | Only the chunks the agent decides to retrieve |
+| `lenz_agentic` | Full agentic RAG pipeline | $10 per 1,000 pages (one-time ingest) | Only the chunks the agent decides to retrieve |
 
 Arms 2-5 are what we call **"long-context" or "full-context" stuffing**: parse the PDF once, paste the entire result into every prompt. Arm 6 is the agentic RAG approach. Arm 1, the `native_pdf` "just attach the PDF" pattern, is doing double duty here. It is also the **"vision LLM replaces OCR" hypothesis**: instead of any markdown parser, the model reads the PDF directly using its built-in vision capabilities. If vision-capable LLMs are good enough to retire OCR pipelines, this arm should be at the top of the table. (It isn't.)
 
-If you want to read the implementations, every arm lives in [`surfsense_evals/src/surfsense_evals/core/arms/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals/src/surfsense_evals/core/arms) — the [`bare_llm.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/bare_llm.py) arm handles full-context stuffing, [`native_pdf.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/native_pdf.py) handles vision-LLM PDF attachment, and [`surfsense.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/surfsense.py) drives the agentic retrieval against the SurfSense `/api/v1/new_chat` endpoint. The full benchmark suite (prompts, ingest pipeline, runner) lives in [`suites/multimodal_doc/parser_compare/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals/src/surfsense_evals/suites/multimodal_doc/parser_compare).
+If you want to read the implementations, every arm lives in [`lenz_evals/src/lenz_evals/core/arms/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals/src/surfsense_evals/core/arms) — the [`bare_llm.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/bare_llm.py) arm handles full-context stuffing, [`native_pdf.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/native_pdf.py) handles vision-LLM PDF attachment, and [`lenz.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/surfsense.py) drives the agentic retrieval against the Lenz Research `/api/v1/new_chat` endpoint. The full benchmark suite (prompts, ingest pipeline, runner) lives in [`suites/multimodal_doc/parser_compare/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals/src/surfsense_evals/suites/multimodal_doc/parser_compare).
 
 We graded answers with a [deterministic, format-aware grader](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/suites/multimodal_doc/mmlongbench/grader.py) (1% relative tolerance for floats, F1 over normalised tokens for lists). We logged input/output tokens, cost, latency, and any HTTP error per question.
 
@@ -122,7 +122,7 @@ After running all 171 questions through all 6 arms, then re-running the 37 faile
 
 <img
   src="/images/blog/agentic-rag-vs-long-context-llms-benchmark/placeholder-03-accuracy-bar-chart-dark.png"
-  alt="Bar chart of post-retry accuracy on 171 long-PDF questions: LlamaCloud premium 59.6%, Azure premium 58.5%, Azure basic 54.4%, SurfSense agentic RAG 53.2%, Native PDF 52.0%, LlamaCloud basic 50.9%."
+  alt="Bar chart of post-retry accuracy on 171 long-PDF questions: LlamaCloud premium 59.6%, Azure premium 58.5%, Azure basic 54.4%, Lenz Research agentic RAG 53.2%, Native PDF 52.0%, LlamaCloud basic 50.9%."
   width={2200}
   height={1240}
   style={{ width: '100%', height: 'auto', borderRadius: '12px' }}
@@ -137,7 +137,7 @@ Bolded cell = winner of that column.
 | 1 | LlamaCloud premium, long-context | **59.6%** | **61.1%** | **6.8 s** | 4 |
 | 2 | Azure premium, long-context | 58.5% | 59.6% | 6.9 s | 3 |
 | 3 | Azure basic, long-context | 54.4% | 56.6% | 7.1 s | 1 |
-| 4 | SurfSense agentic RAG | 53.2% | 54.3% | 52.8 s | **0** |
+| 4 | Lenz Research agentic RAG | 53.2% | 54.3% | 52.8 s | **0** |
 | 5 | Native PDF attachment | 52.0% | 50.4% | 29.5 s | 27 |
 | 6 | LlamaCloud basic, long-context | 50.9% | 53.2% | 7.1 s | 2 |
 
@@ -156,7 +156,7 @@ Accuracy is only half the story. Every approach also has a price tag: the LLM ca
 
 <img
   src="/images/blog/agentic-rag-vs-long-context-llms-benchmark/placeholder-04-cost-vs-accuracy-dark.png"
-  alt="Scatter plot of accuracy versus cost per query for six document-QA approaches; SurfSense agentic RAG sits at the cheapest end with competitive accuracy."
+  alt="Scatter plot of accuracy versus cost per query for six document-QA approaches; Lenz Research agentic RAG sits at the cheapest end with competitive accuracy."
   width={2200}
   height={1280}
   style={{ width: '100%', height: 'auto', borderRadius: '12px' }}
@@ -166,7 +166,7 @@ Bolded cell = winner of that column.
 
 | Arm | Total $/Q | Accuracy |
 |---|---:|---:|
-| SurfSense agentic RAG | **$0.0827** | 53.2% |
+| Lenz Research agentic RAG | **$0.0827** | 53.2% |
 | LlamaCloud basic | $0.1049 | 50.9% |
 | Azure basic | $0.1062 | 54.4% |
 | LlamaCloud premium | $0.1885 | **59.6%** |
@@ -203,7 +203,7 @@ Bolded cell = best result on that column (lowest failure rate, highest recovery 
 |---|---:|---:|---:|---:|
 | All 4 long-context arms (combined) | 10 | **10 (100%)** | **0** | **0%** |
 | Native PDF | 27 | 15 | 12 | 7.0% |
-| SurfSense agentic RAG | **0** | n/a | **0** | **0%** |
+| Lenz Research agentic RAG | **0** | n/a | **0** | **0%** |
 
 Two findings worth highlighting:
 
@@ -232,7 +232,7 @@ We ran McNemar's exact-binomial test on every pair of arms (15 pairs total) usin
 
 The result: **only 3 of 15 pairs are distinguishable at α = 0.05**.
 
-The three statistically-significant gaps are all between the *worst* arms (LlamaCloud basic, Native PDF) and the *best* arms (LlamaCloud premium, Azure premium). The most interesting comparison, **SurfSense agentic RAG vs the long-context premium arms**, does *not* clear the significance bar. The 6-point gap could plausibly be sample noise.
+The three statistically-significant gaps are all between the *worst* arms (LlamaCloud basic, Native PDF) and the *best* arms (LlamaCloud premium, Azure premium). The most interesting comparison, **Lenz Research agentic RAG vs the long-context premium arms**, does *not* clear the significance bar. The 6-point gap could plausibly be sample noise.
 
 In other words: on this dataset, the headline claim "long-context beats agentic RAG by 6 percentage points" is real on the scoreboard but **not statistically robust**. Run the same benchmark on a different sample of 30 PDFs and the order could shuffle. This is also the place where our 30-document scope bites us: a bigger run would have given more comparisons enough power to settle.
 
@@ -340,11 +340,11 @@ If you are choosing an architecture for a long-PDF Q&A product *today*:
 
 ## Reproduce this benchmark
 
-Everything that produced these numbers is open source. The eval harness is its own package inside the SurfSense monorepo:
+Everything that produced these numbers is open source. The eval harness is its own package inside the Lenz Research monorepo:
 
-- [`surfsense_evals/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals) — the harness root (extensible base classes, providers, cost ledger).
+- [`lenz_evals/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals) — the harness root (extensible base classes, providers, cost ledger).
 - [`suites/multimodal_doc/parser_compare/`](https://github.com/MODSetter/SurfSense/tree/main/surfsense_evals/src/surfsense_evals/suites/multimodal_doc/parser_compare) — the benchmark used in this post (prompts, ingest, runner).
-- [`core/arms/bare_llm.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/bare_llm.py), [`native_pdf.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/native_pdf.py), [`surfsense.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/surfsense.py) — the three arm implementations.
+- [`core/arms/bare_llm.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/bare_llm.py), [`native_pdf.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/native_pdf.py), [`lenz.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/surfsense.py) — the three arm implementations.
 - [`mmlongbench/grader.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/suites/multimodal_doc/mmlongbench/grader.py) — the deterministic format-aware grader.
 - [`scripts/retry_failed_questions.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/scripts/retry_failed_questions.py) — the failed-only retry pass with exponential backoff.
 - [`scripts/compute_blog_extras.py`](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/scripts/compute_blog_extras.py) — the McNemar pairwise tests, latency/token percentiles, and per-PDF heterogeneity.
@@ -354,22 +354,22 @@ A minimal end-to-end run looks like:
 
 ```bash
 # 1. Clone, install (uv recommended)
-git clone https://github.com/MODSetter/SurfSense
-cd SurfSense/surfsense_evals
+git clone https://github.com/hdkhosravian/SurfSense
+cd LenzResearch/lenz_evals
 uv sync --extra dev
 
-# 2. Configure provider keys (Azure DI, LlamaCloud, OpenRouter, SurfSense)
+# 2. Configure provider keys (Azure DI, LlamaCloud, OpenRouter, Lenz Research)
 cp .env.example .env
 $EDITOR .env
 
 # 3. Ingest the first 30 PDFs from MMLongBench-Doc into all parsers
-uv run python -m surfsense_evals.cli setup multimodal_doc \
+uv run python -m lenz_evals.cli setup multimodal_doc \
   --vision-llm anthropic/claude-sonnet-4.5
-uv run python -m surfsense_evals.cli ingest multimodal_doc \
+uv run python -m lenz_evals.cli ingest multimodal_doc \
   --suite parser_compare --max-docs 30
 
 # 4. Run all six arms × all 171 questions
-uv run python -m surfsense_evals.cli run multimodal_doc \
+uv run python -m lenz_evals.cli run multimodal_doc \
   --suite parser_compare --sample-per-doc 20 --concurrency 2
 
 # 5. Retry failures + compute final stats
@@ -380,8 +380,8 @@ uv run python scripts/compute_blog_extras.py
 
 The dataset itself is on [Hugging Face](https://huggingface.co/datasets/yubo2333/MMLongBench-Doc) and the [original GitHub repo](https://github.com/mayubo2333/MMLongBench-Doc) (NeurIPS 2024 D&B Spotlight, [paper](https://arxiv.org/abs/2407.01523)). Bring your own LLM provider; swap `anthropic/claude-sonnet-4.5` for `openai/gpt-4o`, `google/gemini-2.5-pro`, or any OpenRouter slug to repeat the experiment with a different model.
 
-If you find that the rankings shuffle on your own document set, we want to hear about it. Open an issue on [the SurfSense repo](https://github.com/MODSetter/SurfSense/issues) with the run artifacts and we will link your results from this post.
+If you find that the rankings shuffle on your own document set, we want to hear about it. Open an issue on [the Lenz Research repo](https://github.com/hdkhosravian/SurfSense/issues) with the run artifacts and we will link your results from this post.
 
 The eval harness is open source and runs against any OpenRouter model, so you can re-run the same questions on `openai/gpt-4o`, `google/gemini-2.5-pro`, or whichever model you are evaluating for production. Wire your own RAG framework into the [`Arm` base class](https://github.com/MODSetter/SurfSense/blob/main/surfsense_evals/src/surfsense_evals/core/arms/base.py) (LangChain, LlamaIndex, Haystack, your own stack) and you can drop it into the same comparison without changing the rest of the pipeline.
 
-If you want a hosted way to try agentic RAG on your own PDFs without writing the harness yourself, [SurfSense](/free) is one option (it is the same agentic stack that powered the `surfsense_agentic` arm above).
+If you want a hosted way to try agentic RAG on your own PDFs without writing the harness yourself, [Lenz Research](/free) is one option (it is the same agentic stack that powered the `lenz_agentic` arm above).

@@ -1,11 +1,11 @@
 ---
 title: Models
-description: Choose the models SurfSense uses, on your computer or from a server
+description: Choose the models Lenz Research uses, on your computer or from a server
 ---
 
 import { Card, Cards } from 'fumadocs-ui/components/card';
 
-SurfSense needs a model to answer you. You can run one on your own computer, connect a server that speaks the OpenAI API, or use a ChatGPT or Claude plan you already pay for. You pick one model for each job, and you can change it at any time.
+Lenz Research needs a model to answer you. You can run one on your own computer, connect a server that speaks the OpenAI API, or use a ChatGPT or Claude plan you already pay for. You pick one model for each job, and you can change it at any time.
 
 ## Three ways to get a model
 
@@ -17,7 +17,7 @@ SurfSense needs a model to answer you. You can run one on your own computer, con
 | Works offline | Yes | Only if the server is on your computer or network | No |
 | Speed and quality | Depends on your hardware | Depends on the model | Frontier models |
 
-- **[On this computer](/docs/v2/models/local).** SurfSense downloads a model from Hugging Face and runs it itself. Your chats and documents stay private.
+- **[On this computer](/docs/v2/models/local).** Lenz Research downloads a model from Hugging Face and runs it itself. Your chats and documents stay private.
 - **[Use a server](/docs/v2/models/api-providers).** Any service or program that implements the OpenAI API: OpenAI, OpenRouter, Anthropic, an organization's gateway, or a local server such as [LM Studio](/docs/v2/models/lm-studio) or [Ollama](/docs/v2/models/ollama).
 - **[Use your ChatGPT plan](/docs/v2/models/chatgpt-plan)** or **[Use your Claude plan](/docs/v2/models/claude-plan).** Sign in with an account you already have, with no API key.
 
@@ -47,17 +47,17 @@ Open **Settings** and look under **Models**. Each section shows the model **In u
 - Each server you connected has its own group, with **Edit** and **Disconnect**. Open the group to see its models.
 - **Add model** opens a page with **On this computer**, **Use a server**, and for text generation, **Use your ChatGPT plan** and **Use your Claude plan**.
 
-When you first open SurfSense, onboarding asks for two models: a text generation model, which is required, and an embedding model, which can be skipped. You choose the others in Settings when you want them. You can change all of them later, except the embedding model.
+When you first open Lenz Research, onboarding asks for two models: a text generation model, which is required, and an embedding model, which can be skipped. You choose the others in Settings when you want them. You can change all of them later, except the embedding model.
 
 ## What fits your computer
 
-SurfSense checks your computer before it shows you any local model: your graphics card, if it has one, and its memory. On the **On this computer** page you see what it found, such as **Graphics card**, **Apple Silicon GPU** or **Runs on your processor**, and how much memory it can use. Every model on that page is judged against what it found. There is nothing to run or set: SurfSense does the check for you.
+Lenz Research checks your computer before it shows you any local model: your graphics card, if it has one, and its memory. On the **On this computer** page you see what it found, such as **Graphics card**, **Apple Silicon GPU** or **Runs on your processor**, and how much memory it can use. Every model on that page is judged against what it found. There is nothing to run or set: Lenz Research does the check for you.
 
 Each download option, called a build, gets a verdict:
 
 - **No badge.** It runs fully, or almost fully, on your graphics card. This is the speed to expect from local models.
 - **Reduced speed**, in amber. It is too big for the graphics card, so part of it runs on the processor. It still works, only slower.
-- **Won't fit**, in red. Your computer does not have enough memory for it, and SurfSense will not download it.
+- **Won't fit**, in red. Your computer does not have enough memory for it, and Lenz Research will not download it.
 
 A star marks the model **Recommended for your computer**: the best tested model that runs at full speed. If you are unsure, use that one. More on this in [Local models](/docs/v2/models/local).
 
@@ -67,27 +67,27 @@ A chat runs in one of two modes. **Basic (Q&A)** answers from your sources. **Ag
 
 Any text generation model can answer in Basic mode. Agentic mode needs a model that can:
 
-- **Use tools.** SurfSense reads this from the model's description, or from the local runtime for a model on your computer.
+- **Use tools.** Lenz Research reads this from the model's description, or from the local runtime for a model on your computer.
 - **Hold a long conversation.** Its context window must be at least 32,768 tokens.
 
 If a model can't, the mode picker says why and new chats stay Basic.
 
-SurfSense tested many models on real Agentic tasks. In **Settings › Text gen**, open **What this model can do** under the model in use to see:
+Lenz Research tested many models on real Agentic tasks. In **Settings › Text gen**, open **What this model can do** under the model in use to see:
 
 - **Chat**, and whether new chats start in Agentic mode. A model that passed the tests starts there. One that did not, or was never tested, starts in Basic (Q&A), and you can still choose Agentic. Labels include **Agentic**, **Agentic, may need nudges**, **Low Agentic score** and **Not tested**.
 - **Studio**, and what Studio makes with this model. A stronger model writes full designed pages and Word, Excel and slide files. A weaker one writes simpler pages and documents.
 
 A test result holds only for the model that was tested. A model you run on your own computer, or on a server on your own network, is usually a smaller, compressed copy, so it shows as not tested on your own computer even when the full model passed.
 
-## How SurfSense prompts each model
+## How Lenz Research prompts each model
 
-Small models follow detailed, step-by-step instructions better. Large models do better with fewer. SurfSense gives each model one of three prompt styles, chosen from its size:
+Small models follow detailed, step-by-step instructions better. Large models do better with fewer. Lenz Research gives each model one of three prompt styles, chosen from its size:
 
 - **Small models**, under about 7 billion parameters, get the most structured instructions.
 - **Mid-sized models** get some structure.
 - **Very large and frontier models** get the least.
 
-When SurfSense can't tell a model's size, it assumes a model running on your computer is small and a hosted one is mid-sized. You don't need to set anything. The style only changes how well answers are written, never whether a model works.
+When Lenz Research can't tell a model's size, it assumes a model running on your computer is small and a hosted one is mid-sized. You don't need to set anything. The style only changes how well answers are written, never whether a model works.
 
 ## Pages in this section
 

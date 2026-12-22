@@ -26,11 +26,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-	metadataBase: new URL("https://www.surfsense.com"),
+	metadataBase: new URL("https://www.lenzresearch.com"),
 	alternates: {
-		canonical: "https://www.surfsense.com",
+		canonical: "https://www.lenzresearch.com",
 	},
-	title: "SurfSense: Open-Source NotebookLM Alternative & Web Research",
+	title: "Lenz Research: Open-Source NotebookLM Alternative & Web Research",
 	description:
 		"The open-source NotebookLM alternative. Research the open web with live data from Reddit, YouTube, TikTok, Indeed & more, through one platform, API, or MCP server.",
 	keywords: [
@@ -44,28 +44,28 @@ export const metadata: Metadata = {
 		"mcp server",
 		"agent harness",
 		"open source NotebookLM alternative",
-		"SurfSense",
+		"Lenz Research",
 	],
 	openGraph: {
-		title: "SurfSense - NotebookLM for Open Web Research",
+		title: "Lenz Research - NotebookLM for Open Web Research",
 		description:
 			"The open-source NotebookLM alternative. Research the open web with live data from Reddit, YouTube, TikTok, Indeed & more, through one platform, API, or MCP server.",
-		url: "https://www.surfsense.com",
-		siteName: "SurfSense",
+		url: "https://www.lenzresearch.com",
+		siteName: "Lenz Research",
 		type: "website",
 		images: [
 			{
 				url: "/og-image.png",
 				width: 1200,
 				height: 630,
-				alt: "SurfSense, the air-gapped open-source NotebookLM alternative",
+				alt: "Lenz Research, the air-gapped open-source NotebookLM alternative",
 			},
 		],
 		locale: "en_US",
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "SurfSense - NotebookLM for Open Web Research",
+		title: "Lenz Research - NotebookLM for Open Web Research",
 		description:
 			"The open-source NotebookLM alternative. Research the open web with live data from Reddit, YouTube, TikTok, Indeed & more, through one platform, API, or MCP server.",
 		creator: "@SurfSenseAI",
@@ -75,7 +75,7 @@ export const metadata: Metadata = {
 				url: "/og-image.png",
 				width: 1200,
 				height: 630,
-				alt: "SurfSense, the air-gapped open-source NotebookLM alternative",
+				alt: "Lenz Research, the air-gapped open-source NotebookLM alternative",
 			},
 		],
 	},
@@ -114,7 +114,7 @@ export default function RootLayout({
 						theme={{
 							defaultTheme: "light",
 							enableSystem: false,
-							storageKey: "surfsense-site-theme",
+							storageKey: "lenz-site-theme",
 						}}
 					>
 						<GlobalAnnouncement />

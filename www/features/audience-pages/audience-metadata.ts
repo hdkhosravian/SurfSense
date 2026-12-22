@@ -7,7 +7,7 @@ import type { Metadata } from "next";
  * page on this site sets.
  */
 
-const SITE = "https://www.surfsense.com";
+const SITE = "https://www.lenzresearch.com";
 
 export type AudiencePageMeta = {
 	path: string;
@@ -30,7 +30,7 @@ export function audiencePageMetadata(page: AudiencePageMeta): Metadata {
 			title: page.title,
 			description: page.description,
 			url,
-			siteName: "SurfSense",
+			siteName: "Lenz Research",
 			type: "website",
 			images: [{ url: "/og-image.png", width: 1200, height: 630, alt: page.imageAlt }],
 		},
@@ -52,7 +52,7 @@ export function audiencePageSchema(
 	return {
 		"@context": "https://schema.org",
 		"@type": "SoftwareApplication",
-		name: "SurfSense",
+		name: "Lenz Research",
 		applicationCategory: category,
 		operatingSystem: "Windows, macOS, Linux",
 		description: page.description,

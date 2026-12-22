@@ -1,9 +1,9 @@
-# Security
+# Security policy
 
-Do not file public issues for vulnerabilities.
+Report vulnerabilities privately through [GitHub security advisories](https://github.com/hdkhosravian/SurfSense/security/advisories/new). Do not open a public issue.
 
-Report them with [GitHub private vulnerability reporting](https://github.com/MODSetter/Lenz Research/security/advisories/new). If that is unavailable, email `vermarohanfinal@gmail.com` (same address as [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)).
+Include what an attacker could do, the steps to reproduce it, and the commit you tested. Use invented data, and test only on your own installation.
 
-Include the tree (`lenz_local`, `backend`, `www`, or the self-hosted stack on the `legacy` branch), a reproduction, and impact.
+Fixes go to the `main` branch. There are no supported older versions.
 
-We will acknowledge the report and fix before any public disclosure.
+[docs/security.md](docs/security.md) explains the protections and their limits. Problems already listed in [known gaps](docs/known-gaps.md) do not need a report.

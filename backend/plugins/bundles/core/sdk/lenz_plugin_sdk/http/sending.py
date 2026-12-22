@@ -42,7 +42,7 @@ def request(
     sent = dict(headers or {})
     # Sources often refuse Python's own agent.
     _add_header_unless_set(
-        sent, "User-Agent", f"Lenz Research-Plugin/{current_run().manifest['id']}"
+        sent, "User-Agent", f"LenzResearch-Plugin/{current_run().manifest['id']}"
     )
     if json is not None:
         data = json_codec.dumps(json).encode()

@@ -40,7 +40,7 @@ import {
  * The site's navigation and footer.
  *
  * The bar opens on a "For" menu, which took the place of the "For business" link on
- * 10 Nov 2026 at the maintainer's ask: who SurfSense is for, then the jobs, then the study
+ * 10 Nov 2026 at the maintainer's ask: who Lenz Research is for, then the jobs, then the study
  * tools (`plans/community-local/seo/09-audience-pages.md`, "The nav"). Plugins sits under
  * Resources: since the scrapers retired, its page holds the three built-in sources and
  * third-party plugins.
@@ -163,7 +163,7 @@ const ANNOUNCEMENTS: SiteMenuItem = {
 const CHANGELOG: SiteMenuItem = {
 	name: "Changelog",
 	href: "/changelog",
-	description: "What's new in SurfSense",
+	description: "What's new in Lenz Research",
 	icon: HistoryIcon,
 };
 const PLUGINS: SiteMenuItem = {
@@ -179,7 +179,7 @@ const CONTACT: SiteMenuItem = {
 	icon: Mail01Icon,
 };
 
-/** Who SurfSense is for, then the jobs, then the study tools. */
+/** Who Lenz Research is for, then the jobs, then the study tools. */
 const FOR_MENU: NavMenu = {
 	name: "For",
 	groups: [

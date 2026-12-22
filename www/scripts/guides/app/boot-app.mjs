@@ -1,9 +1,9 @@
 /**
- * Starts a throwaway SurfSense for the captures: the sidecars Electron boots,
+ * Starts a throwaway Lenz Research for the captures: the sidecars Electron boots,
  * on a data folder of its own, and the built renderer on a local port.
  *
  * Not `headless/main.ts`: that entry is the Docker image's, and it sets
- * `HF_HUB_OFFLINE` and `SURFSENSE_LOCAL_RUNTIME=docker`, which block model
+ * `HF_HUB_OFFLINE` and `LENZ_LOCAL_RUNTIME=docker`, which block model
  * downloads and change what the API answers. This passes the context Electron's
  * dev build passes (`electron/src/main/index.ts`), so the guides show the desktop.
  */
@@ -13,12 +13,12 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveSecret } from "../../../../surfsense_local/headless/secret.ts";
-import { bootSidecars } from "../../../../surfsense_local/sidecars/boot.ts";
-import { stopAll } from "../../../../surfsense_local/sidecars/supervisor.ts";
+import { resolveSecret } from "../../../../lenz_local/headless/secret.ts";
+import { bootSidecars } from "../../../../lenz_local/sidecars/boot.ts";
+import { stopAll } from "../../../../lenz_local/sidecars/supervisor.ts";
 
 const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
-const LOCAL = join(REPO, "surfsense_local");
+const LOCAL = join(REPO, "lenz_local");
 const FRONTEND = join(LOCAL, "frontend");
 
 /** A checkout stages its runtimes and bundled models itself; a worktree can borrow another's. */
@@ -49,7 +49,7 @@ async function waitForPage(url, timeoutMs) {
 async function serveRenderer(port) {
 	if (!existsSync(join(FRONTEND, "dist", "index.html"))) {
 		throw new Error(
-			"Build the renderer first: in surfsense_local/frontend, run `pnpm translations` and `vite build`."
+			"Build the renderer first: in lenz_local/frontend, run `pnpm translations` and `vite build`."
 		);
 	}
 	const vite = join(FRONTEND, "node_modules", "vite", "bin", "vite.js");

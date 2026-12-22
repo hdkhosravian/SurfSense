@@ -1,11 +1,11 @@
 import type * as React from "react";
 
 /**
- * One plugin as the site shows it, read from an entry of either list: SurfSense's own
+ * One plugin as the site shows it, read from an entry of either list: Lenz Research's own
  * (`first-party-plugins.json`) or the registry's. Both share the app's entry shape.
  */
 
-export const REGISTRY_ORIGIN = "https://plugins.surfsense.com";
+export const REGISTRY_ORIGIN = "https://plugins.lenzresearch.com";
 
 // The registry's id rule; anything else would make a bad page address.
 const PLUGIN_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -24,7 +24,7 @@ export type PluginListing = {
 		| { kind: "inline"; Logo: (props: React.SVGProps<SVGSVGElement>) => React.ReactElement }
 		| { kind: "image"; src: string }
 		| { kind: "letter"; letter: string };
-	publisher: "surfsense" | "third-party";
+	publisher: "lenz" | "third-party";
 	access: "license" | "free" | "external";
 	/** What a paid plugin's user must buy, in the publisher's words. */
 	accessNote: string | null;
@@ -93,7 +93,7 @@ export function listingFromEntry(
 		description,
 		author,
 		href: `/plugins/${id}`,
-		// SurfSense's own get their inline marks in `plugin-list.ts`.
+		// Lenz Research's own get their inline marks in `plugin-list.ts`.
 		logo:
 			publisher === "third-party" && icon
 				? { kind: "image", src: `${REGISTRY_ORIGIN}/icons/${icon}` }
@@ -102,7 +102,7 @@ export function listingFromEntry(
 		access,
 		accessNote: access === "external" ? text(entry.access_note) : null,
 		verification:
-			publisher === "surfsense"
+			publisher === "lenz"
 				? undefined
 				: entry.verification === "verified"
 					? "verified"

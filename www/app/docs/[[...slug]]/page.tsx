@@ -32,8 +32,8 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
 				<MarkdownCopyButton markdownUrl={markdownUrl} />
 				<ViewOptionsPopover
 					markdownUrl={markdownUrl}
-					githubUrl={`https://github.com/MODSetter/SurfSense/blob/main/www/content/docs/${page.path}`}
-					pageUrl={`https://www.surfsense.com${page.url}`}
+					githubUrl={`https://github.com/hdkhosravian/SurfSense/blob/main/www/content/docs/${page.path}`}
+					pageUrl={`https://www.lenzresearch.com${page.url}`}
 				/>
 			</div>
 			<DocsBody>
@@ -65,16 +65,16 @@ export async function generateMetadata(props: { params: Promise<{ slug?: string[
 
 	const slugPath = params.slug ? params.slug.join("/") : "";
 	return {
-		title: `${page.data.title} | SurfSense Docs`,
+		title: `${page.data.title} | Lenz Research Docs`,
 		description: page.data.description,
 		alternates: {
-			canonical: `https://www.surfsense.com/docs${slugPath ? `/${slugPath}` : ""}`,
+			canonical: `https://www.lenzresearch.com/docs${slugPath ? `/${slugPath}` : ""}`,
 		},
 		openGraph: {
-			title: `${page.data.title} | SurfSense Docs`,
+			title: `${page.data.title} | Lenz Research Docs`,
 			description: page.data.description,
 			type: "article",
-			images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "SurfSense docs" }],
+			images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Lenz Research docs" }],
 		},
 	};
 }

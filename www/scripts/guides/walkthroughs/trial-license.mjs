@@ -2,7 +2,7 @@
  * The Business trial the jobs guides show. A capture issues no license, so the
  * walkthroughs answer the app's license routes themselves, which also keeps a
  * real licensee's address off a public page. The jobs run because the capture
- * sets the backend's development switch, SURFSENSE_LOCAL_JOBS_UNLOCKED.
+ * sets the backend's development switch, LENZ_LOCAL_JOBS_UNLOCKED.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,10 +22,10 @@ export const TRIAL_LICENSE = {
 const LICENSE_SERVER_OFF = {
 	detail: {
 		code: "egress_disabled",
-		message: "Allow api.surfsense.com in Settings › Network.",
-		destination: "host:api.surfsense.com",
-		host: "api.surfsense.com",
-		hosts: ["api.surfsense.com"],
+		message: "Allow api.lenzresearch.com in Settings › Network.",
+		destination: "host:api.lenzresearch.com",
+		host: "api.lenzresearch.com",
+		hosts: ["api.lenzresearch.com"],
 		purpose: "job_packs",
 	},
 };
@@ -58,7 +58,7 @@ export async function answerAsTrial(page, apiUrl, { licensed = true } = {}) {
 
 	const serverOn = async () => {
 		const destinations = await (await fetch(`${apiUrl}/egress`)).json();
-		return destinations.some((each) => each.host === "api.surfsense.com" && each.enabled);
+		return destinations.some((each) => each.host === "api.lenzresearch.com" && each.enabled);
 	};
 	await page.route("**/job-packs/download", async (route) => {
 		if (route.request().method() !== "POST") return route.continue();

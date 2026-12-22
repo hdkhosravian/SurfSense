@@ -71,7 +71,7 @@ import * as React from "react";
 /**
  * Hugeicons for the public site, wrapped as plain components.
  *
- * A port of `surfsense_local/frontend/src/components/ui/icons.tsx`, so the
+ * A port of `lenz_local/frontend/src/components/ui/icons.tsx`, so the
  * marketing pages draw the same icon set as the app. Each export is a
  * component that takes `className`, `strokeWidth`, `aria-*` and so on
  * directly — the shape lucide's components have — rather than the

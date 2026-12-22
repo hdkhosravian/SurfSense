@@ -2,7 +2,7 @@ import { USE_CASES } from "@/app/(home)/_home/home-content";
 import { UseCaseSection } from "@/features/guides/use-case-section";
 
 /**
- * Use-case videos: a tab per job SurfSense does, each video beside its steps, then the
+ * Use-case videos: a tab per job Lenz Research does, each video beside its steps, then the
  * download. Sits under the logos, so the first thing past the hero is the app at work.
  * See `USE_CASES` in `home-content.ts`.
  */

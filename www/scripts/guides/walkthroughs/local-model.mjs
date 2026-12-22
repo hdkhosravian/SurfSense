@@ -16,7 +16,7 @@ export const localModel = {
 		const onThisComputer = settings.getByRole("region", { name: "On this computer" });
 		await onThisComputer.waitFor();
 		await onThisComputer.scrollIntoViewIfNeeded();
-		await g.caption("SurfSense checks what fits this computer");
+		await g.caption("Lenz Research checks what fits this computer");
 		await g.hold(1600);
 		await g.shot("fits-this-computer", { clip: settings });
 

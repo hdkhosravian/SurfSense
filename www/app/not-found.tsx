@@ -3,9 +3,9 @@ import Link from "next/link";
 import { HomeButton } from "@/components/site/home-button";
 
 export const metadata: Metadata = {
-	title: "Page Not Found | SurfSense",
+	title: "Page Not Found | Lenz Research",
 	description:
-		"The page you're looking for doesn't exist. Explore SurfSense - open source enterprise AI search and knowledge management.",
+		"The page you're looking for doesn't exist. Explore Lenz Research - open source enterprise AI search and knowledge management.",
 };
 
 export default function NotFound() {

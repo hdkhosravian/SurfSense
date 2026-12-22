@@ -1,48 +1,23 @@
-# Lenz Research engineering docs
+# Lenz Research documentation
 
-How the desktop app and its hosted services work, why they are built that way, and where to find what is being worked on. Written for maintainers, contributors and coding agents alike. Start with [`architecture/overview.md`](architecture/overview.md).
+These pages describe what the code does now. When you change behaviour that a page describes, change the page in the same commit.
 
-| Folder | Holds | Changes when |
-|---|---|---|
-| [`architecture/`](architecture/overview.md) | What is true in the code now, one doc per feature | the behaviour it describes changes |
-| [`adr/`](adr/README.md) | One decision per file, with its reasons | a decision is made or superseded |
-| [`proposals/`](proposals/plugins/README.md) | Designs for work that is not built yet | the design changes; deleted once the work ships |
-| [`contracts/`](contracts/README.md) | Frozen interfaces between trees, with the fixtures their tests read | the owners of both sides approve |
-| [`ROADMAP.md`](ROADMAP.md) | The initiatives, grouped Now / Next / Later, each linked to the design it builds on | an initiative starts, finishes or moves |
+| Page | Read it to |
+|---|---|
+| [Architecture](architecture.md) | See the parts, how a request travels, and where things live |
+| [Frontend](frontend.md) | Work on the Next.js app and the preview mode |
+| [API](api.md) | Look up every route, limit and error code |
+| [Data model](data-model.md) | Understand the tables, row-level security and migrations |
+| [Ingestion](ingestion.md) | Follow a file from upload to searchable |
+| [Research](research.md) | Follow a question from planning to a checked answer |
+| [Domains and prompts](domains-and-prompts.md) | Change what a domain knows and what the model is told |
+| [Tools](tools.md) | Work on the atelier, redline, questionnaires, transforms, job packs, web import and MCP |
+| [Access control](access-control.md) | Understand roles, invitations and share links |
+| [Security](security.md) | Understand sign-in, the vault, the audit log and outbound rules |
+| [Configuration](configuration.md) | Look up every environment variable |
+| [Operations](operations.md) | Deploy, upgrade, back up and troubleshoot |
+| [Development](development.md) | Set up, test and find your way around |
+| [Known gaps](known-gaps.md) | See what the interface promises but the code does not do yet |
+| [Inherited code](inherited-code.md) | Know which folders came from SurfSense and are not part of the product |
 
-Business, launch and operations material (pricing, SEO research, runbooks) lives in [`plans/`](../plans/README.md), not here. Setting up a tree to run it is in that tree's README.
-
-## Where status lives
-
-In GitHub issues. Each task is an issue, and `good first issue` and `help wanted` mark the ones that suit an outside contributor. How the issues are grouped by initiative is not decided yet. These docs say how things work, not how far along they are.
-
-Two exceptions: a proposal's `status` field, and the **Known gaps** list at the end of an architecture doc, which names the places where the code does not yet do what the design says. The pull request that closes a gap deletes its line.
-
-## Rules
-
-- Docs describe the code on the branch they live on (`dev`). A release can lag behind them.
-- A pull request that changes documented behaviour updates the doc in the same pull request.
-- Organize new docs the way root [`AGENTS.md`](../AGENTS.md) asks for code: by feature, one responsibility per file, and a folder once a feature grows sub-parts.
-- Link code by path, not by line number; line numbers drift.
-- `python scripts/check_docs.py` checks, under `docs/` and `plans/`, that every relative link's target file exists (anchors are not checked), that every table is well formed, and that every proposal declares a known status. It runs as a pre-commit hook, and CI runs it on non-draft pull requests into `dev` and `main`.
-
-## How a feature moves through these folders
-
-1. **Propose.** A pull request adds `proposals/<name>.md`, or `proposals/<name>/README.md` for a design with several parts, opening with front matter:
-
-   ```yaml
-   ---
-   status: proposed
-   tracking: https://github.com/MODSetter/Lenz Research/issues/<number>
-   code:
-     - where/the/work/will/live/
-   ---
-   ```
-
-   `status` is one of `proposed`, `accepted`, `in-progress`, `deferred` or `withdrawn`. Add `tracking` once the issue exists.
-
-2. **Accept.** Merging the proposal with `status: accepted` accepts it. A maintainer lists it in [`ROADMAP.md`](ROADMAP.md) and opens issues for its work.
-3. **Build.** Each implementation pull request links its issue, when there is one. The first one sets `status: in-progress`.
-4. **Ship.** The pull request that completes the work folds what is now true into `architecture/`, records its lasting decisions in `adr/`, and deletes the proposal. Git history keeps it.
-
-A bug fix or a small change skips the proposal: open an issue, or a pull request that explains itself.
+[`contracts/`](contracts/README.md) holds file formats and signed samples that tests in the inherited code read. Do not edit it by hand.

@@ -69,15 +69,15 @@ const APP_PROOF: string[] = [
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
 	const { model_slug } = await params;
 	if (!isPublishedSlug(model_slug)) {
-		return { title: "Page not found | SurfSense", robots: { index: false, follow: false } };
+		return { title: "Page not found | Lenz Research", robots: { index: false, follow: false } };
 	}
 
 	const label = freeModelLabel(model_slug);
 	const lower = label.toLowerCase();
-	const canonicalUrl = `https://www.surfsense.com/free/${model_slug}`;
+	const canonicalUrl = `https://www.lenzresearch.com/free/${model_slug}`;
 
-	const title = `${label} Free, No Login: Now a Free Desktop App | SurfSense`;
-	const description = `Our hosted ${label} chat is closed. ${label} now runs in the free SurfSense desktop app on your own machine, with no account, no login and no token cap. Windows, macOS and Linux.`;
+	const title = `${label} Free, No Login: Now a Free Desktop App | Lenz Research`;
+	const description = `Our hosted ${label} chat is closed. ${label} now runs in the free Lenz Research desktop app on your own machine, with no account, no login and no token cap. Windows, macOS and Linux.`;
 
 	return {
 		title,
@@ -112,14 +112,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 			title,
 			description,
 			url: canonicalUrl,
-			siteName: "SurfSense",
+			siteName: "Lenz Research",
 			type: "website",
 			images: [
 				{
 					url: "/og-image.png",
 					width: 1200,
 					height: 630,
-					alt: `${label} in the free SurfSense desktop app`,
+					alt: `${label} in the free Lenz Research desktop app`,
 				},
 			],
 		},
@@ -152,14 +152,14 @@ export default async function FreeModelPage({ params }: PageProps) {
 	const faqItems = [
 		{
 			question: `Can I still use ${label} without login?`,
-			answer: `Not on our servers: the hosted free chat that used to run on this page is closed. The SurfSense desktop app has no account and no login at all, so nothing there asks you to sign in. ${
+			answer: `Not on our servers: the hosted free chat that used to run on this page is closed. The Lenz Research desktop app has no account and no login at all, so nothing there asks you to sign in. ${
 				runsOffline
 					? `${label} is in the app's local model catalog, so it downloads and runs on your own hardware.`
 					: `For ${label} you supply your own API key, or run one of the app's local models with no key.`
 			}`,
 		},
 		{
-			question: "Is the SurfSense desktop app free?",
+			question: "Is the Lenz Research desktop app free?",
 			answer:
 				"Yes. The app and every update are free forever on Windows, macOS and Linux, reading web pages, YouTube and web search included, and so are the security questionnaire and contract redline jobs. There is no account to create, no licence and no trial clock.",
 		},
@@ -193,12 +193,12 @@ export default async function FreeModelPage({ params }: PageProps) {
 				data={{
 					"@context": "https://schema.org",
 					"@type": "SoftwareApplication",
-					name: "SurfSense",
+					name: "Lenz Research",
 					description: `A private AI workspace that runs on your own machine. Use ${label} with your own key, or run a local model with no key at all.`,
-					url: `https://www.surfsense.com/free/${model_slug}`,
+					url: `https://www.lenzresearch.com/free/${model_slug}`,
 					applicationCategory: "BusinessApplication",
 					operatingSystem: "Windows, macOS, Linux",
-					downloadUrl: "https://www.surfsense.com/downloads",
+					downloadUrl: "https://www.lenzresearch.com/downloads",
 					offers: {
 						"@type": "Offer",
 						price: 0,
@@ -208,8 +208,8 @@ export default async function FreeModelPage({ params }: PageProps) {
 					},
 					publisher: {
 						"@type": "Organization",
-						name: "SurfSense",
-						url: "https://www.surfsense.com",
+						name: "Lenz Research",
+						url: "https://www.lenzresearch.com",
 					},
 				}}
 			/>
@@ -265,8 +265,8 @@ export default async function FreeModelPage({ params }: PageProps) {
 					<div className={cn(siteText.body, "flex max-w-3xl flex-col gap-4")}>
 						<p>
 							The anonymous chat on this page ran on our servers against a shared token pool. That
-							is the part that is gone. SurfSense itself is not going anywhere: it is a desktop app
-							now, and the app is the free version.
+							is the part that is gone. Lenz Research itself is not going anywhere: it is a desktop
+							app now, and the app is the free version.
 						</p>
 						<p>
 							That swap is why there is no allowance any more. We are not paying for your inference,
@@ -372,7 +372,7 @@ export default async function FreeModelPage({ params }: PageProps) {
 					</p>
 					<div className="mt-8 flex flex-wrap items-center justify-center gap-3">
 						<HomeButton asChild size="xl">
-							<Link href={DOWNLOADS_URL}>Download SurfSense</Link>
+							<Link href={DOWNLOADS_URL}>Download Lenz Research</Link>
 						</HomeButton>
 						<HomeButton asChild variant="outline" size="xl">
 							<Link href="/free">All AI models</Link>

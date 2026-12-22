@@ -54,17 +54,17 @@ export async function generateMetadata(props: {
 	if (!page) return {};
 
 	return {
-		title: `${page.data.title} | SurfSense Blog`,
+		title: `${page.data.title} | Lenz Research Blog`,
 		description: page.data.description,
 		alternates: {
-			canonical: `https://www.surfsense.com/blog/${slug}`,
+			canonical: `https://www.lenzresearch.com/blog/${slug}`,
 		},
 		openGraph: {
 			title: page.data.title,
 			description: page.data.description,
 			type: "article",
 			publishedTime: page.data.date,
-			authors: [page.data.author ?? "SurfSense Team"],
+			authors: [page.data.author ?? "Lenz Research Team"],
 			tags: page.data.tags,
 			images: page.data.image ? [{ url: page.data.image }] : [{ url: "/og-image.png" }],
 		},
@@ -90,18 +90,18 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
 		: undefined;
 	const faqEntries = await extractFaqFromBlogPost(slug);
 
-	const author = page.data.author ?? "SurfSense Team";
+	const author = page.data.author ?? "Lenz Research Team";
 
 	return (
 		<article className={sectionSpacing.foot}>
 			<ArticleJsonLd
 				title={page.data.title}
 				description={page.data.description}
-				url={`https://www.surfsense.com/blog/${slug}`}
+				url={`https://www.lenzresearch.com/blog/${slug}`}
 				datePublished={page.data.date}
 				dateModified={dateModified}
 				author={author}
-				image={page.data.image ? `https://www.surfsense.com${page.data.image}` : undefined}
+				image={page.data.image ? `https://www.lenzresearch.com${page.data.image}` : undefined}
 			/>
 			{faqEntries.length > 0 && <FAQJsonLd questions={faqEntries} />}
 

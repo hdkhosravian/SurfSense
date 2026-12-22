@@ -1,4 +1,4 @@
-// Check the desktop app's translation catalogs for the SurfSense rules that
+// Check the desktop app's translation catalogs for the Lenz Research rules that
 // FormatJS's own tools do not know. `formatjs extract` writes en.json from the
 // code, `formatjs verify` owns missing and extra keys and placeholder
 // structure, and eslint-plugin-formatjs owns the id shape and placeholder
@@ -12,7 +12,7 @@ import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = join(fileURLToPath(import.meta.url), "..", "..")
-const FRONTEND = join(ROOT, "surfsense_local", "frontend")
+const FRONTEND = join(ROOT, "lenz_local", "frontend")
 const TRANSLATIONS = join(FRONTEND, "translations")
 const FEATURES = join(FRONTEND, "src", "features")
 const LOCALES_TS = join(FRONTEND, "src", "i18n", "locales.ts")

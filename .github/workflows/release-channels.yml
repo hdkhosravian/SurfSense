@@ -51,7 +51,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-  # Updates Lenz Research.Lenz Research only: its first version is submitted by hand.
+  # Updates LenzResearch.LenzResearch only: its first version is submitted by hand.
   winget:
     needs: resolve
     if: needs.resolve.outputs.tag != ''
@@ -76,7 +76,7 @@ jobs:
         if: steps.secret.outputs.present == 'true'
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
-          identifier: Lenz Research.Lenz Research
+          identifier: LenzResearch.LenzResearch
           installers-regex: 'LenzResearch-Setup\.exe$'
           release-tag: ${{ needs.resolve.outputs.tag }}
           fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}

@@ -55,7 +55,7 @@ const PRIVATE_HEADERS = {
 	"x-forwarded-for": "203.0.113.7",
 	"x-real-ip": "203.0.113.7",
 	"x-vercel-forwarded-for": "203.0.113.7",
-	"user-agent": "SurfSense secret-agent",
+	"user-agent": "Lenz Research secret-agent",
 	cookie: "session=abc",
 };
 
@@ -67,7 +67,7 @@ async function post(
 	}: { contentType?: string | null; headers?: Record<string, string> } = {}
 ) {
 	const events: PersonlessEvent[] = [];
-	const request = new Request("https://usage.surfsense.com/api/usage", {
+	const request = new Request("https://usage.lenzresearch.com/api/usage", {
 		method: "POST",
 		headers: {
 			...(contentType ? { "content-type": contentType } : {}),
@@ -223,7 +223,7 @@ test("a mid-week report with neither section records only the flags", async () =
 });
 
 test("without the country header the country is unknown", async () => {
-	const request = new Request("https://usage.surfsense.com/api/usage", {
+	const request = new Request("https://usage.lenzresearch.com/api/usage", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify(REPORT),
@@ -332,7 +332,7 @@ test("a body over 4 KB with no Content-Length is a 413 and is not read to the en
 			controller.enqueue(new Uint8Array(1024).fill(32));
 		},
 	});
-	const request = new Request("https://usage.surfsense.com/api/usage", {
+	const request = new Request("https://usage.lenzresearch.com/api/usage", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: endless,

@@ -106,4 +106,4 @@ Compose does not pass these. Add them to the service in `docker-compose.yml` to 
 | `RAG_MAX_VLM_PAGES` | `120` | worker |
 | `BLOB_GC_GRACE_HOURS` | `24` | worker |
 
-`CRAWL_*`, `PLUGINS`, `SCRAPING_*` and most `LENZ_*` names in `.env.example` belong to [inherited code](inherited-code.md). The product uses only `LENZ_BACKEND_URL`, which Compose sets, and `LENZ_PREVIEW_STATE_FILE`.
+`LENZ_BACKEND_URL` is set by Compose. `LENZ_PREVIEW_STATE_FILE` is used only by the preview.

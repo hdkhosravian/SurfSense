@@ -39,54 +39,11 @@ repos:
             .*alembic\.ini|
             .*alembic/versions/.*\.py|
             .*\.mdx$|
-            .*/messages/.*\.json$|
-            lenz_local/backend/modules/llm/catalog/(local|remote)/manifest/models\.json|
-            backend/plugins/registry/published/plugins\.json|
-            www/scripts/guides/demo-documents/manifest\.json|
-            lenz_local/backend/scripts/capability_list/sweep/.*\.(json|jsonl)|
-            lenz_local/backend/modules/jobs/packs/bundled/.*
+            .*/messages/.*\.json$
           )$
 
-  # Aliased so desktop-tests.yml runs it alone: `pre-commit run bandit-desktop`.
-  - repo: https://github.com/PyCQA/bandit
-    rev: 1.9.4
-    hooks:
-      - id: bandit
-        alias: bandit-desktop
-        name: bandit (lenz_local/backend)
-        files: ^lenz_local/backend/
-        args: ['-f', 'json', '--severity-level', 'high', '--confidence-level', 'high']
-        exclude: ^lenz_local/backend/(tests/|alembic/)
-
-  # Biome hooks for TypeScript/JavaScript projects
-  - repo: local
-    hooks:
-      # Biome check for www. Runs only when a commit touches www,
-      # then checks the whole app. The app's own Biome, so its version lives
-      # only in www/package.json, as Biome's docs recommend; `pnpm exec`
-      # fails rather than fetch another version when the app's dependencies
-      # are not installed.
-      - id: biome-check-www
-        name: biome-check-www
-        entry: bash -c 'cd www && pnpm exec biome check --diagnostic-level=error .'
-        language: system
-        files: ^www/
-        pass_filenames: false
-        stages: [pre-commit]
-
-      # Type check for www, whole app, on the same trigger. `pnpm typecheck`
-      # first generates the MDX collections and Next's route types, which a
-      # fresh clone does not have.
-      - id: tsc-www
-        name: tsc-www
-        entry: bash -c 'cd www && pnpm typecheck'
-        language: system
-        files: ^www/
-        pass_filenames: false
-        stages: [pre-commit]
-
-  # Links, tables and proposal status across docs/ and plans/. Every file, every
-  # run: a deleted or renamed file breaks links in docs nobody touched.
+  # Links and tables in the docs. Every file, every run: a deleted or renamed
+  # file breaks links in docs nobody touched.
   - repo: local
     hooks:
       - id: check-docs
@@ -95,44 +52,6 @@ repos:
         language: python
         pass_filenames: false
         always_run: true
-        stages: [pre-commit]
-
-  # The desktop app's translation catalogs. formatjs-extract regenerates
-  # en.json from the code, so a stale en.json fails the commit as a modified
-  # file. formatjs-verify: every key translated, no extra keys, the same
-  # placeholders and tags. check-translations adds the Lenz Research rules. The
-  # first two run the app's own scripts, so @formatjs/cli's version lives only
-  # in lenz_local/frontend/package.json.
-  - repo: local
-    hooks:
-      # The desktop frontend's lint, on the files a commit changes: CI runs it
-      # before the tests, so a lint error there means no tests ran at all.
-      - id: eslint-desktop-frontend
-        name: eslint-desktop-frontend
-        entry: bash -c 'cd lenz_local/frontend && pnpm exec eslint "${@#lenz_local/frontend/}"' --
-        language: system
-        files: ^lenz_local/frontend/src/.*\.(ts|tsx)$
-        stages: [pre-commit]
-      - id: formatjs-extract
-        name: formatjs-extract
-        entry: pnpm --dir lenz_local/frontend translations:extract
-        language: system
-        files: ^lenz_local/frontend/(src/|translations/en\.json)
-        pass_filenames: false
-        stages: [pre-commit]
-      - id: formatjs-verify
-        name: formatjs-verify
-        entry: pnpm --dir lenz_local/frontend translations:verify
-        language: system
-        files: ^lenz_local/frontend/translations/
-        pass_filenames: false
-        stages: [pre-commit]
-      - id: check-translations
-        name: check-translations
-        entry: node scripts/check_translations.mjs
-        language: system
-        files: ^lenz_local/frontend/(translations/|src/features/)
-        pass_filenames: false
         stages: [pre-commit]
 
   # Commit message linting

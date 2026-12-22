@@ -82,6 +82,6 @@ npm run dev
 
 ## ریشه پروژه و مجوز
 
-لنز از روی [SurfSense](https://github.com/MODSetter/SurfSense) شروع شد. چند پوشه هنوز از آن پروژه است؛ فهرستشان در [inherited code](docs/inherited-code.md) آمده. مجوز کد [Apache-2.0](LICENSE) است.
+لنز از روی [SurfSense](https://github.com/MODSetter/SurfSense) شروع شد. آخرین نسخه‌ای که برنامه‌های آن پروژه را دارد [`dc2299c96`](https://github.com/hdkhosravian/SurfSense/tree/dc2299c96) است. مجوز کد [Apache-2.0](LICENSE) است.
 
 </div>

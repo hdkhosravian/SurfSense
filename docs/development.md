@@ -36,7 +36,7 @@ uv run pytest auth security_guard db rag_core workspaces ingestion research test
 uv run pytest tests_pure_unit.py tests_rag_v2.py tests_audit_remediation.py
 ```
 
-Plain `uv run pytest` also collects the inherited `license`, `mailer` and `plugins` tests, and leaves out `backend/tests/` and the `tests_*.py` files. Name those yourself, as above.
+Plain `uv run pytest` leaves out `backend/tests/` and the `tests_*.py` files. Name those yourself, as above.
 
 `npm run dev` writes to `.next-dev/` and `npm run build` writes to `.next/`. Git ignores both. If a build or `tsc` reports errors inside `.next-dev/`, delete that folder: it can mention routes that no longer exist.
 

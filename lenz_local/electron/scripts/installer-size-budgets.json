@@ -1,8 +1,0 @@
-{
-  "LenzResearch-Setup.exe": { "platform": "win32", "maxMiB": 1044.8 },
-  "LenzResearch-arm64.dmg": { "platform": "darwin", "maxMiB": 1091.0 },
-  "LenzResearch-arm64.zip": { "platform": "darwin", "maxMiB": 1103.6 },
-  "LenzResearch.AppImage": { "platform": "linux", "maxMiB": 1186.2 },
-  "LenzResearch.deb": { "platform": "linux", "maxMiB": 1079.5 },
-  "LenzResearch.rpm": { "platform": "linux", "maxMiB": 1016.6 }
-}

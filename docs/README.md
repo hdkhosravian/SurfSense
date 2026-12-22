@@ -18,6 +18,3 @@ These pages describe what the code does now. When you change behaviour that a pa
 | [Operations](operations.md) | Deploy, upgrade, back up and troubleshoot |
 | [Development](development.md) | Set up, test and find your way around |
 | [Known gaps](known-gaps.md) | See what the interface promises but the code does not do yet |
-| [Inherited code](inherited-code.md) | Know which folders came from SurfSense and are not part of the product |
-
-[`contracts/`](contracts/README.md) holds file formats and signed samples that tests in the inherited code read. Do not edit it by hand.

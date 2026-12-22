@@ -8,8 +8,6 @@ Lenz Research: a Persian, right-to-left research workspace. Next.js at the root 
 
 Start at [docs/README.md](docs/README.md). Read the page for a feature before you change it, and update that page in the same change. If you fix something in [known gaps](docs/known-gaps.md), delete its entry.
 
-`lenz_local/`, `www/`, `docker/`, `plans/`, `backend/license/`, `backend/mailer/` and `backend/plugins/` are [inherited](docs/inherited-code.md) and not part of the product. Leave them alone unless the task names them.
-
 ## Commands
 
 ```bash
@@ -43,4 +41,4 @@ python scripts/check_docs.py                      # after editing docs/
 
 ## Skills
 
-Skills live in `.agents/skills/`; `.claude/skills` is a symlink to it. `tdd`, `codebase-design` and `fastapi` apply to the product. `frontend-workflow`, `shadcn` and `translate` were written for the inherited apps, so check their paths first.
+Skills live in `.agents/skills/`; `.claude/skills` is a symlink to it. `frontend-workflow` and `shadcn` were written for an app that has been removed, so check their paths first.

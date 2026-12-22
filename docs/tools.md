@@ -37,8 +37,6 @@ A job pack adds rules, prompts and questions for a subject. `backend/job_packs/`
 
 A pack's scope is `redline`, `questionnaire`, `research` or `all`, and it can be limited to certain domains. These packs are not signed. Install only packs you trust, because their text goes into prompts.
 
-The signed packs under `lenz_local/` are a different, [inherited](inherited-code.md) format.
-
 ## MCP servers
 
 `backend/mcp_hub/` connects to external tools through JSON-RPC over HTTP. Add a server, sync its tools, choose which are allowed, then call them. Calls stop after 15 seconds or 2 MB, do not follow redirects, and are written to the audit log. Research does not call MCP tools by itself.

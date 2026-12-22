@@ -64,4 +64,4 @@ Start at [docs/README.md](docs/README.md). To change the code, read [CONTRIBUTIN
 
 ## Origin and licence
 
-Lenz Research began as a fork of [SurfSense](https://github.com/MODSetter/SurfSense). Some folders still come from it; [inherited code](docs/inherited-code.md) lists them. The code is licensed under [Apache-2.0](LICENSE).
+Lenz Research began as a fork of [SurfSense](https://github.com/MODSetter/SurfSense). The last commit that still contains SurfSense's apps is [`dc2299c96`](https://github.com/hdkhosravian/SurfSense/tree/dc2299c96). The code is licensed under [Apache-2.0](LICENSE).

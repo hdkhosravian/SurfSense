@@ -11,15 +11,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# The documents inside a contract fixture are sample data, not docs.
-SKIP = "docs/contracts/export-sample/"
 LINK = re.compile(r"\[[^\]]*\]\(((?:[^()\\\s]|\\.|\([^)]*\))+)\)")
 EXTERNAL = ("http://", "https://", "mailto:")
 
 
 def doc_files() -> list[Path]:
     paths = [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]
-    return sorted(p for p in paths if not p.relative_to(ROOT).as_posix().startswith(SKIP))
+    return sorted(paths)
 
 
 def prose(path: Path) -> list[tuple[int, str]]:

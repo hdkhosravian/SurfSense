@@ -1,35 +1,12 @@
 # syntax=docker.io/docker/dockerfile:1
-# The one Lenz Research backend: one image for the backend and every Lenz Research plugin.
-#
-# The build context is backend/; the registry has its own image (backend/plugins/registry/).
-#   docker build -f backend/server/Dockerfile -t lenz-backend backend
-#   docker run --env-file backend/server/.env -p 8000:8000 lenz-backend
-# Settings are environment variables; server/.env.example lists them.
+# The Lenz Research API and worker. The build context is backend/.
 
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    # Outside /root, so the unprivileged user below can launch them.
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     PORT=8000
 
-# Real fonts, so a stealth browser's canvas and font fingerprints look like a
-# desktop's rather than a bare server's; Xvfb, a virtual display for the headed
-# browser TikTok's profile feeds need.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        xvfb \
-        fonts-noto-color-emoji \
-        fonts-unifont \
-        fonts-ipafont-gothic \
-        fonts-wqy-zenhei \
-        fonts-tlwg-loma-otf \
-        fonts-dejavu \
-        fonts-liberation \
-    && rm -rf /var/lib/apt/lists/*
-
-# Not /srv/backend: production's usage volume is mounted at /srv/remote/usage/.
 WORKDIR /srv/remote
 
 # Dependencies first from pyproject.toml so code changes reuse this layer.
@@ -37,20 +14,13 @@ COPY pyproject.toml ./
 RUN pip install --no-cache-dir uv \
     && uv pip install --system --no-cache-dir -r pyproject.toml
 
-# Chromium and the system libraries it needs, for Scrapling's fetchers; then
-# patchright's own build, which its stealth fetchers launch.
-RUN scrapling install \
-    && python -m patchright install chromium \
-    && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
-
-# backend/ and backend/plugins/ are the two import roots: `python -m server` runs from here.
 COPY . .
-ENV PYTHONPATH=/srv/remote:/srv/remote/plugins
+ENV PYTHONPATH=/srv/remote
 RUN chmod +x server/entrypoint.sh
 
-# usage/ holds the usage meter's SQLite file; /data/blobs holds local BlobStore objects.
+# /data/blobs holds uploaded files when STORAGE_BACKEND is local.
 RUN useradd --create-home --uid 10001 plugins \
-    && mkdir -p usage /data/blobs && chown -R plugins:plugins usage /data/blobs
+    && mkdir -p /data/blobs && chown -R plugins:plugins /data/blobs
 USER plugins
 
 EXPOSE 8000

@@ -35,11 +35,10 @@ repos:
             .*\.test\.ts|
             .github/workflows/.*\.yml|
             .github/workflows/.*\.yaml|
-            .*pnpm-lock\.yaml|
+            .*package-lock\.json|
+            .*uv\.lock|
             .*alembic\.ini|
-            .*alembic/versions/.*\.py|
-            .*\.mdx$|
-            .*/messages/.*\.json$
+            .*migrations/versions/.*\.py
           )$
 
   # Links and tables in the docs. Every file, every run: a deleted or renamed

@@ -1,5 +1,7 @@
 <div dir="rtl">
 
+<p align="center"><img src="public/brand/logo.svg" alt="Lenz Research | لنز" width="360"></p>
+
 # لنز (Lenz Research)
 
 [English](README.md)
@@ -61,7 +63,7 @@ docker compose up -d --build
 
 نشانی <http://localhost:3000> را باز کنید. در اولین ورود، حساب مدیر را می‌سازید.
 
-بدون مدل هم جست‌وجو کار می‌کند و لنز بخش‌های یافت‌شده را نشان می‌دهد. برای گرفتن پاسخ نوشته‌شده، راهنمای [connecting models](docs/configuration.md#models) را دنبال کنید. صفحه تنظیمات مدل هنوز به بک‌اند وصل نیست و این مرحله از راه API انجام می‌شود؛ [known gaps](docs/known-gaps.md) را ببینید.
+بدون مدل هم جست‌وجو کار می‌کند و لنز بخش‌های یافت‌شده را نشان می‌دهد. برای گرفتن پاسخ نوشته‌شده، مدل را از «تنظیمات و امنیت» وصل کنید؛ راهنمای کامل در [getting started](docs/getting-started.md) است.
 
 ## فقط دیدن رابط کاربری
 
@@ -80,8 +82,8 @@ npm run dev
 
 مستندات فنی به انگلیسی و از [docs/README.md](docs/README.md) شروع می‌شود. برای مشارکت، [CONTRIBUTING.md](CONTRIBUTING.md) و برای گزارش مشکل امنیتی، [SECURITY.md](SECURITY.md) را بخوانید.
 
-## ریشه پروژه و مجوز
+## مجوز
 
-لنز از روی [SurfSense](https://github.com/MODSetter/SurfSense) شروع شد. آخرین نسخه‌ای که برنامه‌های آن پروژه را دارد [`dc2299c96`](https://github.com/hdkhosravian/SurfSense/tree/dc2299c96) است. مجوز کد [Apache-2.0](LICENSE) است.
+[Apache-2.0](LICENSE). فایل [NOTICE](NOTICE) را ببینید.
 
 </div>

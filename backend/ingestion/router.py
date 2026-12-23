@@ -472,7 +472,6 @@ async def upload_binary_document(
         "jobId": job_id,
         "documentId": doc_id,
         "status": "queued",
-        "progressUrl": f"/api/v2/ingestion/jobs/{job_id}/events",
         "document": view,
     }
 
@@ -710,7 +709,6 @@ async def ingest_text_document(
         "jobId": job_id,
         "documentId": doc_id,
         "status": "queued",
-        "progressUrl": f"/api/v2/ingestion/jobs/{job_id}/events",
         "document": view,
     }
 

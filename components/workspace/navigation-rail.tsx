@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import {
-  BookMarked,
   Check,
   ChevronDown,
   Layers,
@@ -68,9 +67,7 @@ export const NavigationRail = React.memo(function NavigationRail({
         {/* Brand Wordmark */}
         <div className="flex items-center justify-between px-1 pt-0.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs shrink-0">
-              <BookMarked className="h-4 w-4" />
-            </div>
+            <Image src="/brand/mark.svg" alt="" width={36} height={36} className="shrink-0" />
             <div className="flex flex-col leading-tight">
               <span className="text-base font-extrabold tracking-tight text-foreground whitespace-nowrap">
                 لنز

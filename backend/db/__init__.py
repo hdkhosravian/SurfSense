@@ -1,4 +1,4 @@
-"""PostgreSQL 17 async database slice with frontend-parity JSONB schema and NOBYPASSRLS enforcement."""
+"""PostgreSQL 19 async database slice with frontend-parity JSONB schema and NOBYPASSRLS enforcement."""
 
 from db.engine import DatabasePool, create_database_pool
 from db.rls import tenant_session

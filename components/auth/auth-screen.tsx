@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Compass, Eye, EyeOff, KeyRound, Loader2, Lock, ShieldCheck, UserPlus } from "lucide-react";
+import Image from "next/image";
+import { Eye, EyeOff, KeyRound, Loader2, Lock, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -67,9 +68,7 @@ export function AuthScreen() {
     >
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/20 text-primary">
-            <Compass className="h-5 w-5" />
-          </div>
+          <Image src="/brand/mark.svg" alt="" width={44} height={44} className="shrink-0" />
           <div>
             <h1 className="text-lg font-bold tracking-tight text-foreground">
               لنز (Lenz Research)

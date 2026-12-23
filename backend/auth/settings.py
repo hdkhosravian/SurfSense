@@ -19,8 +19,8 @@ class AuthSettings:
             not in {"false", "0", "no", "off"}
         )
         self.allow_self_registration = (
-            env.get("ALLOW_SELF_REGISTRATION", "true").strip().lower()
-            not in {"false", "0", "no", "off"}
+            env.get("ALLOW_SELF_REGISTRATION", "false").strip().lower()
+            in {"true", "1", "yes", "on"}
         )
         self.access_token_ttl_seconds = max(
             300, min(86400, int(env.get("ACCESS_TOKEN_TTL_SECONDS", "1800")))

@@ -1,4 +1,4 @@
-"""Environment-injected settings for PostgreSQL 17 asyncpg pools, worker pool, and migrations."""
+"""Environment-injected settings for PostgreSQL 19 asyncpg pools, worker pool, and migrations."""
 
 from __future__ import annotations
 

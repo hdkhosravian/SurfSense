@@ -6,7 +6,7 @@ Edit this file, not `CLAUDE.md`, which is a symlink to it. A closer `AGENTS.md` 
 
 Lenz Research: a Persian, right-to-left research workspace. Next.js at the root (`app/`, `components/`, `lib/`), FastAPI in `backend/`.
 
-Start at [docs/README.md](docs/README.md). Read the page for a feature before you change it, and update that page in the same change. If you fix something in [known gaps](docs/known-gaps.md), delete its entry.
+Start at [docs/README.md](docs/README.md). Read the page for a feature before you change it, and update that page in the same change. If you fix something in [limitations](docs/limitations.md), delete its entry.
 
 ## Commands
 
@@ -19,7 +19,7 @@ cd backend && uv run pytest <folder>              # backend tests
 python scripts/check_docs.py                      # after editing docs/
 ```
 
-[Development](docs/development.md) lists the backend test folders and the files that must change together.
+[Development](docs/guides/development.md) lists the backend test folders and the files that must change together.
 
 ## Rules for new code
 

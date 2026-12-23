@@ -1,4 +1,4 @@
-"""Frontend-parity PostgreSQL 17 SQLAlchemy 2.0 schema (zero over-normalization, zero float vectors)."""
+"""Frontend-parity PostgreSQL 19 SQLAlchemy 2.0 schema (zero over-normalization, zero float vectors)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
-    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -118,7 +117,6 @@ class StorageBlobRow(Base):
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     byte_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     mime_type: Mapped[str] = mapped_column(String(255), nullable=False, default="application/octet-stream")
-    is_encrypted_blob: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="active", index=True)
     orphaned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

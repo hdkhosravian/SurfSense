@@ -1172,7 +1172,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
         { status: 403 }
       );
     }
-    const searxUrl = (s?.searxUrl || process.env.SEARXNG_URL || "").trim().replace(/\/+$/, "");
+    const searxUrl = (s?.searxUrl || process.env.SEARXNG_BASE_URL || "").trim().replace(/\/+$/, "");
     if (!searxUrl) {
       return NextResponse.json(
         { detail: "نشانی موتور جست‌وجوی SearxNG در تنظیمات پیکربندی نشده است." },

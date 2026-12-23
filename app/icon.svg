@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#1f2937"/>
-  <circle cx="14" cy="14" r="7" fill="none" stroke="#f9fafb" stroke-width="2.5"/>
-  <path d="M19.5 19.5 25 25" stroke="#f9fafb" stroke-width="2.5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lenz Research">
+  <rect width="64" height="64" rx="15" fill="#0b6e75"/>
+  <!-- A lens over three lines of right-to-left text. -->
+  <circle cx="28" cy="28" r="17" fill="none" stroke="#ffffff" stroke-width="4.5"/>
+  <path d="M40.5 40.5 51 51" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <g stroke="#ffffff" stroke-width="3" stroke-linecap="round">
+    <path d="M36 21H22"/>
+    <path d="M36 28H19"/>
+    <path d="M36 35H27"/>
+  </g>
+  <circle cx="51" cy="13" r="4" fill="#f2b84b"/>
 </svg>

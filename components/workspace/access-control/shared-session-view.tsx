@@ -56,7 +56,7 @@ interface SharedSessionViewProps {
 }
 
 const ACCEPTED_UPLOAD_EXTENSIONS =
-  ".pdf,.docx,.xlsx,.xls,.pptx,.csv,.md,.txt,.png,.jpg,.jpeg,.webp";
+  ".pdf,.docx,.xlsx,.xls,.pptx,.csv,.md,.txt";
 
 export function SharedSessionView({
   session,

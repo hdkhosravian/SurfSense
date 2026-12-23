@@ -800,7 +800,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               type="file"
               multiple
               className="hidden"
-              accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.png,.jpg,.jpeg,.webp,.epub,.html,.htm"
+              accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,.epub,.html,.htm"
               onChange={(e) => {
                 if (e.target.files && e.target.files.length > 0) {
                   const dest =

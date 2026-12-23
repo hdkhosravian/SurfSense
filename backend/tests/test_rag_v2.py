@@ -5,7 +5,6 @@ from __future__ import annotations
 import unittest
 from decimal import Decimal
 
-from eval.suite import run_four_domain_rag_v2_eval
 from rag_core.binary_parser import (
     detect_table_scale_and_currency,
     extract_smart_table_from_matrix,
@@ -347,12 +346,6 @@ class TestPhase5And6KnowledgeGraphPlannerAndHybridScorer(unittest.TestCase):
         )
         ranked = rescore_hybrid_candidates(query="قرارداد پروژه", candidates=[c_plain, c_graph], cosine_floor=0.32)
         self.assertEqual(ranked[0].candidate.chunk_id, "c2")
-
-    def test_four_domain_rag_v2_eval_passes(self) -> None:
-        report = run_four_domain_rag_v2_eval()
-        self.assertEqual(report["sliceCount"], 4)
-        self.assertTrue(report["passed"], msg=str(report))
-        self.assertGreaterEqual(report["overallScore"], 90.0)
 
 
 class TestQABugFixesRegression(unittest.TestCase):

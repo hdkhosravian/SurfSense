@@ -30,3 +30,10 @@ async def test_without_a_limiter_nothing_is_refused() -> None:
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
     for _ in range(30):
         await limit_password_attempts(request, "person@example.com")
+
+
+def test_registration_is_closed_unless_it_is_asked_for() -> None:
+    from auth.settings import AuthSettings
+
+    assert not AuthSettings(env={}).allow_self_registration
+    assert AuthSettings(env={"ALLOW_SELF_REGISTRATION": "true"}).allow_self_registration

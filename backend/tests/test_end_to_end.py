@@ -285,8 +285,8 @@ def test_a_members_own_library_stays_out_of_a_shared_workspace(client):
         assert job["status"] == "ready", job
 
     def cited(token: str, workspace_id: str) -> list[str]:
-        answer = call(token, "POST", "/research/query", workspaceId=workspace_id, query="رمز انبار چیست؟")
-        assert answer.status_code == 200, answer.text
+        answer = call(token, "POST", "/research/query", workspaceId=workspace_id, query="رمز انبار چیست؟", threadId=uuid.uuid4().hex)
+        assert answer.status_code == 200 and answer.json()["saved"], answer.text
         return [c["documentTitle"] for c in answer.json()["citations"]]
 
     shared = call(owner, "POST", "/workspaces", name="مشترک").json()["workspace"]["id"]
@@ -298,7 +298,21 @@ def test_a_members_own_library_stays_out_of_a_shared_workspace(client):
     )
     assert call(member, "POST", f"/access/grants/{invited.json()['grant']['id']}/accept").status_code == 200
 
+    # The owner's library is searched in the owner's own workspace, and the saved answer quotes it.
+    upload(owner, "دفترچه خصوصی.md", "رمز انبار ویلای من «به‌لیمو» است.", isGlobal="true")
+    assert "دفترچه خصوصی.md" in cited(owner, shared)
+
+    def saved_text(token: str) -> str:
+        listed = call(token, "GET", f"/research/threads/{shared}")
+        assert listed.status_code == 200, listed.text
+        return listed.text
+
+    assert "به‌لیمو" in saved_text(owner)
+    # The member holds the whole workspace with no rule that closes anything, and still must not read it.
+    assert "به‌لیمو" not in saved_text(member)
+
     assert cited(member, shared) == ["انبار.md"]
+    assert "انبار.md" in saved_text(member)
     # At home the library still answers.
     own = call(member, "POST", "/workspaces", name="شخصی").json()["workspace"]["id"]
     assert cited(member, own) == ["یادداشت شخصی.md"]

@@ -12,9 +12,7 @@ import {
   ArrowUpLeft,
   AtSign,
   BookOpen,
-  Brain,
   Calculator,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -25,7 +23,6 @@ import {
   Folder,
   FolderLock,
   Globe,
-  Image as ImageIcon,
   MessageSquarePlus,
   Mic,
   MicOff,
@@ -36,7 +33,6 @@ import {
   Sparkles,
   Square,
   Trash2,
-  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -65,6 +61,7 @@ import {
 } from "@/lib/directory-tree";
 import { createDefaultWorkspaceGlobalPolicy } from "@/lib/global-library/corpus-resolver";
 import { isGlobalFolderSharedToWorkspaces } from "@/lib/global-library/policy-engine";
+import { persianDateTime } from "@/lib/persian-date";
 import {
   filterMentionableDocuments,
   formatFilenameParts,
@@ -73,23 +70,17 @@ import {
   toPersianDigits,
 } from "@/lib/research-engine";
 import type {
-  AgentStepStatus,
   CitationHit,
   DomainProfileConfig,
   FolderItem,
   GlobalLibraryWorkspacePolicy,
   RagProfile,
-  ResearchMode,
   ResearchThread,
   SourceDocument,
   SourceScope,
 } from "@/lib/types";
 
 interface SendMessageOptions {
-  mode: ResearchMode;
-  thinkingEnabled: boolean;
-  attachedImageName?: string;
-  attachedImageDataUrl?: string;
   mentionedDocIds?: string[];
   mentionedDocTitles?: string[];
   mentionedFolderIds?: string[];
@@ -113,12 +104,8 @@ interface ResearchDeskProps {
   onSendMessage: (query: string, options: SendMessageOptions) => Promise<void>;
   onStopGenerating: () => void;
   onRetryLastMessage: () => Promise<void>;
-  onDecideAgentStep: (
-    messageId: string,
-    stepId: string,
-    decision: AgentStepStatus
-  ) => void;
   isSending: boolean;
+  airGapped: boolean;
   onInspectDocumentInVault: (docId: string) => void;
   ragProfile?: RagProfile;
   onChangeRagProfile?: (profile: RagProfile) => void;
@@ -162,8 +149,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   onSendMessage,
   onStopGenerating,
   onRetryLastMessage,
-  onDecideAgentStep,
   isSending,
+  airGapped,
   onInspectDocumentInVault,
   ragProfile = "balanced",
   onChangeRagProfile,
@@ -215,12 +202,6 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   >("chat");
 
   const [composerText, setComposerText] = useState("");
-  const [mode, setMode] = useState<ResearchMode>(
-    activeThread?.mode ?? "grounded"
-  );
-  const [thinkingEnabled, setThinkingEnabled] = useState(true);
-  const [attachedImageName, setAttachedImageName] = useState<string | null>(null);
-  const [attachedImageDataUrl, setAttachedImageDataUrl] = useState<string | null>(null);
   const [mentionedDocs, setMentionedDocs] = useState<SourceDocument[]>([]);
   const [mentionedFolders, setMentionedFolders] = useState<FolderItem[]>([]);
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
@@ -243,7 +224,6 @@ export const ResearchDesk = React.memo(function ResearchDesk({
   }, []);
 
   const feedEndRef = useRef<HTMLDivElement | null>(null);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const msgCount = activeThread?.messages.length ?? 0;
 
   useEffect(() => {
@@ -528,8 +508,6 @@ export const ResearchDesk = React.memo(function ResearchDesk({
       return;
     }
     setFormError(null);
-    const imageToSend = attachedImageName ?? undefined;
-    const imageDataUrlToSend = attachedImageDataUrl ?? undefined;
     const activeMentionDocs = globalEnabledInThread
       ? mentionedDocs
       : mentionedDocs.filter((d) => d.origin !== "global");
@@ -545,16 +523,10 @@ export const ResearchDesk = React.memo(function ResearchDesk({
       (f) => getFolderPath(f.id, combinedFoldersForPaths) || f.name
     );
     setComposerText("");
-    setAttachedImageName(null);
-    setAttachedImageDataUrl(null);
     setMentionedDocs([]);
     setMentionedFolders([]);
     setMentionPickerOpen(false);
     await onSendMessage(trimmed, {
-      mode,
-      thinkingEnabled,
-      attachedImageName: imageToSend,
-      attachedImageDataUrl: imageDataUrlToSend,
       mentionedDocIds: mentionDocIds.length > 0 ? mentionDocIds : undefined,
       mentionedDocTitles: mentionTitles.length > 0 ? mentionTitles : undefined,
       mentionedFolderIds: folderIds.length > 0 ? folderIds : undefined,
@@ -794,7 +766,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             {activeCitation.contextAfter && (
               <div className="space-y-0.5">
                 <span className="text-[10.5px] font-medium text-muted-foreground">
-                  قطعه همسایه پسین:
+                  متن پیرامون (قطعه‌های همسایه):
                 </span>
                 <p className="text-xs leading-6 text-muted-foreground/85">
                   {activeCitation.contextAfter}
@@ -997,7 +969,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                      {doc.updatedAt} · {toPersianDigits(doc.chunks.length)} قطعه نمایه
+                      {persianDateTime(doc.updatedAt)} · {toPersianDigits(doc.chunkCount ?? doc.chunks.length)} قطعه نمایه
                     </p>
                   </div>
                 </label>
@@ -1113,7 +1085,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                      مخزن سراسری · {toPersianDigits(doc.chunks.length)} قطعه نمایه
+                      مخزن سراسری · {toPersianDigits(doc.chunkCount ?? doc.chunks.length)} قطعه نمایه
                     </p>
                   </div>
                 </label>
@@ -1189,7 +1161,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                             className="text-xs font-medium text-foreground"
                           />
                           <span className="block text-[11px] text-muted-foreground">
-                            {doc.updatedAt}
+                            {persianDateTime(doc.updatedAt)}
                           </span>
                         </div>
                       </label>
@@ -1299,7 +1271,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                                 className="text-xs font-medium text-foreground"
                               />
                               <span className="block text-[11px] text-muted-foreground">
-                                مخزن سراسری · {doc.updatedAt}
+                                مخزن سراسری · {persianDateTime(doc.updatedAt)}
                               </span>
                             </div>
                           </label>
@@ -1382,7 +1354,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                     {thread.title}
                   </p>
                   <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground persian-nums">
-                    <span>{thread.updatedAt}</span>
+                    <span>{persianDateTime(thread.updatedAt)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{toPersianDigits(thread.messages.length)} پیام</span>
                   </div>
@@ -1577,7 +1549,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                           </button>
                         )}
                         <span className="persian-nums">
-                          {msg.createdAt.includes("T") && !Number.isNaN(Date.parse(msg.createdAt))
+                          {msg.createdAt?.includes("T") && !Number.isNaN(Date.parse(msg.createdAt))
                             ? new Date(msg.createdAt).toLocaleTimeString("fa-IR", {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -1588,20 +1560,11 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                     </div>
 
                     {isUser &&
-                      (msg.attachedImageName ||
-                        (msg.mentionedFolderPaths &&
-                          msg.mentionedFolderPaths.length > 0) ||
+                      ((msg.mentionedFolderPaths &&
+                        msg.mentionedFolderPaths.length > 0) ||
                         (msg.mentionedDocTitles &&
                           msg.mentionedDocTitles.length > 0)) && (
                         <div className="flex flex-wrap items-center gap-2 text-xs text-primary">
-                          {msg.attachedImageName && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-0.5 border border-border">
-                              <ImageIcon className="h-3 w-3" />
-                              <span className="truncate max-w-[180px]">
-                                {msg.attachedImageName}
-                              </span>
-                            </span>
-                          )}
                           {msg.mentionedFolderPaths?.map((folderPath) => (
                             <span
                               key={folderPath}
@@ -1649,19 +1612,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                         {isThinkingOpen && (
                           <div className="mt-2 rounded-lg bg-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground space-y-1.5">
                             <p>{msg.thinkingSummary}</p>
-                            {msg.multiHopTrace && msg.multiHopTrace.length > 0 && (
-                              <ol className="space-y-1 border-t border-border/60 pt-1.5 text-[11px] text-foreground/80">
-                                {msg.multiHopTrace.map((step) => (
-                                  <li key={step.stepNumber}>
-                                    <span className="font-semibold">
-                                      گام {toPersianDigits(step.stepNumber)} ({step.label}):{" "}
-                                    </span>
-                                    <span>{step.detail}</span>
-                                  </li>
-                                ))}
-                              </ol>
-                            )}
-                            {msg.queryPlan && msg.queryPlan.lexicalVariants.length > 0 && (
+                            {msg.queryPlan?.lexicalVariants && msg.queryPlan.lexicalVariants.length > 0 && (
                               <p className="text-[11px] text-foreground/80">
                                 <span className="font-semibold">کلیدواژه‌های برنامه‌ریز: </span>
                                 {msg.queryPlan.lexicalVariants.slice(0, 6).join(" · ")}
@@ -1692,7 +1643,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
                         <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                           <Calculator className="h-4 w-4 shrink-0" />
-                          <span>محاسبه ریاضی قطعی روی کل رکوردهای استخراج‌شده</span>
+                          <span>محاسبه دقیق روی ردیف‌های جدول‌ها</span>
                         </div>
                         <div className="space-y-2">
                           {msg.mathComputations.map((calc, idx) => (
@@ -1709,9 +1660,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                                 </span>
                               </div>
                               <p className="text-[11px] text-muted-foreground">
-                                {calc.formulaSummary} · بررسی{" "}
-                                {toPersianDigits(calc.matchedCount)} رکورد منطبق از کل{" "}
-                                {toPersianDigits(calc.totalScanned)} فکت
+                                {calc.formulaSummary} ·{" "}
+                                {toPersianDigits(calc.matchedCount)} ردیف محاسبه‌شده
                               </p>
                               {calc.currencyWarning && (
                                 <p className="text-[11px] text-amber-700 dark:text-amber-400 pt-0.5">
@@ -1784,75 +1734,6 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                           </div>
                         </div>
                       )}
-
-                    {/* Agentic Execution Steps & Tool Permission Approval */}
-                    {!isUser && msg.agentSteps && msg.agentSteps.length > 0 && (
-                      <div className="rounded-xl border border-border bg-background/70 p-3.5 space-y-2.5">
-                        <p className="text-xs font-semibold text-foreground">
-                          گام‌های اجرایی عامل هوشمند
-                        </p>
-                        <div className="space-y-2">
-                          {msg.agentSteps.map((step) => (
-                            <div
-                              key={step.id}
-                              className="rounded-lg border border-border/80 bg-card p-3 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-start gap-2 min-w-0">
-                                  {step.status === "done" ? (
-                                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                                  ) : step.status === "needs-approval" ? (
-                                    <ShieldAlert className="h-4 w-4 text-saffron shrink-0 mt-0.5" />
-                                  ) : (
-                                    <X className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                                  )}
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-foreground">
-                                      {step.toolName}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                                      {step.summary}
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {step.status === "needs-approval" && (
-                                <div className="flex flex-wrap items-center gap-2 pt-1">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    className="min-h-9"
-                                    onClick={() => {
-                                      onDecideAgentStep(msg.id, step.id, "done");
-                                      toast.success(
-                                        "اجازه اجرا برای این گام تأیید و نسخه کپی آماده شد."
-                                      );
-                                    }}
-                                  >
-                                    <Check className="h-3.5 w-3.5" />
-                                    <span>تأیید یک‌بار و اجرا</span>
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="min-h-9"
-                                    onClick={() => {
-                                      onDecideAgentStep(msg.id, step.id, "rejected");
-                                      toast.info("اجرای این ابزار توسط شما لغو شد.");
-                                    }}
-                                  >
-                                    <X className="h-3.5 w-3.5" />
-                                    <span>رد مجوز</span>
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
 
                     {!isUser && msg.citations && msg.citations.length > 0 && (
                       <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
@@ -2011,57 +1892,9 @@ export const ResearchDesk = React.memo(function ResearchDesk({
             </div>
           )}
 
-          {/* Mode + Thinking + Tools Strip (all controls fit simultaneously on 360px+) */}
+          {/* Search profile, library and input tools (all controls fit on 360px+) */}
           <div className="flex items-center justify-between gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-              <div
-                role="group"
-                aria-label="حالت پاسخ‌گویی"
-                className="inline-flex items-center rounded-lg bg-secondary/80 p-0.5"
-              >
-                <button
-                  type="button"
-                  onClick={() => setMode("grounded")}
-                  className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    mode === "grounded"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden">پژوهش</span>
-                  <span className="hidden sm:inline">پژوهش مستند</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("agentic")}
-                  className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-md px-2 sm:px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    mode === "agentic"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Wand2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden">عامل</span>
-                  <span className="hidden sm:inline">عامل ویرایشگر</span>
-                </button>
-              </div>
-
-              <button
-                type="button"
-                aria-pressed={thinkingEnabled}
-                onClick={() => setThinkingEnabled((v) => !v)}
-                className={`inline-flex min-h-9 sm:min-h-8 items-center gap-1 sm:gap-1.5 rounded-lg border px-2 sm:px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  thinkingEnabled
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Brain className="h-3.5 w-3.5 shrink-0" />
-                <span className="sm:hidden">تأمل</span>
-                <span className="hidden sm:inline">تأمل عمیق</span>
-              </button>
-
               {onChangeRagProfile && (
                 <div
                   role="group"
@@ -2130,37 +1963,8 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               )}
             </div>
 
-            {/* Quick Composer Tools: @mention, image attach, voice dictation */}
+            {/* Quick Composer Tools: @mention, voice dictation */}
             <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-              <input
-                ref={imageInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    if (file.size > 4 * 1024 * 1024) {
-                      toast.error("حجم تصویر پیوست نباید بیشتر از ۴ مگابایت باشد.");
-                      e.target.value = "";
-                      return;
-                    }
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === "string") {
-                        setAttachedImageName(file.name);
-                        setAttachedImageDataUrl(reader.result);
-                        toast.success(`تصویر «${file.name}» برای تحلیل پیوست شد.`);
-                      }
-                    };
-                    reader.onerror = () => {
-                      toast.error("خواندن فایل تصویر ناموفق بود.");
-                    };
-                    reader.readAsDataURL(file);
-                    e.target.value = "";
-                  }
-                }}
-              />
               <Button
                 type="button"
                 variant="ghost"
@@ -2172,61 +1976,34 @@ export const ResearchDesk = React.memo(function ResearchDesk({
               >
                 <AtSign className="h-4 w-4" />
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => imageInputRef.current?.click()}
-                aria-label="پیوست تصویر برای مدل بینایی"
-                title="پیوست تصویر"
-                className="h-10 w-10 sm:h-9 sm:w-9 text-muted-foreground hover:text-foreground"
-              >
-                <ImageIcon className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleToggleDictation}
-                aria-label="ورود گفتاری فارسی"
-                title="ورود گفتاری (Whisper محلی)"
-                className={`h-10 w-10 sm:h-9 sm:w-9 ${
-                  isDictating
-                    ? "text-destructive bg-destructive/10"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {isDictating ? (
-                  <MicOff className="h-4 w-4" />
-                ) : (
-                  <Mic className="h-4 w-4" />
-                )}
-              </Button>
+              {/* The browser sends the recording to its own speech service, so it is not offered offline. */}
+              {!airGapped && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={handleToggleDictation}
+                  aria-label="ورود گفتاری فارسی"
+                  title="ورود گفتاری؛ مرورگر صدا را برای سرویس گفتار خود می‌فرستد"
+                  className={`h-10 w-10 sm:h-9 sm:w-9 ${
+                    isDictating
+                      ? "text-destructive bg-destructive/10"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {isDictating ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                </Button>
+              )}
             </div>
           </div>
 
-          {/* Attached Image / Mentioned Folders & Docs Indicator */}
-          {(attachedImageName ||
-            mentionedFolders.length > 0 ||
-            mentionedDocs.length > 0) && (
+          {/* Mentioned Folders & Docs Indicator */}
+          {(mentionedFolders.length > 0 || mentionedDocs.length > 0) && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {attachedImageName && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-foreground">
-                  <ImageIcon className="h-3.5 w-3.5 text-primary" />
-                  <span className="truncate max-w-[160px]">{attachedImageName}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAttachedImageName(null);
-                      setAttachedImageDataUrl(null);
-                    }}
-                    aria-label="حذف تصویر پیوست"
-                    className="text-muted-foreground hover:text-destructive cursor-pointer"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              )}
               {mentionedFolders.map((folder) => {
                 const pathLabel =
                   getFolderPath(folder.id, combinedFoldersForPaths) || folder.name;

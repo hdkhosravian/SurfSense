@@ -1,0 +1,92 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_DB: lenz_research
+          POSTGRES_USER: lenz_admin
+          POSTGRES_PASSWORD: ci-admin
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U lenz_admin" --health-interval 5s --health-retries 20
+      qdrant:
+        # The same non-root image as docker-compose.yml.
+        image: qdrant/qdrant:v1.21.0-unprivileged
+        env:
+          QDRANT__SERVICE__API_KEY: ci-qdrant
+        ports: ["6333:6333", "6334:6334"]
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.14"
+          working-directory: backend
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check --select F .
+      - name: Tests
+        run: uv run pytest -q
+      - name: Create the database roles
+        env:
+          PGHOST: localhost
+          PGPASSWORD: ci-admin
+          POSTGRES_DB: lenz_research
+          POSTGRES_USER: lenz_admin
+          LENZ_APP_DB_USER: lenz_app
+          LENZ_APP_DB_PASSWORD: ci-app
+          LENZ_WORKER_DB_USER: lenz_worker
+          LENZ_WORKER_DB_PASSWORD: ci-worker
+        run: sh db/postgres_init.sh
+      - name: Migrations and end-to-end test
+        env:
+          DATABASE_URL: postgresql+asyncpg://lenz_app:ci-app@localhost:5432/lenz_research
+          DATABASE_MIGRATION_URL: postgresql+asyncpg://lenz_admin:ci-admin@localhost:5432/lenz_research
+          WORKER_DATABASE_URL: postgresql+asyncpg://lenz_worker:ci-worker@localhost:5432/lenz_research
+          QDRANT_URL: http://localhost:6333
+          QDRANT_API_KEY: ci-qdrant
+          REDIS_URL: redis://localhost:6379/0
+          STORAGE_BACKEND: local
+          BLOB_STORAGE_DIR: /tmp/lenz-blobs
+          AUTH_TOKEN_SECRET: ci-only-secret-with-more-than-32-characters
+          LENZ_E2E: "1"
+        run: |
+          uv run alembic -c db/alembic.ini upgrade head
+          uv run pytest -q -s tests/test_end_to_end.py tests/test_retrieval_quality.py
+
+  interface:
+    name: Interface
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx --test $(git ls-files 'lib/*.test.ts')
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run build

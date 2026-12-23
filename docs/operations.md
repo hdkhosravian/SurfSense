@@ -4,6 +4,8 @@
 
 `docker compose up -d --build` starts `postgres`, `qdrant`, `redis`, `backend`, `worker` and `frontend`. Only `frontend` publishes a port. The backend applies database migrations when it starts.
 
+No service may gain rights after it starts (`no-new-privileges`). Qdrant, the backend, the worker and the interface run as ordinary users with every Linux capability dropped. Postgres and Redis start as root only to hand their data folder to their own user, then drop to it.
+
 ## Before others use it
 
 1. Put a reverse proxy with HTTPS in front of the frontend, and keep `AUTH_COOKIE_SECURE=true`.
@@ -22,6 +24,8 @@ The backend answers these inside the Compose network:
 | `/ready` | Postgres, Qdrant and Redis answer. Returns `503` if one does not |
 
 `GET /api/v2/system/status` gives the same picture from outside, without signing in. The frontend health check uses it.
+
+The worker answers no requests. It leaves a sign of life in Redis every 30 seconds, and its Compose health check looks for that. It stops when it loses Redis, and Compose starts it again.
 
 ## Logs
 
@@ -52,6 +56,12 @@ Test a restore on another machine before you depend on it. This procedure has no
 
 Back up, pull the new code, then run `docker compose up -d --build`. Migrations run by themselves. To go back after a migration, restore the backup.
 
+The images moved to Postgres 19, Qdrant 1.21 and Redis 8 in December 2026. A new installation needs nothing. A volume from the older images does:
+
+- Postgres does not open the files of an older major version, and since version 18 the image keeps its data under `/var/lib/postgresql` in a folder named after the version. Dump the database with the old image, remove the `pg_data` volume, start the new image and restore the dump.
+- Qdrant only reads the storage of the minor version before it. Remove the `qdrant_data` volume and reindex the documents; nothing in Qdrant is the only copy. The Qdrant image is now the one that does not run as root, so it could not write to a volume that the older image made in any case.
+- Redis 8 reads the files of Redis 7.
+
 ## Problems
 
 | What you see | Likely cause |
@@ -64,4 +74,5 @@ Back up, pull the new code, then run `docker compose up -d --build`. Migrations 
 | Uploads stay in progress | The worker is not running |
 | Answers are only lists of passages | No model is connected; see [models](configuration.md#models) |
 | Search misses synonyms | No embedding model, so search uses keywords only |
+| Qdrant uses much memory or is killed | Many different embedding models: each model has three collections of about 85 MB before any document is added. People who use the same model share them |
 | `429` for everyone at once | The proxy does not send `X-Forwarded-For`, or `TRUST_PROXY_HOPS` is lower than the number of proxies |

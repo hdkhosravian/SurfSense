@@ -48,6 +48,7 @@ def create_database_pool(
         max_overflow=cfg.max_overflow,
         pool_pre_ping=True,
         echo=cfg.echo_sql,
+        hide_parameters=True,  # an error message would otherwise carry document text into the logs
         connect_args={
             "server_settings": {
                 "application_name": app_name,

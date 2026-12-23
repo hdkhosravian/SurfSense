@@ -1,9 +1,9 @@
-"""Vector store protocol and frozen DTOs isolating Qdrant SDK details from domain slices."""
+"""Frozen DTOs isolating Qdrant SDK details from domain slices."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,51 +76,3 @@ def merge_dedup_hits(hit_groups: list[list[Any]]) -> list[Any]:
                 else:
                     best[hit.entity_id] = winner
     return sorted(best.values(), key=lambda h: h.score, reverse=True)
-
-
-@runtime_checkable
-class VectorStore(Protocol):
-    async def ensure_index_collections(
-        self,
-        *,
-        embedding_index_id: str,
-        dimensions: int,
-        bind_active_aliases: bool = True,
-    ) -> dict[str, str]: ...
-
-    async def upsert_tier_points(
-        self,
-        *,
-        collection_or_alias: str,
-        points: list[dict[str, Any]],
-    ) -> int: ...
-
-    async def patch_document_payload(
-        self,
-        *,
-        owner_id: str,
-        document_id: str,
-        payload_patch: dict[str, Any],
-        collections: tuple[str, ...] | None = None,
-    ) -> None: ...
-
-    async def delete_document_points(
-        self,
-        *,
-        owner_id: str,
-        document_id: str,
-        collections: tuple[str, ...] | None = None,
-    ) -> None: ...
-
-    async def purge_container_points(
-        self,
-        *,
-        owner_id: str,
-        container_type: str,
-        container_id: str,
-        collections: tuple[str, ...] | None = None,
-    ) -> None: ...
-
-    async def swap_active_aliases(
-        self, *, embedding_index_id: str, dimensions: int
-    ) -> dict[str, str]: ...

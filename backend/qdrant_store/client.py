@@ -29,6 +29,7 @@ class QdrantVectorStore:
     def __init__(self, settings: QdrantSettings | None = None) -> None:
         self._settings = settings or QdrantSettings()
         self._client: Any | None = None
+        self._default_index_ready = False
 
     def _get_client(self) -> Any:
         if self._client is not None:
@@ -55,6 +56,31 @@ class QdrantVectorStore:
         except Exception:
             return False
 
+    async def ensure_default_index(self) -> bool:
+        """Create the default collections once Qdrant answers; return whether it answers now."""
+        if self._default_index_ready:
+            return await self.is_healthy()
+        try:
+            await self.ensure_index_collections(
+                collection_key=self._settings.default_index_id,
+                dimensions=self._settings.default_dimensions,
+                bind_active_aliases=True,
+            )
+        except Exception as exc:
+            logger.warning("Qdrant is not ready; its default collections will be created later: %s", exc)
+            return False
+        self._default_index_ready = True
+        return True
+
+    async def dense_dimensions(self, collection_or_alias: str) -> int | None:
+        """Return the vector size a collection was made for, or None when Qdrant cannot tell."""
+        try:
+            info = await self._get_client().get_collection(collection_or_alias)
+        except Exception:
+            return None
+        vectors = info.config.params.vectors
+        return next((v.size for v in vectors.values()), None) if isinstance(vectors, dict) else None
+
     async def close(self) -> None:
         if self._client is not None:
             await self._client.close()
@@ -63,23 +89,28 @@ class QdrantVectorStore:
     async def ensure_index_collections(
         self,
         *,
-        embedding_index_id: str,
+        collection_key: str,
         dimensions: int,
         bind_active_aliases: bool = True,
     ) -> dict[str, str]:
-        """Create all 3 physical collections, configure INT8 + tenant HNSW + 7-dim indexes, and optionally bind aliases."""
+        """Create the 3 collections of one vector space if they are missing, and optionally bind the aliases.
+
+        `collection_key` is the default index id or `vector_space_key(...)`. Every tenant with that key shares
+        the collections; the tenant HNSW (payload_m per owner_id) and the owner filter keep them apart.
+        """
         from qdrant_client import models
 
         client = self._get_client()
         created: dict[str, str] = {}
 
         for tier in ("chunks", "sections", "tables"):
-            name = physical_collection_name(tier, embedding_index_id, dimensions)
+            name = physical_collection_name(tier, collection_key, dimensions)
             created[tier] = name
             exists = await client.collection_exists(name)
             if not exists:
                 vectors_cfg, sparse_cfg = self._tier_vector_configs(tier, dimensions, models)
-                await client.create_collection(
+                await self._create_unless_another_did(
+                    client,
                     collection_name=name,
                     vectors_config=vectors_cfg,
                     sparse_vectors_config=sparse_cfg,
@@ -98,10 +129,19 @@ class QdrantVectorStore:
 
         if bind_active_aliases:
             await self.swap_active_aliases(
-                embedding_index_id=embedding_index_id,
+                embedding_index_id=collection_key,
                 dimensions=dimensions,
             )
         return created
+
+    @staticmethod
+    async def _create_unless_another_did(client: Any, **collection: Any) -> None:
+        """Two people who choose the same model at the same moment both try to create its shared collection."""
+        try:
+            await client.create_collection(**collection)
+        except Exception:
+            if not await client.collection_exists(collection["collection_name"]):
+                raise
 
     def _tier_vector_configs(self, tier: str, dimensions: int, models: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         if tier == "chunks":
@@ -138,12 +178,16 @@ class QdrantVectorStore:
         self, client: Any, collection_name: str, tier: str, models: Any
     ) -> None:
         specs: tuple[PayloadIndexSpec, ...] = COMMON_PAYLOAD_INDEXES + TIER_PAYLOAD_INDEXES.get(tier, ())
+        present = (await client.get_collection(collection_name)).payload_schema or {}
         for spec in specs:
-            schema = self._to_qdrant_schema(spec, models)
+            if spec.field_name in present:
+                continue
+            # Not waiting: some 50 indexes per tier at about a second each outlast the health check.
             await client.create_payload_index(
                 collection_name=collection_name,
                 field_name=spec.field_name,
-                field_schema=schema,
+                field_schema=self._to_qdrant_schema(spec, models),
+                wait=False,
             )
 
     def _to_qdrant_schema(self, spec: PayloadIndexSpec, models: Any) -> Any:
@@ -294,6 +338,40 @@ class QdrantVectorStore:
                 wait=True,
             )
 
+    async def read_document_points(
+        self, *, collection: str, owner_id: str, document_id: str, sparse_vector: str
+    ) -> list[tuple[dict[str, Any], SparseVectorData | None]]:
+        """Payload and keyword vector of each point, for copying a document into another index."""
+        from qdrant_client import models
+
+        client = self._get_client()
+        found: list[tuple[dict[str, Any], SparseVectorData | None]] = []
+        offset: Any = None
+        while True:
+            points, offset = await client.scroll(
+                collection_name=collection,
+                scroll_filter=models.Filter(
+                    must=[
+                        models.FieldCondition(key="owner_id", match=models.MatchValue(value=owner_id)),
+                        models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id)),
+                    ]
+                ),
+                limit=256,
+                offset=offset,
+                with_payload=True,
+                with_vectors=[sparse_vector],
+            )
+            for point in points:
+                sparse = (point.vector or {}).get(sparse_vector)
+                found.append(
+                    (
+                        dict(point.payload or {}),
+                        SparseVectorData(indices=tuple(sparse.indices), values=tuple(sparse.values)) if sparse else None,
+                    )
+                )
+            if offset is None:
+                return found
+
     async def purge_container_points(
         self,
         *,
@@ -405,7 +483,7 @@ class QdrantVectorStore:
                 using=vec_name,
                 query_filter=qdrant_filter,
                 limit=q_limit,
-                params=search_params,
+                search_params=search_params,
                 with_payload=False,
             )
 
@@ -442,7 +520,7 @@ class QdrantVectorStore:
 
             for resp in gathered[1:3]:
                 if isinstance(resp, Exception):
-                    logger.debug("Qdrant auxiliary dense cosine query failed: %s", resp)
+                    logger.warning("Qdrant auxiliary dense cosine query failed: %s", resp)
                     continue
                 for pt in getattr(resp, "points", None) or []:
                     pid = str(pt.id)
@@ -453,7 +531,7 @@ class QdrantVectorStore:
             if has_sparse and len(gathered) > 3:
                 sp_resp = gathered[3]
                 if isinstance(sp_resp, Exception):
-                    logger.debug("Qdrant auxiliary sparse BM25 query failed: %s", sp_resp)
+                    logger.warning("Qdrant auxiliary sparse BM25 query failed: %s", sp_resp)
                 else:
                     for pt in getattr(sp_resp, "points", None) or []:
                         pid = str(pt.id)

@@ -17,4 +17,5 @@ These pages describe what the code does now. When you change behaviour that a pa
 | [Configuration](configuration.md) | Look up every environment variable |
 | [Operations](operations.md) | Deploy, upgrade, back up and troubleshoot |
 | [Development](development.md) | Set up, test and find your way around |
+| [Defects](defects.md) | See what the review of December 2026 found and fixed |
 | [Known gaps](known-gaps.md) | See what the interface promises but the code does not do yet |

@@ -6,12 +6,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from access_control.gate_logic import (
     ROLE_RANK,
     CompiledGateSpec,
+    closed_inside,
     compile_member_gate_sets,
+    effective_role,
+    has_whole_workspace,
     is_document_accessible,
     is_folder_accessible,
 )
@@ -31,6 +34,7 @@ __all__ = [
     "require_workspace_read_access",
     "require_workspace_write_context",
     "require_workspace_write_access",
+    "require_workspace_settings_access",
     "require_workspace_admin_access",
     "resolve_tenant_qdrant_collections",
 ]
@@ -47,7 +51,7 @@ def assert_folder_access(
     """Raise 403 if caller lacks read/write access to folder_id under RBAC gate."""
     if role == "owner":
         return
-    if write and role not in {"admin", "editor"}:
+    if write and effective_role(gate, folder_id=folder_id) not in {"admin", "editor"}:
         raise HTTPException(
             status_code=403,
             detail="برای تغییر این پوشه، نقش ویرایشگر، مدیر یا مالک لازم است.",
@@ -68,11 +72,15 @@ def assert_document_access(
     folder_id: str | None,
     folders: list[dict[str, Any]],
     write: bool = False,
+    purge: bool = False,
 ) -> None:
-    """Raise 403 if caller lacks read/write access to document_id under RBAC gate."""
+    """Raise 403 if caller lacks read, write or (admin-only) purge access to document_id under RBAC gate."""
     if role == "owner":
         return
-    if write and role not in {"admin", "editor"}:
+    document_role = effective_role(gate, folder_id=folder_id, document_id=document_id)
+    if purge and document_role != "admin":
+        raise HTTPException(status_code=403, detail="تنها مدیر یا مالک می‌تواند سند را برای همیشه حذف کند.")
+    if write and document_role not in {"admin", "editor"}:
         raise HTTPException(
             status_code=403,
             detail="برای ویرایش این سند، نقش ویرایشگر، مدیر یا مالک لازم است.",
@@ -158,32 +166,71 @@ async def require_workspace_write_access(
     *,
     require_vault_indexable: bool = False,
 ) -> WorkspaceRow:
-    """Verify workspace exists and caller is either the owner or an active editor/admin collaborator."""
-    ws, _, _ = await require_workspace_write_context(
+    """Verify the caller may write to the workspace itself, not only to one folder or document in it."""
+    ws, _, gate = await require_workspace_write_context(
         session,
         workspace_id,
         caller_uid,
         require_vault_indexable=require_vault_indexable,
     )
+    # Without a workspace grant `base_role` is the highest role on any folder, so the scope is checked too.
+    if gate is not None and (gate.base_role not in {"admin", "editor"} or not has_whole_workspace(gate)):
+        raise HTTPException(
+            status_code=403,
+            detail="برای ویرایش این فضای کاری، نقش ویرایشگر، مدیر یا مالک لازم است.",
+        )
     return ws
+
+
+async def require_workspace_settings_access(
+    session: Any, workspace_id: str, caller_uid: str
+) -> tuple[WorkspaceRow, str, CompiledMemberGateRow | None]:
+    """Settings reach every document, so a member of only some folders must not change them."""
+    ws = await require_workspace_write_access(session, workspace_id, caller_uid)
+    _, gate = await resolve_workspace_role(session, ws, caller_uid)
+    return ws, "owner" if gate is None else gate.base_role, gate
+
+
+async def reaches_what_is_closed(
+    session: Any, ws: WorkspaceRow, gate: CompiledMemberGateRow | None, target_type: str, target_id: str
+) -> bool:
+    """True when the target holds a folder or document that a deny rule closes to this member."""
+    if gate is None or not (gate.denied_folder_ids or gate.denied_document_ids):
+        return False
+    document_folders: list[str | None] = []
+    if target_type == "folder" and gate.denied_document_ids:
+        document_folders = list(
+            (
+                await session.execute(
+                    text("SELECT folders_of_documents_closed_to_caller(:workspace_id)"), {"workspace_id": ws.id}
+                )
+            ).scalars()
+        )
+    return closed_inside(
+        gate,
+        list(ws.folders or []),
+        target_type=target_type,
+        target_id=target_id,
+        closed_document_folders=document_folders,
+    )
 
 
 async def require_workspace_admin_access(
     session: Any,
     workspace_id: str,
     caller_uid: str,
-) -> tuple[WorkspaceRow, str]:
-    """Verify workspace exists and caller is owner or an active delegated admin."""
+) -> tuple[WorkspaceRow, str, CompiledMemberGateRow | None]:
+    """Verify caller is the owner or an active admin of the whole workspace, returning (ws, role, gate)."""
     ws = await session.get(WorkspaceRow, workspace_id)
     if ws is None:
         raise HTTPException(status_code=404, detail="فضای کاری یافت نشد.")
-    role, _ = await resolve_workspace_role(session, ws, caller_uid)
-    if role not in {"owner", "admin"}:
+    role, gate = await resolve_workspace_role(session, ws, caller_uid)
+    if role != "owner" and (gate is None or gate.base_role != "admin" or not has_whole_workspace(gate)):
         raise HTTPException(
             status_code=403,
             detail="تنها مالک یا مدیر فضای کاری مجاز به مدیریت دسترسی‌هاست.",
         )
-    return ws, role
+    return ws, str(role), gate
 
 
 async def resolve_tenant_qdrant_collections(session: Any, owner_id: str) -> list[str]:

@@ -89,6 +89,8 @@ export function buildPromptVariables(
     safety_notice: profile.safetyNotice || "",
     active_rules: activeRules,
     language: input.language || "فارسی",
+    // The atelier names the output it makes; a preview of the prompt shows this.
+    artifact_label: "خروجی کارگاه",
   };
 
   if (runtimeVars) {

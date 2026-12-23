@@ -5,23 +5,21 @@ import {
   INITIAL_CONNECTIONS,
   INITIAL_EGRESS_HOSTS,
   INITIAL_JOB_PACKS,
-  INITIAL_PERSIAN_RAG_CONFIG,
-  INITIAL_PLUGINS,
-  INITIAL_SELECTED_MODELS,
   INITIAL_WORKSPACES,
 } from "@/lib/seed-data";
 import { INITIAL_GLOBAL_LIBRARY } from "@/lib/global-library/seed";
+import type { McpServer, V2AccessGrant, V2ShareLink } from "@/lib/v2-client";
 import type {
   ApiConnection,
   DomainProfileConfig,
+  EgressCategory,
   EgressHost,
+  EmbeddingIndex,
   GlobalLibraryState,
   JobPack,
-  ModelSlot,
-  PersianEvalReport,
-  PersianRagConfig,
-  PluginServer,
   PromptStage,
+  QualityReport,
+  RagSettings,
   ReduceMotionMode,
   SourceDocument,
   WorkspaceRecord,
@@ -63,75 +61,23 @@ export interface PreviewAuthSession {
 }
 
 export interface PreviewUserSettings {
+  /** Offline mode of the personal library. */
   airGapped: boolean;
-  selectedModelsBySlot: Record<ModelSlot, string>;
+  answerEndpoint: string;
+  answerModel: string;
   searxUrl: string;
-  officeSupportEnabled: boolean;
   reduceMotion: ReduceMotionMode;
-  ragConfig: PersianRagConfig;
+  ragConfig: Partial<RagSettings> | null;
+  embeddingIndexes: EmbeddingIndex[];
   egressRules: Array<EgressHost & { createdAt: string }>;
-  jobPacks: Array<
-    JobPack & {
-      enabled: boolean;
-      manifest: Record<string, unknown>;
-      rules: Array<Record<string, unknown>>;
-    }
-  >;
-  mcpServers: Array<
-    PluginServer & {
-      url: string;
-      status: string;
-      discoveredTools: Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }>;
-      lastSyncedAt: string | null;
-      lastError: string | null;
-    }
-  >;
+  jobPacks: JobPack[];
+  mcpServers: McpServer[];
   connections: ApiConnection[];
 }
 
-export interface PreviewAccessGrant {
-  id: string;
-  ownerId: string;
-  ownerEmail: string;
-  ownerName: string;
-  invitedByUid: string;
-  memberUid: string | null;
-  memberEmail: string;
-  memberName: string;
-  containerType: "workspace" | "global_library";
-  workspaceId: string | null;
-  targetType: "workspace" | "global_library" | "folder" | "document";
-  targetId: string;
-  targetLabel: string;
-  role: "viewer" | "editor" | "admin";
-  effect: "allow" | "deny";
-  status: "pending" | "accepted" | "declined" | "revoked";
-  wrappedSharedDek: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PreviewShareLink {
-  id: string;
-  ownerId: string;
-  ownerName: string;
-  ownerEmail: string;
-  containerType: "workspace" | "global_library";
-  workspaceId: string | null;
-  targetType: "workspace" | "global_library" | "folder" | "document";
-  targetId: string;
-  targetLabel: string;
-  role: "viewer" | "editor";
-  tokenHash: string;
-  tokenPreview: string;
-  hasPassword: boolean;
-  passwordHash: string | null;
-  maxUses: number | null;
-  useCount: number;
-  expiresAt: string | null;
-  isRevoked: boolean;
-  createdAt: string;
-}
+/** The client's own types, so that the preview cannot answer in a shape that the backend does not use. */
+export type PreviewAccessGrant = V2AccessGrant;
+export type PreviewShareLink = V2ShareLink & { ownerId: string; passwordHash: string | null };
 
 export interface PreviewIngestionJob {
   id: string;
@@ -157,24 +103,25 @@ export interface PreviewState {
       ownerId: string;
       trashedDocuments?: SourceDocument[];
       vaultServerIndexingOptIn?: boolean;
-      piiRedactionMode?: string;
       airGapped?: boolean;
-      encryptedPayload?: Record<string, unknown> | null;
     }
   >;
   globalLibraries: Record<string, GlobalLibraryState>;
   settingsByUser: Record<string, PreviewUserSettings>;
-  keyringsByUser: Record<string, VaultKeyringRecord>;
+  keyringsByUser: Record<string, { keyring: VaultKeyringRecord; version: number }>;
   auditEventsByUser: Record<string, SecurityAuditEvent[]>;
   grants: Record<string, PreviewAccessGrant>;
   shareLinks: Record<string, PreviewShareLink>;
   jobs: Record<string, PreviewIngestionJob>;
-  evalReportsByUser: Record<string, PersianEvalReport[]>;
+  evalReportsByUser: Record<string, QualityReport[]>;
   customDomainProfilesByUser: Record<string, DomainProfileConfig[]>;
   promptTemplatesByUser: Record<string, PreviewPromptTemplateRecord[]>;
 }
 
-const STATE_FILE = process.env.LENZ_PREVIEW_STATE_FILE || "/tmp/lenz-v2-preview-state.json";
+// Read at each use: a test sets the variable after its imports have run.
+// The file is named at run time. Each fs call on it carries turbopackIgnore, or the build would trace the
+// whole project into the server output to find it.
+const stateFile = () => process.env.LENZ_PREVIEW_STATE_FILE || "/tmp/lenz-v2-preview-state.json";
 
 const globalForStore = globalThis as unknown as {
   __lenzV2PreviewState?: PreviewState;
@@ -198,17 +145,32 @@ function createEmptyState(): PreviewState {
   };
 }
 
+/** A snapshot file from an older version holds sharing and vault records that the screens can no longer read. */
+function hasCurrentSharingShape(state: Partial<PreviewState>): boolean {
+  return (
+    Object.values(state.grants ?? {}).every((g) => typeof g.workspaceName === "string") &&
+    Object.values(state.shareLinks ?? {}).every((l) => typeof l.usedCount === "number") &&
+    Object.values(state.auditEventsByUser ?? {}).every((list) => list.every((e) => typeof e.entryHash === "string")) &&
+    Object.values(state.keyringsByUser ?? {}).every((k) => typeof k.version === "number" && Boolean(k.keyring))
+  );
+}
+
 export function getPreviewState(): PreviewState {
   if (globalForStore.__lenzV2PreviewState) {
     return globalForStore.__lenzV2PreviewState;
   }
   try {
-    if (fs.existsSync(STATE_FILE)) {
-      const raw = fs.readFileSync(STATE_FILE, "utf8");
+    if (fs.existsSync(/*turbopackIgnore: true*/ stateFile())) {
+      const raw = fs.readFileSync(/*turbopackIgnore: true*/ stateFile(), "utf8");
       const parsed = JSON.parse(raw) as Partial<PreviewState>;
       globalForStore.__lenzV2PreviewState = {
         ...createEmptyState(),
         ...parsed,
+        // Older versions kept five model slots and invented tools here; the person starts again with the defaults.
+        ...(Object.values(parsed.settingsByUser ?? {}).every((s) => Array.isArray(s.embeddingIndexes))
+          ? {}
+          : { settingsByUser: {} }),
+        ...(hasCurrentSharingShape(parsed) ? {} : { grants: {}, shareLinks: {}, auditEventsByUser: {}, keyringsByUser: {} }),
         customDomainProfilesByUser: parsed.customDomainProfilesByUser ?? {},
         promptTemplatesByUser: parsed.promptTemplatesByUser ?? {},
       };
@@ -224,11 +186,12 @@ export function getPreviewState(): PreviewState {
 export function persistPreviewState(): void {
   const state = getPreviewState();
   try {
-    const dir = path.dirname(STATE_FILE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${STATE_FILE}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state), "utf8");
-    fs.renameSync(tmp, STATE_FILE);
+    const dir = path.dirname(stateFile());
+    if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
+    const tmp = `${stateFile()}.${process.pid}.${Date.now()}.tmp`;
+    // Whatever the developer typed in is in here; on a shared machine only they should read it.
+    fs.writeFileSync(/*turbopackIgnore: true*/ tmp, JSON.stringify(state), { encoding: "utf8", mode: 0o600 });
+    fs.renameSync(/*turbopackIgnore: true*/ tmp, stateFile());
   } catch {
     // Best-effort persistence in read-only environments.
   }
@@ -237,7 +200,7 @@ export function persistPreviewState(): void {
 export function resetPreviewStateForTests(): void {
   globalForStore.__lenzV2PreviewState = createEmptyState();
   try {
-    if (fs.existsSync(STATE_FILE)) fs.unlinkSync(STATE_FILE);
+    if (fs.existsSync(/*turbopackIgnore: true*/ stateFile())) fs.unlinkSync(/*turbopackIgnore: true*/ stateFile());
   } catch {
     // Ignore cleanup errors.
   }
@@ -256,7 +219,6 @@ export function seedNewUserData(userId: string): void {
         ownerId: userId,
         airGapped: true,
         vaultServerIndexingOptIn: false,
-        piiRedactionMode: "none",
       };
     }
   }
@@ -268,131 +230,15 @@ export function seedNewUserData(userId: string): void {
   if (!state.settingsByUser[userId]) {
     state.settingsByUser[userId] = {
       airGapped: true,
-      selectedModelsBySlot: { ...INITIAL_SELECTED_MODELS },
-      searxUrl: "http://127.0.0.1:8080",
-      officeSupportEnabled: true,
+      answerEndpoint: "",
+      answerModel: "",
+      searxUrl: "",
       reduceMotion: "system",
-      ragConfig: JSON.parse(JSON.stringify(INITIAL_PERSIAN_RAG_CONFIG)),
-      egressRules: INITIAL_EGRESS_HOSTS.map((h) => ({
-        ...h,
-        createdAt: new Date().toISOString(),
-      })),
-      jobPacks: INITIAL_JOB_PACKS.map((jp) => ({
-        ...jp,
-        enabled: true,
-        manifest: {
-          name: jp.name,
-          kind: jp.kind,
-          version: jp.version,
-          description: jp.description,
-          domainKey: jp.domainKey,
-          domains: jp.domains,
-        },
-        rules:
-          jp.id === "pack-clinical-safety"
-            ? [
-                {
-                  id: `${jp.id}_r1`,
-                  title: "کنترل تداخل دارویی و حساسیت بیمار",
-                  severity: "بالا",
-                  pattern: "Metformin|متفورمین|حساسیت|آلرژی|تداخل|Atorvastatin",
-                  guidance: "سوابق حساسیت دارویی و تداخلات احتمالی با عملکرد کلیوی (eGFR/Creatinine) را پیش از تایید نسخه بررسی کنید.",
-                },
-                {
-                  id: `${jp.id}_r2`,
-                  title: "ثبت پیگیری و بازه تکرار آزمایش‌ها",
-                  severity: "متوسط",
-                  pattern: "HbA1c|FBS|هفته|پیگیری|آزمایش",
-                  guidance: "بازه دقیق پیگیری بالینی و هشدار علائم قرمز برای مراجعه فوری بیمار ثبت شود.",
-                },
-              ]
-            : jp.id === "pack-financial-audit"
-              ? [
-                  {
-                    id: `${jp.id}_r1`,
-                    title: "کنترل انحراف بودجه و تطبیق صورت‌های مالی",
-                    severity: "بالا",
-                    pattern: "انحراف|بودجه|سود|زیان|بدهکاری|ترازنامه|مالیات",
-                    guidance: "دلیل انحراف بالای ۱۰٪ بین بودجه مصوب و عملکرد واقعی همراه با سند حسابداری مستند شود.",
-                  },
-                  {
-                    id: `${jp.id}_r2`,
-                    title: "افشای ریسک‌های مالیاتی و ذخیره قانونی",
-                    severity: "متوسط",
-                    pattern: "مالیات|ذخیره|حسابرس|ارزش افزوده",
-                    guidance: "مبلغ ذخیره مالیاتی و تعهدات احتمالی در یادداشت‌های توضیحی صورت مالی درج گردد.",
-                  },
-                ]
-              : jp.id === "pack-corp-gov-hr"
-                ? [
-                    {
-                      id: `${jp.id}_r1`,
-                      title: "تفکیک اختیارات هیئت‌مدیره و تعارض منافع",
-                      severity: "بالا",
-                      pattern: "هیئت‌مدیره|مصوبه|تعارض منافع|حد نصاب|کمیته",
-                      guidance: "هرگونه معامله با اشخاص وابسته نیازمند افشای کامل و تصویب بدون رأی ذی‌نفع در کمیته حسابرسی است.",
-                    },
-                    {
-                      id: `${jp.id}_r2`,
-                      title: "انطباق آیین‌نامه HR، حقوق و مزایا و قانون کار",
-                      severity: "متوسط",
-                      pattern: "منابع انسانی|قرارداد کار|حقوق|اضافه‌کاری|مرخصی|کارکنان|HR",
-                      guidance: "تطابق ساعات کار، بیمه، سنوات و ارزیابی عملکرد کارکنان با قانون کار و مصوبات هیئت‌مدیره تایید شود.",
-                    },
-                  ]
-                : jp.id === "pack-management-okr"
-                  ? [
-                      {
-                        id: `${jp.id}_r1`,
-                        title: "شفافیت مالک، شاخص کمی KPI و مهلت اجرا",
-                        severity: "متوسط",
-                        pattern: "KPI|OKR|هدف|شاخص|تاخیر|پروژه|فصل",
-                        guidance: "برای هر هدف راهبردی، مالک پاسخگو، عدد هدف کمی و تاریخ بازبینی فصلی مشخص باشد.",
-                      },
-                    ]
-                  : jp.kind === "word-clauses/1"
-                    ? [
-                        {
-                          id: `${jp.id}_r1`,
-                          title: "سقف مسئولیت قراردادی",
-                          severity: "بالا",
-                          pattern: "مسئولیت نامحدود|خسارت نامحدود|جریمه",
-                          guidance: "سقف مسئولیت طرفین را به ارزش کل قرارداد یا ۱۲ ماه حق‌الزحمه محدود کنید.",
-                        },
-                        {
-                          id: `${jp.id}_r2`,
-                          title: "محرمانگی و مالکیت فکری",
-                          severity: "متوسط",
-                          pattern: "مالکیت فکری|محرمانگی|NDA",
-                          guidance: "مدت تعهد محرمانگی را به ۳ تا ۵ سال پس از خاتمه قرارداد مشخص کنید.",
-                        },
-                      ]
-                    : [
-                        {
-                          id: `${jp.id}_r1`,
-                          title: "الزام پاسخ مستند در چک‌لیست انطباق",
-                          severity: "متوسط",
-                          pattern: "ISO|رمزنگاری|دسترسی|ممیزی|گزارش",
-                          guidance: "هر پاسخ «بله» باید همراه با نقل‌قول مستقیم از سند سیاستی باشد.",
-                        },
-                      ],
-      })),
-      mcpServers: INITIAL_PLUGINS.map((p) => ({
-        ...p,
-        url: p.url || "http://127.0.0.1:8787/mcp",
-        status: p.verified ? "connected" : "untested",
-        discoveredTools: p.verified
-          ? [
-              {
-                name: p.id.includes("search") ? "search_web_index" : "inspect_document_structure",
-                description: p.description,
-                inputSchema: { type: "object", properties: { query: { type: "string" } } },
-              },
-            ]
-          : [],
-        lastSyncedAt: p.verified ? new Date().toISOString() : null,
-        lastError: null,
-      })),
+      ragConfig: null,
+      embeddingIndexes: [],
+      egressRules: INITIAL_EGRESS_HOSTS.map((h) => ({ ...h, createdAt: new Date().toISOString() })),
+      jobPacks: JSON.parse(JSON.stringify(INITIAL_JOB_PACKS)),
+      mcpServers: [],
       connections: JSON.parse(JSON.stringify(INITIAL_CONNECTIONS)),
     };
   }
@@ -407,14 +253,9 @@ export function randomId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 
-export function sha256Hex(value: string): string {
+export function sha256Hex(value: string | Buffer): string {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
-
-export function isValidSafeId(id: string): boolean {
-  return /^[a-zA-Z0-9_\-.]{1,128}$/.test(id);
-}
-
 const PRIVATE_IP_PATTERNS = [
   /^10\./,
   /^127\./,
@@ -437,6 +278,23 @@ function hostMatchesPattern(host: string, pattern: string): boolean {
     return h.endsWith(suffix) && h.length > suffix.length;
   }
   return h === p;
+}
+
+/** The saved switch of the workspace, or of the personal library. A request can only make it stricter. */
+export function isPreviewOffline(userId: string, workspaceId: unknown, requested: unknown): boolean {
+  const state = getPreviewState();
+  const saved =
+    typeof workspaceId === "string" && workspaceId
+      ? state.workspaces[workspaceId]?.airGapped
+      : state.settingsByUser[userId]?.airGapped;
+  return requested === true || saved !== false;
+}
+
+/** Hosts allowed for one kind of call, or null when no rule covers that kind, as in egress_rules.py. */
+export function previewAllowedHosts(userId: string, categories: EgressCategory[]): string[] | null {
+  const rules = getPreviewState().settingsByUser[userId]?.egressRules ?? [];
+  const relevant = rules.filter((rule) => categories.includes(rule.category));
+  return relevant.length > 0 ? relevant.filter((rule) => rule.allowed).map((rule) => rule.host) : null;
 }
 
 export function validatePreviewEgressUrl(
@@ -480,7 +338,7 @@ export function validatePreviewEgressUrl(
   if (ceilingHosts.length > 0 && !ceilingHosts.some((pat) => hostMatchesPattern(host, pat))) {
     return { valid: false, error: `میزبان «${host}» در فهرست سقف امنیتی سرور مجاز نیست.` };
   }
-  if (options.userAllowlist && options.userAllowlist.length > 0) {
+  if (options.userAllowlist) {
     const matched = options.userAllowlist.some((pat) => hostMatchesPattern(host, pat));
     if (!matched && !(options.allowLoopback && isLoopback)) {
       return { valid: false, error: `میزبان «${host}» در فهرست خروج شبکه مجاز فعال نیست.` };

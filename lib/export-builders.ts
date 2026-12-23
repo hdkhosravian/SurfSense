@@ -8,16 +8,6 @@ function escapeXml(text: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
 }
-
-function escapeHtml(text: string): string {
-  return String(text ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function columnIndexToLetter(index: number): string {
   let n = index + 1;
   let result = "";
@@ -289,50 +279,4 @@ export async function buildXlsxBlob(
   return new Blob([bytes as unknown as BlobPart], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
-}
-
-/**
- * Generates a self-contained RTL HTML report suitable for sharing or printing to PDF.
- */
-export function buildPrintableHtmlReport(
-  title: string,
-  sections: Array<{ heading: string; body: string }>,
-  subtitle?: string
-): string {
-  const safeTitle = escapeHtml(title);
-  const safeSubtitle = subtitle ? `<p class="sub">${escapeHtml(subtitle)}</p>` : "";
-  const bodyHtml = sections
-    .map(
-      (sec) => `<section>
-      <h2>${escapeHtml(sec.heading)}</h2>
-      <p>${escapeHtml(sec.body).replace(/\n/g, "<br/>")}</p>
-    </section>`
-    )
-    .join("\n");
-
-  return `<!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${safeTitle}</title>
-  <style>
-    body { font-family: Vazirmatn, Tahoma, sans-serif; background: #faf9f6; color: #1c1917; max-width: 820px; margin: 32px auto; padding: 0 24px; line-height: 1.9; }
-    header { border-bottom: 2px solid #0d7a5f; padding-bottom: 14px; margin-bottom: 24px; }
-    h1 { font-size: 22px; margin: 0 0 6px; color: #111827; }
-    .sub { font-size: 13px; color: #57534e; margin: 0; }
-    section { background: #ffffff; border: 1px solid #e7e5e4; border-radius: 10px; padding: 16px 20px; margin-bottom: 14px; }
-    h2 { font-size: 16px; margin: 0 0 8px; color: #0d7a5f; }
-    p { font-size: 14px; margin: 0; }
-    @media print { body { background: #fff; margin: 0; } section { break-inside: avoid; } }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>${safeTitle}</h1>
-    ${safeSubtitle}
-  </header>
-  ${bodyHtml}
-</body>
-</html>`;
 }

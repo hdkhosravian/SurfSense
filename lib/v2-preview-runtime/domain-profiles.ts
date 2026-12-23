@@ -87,8 +87,10 @@ export function resolvePreviewWorkspaceContext(
 } {
   const state = getPreviewState();
   const ws = workspaceId ? state.workspaces[workspaceId] : undefined;
+  // Domains, prompts and packs of a workspace are its owner's, as on the server.
+  const ownerId = ws?.ownerId ?? userId;
   const rawDomainKey = domainKeyOverride || ws?.domainKey || "general";
-  const baseProfile = findProfileByKey(userId, rawDomainKey);
+  const baseProfile = findProfileByKey(ownerId, rawDomainKey);
   const profile = mergeDomainProfile(
     baseProfile.domainKey,
     ws?.domainProfile
@@ -96,7 +98,7 @@ export function resolvePreviewWorkspaceContext(
       : baseProfile
   );
 
-  const templates = state.promptTemplatesByUser[userId] || [];
+  const templates = state.promptTemplatesByUser[ownerId] || [];
   const dbTemplates: NonNullable<PromptResolutionInput["dbTemplates"]> = {};
   const tenantTemplates = templates.filter(
     (t) => t.isActive && !t.workspaceId && t.domainKey === profile.domainKey
@@ -122,7 +124,7 @@ export function resolvePreviewWorkspaceContext(
     };
   }
 
-  const settings = state.settingsByUser[userId];
+  const settings = state.settingsByUser[ownerId];
   const activePackRules: string[] = [];
   for (const pack of settings?.jobPacks || []) {
     if (!pack.enabled) continue;
@@ -130,13 +132,7 @@ export function resolvePreviewWorkspaceContext(
     if (domains.length > 0 && !domains.includes(profile.domainKey) && !domains.includes("general")) {
       continue;
     }
-    for (const rule of pack.rules || []) {
-      const title = String(rule.title || "").trim();
-      const guidance = String(rule.guidance || "").trim();
-      if (title || guidance) {
-        activePackRules.push(title && guidance ? `${title}: ${guidance}` : title || guidance);
-      }
-    }
+    activePackRules.push(...pack.rules);
   }
 
   return {
@@ -185,11 +181,7 @@ export async function handlePreviewDomainProfilesRoute(
     }
     const baseKey = typeof body.baseDomainKey === "string" ? body.baseDomainKey : "general";
     const base = mergeDomainProfile(baseKey);
-    const rawKey = String(body.domainKey || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "_");
-    const domainKey = rawKey || `custom_${randomId("dom").slice(-8)}`;
+    const domainKey = `custom_${randomId("dom").slice(-8)}`;
     const now = new Date().toISOString();
     const created: DomainProfileConfig = {
       ...base,
@@ -286,6 +278,15 @@ export async function handlePreviewDomainProfilesRoute(
     }
 
     if (method === "DELETE") {
+      const used = Object.values(state.workspaces).some(
+        (ws) => ws.ownerId === auth.user.uid && ws.domainKey === list[idx].domainKey
+      );
+      if (used) {
+        return NextResponse.json(
+          { detail: "این دامنه در یک فضای کاری به کار رفته است؛ نخست دامنه آن فضا را عوض کنید." },
+          { status: 409 }
+        );
+      }
       list.splice(idx, 1);
       state.customDomainProfilesByUser[auth.user.uid] = list;
       persistPreviewState();
@@ -314,7 +315,7 @@ export async function handlePreviewDomainProfilesRoute(
       section_heading: "بخش نمونه",
       section_text: "متن نمونه جهت استخراج موجودیت...",
       raw_text: "متن نمونه سند جهت بازبینی...",
-      artifact_kind: "خلاصه اجرایی",
+      artifact_label: "خلاصه مدیریتی",
       artifact_title: "گزارش تحلیلی",
     });
 
@@ -356,7 +357,7 @@ export async function handlePreviewDomainProfilesRoute(
             section_heading: "بخش اول",
             section_text: "متن نمونه برای استخراج موجودیت‌ها و اعداد کلیدی.",
             raw_text: "متن نمونه جهت بازبینی بر اساس معیارهای دامنه.",
-            artifact_kind: "خلاصه مدیریتی",
+            artifact_label: "خلاصه مدیریتی",
             artifact_title: "گزارش تحلیلی",
           };
 
@@ -407,15 +408,16 @@ export async function handlePreviewDomainProfilesRoute(
 
       if (workspaceId) {
         const gate = getWorkspaceGate(workspaceId, auth.user.uid, auth.user.email);
-        if (!gate || gate.role === "viewer") {
-          return NextResponse.json({ detail: "دسترسی ویرایش پرامپت این فضای کاری را ندارید." }, { status: 403 });
+        if (!gate || (gate.role !== "owner" && gate.role !== "admin")) {
+          return NextResponse.json({ detail: "تنها مالک یا مدیر کل فضای کاری می‌تواند پرامپت‌ها را تغییر دهد." }, { status: 403 });
         }
       }
 
       const systemPrompt = String(body.systemPrompt ?? "");
       const userTemplate = String(body.userTemplate ?? "");
       const now = new Date().toISOString();
-      const list = state.promptTemplatesByUser[auth.user.uid] || [];
+      const ownerId = (workspaceId && state.workspaces[workspaceId]?.ownerId) || auth.user.uid;
+      const list = state.promptTemplatesByUser[ownerId] || [];
       const existing = list.find(
         (t) =>
           t.stage === stage &&
@@ -444,20 +446,7 @@ export async function handlePreviewDomainProfilesRoute(
         };
         list.push(saved);
       }
-      state.promptTemplatesByUser[auth.user.uid] = list;
-
-      if (workspaceId && state.workspaces[workspaceId]) {
-        const ws = state.workspaces[workspaceId];
-        ws.promptConfig = {
-          ...(ws.promptConfig || {}),
-          [stage]: {
-            systemPrompt,
-            userTemplate,
-            version: saved.version,
-          },
-        };
-        ws.updatedAt = now;
-      }
+      state.promptTemplatesByUser[ownerId] = list;
 
       persistPreviewState();
       const ctx = resolvePreviewWorkspaceContext(auth.user.uid, workspaceId, domainKey);
@@ -489,7 +478,7 @@ export async function handlePreviewDomainProfilesRoute(
 
       if (workspaceId) {
         const gate = getWorkspaceGate(workspaceId, auth.user.uid, auth.user.email);
-        if (!gate || gate.role === "viewer") {
+        if (!gate || (gate.role !== "owner" && gate.role !== "admin")) {
           return NextResponse.json({ detail: "دسترسی بازنشانی پرامپت این فضای کاری را ندارید." }, { status: 403 });
         }
         const ws = state.workspaces[workspaceId];
@@ -501,8 +490,9 @@ export async function handlePreviewDomainProfilesRoute(
         }
       }
 
-      const list = state.promptTemplatesByUser[auth.user.uid] || [];
-      state.promptTemplatesByUser[auth.user.uid] = list.filter((t) => {
+      const ownerId = (workspaceId && state.workspaces[workspaceId]?.ownerId) || auth.user.uid;
+      const list = state.promptTemplatesByUser[ownerId] || [];
+      state.promptTemplatesByUser[ownerId] = list.filter((t) => {
         if (t.stage !== stage) return true;
         if (workspaceId) return t.workspaceId !== workspaceId;
         return Boolean(t.workspaceId) || t.domainKey !== domainKey;

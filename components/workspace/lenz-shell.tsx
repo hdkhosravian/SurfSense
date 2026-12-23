@@ -26,7 +26,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   MOBILE_BOTTOM_NAV_ITEMS,
   NAV_ITEMS,
@@ -36,12 +35,8 @@ import { ResearchDesk } from "@/components/workspace/research-desk";
 import { useWorkspaceStore } from "@/components/workspace/use-workspace-store";
 import { VaultDialogs } from "@/components/workspace/vault-dialogs";
 import { ContextualShareDialog } from "@/components/workspace/access-control/contextual-share-dialog";
-import {
-  useAccessControl,
-  type PendingDekRotationPrompt,
-} from "@/components/workspace/access-control/use-access-control";
+import { useAccessControl } from "@/components/workspace/access-control/use-access-control";
 import { toPersianDigits } from "@/lib/research-engine";
-import { INITIAL_MODELS } from "@/lib/seed-data";
 import type {
   FolderItem,
   NavSection,
@@ -123,14 +118,9 @@ const SharedSessionView = dynamic(
 
 export function LenzShell() {
   const store = useWorkspaceStore();
-  const { user, authReady, authBusy, logout } = useAuth();
+  const { user, authReady, authBusy, authUnavailable, retryAuth, logout } = useAuth();
   const vault = useVault();
-  const access = useAccessControl({
-    workspaces: store.workspaces,
-    globalLibrary: store.globalLibrary,
-    ragConfig: store.ragConfig,
-    airGapped: store.airGapped,
-  });
+  const access = useAccessControl({ workspaces: store.workspaces });
 
   const [activeNav, setActiveNav] = useState<NavSection>("research");
   const [settingsTabRequest, setSettingsTabRequest] = useState<string>("domains");
@@ -212,8 +202,8 @@ export function LenzShell() {
   );
 
   const handleAskAboutDocument = useCallback(
-    (doc: { id: string }) => {
-      store.focusScopeOnDocument(doc.id);
+    async (doc: { id: string }) => {
+      if (!(await store.focusScopeOnDocument(doc.id))) return;
       setActiveNav("research");
       toast.success("دامنه پژوهش روی این سند متمرکز شد.");
     },
@@ -240,20 +230,23 @@ export function LenzShell() {
                 /\.(md|markdown|txt)$/i.test(entry.name) &&
                 !entry.name.startsWith("__MACOSX/")
             );
+            if (mdEntries.length > 30) {
+              toast.warning(`از «${file.name}» فقط ۳۰ فایل نخست وارد می‌شود.`);
+            }
             for (const entry of mdEntries.slice(0, 30)) {
-              const text = (await entry.async("string")).trim();
-              if (!text) continue;
+              const text = await entry.async("string");
+              if (!text.trim()) continue;
               const baseName =
                 entry.name.split("/").pop()?.replace(/\.(md|markdown|txt)$/i, "") ||
                 entry.name;
-              const res = store.addNote(baseName, text, null);
+              const res = await store.addNote(baseName, text, null);
               if (res.ok) importedCount += 1;
             }
           } else {
-            const text = (await file.text()).trim();
-            if (!text) continue;
+            const text = await file.text();
+            if (!text.trim()) continue;
             const baseName = file.name.replace(/\.(md|markdown|txt)$/i, "") || file.name;
-            const res = store.addNote(baseName, text, null);
+            const res = await store.addNote(baseName, text, null);
             if (res.ok) importedCount += 1;
           }
         } catch {
@@ -262,10 +255,10 @@ export function LenzShell() {
       }
       if (importedCount > 0) {
         toast.success(
-          `${toPersianDigits(importedCount)} سند Markdown با موفقیت وارد کتابخانه شد.`
+          `${toPersianDigits(importedCount)} سند متنی ذخیره شد و در حال نمایه‌سازی است.`
         );
       } else {
-        toast.warning("هیچ فایل متنی یا Markdown معتبری در انتخاب شما یافت نشد.");
+        toast.warning("هیچ سند متنی تازه‌ای ذخیره نشد.");
       }
     };
     input.click();
@@ -277,6 +270,13 @@ export function LenzShell() {
     }
   }, [access.pendingHashShare]);
 
+  // Other people accept invitations and redeem links while this page stays open.
+  const { refreshAccessState } = access;
+  const showsSharing = activeNav === "access" || access.shareTarget !== null;
+  useEffect(() => {
+    if (showsSharing) void refreshAccessState();
+  }, [showsSharing, refreshAccessState]);
+
   const handleSelectNav = useCallback(
     (nav: NavSection) => {
       if (access.activeSharedSession) {
@@ -287,118 +287,59 @@ export function LenzShell() {
     [access]
   );
 
-  const isVaultEnabledForAccount = vault.status !== "uninitialized";
+  const handleLogout = useCallback(() => {
+    logout()
+      .then(() => toast.info("از حساب کاربری خارج شدید."))
+      .catch(() => toast.error("خروج از حساب ناموفق بود."));
+  }, [logout]);
 
   const handleShareWorkspace = useCallback(
     (ws: WorkspaceRecord) => {
       access.setShareTarget({
-        containerType: "workspace",
         containerId: ws.id,
         containerName: ws.name,
         resourceType: "workspace",
         resourceId: ws.id,
         resourceLabel: ws.name,
-        isVaultEncrypted: isVaultEnabledForAccount,
       });
     },
-    [access, isVaultEnabledForAccount]
+    [access]
   );
 
   const handleShareFolder = useCallback(
     (folder: FolderItem) => {
       access.setShareTarget({
-        containerType: "workspace",
         containerId: store.activeWorkspace.id,
         containerName: store.activeWorkspace.name,
         resourceType: "folder",
         resourceId: folder.id,
         resourceLabel: folder.name,
-        isVaultEncrypted: isVaultEnabledForAccount,
       });
     },
-    [access, store.activeWorkspace.id, store.activeWorkspace.name, isVaultEnabledForAccount]
+    [access, store.activeWorkspace.id, store.activeWorkspace.name]
   );
 
   const handleShareDocument = useCallback(
     (doc: SourceDocument) => {
       access.setShareTarget({
-        containerType: "workspace",
         containerId: store.activeWorkspace.id,
         containerName: store.activeWorkspace.name,
         resourceType: "document",
         resourceId: doc.id,
         resourceLabel: doc.title,
         folderId: doc.folderId ?? null,
-        isVaultEncrypted: isVaultEnabledForAccount,
       });
     },
-    [access, store.activeWorkspace.id, store.activeWorkspace.name, isVaultEnabledForAccount]
-  );
-
-  const handleShareGlobalLibrary = useCallback(() => {
-    access.setShareTarget({
-      containerType: "global_library",
-      containerId: "main",
-      containerName: store.globalLibrary.name,
-      resourceType: "global_library",
-      resourceId: "main",
-      resourceLabel: store.globalLibrary.name,
-      isVaultEncrypted: isVaultEnabledForAccount,
-    });
-  }, [access, store.globalLibrary.name, isVaultEnabledForAccount]);
-
-  const handleShareGlobalFolder = useCallback(
-    (folder: FolderItem) => {
-      access.setShareTarget({
-        containerType: "global_library",
-        containerId: "main",
-        containerName: store.globalLibrary.name,
-        resourceType: "global_folder",
-        resourceId: folder.id,
-        resourceLabel: folder.name,
-        isVaultEncrypted: isVaultEnabledForAccount,
-      });
-    },
-    [access, store.globalLibrary.name, isVaultEnabledForAccount]
-  );
-
-  const handleShareGlobalDocument = useCallback(
-    (doc: SourceDocument) => {
-      access.setShareTarget({
-        containerType: "global_library",
-        containerId: "main",
-        containerName: store.globalLibrary.name,
-        resourceType: "global_document",
-        resourceId: doc.id,
-        resourceLabel: doc.title,
-        folderId: doc.folderId ?? null,
-        isVaultEncrypted: isVaultEnabledForAccount,
-      });
-    },
-    [access, store.globalLibrary.name, isVaultEnabledForAccount]
-  );
-
-  const handleRotatePromptedDek = useCallback(
-    async (prompt: PendingDekRotationPrompt) => {
-      if (prompt.containerType === "global_library") {
-        const ok = await store.rotateGlobalLibraryEncryptionKey();
-        if (ok) access.dismissDekRotationPrompt();
-      } else {
-        store.selectWorkspace(prompt.containerId);
-        const ok = await store.rotateActiveWorkspaceEncryptionKey(prompt.containerId);
-        if (ok) access.dismissDekRotationPrompt();
-      }
-    },
-    [access, store]
+    [access, store.activeWorkspace.id, store.activeWorkspace.name]
   );
 
   const currentNavMeta =
     NAV_ITEMS.find((n) => n.id === activeNav) ?? NAV_ITEMS[0];
 
   const reducedMotionSetting =
-    store.reduceMotion === "on"
+    store.settings.reduceMotion === "on"
       ? "always"
-      : store.reduceMotion === "off"
+      : store.settings.reduceMotion === "off"
         ? "never"
         : "user";
 
@@ -472,13 +413,60 @@ export function LenzShell() {
     );
   }
 
+  // The session may still be good, so a sign-in form here would tell the person something false.
+  if (authUnavailable && !user) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+        <h1 className="text-base font-semibold text-foreground">سرور در دسترس نیست</h1>
+        <p className="max-w-sm text-sm text-muted-foreground">
+          ارتباط با سرور برقرار نشد. از حساب خود خارج نشده‌اید؛ چند لحظه دیگر دوباره تلاش کنید.
+        </p>
+        <Button type="button" disabled={authBusy} onClick={() => void retryAuth()}>
+          تلاش دوباره
+        </Button>
+      </main>
+    );
+  }
+
   if (!user) {
     return <AuthScreen />;
   }
 
+  if (store.workspacesState !== "ready") {
+    const failed = store.workspacesState === "error";
+    return (
+      <div
+        dir="rtl"
+        className="min-h-dvh bg-background text-foreground flex items-center justify-center p-6"
+      >
+        <div
+          role={failed ? "alert" : "status"}
+          className="flex flex-col items-center gap-3 text-sm text-muted-foreground"
+        >
+          <Compass className={`h-7 w-7 text-primary ${failed ? "" : "animate-spin"}`} />
+          <span>
+            {failed ? "بارگذاری فضاهای کاری ناموفق بود." : "در حال بارگذاری فضاهای کاری…"}
+          </span>
+          {failed && (
+            <Button type="button" size="sm" onClick={() => void store.loadWorkspaces()}>
+              تلاش دوباره
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const isWorkspaceOwner = (store.activeWorkspace.accessRole ?? "owner") === "owner";
+  const needsWorkspace =
+    store.workspaces.length === 0 &&
+    activeNav !== "global-library" &&
+    activeNav !== "access" &&
+    activeNav !== "privacy";
+
   return (
     <MotionConfig reducedMotion={hasMounted ? reducedMotionSetting : "never"}>
-      <TooltipProvider>
+      <>
         <div className="flex min-h-dvh lg:h-screen w-full lg:overflow-hidden bg-background text-foreground">
           {/* Desktop Right-Edge Architectural Rail (RTL Start) */}
           <aside className="hidden lg:block lg:w-[236px] xl:w-[264px] shrink-0 border-l border-border bg-card">
@@ -515,8 +503,9 @@ export function LenzShell() {
                   animate={{ x: 0 }}
                   exit={{ x: "100%" }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative z-10 w-[292px] max-w-[86vw] h-full bg-card border-l border-border shadow-2xl pb-safe"
+                  className="relative z-10 flex w-[292px] max-w-[86vw] h-full flex-col bg-card border-l border-border shadow-2xl pb-safe"
                 >
+                  <div className="min-h-0 flex-1">
                   <NavigationRail
                     activeNav={activeNav}
                     onSelectNav={handleSelectNav}
@@ -538,6 +527,17 @@ export function LenzShell() {
                     pendingInviteCount={access.pendingIncomingCount}
                     onCloseMobileMenu={() => setMobileMenuOpen(false)}
                   />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={authBusy}
+                    onClick={handleLogout}
+                    className="h-12 w-full shrink-0 justify-start gap-2 rounded-none border-t border-border px-4 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span className="truncate">خروج از حساب {user.displayName || user.email}</span>
+                  </Button>
                 </motion.div>
                 <motion.button
                   type="button"
@@ -616,7 +616,7 @@ export function LenzShell() {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  {store.airGapped ? "حالت کاملاً آفلاین" : "اتصال کنترل‌شده"}
+                  {store.airGapped ? "حالت آفلاین" : "اتصال بیرونی مجاز"}
                 </span>
                 {authReady && user && (
                   <>
@@ -626,17 +626,14 @@ export function LenzShell() {
                       variant="ghost"
                       size="sm"
                       disabled={authBusy}
-                      onClick={() => {
-                        void logout()
-                          .then(() => toast.info("از حساب کاربری خارج شدید."))
-                          .catch(() => toast.error("خروج از حساب ناموفق بود."));
-                      }}
+                      onClick={handleLogout}
                       className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                      title={user.email || user.displayName || "حساب کاربری"}
+                      title={`خروج از حساب ${user.email || user.displayName}`}
+                      aria-label={`خروج از حساب ${user.displayName || user.email}`}
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span className="max-w-[120px] truncate">
-                        {user.displayName || user.email}
+                      <span className="max-w-[160px] truncate">
+                        خروج · {user.displayName || user.email}
                       </span>
                     </Button>
                   </>
@@ -651,7 +648,7 @@ export function LenzShell() {
                     size="sm"
                     onClick={() => {
                       vault.lockVault("manual");
-                      toast.info("گاوصندوق رمزنگاری قفل شد.");
+                      toast.info("گاوصندوق کلیدها قفل شد.");
                     }}
                     aria-label="قفل گاوصندوق"
                     className="h-9 px-2.5 whitespace-nowrap shrink-0"
@@ -676,14 +673,9 @@ export function LenzShell() {
                 {access.activeSharedSession ? (
                   <SharedSessionView
                     session={access.activeSharedSession}
-                    ragConfig={store.ragConfig}
-                    airGapped={store.airGapped}
                     isBusy={access.isBusy}
                     onExit={access.exitSharedSession}
                     onRefresh={access.refreshSharedSession}
-                    onUnlockWithPassphrase={
-                      access.unlockSharedSessionWithPassphrase
-                    }
                     onAddNote={access.addNoteInSharedSession}
                     onUploadFiles={access.uploadFilesInSharedSession}
                     onEditNote={access.editNoteInSharedSession}
@@ -692,6 +684,19 @@ export function LenzShell() {
                     onCreateFolder={access.createFolderInSharedSession}
                     onDeleteDocument={access.deleteDocInSharedSession}
                   />
+                ) : needsWorkspace ? (
+                  <div className="flex h-full flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-10 text-center">
+                    <h1 className="text-base font-bold text-foreground">
+                      هنوز فضای کاری ندارید
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                      اسناد، گفت‌وگوها و خروجی‌ها در فضای کاری نگهداری می‌شوند.
+                    </p>
+                    <Button type="button" onClick={handleOpenCreateWorkspace}>
+                      <Plus className="h-4 w-4" />
+                      <span>ایجاد نخستین فضای کاری</span>
+                    </Button>
+                  </div>
                 ) : (
                   <>
                 {activeNav === "research" && (
@@ -712,11 +717,13 @@ export function LenzShell() {
                     onSendMessage={store.sendMessage}
                     onStopGenerating={store.stopGenerating}
                     onRetryLastMessage={store.retryLastMessage}
-                    onDecideAgentStep={store.decideAgentStep}
+                    airGapped={store.airGapped}
                     isSending={store.isSending}
                     onInspectDocumentInVault={handleInspectDocumentInVault}
-                    ragProfile={store.ragConfig.profile}
-                    onChangeRagProfile={store.setRagProfile}
+                    ragProfile={store.settings.ragSettings.profile}
+                    onChangeRagProfile={
+                      isWorkspaceOwner ? store.settings.setRagProfile : undefined
+                    }
                     globalDocuments={store.globalLibrary.documents}
                     globalFolders={store.globalLibrary.folders}
                     globalLibraryPolicy={store.activeWorkspace.globalLibraryPolicy}
@@ -761,7 +768,11 @@ export function LenzShell() {
                     onEditNote={store.editNote}
                     onRenameDocument={store.renameDocument}
                     onMoveDocumentToFolder={store.moveDocumentToFolder}
-                    onRetryOrCompleteDocument={store.retryOrCompleteDocument}
+                    onLoadDocumentDetail={store.loadDocumentDetail}
+                    onDownloadDocument={store.downloadDocument}
+                    onListTrash={store.listTrashedDocuments}
+                    onRestoreDocument={store.restoreDocument}
+                    onPurgeDocument={store.purgeDocument}
                     onImportWebLink={store.importWebLinkViaApi}
                     onSearchSearx={store.searchSearxViaApi}
                     onAddFolder={store.addFolder}
@@ -832,8 +843,8 @@ export function LenzShell() {
                     isRunningQuestionnaire={store.isRunningQuestionnaire}
                     onToggleConfirmRow={store.toggleConfirmRow}
                     onConfirmAllSuggestions={store.confirmAllSuggestions}
-                    jobPacks={store.jobPacks}
-                    onImportJobPack={store.importJobPack}
+                    jobPacks={store.settings.jobPacks.filter((pack) => pack.enabled)}
+                    onImportJobPack={store.settings.importJobPack}
                     scopedReadyCount={store.resolvedScope.counts.ready}
                     globalReadyCount={store.resolvedScope.globalReadyDocs.length}
                     globalLibraryEnabled={
@@ -873,23 +884,20 @@ export function LenzShell() {
                     onTrashGlobalDocument={store.trashGlobalDocument}
                     onBulkTrashGlobalDocuments={store.bulkTrashGlobalDocuments}
                     onRestoreGlobalDocument={store.restoreGlobalDocument}
+                    onLoadGlobalDocumentDetail={store.loadGlobalDocumentDetail}
+                    onDownloadDocument={store.downloadDocument}
+                    onReindexGlobalDocument={store.reindexGlobalDocument}
                     onPurgeGlobalDocument={store.purgeGlobalDocument}
                     onEmptyGlobalTrash={store.emptyGlobalTrash}
                     onRotateGlobalDek={store.rotateGlobalLibraryEncryptionKey}
                     onToggleWorkspaceGlobalLibrary={
                       store.toggleWorkspaceGlobalLibrary
                     }
-                    onShareGlobalLibrary={handleShareGlobalLibrary}
-                    onShareGlobalFolder={handleShareGlobalFolder}
-                    onShareGlobalDocument={handleShareGlobalDocument}
                   />
                 )}
 
                 {activeNav === "access" && (
                   <AccessHubView
-                    isCloudMode={access.isCloudMode}
-                    authBusy={authBusy}
-                    onSignIn={() => {}}
                     isBusy={access.isBusy}
                     collaborators={access.collaboratorDirectory}
                     issuedGrants={access.issuedGrants}
@@ -897,26 +905,12 @@ export function LenzShell() {
                     incomingGrants={access.incomingGrants}
                     auditEvents={vault.auditEvents}
                     activeWorkspaceTarget={{
-                      containerType: "workspace",
                       containerId: store.activeWorkspace.id,
                       containerName: store.activeWorkspace.name,
                       resourceType: "workspace",
                       resourceId: store.activeWorkspace.id,
                       resourceLabel: store.activeWorkspace.name,
-                      isVaultEncrypted: isVaultEnabledForAccount,
                     }}
-                    globalLibraryTarget={{
-                      containerType: "global_library",
-                      containerId: "main",
-                      containerName: store.globalLibrary.name,
-                      resourceType: "global_library",
-                      resourceId: "main",
-                      resourceLabel: store.globalLibrary.name,
-                      isVaultEncrypted: isVaultEnabledForAccount,
-                    }}
-                    pendingDekRotationPrompt={access.pendingDekRotationPrompt}
-                    onDismissDekRotationPrompt={access.dismissDekRotationPrompt}
-                    onRotateContainerDek={handleRotatePromptedDek}
                     pendingHashShare={access.pendingHashShare}
                     onDismissPendingHashShare={access.dismissPendingHashShare}
                     onOpenShareModal={access.setShareTarget}
@@ -934,34 +928,13 @@ export function LenzShell() {
 
                 {activeNav === "privacy" && (
                   <PrivacySettings
+                    settings={store.settings}
+                    activeWorkspaceId={store.activeWorkspace.id}
+                    activeWorkspaceName={store.activeWorkspace.name}
                     airGapped={store.airGapped}
-                    onToggleAirGapped={store.toggleAirGapped}
-                    models={INITIAL_MODELS}
-                    selectedModelsBySlot={store.selectedModelsBySlot}
-                    onSelectModelForSlot={store.selectModelForSlot}
-                    connections={store.connections}
-                    onAddConnection={store.addConnection}
-                    onTestConnection={store.testConnection}
-                    testingConnectionId={store.testingConnectionId}
-                    onToggleConnection={store.toggleConnection}
-                    onDeleteConnection={store.deleteConnection}
-                    egressHosts={store.egressHosts}
-                    serverCeilingHosts={store.serverCeilingHosts}
-                    onAddEgressHost={store.addEgressHost}
-                    onToggleEgressHost={store.toggleEgressHost}
-                    onDeleteEgressHost={store.deleteEgressHost}
-                    searxUrl={store.searxUrl}
-                    onChangeSearxUrl={store.setSearxUrl}
-                    officeSupportEnabled={store.officeSupportEnabled}
-                    onToggleOfficeSupport={store.setOfficeSupportEnabled}
-                    plugins={store.plugins}
-                    syncingMcpId={store.syncingMcpId}
-                    onTogglePlugin={store.togglePlugin}
-                    onAddCustomPlugin={store.addCustomPlugin}
-                    onDeletePlugin={store.deletePlugin}
-                    onSyncPluginTools={store.syncPluginTools}
-                    reduceMotion={store.reduceMotion}
-                    onChangeReduceMotion={store.setReduceMotion}
+                    onSetAirGapped={store.setWorkspaceAirGapped}
+                    canManageWorkspace={isWorkspaceOwner || store.activeWorkspace.accessRole === "admin"}
+                    isWorkspaceOwner={isWorkspaceOwner}
                     documentCount={store.activeWorkspace.documents.length}
                     totalDocumentBytes={store.workspaces.reduce(
                       (acc, ws) =>
@@ -973,39 +946,23 @@ export function LenzShell() {
                       0
                     )}
                     workspaceCount={store.workspaces.length}
-                    systemStatus={store.systemStatus}
-                    onCheckUpdates={store.checkSystemUpdates}
                     onImportMarkdownArchive={handleImportMarkdownArchive}
-                    ragConfig={store.ragConfig}
-                    onUpdateRagConfig={store.updateRagConfig}
-                    onProbeEmbedding={store.probeEmbeddingEndpointAction}
-                    onBuildAndActivateIndex={store.buildAndActivateEmbeddingIndex}
-                    onActivateExistingIndex={store.activateExistingEmbeddingIndex}
-                    onRunPersianEval={store.runPersianEvalAction}
-                    lastEvalReport={store.lastEvalReport}
-                    isProbingEmbedding={store.isProbingEmbedding}
-                    isReembedding={store.isReembedding}
-                    isRunningEval={store.isRunningEval}
-                    activeWorkspaceId={store.activeWorkspace.id}
-                    activeWorkspaceName={store.activeWorkspace.name}
                     onRotateActiveWorkspaceDek={
                       store.rotateActiveWorkspaceEncryptionKey
                     }
                     onRotateGlobalLibraryDek={
                       store.rotateGlobalLibraryEncryptionKey
                     }
-                    onWipeEncryptedLocalCache={store.wipeEncryptedLocalCache}
                     initialTab={settingsTabRequest}
-                    activeDomainProfile={store.activeDomainProfile}
-                    domainProfiles={store.domainProfiles}
-                    resolvedPrompts={store.resolvedPrompts}
-                    isLoadingPrompts={store.isLoadingPrompts}
-                    onUpdateWorkspaceDomain={store.updateWorkspaceDomain}
-                    onCreateCustomDomainProfile={store.createCustomDomainProfile}
-                    onDeleteCustomDomainProfile={store.deleteCustomDomainProfile}
-                    onSavePromptTemplate={store.saveWorkspacePrompt}
-                    onResetPromptTemplate={store.resetWorkspacePrompt}
-                    onPreviewPromptTemplate={store.previewWorkspacePrompt}
+                    domain={{
+                      activeDomainProfile: store.activeDomainProfile,
+                      resolvedPrompts: store.resolvedPrompts,
+                      isLoadingPrompts: store.isLoadingPrompts,
+                      onUpdateWorkspaceDomain: store.updateWorkspaceDomain,
+                      onSavePromptTemplate: store.saveWorkspacePrompt,
+                      onResetPromptTemplate: store.resetWorkspacePrompt,
+                      onPreviewPromptTemplate: store.previewWorkspacePrompt,
+                    }}
                   />
                 )}
                   </>
@@ -1121,7 +1078,7 @@ export function LenzShell() {
                         onChange={(e) => setWsDomainInput(e.target.value)}
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground"
                       >
-                        {store.domainProfiles.map((prof) => (
+                        {store.settings.domainProfiles.map((prof) => (
                           <option key={prof.id} value={prof.domainKey}>
                             {prof.name}
                           </option>
@@ -1161,9 +1118,12 @@ export function LenzShell() {
           <ContextualShareDialog
             target={access.shareTarget}
             onClose={() => access.setShareTarget(null)}
-            ownerName={access.currentName}
-            ownerEmail={access.currentEmail}
-            vaultStatus={vault.status}
+            owner={
+              (store.workspaces.find((w) => w.id === access.shareTarget?.containerId)?.accessRole ??
+                "owner") === "owner"
+                ? { name: `${access.currentName} (شما)`, email: access.currentEmail }
+                : { name: "مالک فضای کاری", email: "" }
+            }
             isBusy={access.isBusy}
             accessEntries={
               access.shareTarget
@@ -1174,7 +1134,6 @@ export function LenzShell() {
               access.shareTarget
                 ? access.shareLinks.filter(
                     (l) =>
-                      l.containerType === access.shareTarget!.containerType &&
                       l.containerId === access.shareTarget!.containerId &&
                       l.resourceType === access.shareTarget!.resourceType &&
                       l.resourceId === access.shareTarget!.resourceId
@@ -1193,7 +1152,7 @@ export function LenzShell() {
             workspaceIds={store.workspaces.map((ws) => ws.id)}
           />
         </div>
-      </TooltipProvider>
+      </>
     </MotionConfig>
   );
 }

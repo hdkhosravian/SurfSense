@@ -12,12 +12,18 @@ _HEADING_RE = re.compile(r"^(#{1,4})\s+(.+)$")
 
 # Multi-domain structural headings: Legal, Financial/Accounting, Mathematical, Medical/Clinical.
 _LEGAL_HEADING_RE = re.compile(
-    r"^(?:ماده|بند|فصل|بخش|پیوست|الحاقیه|Article|Section|Clause|Appendix|Schedule)\s+[0-9۰-۹A-Za-zالف-ی]+",
+    r"^(?:ماده|بند|فصل|بخش|پیوست|الحاقیه|Article|Section|Clause|Appendix|Schedule)\s+"
+    # A number, one letter or an ordinal; any other word means an ordinary sentence ("بخش مهمی از ...").
+    # «و» is a label only before a mark or the end of the line: in «ماده و انرژی» it is the word "and".
+    r"(?:[(«]?[0-9۰-۹٠-٩]+|(?:[A-Z]|[IVXLC]+|الف|(?!و)[آ-ی]|و(?=\s*(?:$|[:.)\-–—]))|یکم|(?:اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|یازدهم|دوازدهم)"
+    r"|(?:بیست|سی|چهل|پنجاه)(?:\s*و\s*\S+)?)(?![\w\u200c]))",
     re.IGNORECASE,
 )
+_SUB_CLAUSE_RE = re.compile(r"^(?:بند|Clause)\s", re.IGNORECASE)
 _PROVISO_HEADING_RE = re.compile(r"^(?:تبصره|Proviso)\s*[0-9۰-۹]*", re.IGNORECASE)
 _MATH_HEADING_RE = re.compile(
-    r"^(?:قضیه|لم|تعریف|گزاره|نتیجه|اصل|فرمول|مسئله|مثال|Theorem|Lemma|Definition|Proposition|Corollary|Axiom|Example|Remark)\s*[0-9۰-۹.]*",
+    r"^(?:قضیه|لم|تعریف|گزاره|نتیجه|اصل|فرمول|مسئله|مثال|Theorem|Lemma|Definition|Proposition|Corollary|Axiom|Example|Remark)"
+    r"(?:\s*[0-9۰-۹]|\s*[:(]|\s*\.?\s*$)",
     re.IGNORECASE,
 )
 _PROOF_HEADING_RE = re.compile(r"^(?:اثبات|برهان|Proof)\b\s*[:.\-—]?", re.IGNORECASE)
@@ -49,11 +55,17 @@ _FORMULA_TOKEN_RE = re.compile(r"\\[a-zA-Z]+|[∑∏∫√∂∇∞≈≠≤≥�
 _MATH_OP_OR_TEX_RE = re.compile(r"[=<>^_\\+\-*/∑∏∫√∂∇≤≥≠≈∈()]")
 _PERSIAN_WORD_RE = re.compile(r"[\u0600-\u06FF]{2,}")
 
-# Abbreviation-safe sentence splitter: avoids splitting on Eq. 3, Fig. 2, Dr. Smith, decimals 3.14, or 2.1.3.
+# Sentence splitter that keeps an abbreviation with what follows it: Eq. 3, Dr. Smith, «ق.م.», «ص. ۵», and
+# the number of a list item, «۱. بند اول». Each look-behind includes the full stop, which is the character
+# just before the space; without it none of them could match.
 _ABBREV_SAFE_SENTENCE_SPLIT_RE = re.compile(
-    r"(?<!\bEq)(?<!\bFig)(?<!\bDr)(?<!\bMr)(?<!\bMs)(?<!\bProf)(?<!\bNo)(?<!\bRef)(?<!\bArt)(?<!\bSec)"
-    r"(?<!\be\.g)(?<!\bi\.e)(?<!\betc)(?<!\bvs)(?<!\d)"
-    r"(?<=[.!?؟؛])\s+(?![0-9۰-۹]+\.)"
+    r"(?<!\bEq\.)(?<!\bFig\.)(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bProf\.)(?<!\bNo\.)(?<!\bRef\.)(?<!\bArt\.)"
+    r"(?<!\bSec\.)(?<!\betc\.)(?<!\bvs\.)"
+    # One letter and a full stop: initials and dotted abbreviations.
+    r"(?<![.\s][^\W\d_]\.)(?<!^[^\W\d_]\.)"
+    # A list number of one or two digits.
+    r"(?<!\s[0-9۰-۹]\.)(?<!^[0-9۰-۹]\.)(?<!\s[0-9۰-۹]{2}\.)(?<!^[0-9۰-۹]{2}\.)"
+    r"(?<=[.!?؟؛])\s+"
 )
 
 
@@ -110,6 +122,42 @@ def _is_major_heading(stripped: str) -> bool:
         or _MEDICAL_HEADING_RE.match(stripped)
         or _FINANCIAL_HEADING_RE.match(stripped)
     )
+
+
+def _clause_label(line: str) -> str:
+    """Name a clause that is written on one line with its text by the words before the text."""
+    if len(line) > 80:
+        for mark in (":", "：", ". "):
+            opening = line.split(mark, 1)[0].strip()
+            if len(opening) <= 80:
+                return opening
+    return line[:140]
+
+
+def _closes_later(lines: list[str], start: int, close: re.Pattern[str]) -> bool:
+    """A formula or code block with no end mark before the next heading is ordinary text."""
+    for line in lines[start + 1 :]:
+        if close.search(line.strip()):
+            return True
+        if _is_major_heading(line.strip()):
+            return False
+    return False
+
+
+def _table_cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _continues_table(tracked: list[tuple[int, int, str]], prev_pos: int, lines: list[str], next_idx: int) -> bool:
+    """Same column count, and a repeated header (if there is one) equal to the header on the page before."""
+    first = prev_pos
+    while first > 0 and _TABLE_LINE_RE.match(tracked[first - 1][2]):
+        first -= 1
+    header = _table_cells(tracked[first][2])
+    following = _table_cells(lines[next_idx])
+    if next_idx + 1 < len(lines) and _TABLE_SEP_RE.match(lines[next_idx + 1]):
+        return header == following
+    return len(header) == len(following)
 
 
 def estimate_tokens(text: str) -> int:
@@ -227,7 +275,9 @@ def stitch_layout_pages(raw_text: str) -> tuple[list[tuple[int, int, str]], int]
             if prev_pos is not None and next_idx < len(lines):
                 prev_page, prev_line_no, prev_text = tracked[prev_pos]
                 next_line = lines[next_idx]
-                if _TABLE_LINE_RE.match(prev_text) and _TABLE_LINE_RE.match(next_line):
+                if _TABLE_LINE_RE.match(prev_text) and _TABLE_LINE_RE.match(next_line) and _continues_table(
+                    tracked, prev_pos, lines, next_idx
+                ):
                     del tracked[prev_pos + 1 :]
                     stitched_breaks += 1
                     if next_idx + 1 < len(lines) and _TABLE_SEP_RE.match(lines[next_idx + 1]):
@@ -235,8 +285,14 @@ def stitch_layout_pages(raw_text: str) -> tuple[list[tuple[int, int, str]], int]
                         continue
                     idx = next_idx
                     continue
+                # A line this short is a title or a label, not a sentence cut by the page break.
                 if (
-                    not _is_major_heading(next_line.strip())
+                    len(prev_text.split()) >= 5
+                    # A long heading at the foot of a page is not a sentence that the page break cut.
+                    and not _is_major_heading(prev_text.strip())
+                    and not _is_major_heading(next_line.strip())
+                    and not _TABLE_LINE_RE.match(next_line)
+                    and not _TABLE_LINE_RE.match(prev_text)
                     and not _PROOF_HEADING_RE.match(next_line.strip())
                     and not _PROVISO_HEADING_RE.match(next_line.strip())
                     and not _MATH_DISPLAY_OPEN_RE.match(next_line.strip())
@@ -258,18 +314,27 @@ def stitch_layout_pages(raw_text: str) -> tuple[list[tuple[int, int, str]], int]
     return tracked, stitched_breaks
 
 
+def _is_closed_formula_line(stripped: str) -> bool:
+    return (
+        (stripped.startswith("$$") and stripped.endswith("$$") and len(stripped) > 4)
+        or (stripped.startswith("\\[") and stripped.endswith("\\]"))
+        or ("\\begin{" in stripped and "\\end{" in stripped)
+    )
+
+
 def _parse_atomic_blocks(lines_block: list[tuple[int, int, str]]) -> list[_AtomicBlock]:
     """Group tracked lines into indivisible AST blocks (display math, code fences, tables, proofs, prose)."""
     blocks: list[_AtomicBlock] = []
     idx = 0
     n = len(lines_block)
+    texts = [x[2] for x in lines_block]
 
     while idx < n:
         p_no, l_no, raw = lines_block[idx]
         stripped = raw.strip()
 
         # 1. Fenced code block (``` ... ```)
-        if _CODE_FENCE_RE.match(stripped):
+        if _CODE_FENCE_RE.match(stripped) and _closes_later(texts, idx, _CODE_FENCE_RE):
             buf = [lines_block[idx]]
             idx += 1
             while idx < n:
@@ -282,13 +347,11 @@ def _parse_atomic_blocks(lines_block: list[tuple[int, int, str]]) -> list[_Atomi
             continue
 
         # 2. Display Math block ($$...$$, \[...\], \begin{equation}...\end{equation})
-        if _MATH_DISPLAY_OPEN_RE.match(stripped):
+        single_line_closed = _is_closed_formula_line(stripped)
+        if _MATH_DISPLAY_OPEN_RE.match(stripped) and (
+            single_line_closed or _closes_later(texts, idx, _MATH_DISPLAY_CLOSE_RE)
+        ):
             buf = [lines_block[idx]]
-            single_line_closed = (
-                (stripped.startswith("$$") and stripped.endswith("$$") and len(stripped) > 4)
-                or (stripped.startswith("\\[") and stripped.endswith("\\]"))
-                or ("\\begin{" in stripped and "\\end{" in stripped)
-            )
             idx += 1
             if not single_line_closed:
                 while idx < n:
@@ -372,28 +435,6 @@ def _split_single_oversized_line(
     if buf_sents:
         out.append((page_no, line_no, " ".join(buf_sents)))
     return out or [(page_no, line_no, line_text)]
-
-
-def _find_preceding_table_header(
-    blk: list[tuple[int, int, str]],
-    chunk_start_idx: int,
-) -> tuple[str, str] | None:
-    """Walk backwards from chunk_start_idx inside a continuous Markdown table to locate its header + separator rows."""
-    if chunk_start_idx <= 0 or chunk_start_idx >= len(blk):
-        return None
-    if not _TABLE_LINE_RE.match(blk[chunk_start_idx][2]):
-        return None
-    if chunk_start_idx + 1 < len(blk) and _TABLE_SEP_RE.match(blk[chunk_start_idx + 1][2]):
-        return None
-    if _TABLE_SEP_RE.match(blk[chunk_start_idx][2]):
-        return None
-
-    pos = chunk_start_idx - 1
-    while pos >= 0 and _TABLE_LINE_RE.match(blk[pos][2]):
-        if _TABLE_SEP_RE.match(blk[pos][2]) and pos - 1 >= 0 and _TABLE_LINE_RE.match(blk[pos - 1][2]):
-            return blk[pos - 1][2], blk[pos][2]
-        pos -= 1
-    return None
 
 
 def _split_oversized_block(
@@ -659,16 +700,89 @@ def _subdivide_section_ast(
             break
 
         # Step back over trailing prose units for smooth overlap (never duplicating huge math/table/code blocks).
+        # A unit is repeated only while the repeat stays near the overlap that was asked for: stepping back
+        # over a whole long paragraph would index it twice.
         back = end - 1
         back_toks = 0
         while back > idx and back_toks < overlap_tokens:
-            if units[back][0] != "prose":
+            unit_toks = estimate_tokens("\n".join(x[2] for x in units[back][1]))
+            if units[back][0] != "prose" or back_toks + unit_toks > 2 * overlap_tokens:
                 break
-            back_toks += estimate_tokens("\n".join(x[2] for x in units[back][1]))
+            back_toks += unit_toks
             back -= 1
         idx = max(idx + 1, back + 1)
 
     return chunks, chunk_pos
+
+
+_Lines = list[tuple[int, int, str]]
+# A headed part smaller than this, such as a heading with a date under it, is no passage of its own.
+_FRAGMENT_TOKENS = 10
+
+
+def _is_title_only(block: _Lines, *, first: bool) -> bool:
+    """Only headings, or a single short line at the top of the document that ends no sentence."""
+    lines = [x[2].strip() for x in block if x[2].strip()]
+
+    def label(line: str) -> bool:
+        return len(line.split()) <= 14 and not _SENTENCE_END_RE.search(line)
+
+    # A clause that is written on one line with its text matches the heading patterns too, and is content.
+    if lines and all(_HEADING_RE.match(line) or (_is_major_heading(line) and label(line)) for line in lines):
+        return True
+    return first and len(lines) == 1 and label(lines[0])
+
+
+def _join_titles_to_their_text(blocks: list[tuple[str, _Lines]]) -> list[tuple[str, _Lines]]:
+    """A title is the start of what follows it. Alone it would be a passage that answers nothing."""
+    joined: list[tuple[str, _Lines]] = []
+    waiting: _Lines = []
+    for position, (heading, block) in enumerate(blocks):
+        if position < len(blocks) - 1 and _is_title_only(block, first=not joined and not waiting):
+            waiting += block
+            continue
+        joined.append((heading, waiting + block))
+        waiting = []
+    return joined
+
+
+def _starts_distinct_clause(block: _Lines, heading: str, is_clause: Any) -> bool:
+    """True when the block is a clause or theorem of its own, also when a title line stands above it."""
+    for line in (x[2].strip() for x in block if x[2].strip()):
+        if is_clause(line):
+            return not (_SUB_CLAUSE_RE.match(line) and heading and not _SUB_CLAUSE_RE.match(heading))
+        if not _is_major_heading(line) and (len(line.split()) > 14 or _SENTENCE_END_RE.search(line)):
+            return False
+    return False
+
+
+def _shared_heading(headings: list[str]) -> str:
+    """The heading that all parts of a parent section have in common, or that of its first part."""
+    # Text before the first heading has none; the heading that follows must not be put on it.
+    if not headings or not headings[0]:
+        return ""
+    paths = [h.split(" > ") for h in headings if h]
+    common: list[str] = []
+    for level in zip(*paths):
+        if len(set(level)) > 1:
+            break
+        common.append(level[0])
+    return " > ".join(common) or headings[0]
+
+
+def _pack_fragments(parts: list[tuple[str, _Lines]]) -> list[tuple[str, _Lines]]:
+    """Give a fragment to the part before it, or to the part after it when it comes first."""
+    packed: list[tuple[str, _Lines]] = []
+    waiting: _Lines = []
+    for heading, lines in parts:
+        if estimate_tokens("\n".join(x[2] for x in lines)) >= _FRAGMENT_TOKENS:
+            packed.append((heading, waiting + lines))
+            waiting = []
+        elif packed:
+            packed[-1] = (packed[-1][0], packed[-1][1] + lines)
+        else:
+            waiting = waiting + lines
+    return packed or [(parts[0][0], waiting)]
 
 
 def build_unified_hierarchy(
@@ -685,7 +799,8 @@ def build_unified_hierarchy(
 ) -> UnifiedHierarchyResult:
     """Produce parent DocumentSections and AST-safe overlapping ChildChunks with exact coordinates."""
     tracked, stitched_breaks = stitch_layout_pages(raw_text)
-    if not tracked:
+    # A text of blank lines only has nothing to index; it must not become one empty passage.
+    if not tracked or not raw_text.strip():
         return UnifiedHierarchyResult(sections=(), chunks=(), stitched_page_breaks=0, semantic_splits_count=0)
 
     def _is_distinct_clause_heading(stripped: str) -> bool:
@@ -697,7 +812,8 @@ def build_unified_hierarchy(
             or _FINANCIAL_HEADING_RE.match(body)
         )
 
-    distinct_structural_count = sum(1 for _, _, ln in tracked if _is_distinct_clause_heading(ln.strip()))
+    # Markdown headings count too: a short record of six decisions is cited by decision, not as one block.
+    distinct_structural_count = sum(1 for _, _, ln in tracked if _is_major_heading(ln.strip()))
     total_tokens = estimate_tokens(raw_text)
     if total_tokens <= short_doc_collapse_tokens and distinct_structural_count < 2:
         sec_id = f"{doc_id}__sec_0"
@@ -746,20 +862,16 @@ def build_unified_hierarchy(
     current_lines: list[tuple[int, int, str]] = []
     inside_fence = False
     inside_math = False
+    texts = [x[2] for x in tracked]
 
-    for entry in tracked:
+    for pos, entry in enumerate(tracked):
         stripped = entry[2].strip()
         if _CODE_FENCE_RE.match(stripped):
-            inside_fence = not inside_fence
+            inside_fence = not inside_fence and _closes_later(texts, pos, _CODE_FENCE_RE)
             current_lines.append(entry)
             continue
-        if not inside_fence and _MATH_DISPLAY_OPEN_RE.match(stripped):
-            if not (
-                (stripped.startswith("$$") and stripped.endswith("$$") and len(stripped) > 4)
-                or (stripped.startswith("\\[") and stripped.endswith("\\]"))
-                or ("\\begin{" in stripped and "\\end{" in stripped)
-            ):
-                inside_math = True
+        if not inside_fence and not inside_math and _MATH_DISPLAY_OPEN_RE.match(stripped):
+            inside_math = not _is_closed_formula_line(stripped) and _closes_later(texts, pos, _MATH_DISPLAY_CLOSE_RE)
             current_lines.append(entry)
             continue
         if inside_math:
@@ -768,7 +880,9 @@ def build_unified_hierarchy(
             current_lines.append(entry)
             continue
 
-        if not inside_fence and _is_major_heading(stripped):
+        # "بند ۳" under "ماده ۱۴" is part of that article; on its own it starts a section.
+        in_article = bool(_SUB_CLAUSE_RE.match(stripped) and current_heading and not _SUB_CLAUSE_RE.match(current_heading))
+        if not inside_fence and not in_article and _is_major_heading(stripped):
             md_heading = _HEADING_RE.match(stripped)
             if current_lines:
                 raw_blocks.append((current_heading, current_lines))
@@ -781,12 +895,13 @@ def build_unified_hierarchy(
                 current_heading = " > ".join(t for _, t in heading_stack)
             else:
                 parent_ctx = " > ".join(t for _, t in heading_stack)
-                leaf = stripped[:140]
+                leaf = _clause_label(stripped)
                 current_heading = f"{parent_ctx} > {leaf}"[:240] if parent_ctx else leaf
         current_lines.append(entry)
 
     if current_lines:
         raw_blocks.append((current_heading, current_lines))
+    raw_blocks = _join_titles_to_their_text(raw_blocks)
 
     # 2. Split oversized parents using AST boundaries & semantic valleys.
     expanded_blocks: list[tuple[str, list[tuple[int, int, str]]]] = []
@@ -798,22 +913,17 @@ def build_unified_hierarchy(
             eff_heading = heading or _toc_heading_for_page(toc, sub[0][0])
             expanded_blocks.append((eff_heading, sub))
 
-    # 3. Compact tiny parent sections (< tiny_parent_tokens) into adjacent sections, NEVER merging distinct clauses/theorems.
-    compacted: list[tuple[str, list[tuple[int, int, str]]]] = []
+    # 3. Tiny sections (< tiny_parent_tokens) share a parent with the section before them, for context.
+    # Distinct clauses and theorems never do. Each part keeps its heading, so step 4 can cut at headings.
+    compacted: list[list[tuple[str, list[tuple[int, int, str]]]]] = []
     for heading, blk in expanded_blocks:
         blk_tokens = estimate_tokens("\n".join(x[2] for x in blk))
-        first_non_empty = next((x[2].strip() for x in blk if x[2].strip()), "")
-        is_protected_clause = _is_distinct_clause_heading(first_non_empty)
-        if compacted and blk_tokens < tiny_parent_tokens and not is_protected_clause:
-            prev_heading, prev_blk = compacted[-1]
-            if estimate_tokens("\n".join(x[2] for x in prev_blk)) + blk_tokens <= parent_max_tokens:
-                if prev_heading and heading and heading not in prev_heading:
-                    merged_heading = f"{prev_heading} / {heading}"[:240]
-                else:
-                    merged_heading = prev_heading or heading
-                compacted[-1] = (merged_heading, prev_blk + blk)
+        if compacted and blk_tokens < tiny_parent_tokens and not _starts_distinct_clause(blk, heading, _is_distinct_clause_heading):
+            parent_tokens = estimate_tokens("\n".join(x[2] for _, part in compacted[-1] for x in part))
+            if parent_tokens + blk_tokens <= parent_max_tokens:
+                compacted[-1].append((heading, blk))
                 continue
-        compacted.append((heading, blk))
+        compacted.append([(heading, blk)])
 
     # 4. Emit ChunkSections and subdivide into AST-safe overlapping ChildChunks.
     sections: list[ChunkSection] = []
@@ -821,11 +931,13 @@ def build_unified_hierarchy(
     chunk_pos = 0
     overlap_tokens = max(20, int(child_target_tokens * child_overlap_ratio))
 
-    for sec_idx, (heading, raw_blk) in enumerate(compacted):
+    for sec_idx, parts in enumerate(compacted):
+        raw_blk = [line for _, part in parts for line in part]
         sec_text = "\n".join(x[2] for x in raw_blk).strip()
         if not sec_text:
             continue
         sec_id = f"{doc_id}__sec_{sec_idx}"
+        heading = _shared_heading([part_heading for part_heading, _ in parts])
         sec = ChunkSection(
             section_id=sec_id,
             position=sec_idx,
@@ -839,16 +951,17 @@ def build_unified_hierarchy(
         )
         sections.append(sec)
 
-        sec_chunks, chunk_pos = _subdivide_section_ast(
-            doc_id=doc_id,
-            sec_id=sec_id,
-            heading=heading,
-            raw_blk=raw_blk,
-            child_target_tokens=child_target_tokens,
-            overlap_tokens=overlap_tokens,
-            start_chunk_pos=chunk_pos,
-        )
-        chunks.extend(sec_chunks)
+        for part_heading, part in _pack_fragments(parts):
+            sec_chunks, chunk_pos = _subdivide_section_ast(
+                doc_id=doc_id,
+                sec_id=sec_id,
+                heading=part_heading or heading,
+                raw_blk=part,
+                child_target_tokens=child_target_tokens,
+                overlap_tokens=overlap_tokens,
+                start_chunk_pos=chunk_pos,
+            )
+            chunks.extend(sec_chunks)
 
     return UnifiedHierarchyResult(
         sections=tuple(sections),

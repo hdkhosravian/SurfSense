@@ -1,11 +1,12 @@
-"""SSRF-guarded live provider model probing (/models, /api/tags), persistent connections CRUD, embedding probe, and /system/status health."""
+"""Saved model servers, their connection test, the embedding probe and the service status."""
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
@@ -16,43 +17,35 @@ from auth.protocol import AuthenticatedUser
 from db.rls import tenant_session
 from db.schema import UserConnectionRow
 from rag_core.embedder import probe_embedding_model
+from rag_core.llm_client import should_attach_server_api_key
+from security_guard.pinned_http import pinned_client
 from security_guard.schemas import ApiModel
 from security_guard.ssrf import validate_safe_http_url
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
+from settings_store.egress_rules import MODEL_CATEGORIES, load_user_egress_allowlist
+from settings_store.offline_mode import stored_air_gapped
 
 router = APIRouter(tags=["connections"])
+logger = logging.getLogger(__name__)
 
-_KIND_MAP: dict[str, tuple[str, str]] = {
-    "llm": ("llm", "ALLOWED_LLM_HOSTS"),
-    "embedding": ("embedding", "ALLOWED_EMBEDDING_HOSTS"),
-    "reranker": ("reranker", "ALLOWED_RERANKER_HOSTS"),
-    "ollama": ("ollama", "ALLOWED_LLM_HOSTS"),
-    "vllm": ("vllm", "ALLOWED_LLM_HOSTS"),
-    "openai_compatible": ("openai_compatible", "ALLOWED_LLM_HOSTS"),
-    "lm_studio": ("openai_compatible", "ALLOWED_LLM_HOSTS"),
-    "gemini": ("openai_compatible", "ALLOWED_LLM_HOSTS"),
-    "anthropic": ("openai_compatible", "ALLOWED_LLM_HOSTS"),
-}
-
-
-def _normalize_kind(raw: str) -> tuple[str, str]:
-    cleaned = raw.strip().lower().replace("-", "_").replace(" ", "_")
-    if cleaned not in _KIND_MAP:
-        raise HTTPException(status_code=400, detail=f"Unsupported provider kind: {raw}")
-    return _KIND_MAP[cleaned]
+# The two kinds that the model client can call. Gemini has no address: its key is on the server.
+ConnectionKind = Literal["openai-compatible", "ollama"]
 
 
 class TestConnectionBody(ApiModel):
-    kind: str = "openai-compatible"
+    kind: ConnectionKind = "openai-compatible"
     base_url: str
-    air_gapped: bool = True
+    # Whose saved offline switch counts. Without it, the caller's own library.
+    workspace_id: str | None = None
+    air_gapped: bool = False
     api_key: str | None = None
 
 
 class CreateConnectionBody(ApiModel):
     name: str = Field(min_length=1, max_length=200)
-    kind: str = "openai-compatible"
+    kind: ConnectionKind = "openai-compatible"
     base_url: str = Field(min_length=4, max_length=1024)
+    workspace_id: str | None = None
     enabled: bool = True
     status: str = "untested"
     models_count: int = 0
@@ -60,8 +53,9 @@ class CreateConnectionBody(ApiModel):
 
 class UpdateConnectionBody(ApiModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    kind: str | None = None
+    kind: ConnectionKind | None = None
     base_url: str | None = Field(default=None, min_length=4, max_length=1024)
+    workspace_id: str | None = None
     enabled: bool | None = None
     status: str | None = None
     models_count: int | None = None
@@ -75,7 +69,8 @@ class ProbeEmbeddingBody(ApiModel):
     send_dimensions_param: bool = True
     query_prefix: str = ""
     document_prefix: str = ""
-    air_gapped: bool = True
+    workspace_id: str | None = None
+    air_gapped: bool = False
 
 
 def _serialize_connection(row: UserConnectionRow) -> dict[str, Any]:
@@ -95,8 +90,17 @@ def _serialize_connection(row: UserConnectionRow) -> dict[str, Any]:
 def _db_pool(request: Request) -> Any:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     return pool
+
+
+async def _outbound_rules(
+    request: Request, uid: str, workspace_id: str | None, requested_offline: bool
+) -> tuple[bool, set[str] | None]:
+    """The saved offline switch and allowed hosts, so a test answers exactly as a real call would."""
+    async with tenant_session(_db_pool(request).session_factory, uid) as session:
+        offline = requested_offline or await stored_air_gapped(session, uid, workspace_id)
+        return offline, await load_user_egress_allowlist(session, uid, MODEL_CATEGORIES)
 
 
 @router.get("/connections")
@@ -123,22 +127,21 @@ async def create_connection(
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     pool = _db_pool(request)
-    _, allowlist_env = _normalize_kind(body.kind)
-    validation = await validate_safe_http_url(
-        body.base_url,
-        allow_loopback_only=True,
-        specific_allowlist_env=allowlist_env,
-        skip_dns_in_offline=True,
-    )
-    if not validation.valid or not validation.normalized:
-        raise HTTPException(status_code=400, detail=validation.error or "Endpoint blocked by SSRF guard.")
-
     async with tenant_session(pool.session_factory, user.uid) as session:
+        validation = await validate_safe_http_url(
+            body.base_url,
+            allow_loopback_only=True,
+            specific_allowlist_env="ALLOWED_LLM_HOSTS",
+            skip_dns_in_offline=await stored_air_gapped(session, user.uid, body.workspace_id),
+        )
+        if not validation.valid or not validation.normalized:
+            raise HTTPException(status_code=400, detail=validation.error or "Endpoint blocked by SSRF guard.")
+
         row = UserConnectionRow(
             id=f"conn_{uuid.uuid4().hex[:14]}",
             owner_id=user.uid,
             name=sanitize_bounded_text(body.name, 200),
-            kind=sanitize_bounded_text(body.kind, 48),
+            kind=body.kind,
             base_url=validation.normalized,
             status=sanitize_bounded_text(body.status, 32),
             enabled=body.enabled,
@@ -171,19 +174,17 @@ async def update_connection(
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(UserConnectionRow, cid)
         if row is None or row.owner_id != user.uid:
-            raise HTTPException(status_code=404, detail="Connection not found.")
+            raise HTTPException(status_code=404, detail="اتصال پیدا نشد.")
         if body.name is not None:
             row.name = sanitize_bounded_text(body.name, 200)
         if body.kind is not None:
-            _normalize_kind(body.kind)
-            row.kind = sanitize_bounded_text(body.kind, 48)
+            row.kind = body.kind
         if body.base_url is not None:
-            _, allowlist_env = _normalize_kind(row.kind)
             validation = await validate_safe_http_url(
                 body.base_url,
                 allow_loopback_only=True,
-                specific_allowlist_env=allowlist_env,
-                skip_dns_in_offline=True,
+                specific_allowlist_env="ALLOWED_LLM_HOSTS",
+                skip_dns_in_offline=await stored_air_gapped(session, user.uid, body.workspace_id),
             )
             if not validation.valid or not validation.normalized:
                 raise HTTPException(status_code=400, detail=validation.error or "Endpoint blocked by SSRF guard.")
@@ -219,7 +220,7 @@ async def delete_connection(
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(UserConnectionRow, cid)
         if row is None or row.owner_id != user.uid:
-            raise HTTPException(status_code=404, detail="Connection not found.")
+            raise HTTPException(status_code=404, detail="اتصال پیدا نشد.")
         await session.delete(row)
         await session.flush()
         all_rows = (
@@ -239,32 +240,34 @@ async def delete_connection(
 @router.post("/connections/test")
 async def test_provider_connection(
     body: TestConnectionBody,
+    request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     """Probe an OpenAI-compatible (/models) or Ollama (/api/tags) server safely."""
-    _ = user
-    canonical_kind, allowlist_env = _normalize_kind(body.kind)
+    air_gapped, allowlist = await _outbound_rules(request, user.uid, body.workspace_id, body.air_gapped)
     validation = await validate_safe_http_url(
         body.base_url,
         allow_loopback_only=True,
-        specific_allowlist_env=allowlist_env,
-        skip_dns_in_offline=body.air_gapped,
+        specific_allowlist_env="ALLOWED_LLM_HOSTS",
+        user_allowlist=allowlist,
+        skip_dns_in_offline=air_gapped,
     )
     if not validation.valid or not validation.normalized:
         raise HTTPException(status_code=400, detail=validation.error or "Endpoint blocked by SSRF guard.")
-    if body.air_gapped and not validation.is_internal:
-        raise HTTPException(status_code=403, detail="External endpoints are blocked in Air-Gapped mode.")
-
-    import httpx
+    if air_gapped and not validation.is_internal:
+        raise HTTPException(status_code=403, detail="حالت آفلاین روشن است؛ تنها سرورهای داخلی در دسترس‌اند.")
 
     base = validation.normalized.rstrip("/")
-    probe_url = f"{base}/api/tags" if canonical_kind == "ollama" else f"{base}/models"
+    # Ollama's own API is at the root, and people paste the /v1 address of its other API.
+    probe_url = f"{base.removesuffix('/v1')}/api/tags" if body.kind == "ollama" else f"{base}/models"
     headers: dict[str, str] = {}
     if body.api_key and body.api_key.strip():
         headers["Authorization"] = f"Bearer {body.api_key.strip()}"
+    elif should_attach_server_api_key(validation.normalized, configured_base_env="OPENAI_COMPATIBLE_BASE_URL"):
+        headers["Authorization"] = f"Bearer {os.environ.get('OPENAI_COMPATIBLE_API_KEY', '').strip()}"
     t0 = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
+        async with pinned_client(validation, timeout=10.0) as client:
             resp = await client.get(probe_url, headers=headers)
             latency_ms = int((time.monotonic() - t0) * 1000)
             resp.raise_for_status()
@@ -299,21 +302,23 @@ async def test_provider_connection(
 @router.post("/connections/probe-embedding")
 async def probe_embedding_endpoint(
     body: ProbeEmbeddingBody,
+    request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     """Probe an embedding model to measure true vector dimensions and Persian cosine calibration."""
-    _ = user
+    air_gapped, allowlist = await _outbound_rules(request, user.uid, body.workspace_id, body.air_gapped)
     if body.base_url:
         validation = await validate_safe_http_url(
             body.base_url,
             allow_loopback_only=True,
             specific_allowlist_env="ALLOWED_EMBEDDING_HOSTS",
-            skip_dns_in_offline=body.air_gapped,
+            user_allowlist=allowlist,
+            skip_dns_in_offline=air_gapped,
         )
         if not validation.valid or not validation.normalized:
             raise HTTPException(status_code=400, detail=validation.error or "Embedding endpoint blocked by SSRF guard.")
-        if body.air_gapped and not validation.is_internal:
-            raise HTTPException(status_code=403, detail="External embedding endpoints are blocked in Air-Gapped mode.")
+        if air_gapped and not validation.is_internal:
+            raise HTTPException(status_code=403, detail="حالت آفلاین روشن است؛ تنها سرورهای داخلی در دسترس‌اند.")
         target_url = validation.normalized
     else:
         target_url = None
@@ -327,10 +332,12 @@ async def probe_embedding_endpoint(
             send_dimensions_param=body.send_dimensions_param,
             query_prefix=body.query_prefix,
             document_prefix=body.document_prefix,
-            air_gapped=body.air_gapped,
+            air_gapped=air_gapped,
+            user_allowlist=allowlist,
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Embedding probe failed: {exc}") from exc
+        logger.warning("Embedding probe failed: %s", exc)
+        raise HTTPException(status_code=502, detail="آزمایش مدل برداری ناموفق بود. نشانی و نام مدل را بررسی کنید.") from exc
 
     return {
         "ok": probe.ok,

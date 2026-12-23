@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 
@@ -18,11 +19,24 @@ TIER_ALIASES: dict[str, str] = {
 _SAFE_SLUG_RE = re.compile(r"[^a-zA-Z0-9_]+")
 
 
-def physical_collection_name(tier: str, embedding_index_id: str, dimensions: int) -> str:
+def physical_collection_name(tier: str, collection_key: str, dimensions: int) -> str:
     if tier not in TIER_ALIASES:
         raise ValueError(f"Unknown Qdrant tier: {tier}")
-    clean_id = _SAFE_SLUG_RE.sub("_", embedding_index_id.strip()).strip("_") or "default"
+    clean_id = _SAFE_SLUG_RE.sub("_", collection_key.strip()).strip("_") or "default"
     return f"lenz_{tier}__idx_{clean_id}__d{dimensions}"
+
+
+def vector_space_key(
+    *, runner_kind: str, base_url: str, model_id: str, dimensions: int, document_prefix: str, send_dimensions_param: bool
+) -> str:
+    """Name the collections of everyone whose documents get the same vectors.
+
+    Each collection costs Qdrant a fixed amount of memory, so people with the same model share three collections
+    and are kept apart by `owner_id`, as in the default index. The address counts, because two servers can
+    serve one model name with different vectors. The query prefix does not: it changes no stored vector.
+    """
+    settings = f"{runner_kind}|{base_url.strip().rstrip('/')}|{model_id.strip()}|{dimensions}|{document_prefix}|{send_dimensions_param}"
+    return f"m_{hashlib.sha256(settings.encode()).hexdigest()[:20]}"
 
 
 @dataclass(frozen=True, slots=True)

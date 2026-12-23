@@ -1,8 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { ActionResult } from "@/components/workspace/hooks/use-documents-slice";
+import { announceFinished, useIndexingPoll } from "@/components/workspace/hooks/use-indexing-poll";
 import type { DeleteDirectoryMode } from "@/lib/directory-tree";
+import { finishedDocuments, isIndexing } from "@/lib/document-list";
+import { findSameContent } from "@/lib/global-library/duplicate-upload";
+import { applyGlobalLibrary } from "@/lib/global-library/library-state";
 import { v2Client } from "@/lib/v2-client";
 import type {
   DirectoryPolicy,
@@ -26,32 +31,96 @@ interface UseGlobalLibraryActionsParams {
   setGlobalLibrary: React.Dispatch<React.SetStateAction<GlobalLibraryState>>;
   setSelectedGlobalDocId: React.Dispatch<React.SetStateAction<string | null>>;
   activeWorkspace: WorkspaceRecord;
-  airGapped: boolean;
   rotateGlobalLibraryDek: () => Promise<{ newDekVersion: number } | null>;
 }
 
+/** Every change waits for the server and shows the library that it returns. */
 export function useGlobalLibraryActions({
   globalLibrary,
   setGlobalLibrary,
   setSelectedGlobalDocId,
   activeWorkspace,
-  airGapped,
   rotateGlobalLibraryDek,
 }: UseGlobalLibraryActionsParams) {
-  const [pendingDuplicateUpload, setPendingDuplicateUpload] =
-    useState<PendingDuplicateUpload | null>(null);
+  const [duplicates, setDuplicates] = useState<PendingDuplicateUpload[]>([]);
+  const libraryRef = useRef(globalLibrary);
+  libraryRef.current = globalLibrary;
 
-  const syncGlobalPatch = useCallback(
-    async (next: GlobalLibraryState) => {
-      setGlobalLibrary(next);
+  const show = useCallback(
+    (library: GlobalLibraryState) => setGlobalLibrary((current) => applyGlobalLibrary(current, library)),
+    [setGlobalLibrary]
+  );
+
+  const refreshGlobalLibrary = useCallback(async () => {
+    const res = await v2Client.getGlobalLibrary();
+    announceFinished(finishedDocuments(libraryRef.current.documents, res.globalLibrary.documents));
+    show(res.globalLibrary);
+  }, [show]);
+
+  useIndexingPoll(globalLibrary.documents.some(isIndexing), refreshGlobalLibrary);
+
+  const change = useCallback(
+    async (
+      request: () => Promise<{ globalLibrary: GlobalLibraryState }>,
+      failedText: string,
+      doneText?: string
+    ): Promise<ActionResult> => {
       try {
-        const res = await v2Client.updateGlobalLibrary(next);
-        setGlobalLibrary(res.globalLibrary);
+        show((await request()).globalLibrary);
+        if (doneText) toast.success(doneText);
+        return { ok: true };
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "ذخیره کتابخانه سراسری ناموفق بود.");
+        const error = err instanceof Error ? err.message : failedText;
+        toast.error(error);
+        return { ok: false, error };
+      }
+    },
+    [show]
+  );
+
+  const loadGlobalDocumentDetail = useCallback(
+    async (docId: string) => {
+      try {
+        const { document } = await v2Client.getGlobalDocumentDetail(docId);
+        setGlobalLibrary((current) => ({
+          ...current,
+          documents: current.documents.map((d) => (d.id === docId ? document : d)),
+        }));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "بارگذاری جزئیات سند ناموفق بود.");
       }
     },
     [setGlobalLibrary]
+  );
+
+  const reindexGlobalDocument = useCallback(
+    async (docId: string) => {
+      try {
+        await v2Client.reindexDocument(docId);
+        await refreshGlobalLibrary();
+        toast.info("نمایه‌سازی دوباره آغاز شد.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "بازنمایه‌سازی سند ناموفق بود.");
+      }
+    },
+    [refreshGlobalLibrary]
+  );
+
+  const changeFolder = useCallback(
+    async (body: Record<string, unknown>, failedText: string, doneText: string) => {
+      try {
+        const res = await v2Client.directoryAction({ isGlobal: true, ...body });
+        // The paths, the sharing and the recycle bin change with the folders.
+        await refreshGlobalLibrary();
+        toast.success(doneText);
+        return { ok: true, folder: res.folder };
+      } catch (err) {
+        const error = err instanceof Error ? err.message : failedText;
+        toast.error(error);
+        return { ok: false, error };
+      }
+    },
+    [refreshGlobalLibrary]
   );
 
   const addGlobalFolder = useCallback(
@@ -62,360 +131,279 @@ export function useGlobalLibraryActions({
       allowUploads?: boolean;
       policy?: Partial<DirectoryPolicy>;
     }) => {
-      const cleanName = input.name.trim();
-      if (!cleanName) return { ok: false, error: "نام پوشه الزامی است." };
-      try {
-        const res = await v2Client.directoryAction({
+      const name = input.name.trim();
+      if (!name) return { ok: false, error: "نام پوشه الزامی است." };
+      return changeFolder(
+        {
           action: "create",
-          isGlobal: true,
-          name: cleanName,
+          name,
           parentId: input.parentId,
           description: input.description ?? "",
           policy: input.policy,
           allowUploads: input.allowUploads ?? input.policy?.allowUploads ?? true,
-        });
-        if (res.folders) {
-          setGlobalLibrary((prev) => ({
-            ...prev,
-            folders: res.folders!,
-            updatedAt: new Date().toISOString(),
-          }));
-          toast.success(`پوشه سراسری «${cleanName}» ایجاد شد.`);
-          return { ok: true, folder: res.folders.find((f) => f.name === cleanName) };
-        }
-        return { ok: true };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "ایجاد پوشه سراسری ناموفق بود.";
-        toast.error(msg);
-        return { ok: false, error: msg };
-      }
+        },
+        "ایجاد پوشه سراسری ناموفق بود.",
+        `پوشه سراسری «${name}» ایجاد شد.`
+      );
     },
-    [setGlobalLibrary]
+    [changeFolder]
   );
 
   const updateGlobalFolder = useCallback(
-    async (input: {
+    (input: {
       folderId: string;
       name?: string;
       description?: string;
       parentId?: string | null;
       allowUploads?: boolean;
       policy?: Partial<DirectoryPolicy>;
-    }) => {
-      try {
-        const res = await v2Client.directoryAction({
-          action: "update",
-          isGlobal: true,
-          ...input,
-        });
-        if (res.folders) {
-          setGlobalLibrary((prev) => ({
-            ...prev,
-            folders: res.folders!,
-            updatedAt: new Date().toISOString(),
-          }));
-          toast.success("پوشه سراسری به‌روزرسانی شد.");
-          return { ok: true, folder: res.folders.find((f) => f.id === input.folderId) };
-        }
-        return { ok: true };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "ویرایش پوشه سراسری ناموفق بود.";
-        toast.error(msg);
-        return { ok: false, error: msg };
-      }
-    },
-    [setGlobalLibrary]
+    }) =>
+      changeFolder(
+        { action: "update", ...input },
+        "ویرایش پوشه سراسری ناموفق بود.",
+        "پوشه سراسری به‌روزرسانی شد."
+      ),
+    [changeFolder]
   );
 
   const trashGlobalFolder = useCallback(
-    (folderId: string, mode: DeleteDirectoryMode = "move_up") => {
-      const target = globalLibrary.folders.find((f) => f.id === folderId);
-      if (!target) return { ok: false, error: "پوشه یافت نشد." };
-      if (target.policy?.preventDelete) {
-        toast.error("این پوشه تحت قفل حقوقی (Legal Hold) قرار دارد.");
-        return { ok: false, error: "Legal Hold فعال است." };
-      }
-      const next: GlobalLibraryState = {
-        ...globalLibrary,
-        folders: globalLibrary.folders.filter((f) => f.id !== folderId),
-        trashedFolders: [
-          { ...target, deletedAt: new Date().toISOString(), originalParentId: target.parentId },
-          ...globalLibrary.trashedFolders,
-        ],
-        documents:
-          mode === "cascade"
-            ? globalLibrary.documents.filter((d) => d.folderId !== folderId)
-            : globalLibrary.documents.map((d) =>
-                d.folderId === folderId ? { ...d, folderId: target.parentId } : d
-              ),
-        updatedAt: new Date().toISOString(),
-      };
-      void syncGlobalPatch(next);
-      toast.info(`پوشه «${target.name}» به سطل بازیافت سراسری منتقل شد.`);
-      return { ok: true };
-    },
-    [globalLibrary, syncGlobalPatch]
+    (folderId: string, mode: DeleteDirectoryMode = "move_up") =>
+      changeFolder(
+        { action: "delete", folderId, deleteMode: mode },
+        "انتقال پوشه به سطل بازیافت ناموفق بود.",
+        "پوشه به سطل بازیافت سراسری منتقل شد."
+      ),
+    [changeFolder]
   );
 
   const restoreGlobalFolder = useCallback(
-    (folderId: string) => {
-      const target = globalLibrary.trashedFolders.find((f) => f.id === folderId);
-      if (!target) return { ok: false, error: "پوشه در سطل بازیافت یافت نشد." };
-      const restored = { ...target };
-      delete restored.deletedAt;
-      const next: GlobalLibraryState = {
-        ...globalLibrary,
-        trashedFolders: globalLibrary.trashedFolders.filter((f) => f.id !== folderId),
-        folders: [...globalLibrary.folders, restored],
-        updatedAt: new Date().toISOString(),
-      };
-      void syncGlobalPatch(next);
-      toast.success(`پوشه «${target.name}» بازیابی شد.`);
-      return { ok: true };
+    (folderId: string) =>
+      change(() => v2Client.restoreGlobalFolder(folderId), "بازیابی پوشه ناموفق بود.", "پوشه بازیابی شد."),
+    [change]
+  );
+
+  const showNewDocument = useCallback(
+    (document: SourceDocument) => {
+      setGlobalLibrary((current) => ({ ...current, documents: [document, ...current.documents] }));
+      setSelectedGlobalDocId(document.id);
     },
-    [globalLibrary, syncGlobalPatch]
+    [setGlobalLibrary, setSelectedGlobalDocId]
+  );
+
+  const uploadOne = useCallback(
+    async (file: File, folderId: string | null, supersedesDocId?: string) => {
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        // The server reads this flag only in snake_case: an absent `is_global` counts as "false" and wins.
+        form.append("is_global", "true");
+        if (folderId) form.append("folderId", folderId);
+        if (supersedesDocId) form.append("supersedesDocId", supersedesDocId);
+        const { document } = await v2Client.uploadDocumentForm(form);
+        showNewDocument(document);
+        toast.success(`سند «${file.name}» بارگذاری شد و در حال نمایه‌سازی است.`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : `بارگذاری «${file.name}» ناموفق بود.`);
+      }
+    },
+    [showNewDocument]
   );
 
   const uploadGlobalFiles = useCallback(
     async (files: FileList | File[], folderId: string | null = null) => {
       for (const file of Array.from(files)) {
-        try {
-          const fd = new FormData();
-          fd.append("file", file);
-          fd.append("isGlobal", "true");
-          if (folderId) fd.append("folderId", folderId);
-          const res = await v2Client.uploadDocumentForm(fd);
-          if (res.document) {
-            setGlobalLibrary((prev) => ({
-              ...prev,
-              documents: [res.document!, ...prev.documents],
-              updatedAt: new Date().toISOString(),
-            }));
-            setSelectedGlobalDocId(res.document.id);
-            toast.success(`سند «${file.name}» به کتابخانه سراسری اضافه شد.`);
-          }
-        } catch (err) {
-          toast.error(err instanceof Error ? err.message : `بارگذاری «${file.name}» ناموفق بود.`);
+        const match = await findSameContent(file, libraryRef.current);
+        if (match) {
+          setDuplicates((queue) => [...queue, { file, targetFolderId: folderId, ...match }]);
+        } else {
+          await uploadOne(file, folderId);
         }
       }
     },
-    [setGlobalLibrary, setSelectedGlobalDocId]
+    [uploadOne]
   );
+
+  const pendingDuplicateUpload = duplicates[0] ?? null;
+  const cancelPendingDuplicateUpload = useCallback(() => setDuplicates((queue) => queue.slice(1)), []);
 
   const resolvePendingDuplicateUpload = useCallback(
     async (choice: DuplicateResolutionChoice) => {
-      const pending = pendingDuplicateUpload;
-      setPendingDuplicateUpload(null);
-      if (!pending || choice === "skip") return;
-      await uploadGlobalFiles([pending.file], pending.targetFolderId);
+      cancelPendingDuplicateUpload();
+      if (!pendingDuplicateUpload || choice === "skip") return;
+      const { file, targetFolderId, matchedDoc } = pendingDuplicateUpload;
+      await uploadOne(file, targetFolderId, choice === "new_version" ? matchedDoc.id : undefined);
     },
-    [pendingDuplicateUpload, uploadGlobalFiles]
+    [pendingDuplicateUpload, cancelPendingDuplicateUpload, uploadOne]
   );
 
-  const cancelPendingDuplicateUpload = useCallback(() => setPendingDuplicateUpload(null), []);
-
-  const addGlobalNote = useCallback(
-    async (title: string, body: string, folderId: string | null) => {
-      const cleanTitle = title.trim() || "یادداشت سراسری";
-      const cleanBody = body.trim();
-      if (!cleanBody) return { ok: false, error: "متن یادداشت نمی‌تواند خالی باشد." };
+  const addText = useCallback(
+    async (body: Record<string, unknown>, failedText: string): Promise<ActionResult> => {
       try {
-        const res = await v2Client.uploadNoteJson({
-          isGlobal: true,
-          folderId,
-          title: cleanTitle,
-          rawText: cleanBody,
-          format: "note",
-        });
-        if (res.document) {
-          setGlobalLibrary((prev) => ({
-            ...prev,
-            documents: [res.document!, ...prev.documents],
-            updatedAt: new Date().toISOString(),
-          }));
-          setSelectedGlobalDocId(res.document.id);
-          toast.success("یادداشت در کتابخانه سراسری ذخیره شد.");
-        }
+        const { document } = await v2Client.uploadNoteJson({ isGlobal: true, ...body });
+        showNewDocument(document);
+        toast.success(`«${document.title}» ذخیره شد و در حال نمایه‌سازی است.`);
         return { ok: true };
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "ثبت یادداشت ناموفق بود.";
-        toast.error(msg);
-        return { ok: false, error: msg };
+        const error = err instanceof Error ? err.message : failedText;
+        toast.error(error);
+        return { ok: false, error };
       }
     },
-    [setGlobalLibrary, setSelectedGlobalDocId]
+    [showNewDocument]
+  );
+
+  const addGlobalNote = useCallback(
+    async (title: string, body: string, folderId: string | null): Promise<ActionResult> => {
+      if (!body.trim()) return { ok: false, error: "متن یادداشت نمی‌تواند خالی باشد." };
+      return addText(
+        { folderId, title: title.trim() || "یادداشت سراسری", rawText: body, format: "note" },
+        "ثبت یادداشت ناموفق بود."
+      );
+    },
+    [addText]
   );
 
   const importGlobalWebLink = useCallback(
-    async (url: string, title: string | undefined, folderId: string | null) => {
+    async (url: string, title: string | undefined, folderId: string | null): Promise<ActionResult> => {
       try {
-        const fetched = await v2Client.fetchWebImport({ url, airGapped });
-        const res = await v2Client.uploadNoteJson({
-          isGlobal: true,
-          folderId,
-          title: title?.trim() || fetched.title,
-          rawText: fetched.content,
-          format: "web",
-          sourceUrl: fetched.url,
-        });
-        if (res.document) {
-          setGlobalLibrary((prev) => ({
-            ...prev,
-            documents: [res.document!, ...prev.documents],
-            updatedAt: new Date().toISOString(),
-          }));
-          toast.success(`صفحه وب «${fetched.title}» در کتابخانه سراسری ذخیره شد.`);
-        }
-        return { ok: true };
+        const fetched = await v2Client.fetchWebImport({ url });
+        return await addText(
+          {
+            folderId,
+            title: title?.trim() || fetched.title || fetched.url,
+            rawText: fetched.content,
+            format: "web",
+            sourceUrl: fetched.url,
+          },
+          "ذخیره صفحه وب ناموفق بود."
+        );
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "دریافت صفحه وب ناموفق بود.";
-        toast.error(msg);
-        return { ok: false, error: msg };
+        const error = err instanceof Error ? err.message : "دریافت صفحه وب ناموفق بود.";
+        toast.error(error);
+        return { ok: false, error };
       }
     },
-    [airGapped, setGlobalLibrary]
+    [addText]
   );
 
   const renameGlobalDocument = useCallback(
-    (docId: string, newTitle: string) => {
-      const clean = newTitle.trim();
-      if (!clean) return { ok: false, error: "عنوان نامعتبر است." };
-      const next: GlobalLibraryState = {
-        ...globalLibrary,
-        documents: globalLibrary.documents.map((d) => (d.id === docId ? { ...d, title: clean } : d)),
-        updatedAt: new Date().toISOString(),
-      };
-      void syncGlobalPatch(next);
-      return { ok: true };
+    async (docId: string, newTitle: string): Promise<ActionResult> => {
+      const title = newTitle.trim();
+      if (!title) return { ok: false, error: "عنوان نامعتبر است." };
+      return change(() => v2Client.patchGlobalDocument(docId, { title }), "تغییر نام سند ناموفق بود.");
     },
-    [globalLibrary, syncGlobalPatch]
+    [change]
   );
 
   const moveGlobalDocument = useCallback(
-    (docId: string, targetFolderId: string | null) => {
-      const next: GlobalLibraryState = {
-        ...globalLibrary,
-        documents: globalLibrary.documents.map((d) =>
-          d.id === docId ? { ...d, folderId: targetFolderId } : d
-        ),
-        updatedAt: new Date().toISOString(),
-      };
-      void syncGlobalPatch(next);
-      return { ok: true };
+    (docId: string, folderId: string | null) =>
+      change(() => v2Client.patchGlobalDocument(docId, { folderId }), "انتقال سند ناموفق بود."),
+    [change]
+  );
+
+  /** Run one request per document and report the result once. */
+  const changeMany = useCallback(
+    async (
+      docIds: string[],
+      request: (docId: string) => Promise<{ globalLibrary: GlobalLibraryState }>,
+      doneText: string
+    ) => {
+      const errors: string[] = [];
+      for (const docId of docIds) {
+        try {
+          show((await request(docId)).globalLibrary);
+        } catch (err) {
+          errors.push(err instanceof Error ? err.message : "درخواست ناموفق بود.");
+        }
+      }
+      const done = docIds.length - errors.length;
+      if (done > 0) toast.success(`${done.toLocaleString("fa-IR")} ${doneText}`);
+      if (errors.length > 0) {
+        toast.error(`${errors.length.toLocaleString("fa-IR")} سند تغییر نکرد: ${errors[0]}`);
+      }
     },
-    [globalLibrary, syncGlobalPatch]
+    [show]
   );
 
   const bulkMoveGlobalDocuments = useCallback(
-    (docIds: string[], targetFolderId: string | null) => {
-      const setIds = new Set(docIds);
-      const next: GlobalLibraryState = {
-        ...globalLibrary,
-        documents: globalLibrary.documents.map((d) =>
-          setIds.has(d.id) ? { ...d, folderId: targetFolderId } : d
-        ),
-        updatedAt: new Date().toISOString(),
-      };
-      void syncGlobalPatch(next);
-      return { moved: docIds.length, failed: 0 };
-    },
-    [globalLibrary, syncGlobalPatch]
+    (docIds: string[], folderId: string | null) =>
+      changeMany(docIds, (id) => v2Client.patchGlobalDocument(id, { folderId }), "سند منتقل شد."),
+    [changeMany]
+  );
+
+  const bulkTrashGlobalDocuments = useCallback(
+    (docIds: string[]) =>
+      changeMany(docIds, (id) => v2Client.trashGlobalDoc(id), "سند به سطل بازیافت منتقل شد."),
+    [changeMany]
   );
 
   const toggleGlobalDocumentLegalHold = useCallback(
     async (docId: string) => {
-      const next: GlobalLibraryState = {
-        ...globalLibrary,
-        documents: globalLibrary.documents.map((d) =>
-          d.id === docId ? { ...d, preventDelete: !d.preventDelete } : d
-        ),
-        updatedAt: new Date().toISOString(),
-      };
-      await syncGlobalPatch(next);
-      return true;
+      const doc = libraryRef.current.documents.find((d) => d.id === docId);
+      if (!doc) return false;
+      const preventDelete = !doc.preventDelete;
+      const res = await change(
+        () => v2Client.patchGlobalDocument(docId, { preventDelete }),
+        "ذخیره نگهداری قانونی ناموفق بود.",
+        preventDelete ? "نگهداری قانونی فعال شد." : "نگهداری قانونی برداشته شد."
+      );
+      return res.ok;
     },
-    [globalLibrary, syncGlobalPatch]
+    [change]
   );
 
   const trashGlobalDocument = useCallback(
-    (docId: string) => {
-      void v2Client
-        .trashGlobalDoc(docId)
-        .then((res) => {
-          setGlobalLibrary(res.globalLibrary);
-          toast.info("سند به سطل بازیافت سراسری منتقل شد.");
-        })
-        .catch((err) => toast.error(err instanceof Error ? err.message : "انتقال به سطل بازیافت ناموفق بود."));
-      return { ok: true };
-    },
-    [setGlobalLibrary]
-  );
-
-  const bulkTrashGlobalDocuments = useCallback(
-    (docIds: string[]) => {
-      for (const id of docIds) {
-        void v2Client.trashGlobalDoc(id).then((res) => setGlobalLibrary(res.globalLibrary)).catch(() => {});
-      }
-      return { trashed: docIds.length, blocked: 0 };
-    },
-    [setGlobalLibrary]
+    (docId: string) =>
+      change(
+        () => v2Client.trashGlobalDoc(docId),
+        "انتقال به سطل بازیافت ناموفق بود.",
+        "سند به سطل بازیافت سراسری منتقل شد."
+      ),
+    [change]
   );
 
   const restoreGlobalDocument = useCallback(
-    (docId: string) => {
-      void v2Client
-        .restoreGlobalDoc(docId)
-        .then((res) => {
-          setGlobalLibrary(res.globalLibrary);
-          toast.success("سند از سطل بازیافت بازیابی شد.");
-        })
-        .catch((err) => toast.error(err instanceof Error ? err.message : "بازیابی سند ناموفق بود."));
-      return { ok: true };
-    },
-    [setGlobalLibrary]
+    (docId: string) =>
+      change(() => v2Client.restoreGlobalDoc(docId), "بازیابی سند ناموفق بود.", "سند از سطل بازیافت بازیابی شد."),
+    [change]
   );
 
   const purgeGlobalDocument = useCallback(
-    async (docId: string) => {
-      try {
-        const res = await v2Client.purgeGlobalDoc(docId);
-        setGlobalLibrary(res.globalLibrary);
-        toast.info("سند به‌صورت دائمی پاک‌سازی شد.");
-        return true;
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "پاک‌سازی دائمی ناموفق بود.");
-        return false;
-      }
-    },
-    [setGlobalLibrary]
+    async (docId: string) =>
+      (
+        await change(
+          () => v2Client.purgeGlobalDoc(docId),
+          "پاک‌سازی دائمی ناموفق بود.",
+          "سند به‌صورت دائمی پاک‌سازی شد."
+        )
+      ).ok,
+    [change]
   );
 
   const emptyGlobalTrash = useCallback(async () => {
-    try {
-      const res = await v2Client.emptyGlobalTrash();
-      setGlobalLibrary(res.globalLibrary);
-      toast.info("سطل بازیافت کتابخانه سراسری تخلیه شد.");
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "تخلیه سطل بازیافت ناموفق بود.");
-      return false;
+    let held = 0;
+    const res = await change(async () => {
+      const answer = await v2Client.emptyGlobalTrash();
+      held = answer.heldCount;
+      return answer;
+    }, "تخلیه سطل بازیافت ناموفق بود.");
+    if (!res.ok) return false;
+    if (held > 0) {
+      toast.warning(`${held.toLocaleString("fa-IR")} سند به‌دلیل نگهداری قانونی در سطل بازیافت ماند.`);
+    } else {
+      toast.success("سطل بازیافت کتابخانه سراسری تخلیه شد.");
     }
-  }, [setGlobalLibrary]);
+    return true;
+  }, [change]);
 
   const promoteWorkspaceDocToGlobal = useCallback(
-    async (docId: string, targetFolderId: string | null = null) => {
-      try {
-        const res = await v2Client.promoteDocToGlobal(activeWorkspace.id, docId, targetFolderId);
-        setGlobalLibrary(res.globalLibrary);
-        toast.success(`سند «${res.document.title}» به کتابخانه سراسری ارتقا یافت.`);
-        return { ok: true };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "ارتقا به کتابخانه سراسری ناموفق بود.";
-        toast.error(msg);
-        return { ok: false, error: msg };
-      }
-    },
-    [activeWorkspace.id, setGlobalLibrary]
+    (docId: string, targetFolderId: string | null = null) =>
+      change(
+        () => v2Client.promoteDocToGlobal(activeWorkspace.id, docId, targetFolderId),
+        "ارتقا به کتابخانه سراسری ناموفق بود.",
+        "سند به کتابخانه سراسری کپی شد و در حال نمایه‌سازی است."
+      ),
+    [activeWorkspace.id, change]
   );
 
   const rotateGlobalLibraryEncryptionKey = useCallback(async () => {
@@ -428,6 +416,8 @@ export function useGlobalLibraryActions({
   }, [rotateGlobalLibraryDek]);
 
   return {
+    loadGlobalDocumentDetail,
+    reindexGlobalDocument,
     pendingDuplicateUpload,
     addGlobalFolder,
     updateGlobalFolder,

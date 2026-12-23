@@ -1,6 +1,6 @@
 /**
- * Client-side deterministic Persian/English PII & PHI redactor.
- * Runs strictly in the browser BEFORE opt-in Vault text is sent to server indexing.
+ * Masks personal data in a text that someone pastes in the security screen.
+ * Uploads are not masked: an answer must quote its source word for word.
  */
 
 export type PiiCategory =
@@ -130,7 +130,7 @@ const PATTERNS: Array<{
   },
 ];
 
-export function redactPiiForServerIndexing(input: string): PiiRedactionResult {
+export function redactPii(input: string): PiiRedactionResult {
   if (!input) {
     return {
       redactedText: "",

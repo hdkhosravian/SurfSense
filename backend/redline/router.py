@@ -1,15 +1,14 @@
-"""Redline clause CRUD, Job-Pack-aware legal risk analysis, and Markdown/HTML contract export persisted in PostgreSQL."""
+"""Risk review of a document against the active packs, decisions on its clauses, and a Markdown export."""
 
 from __future__ import annotations
 
-import logging
 import uuid
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
-
-logger = logging.getLogger(__name__)
+from pydantic import Field
+from sqlalchemy import delete, select
 
 from access_control.workspace_guard import (
     assert_document_access,
@@ -20,14 +19,17 @@ from access_control.workspace_guard import (
 from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
 from db.rls import tenant_session
-from db.schema import DocumentRow, JobPackRow, RedlineClauseRow
-from domain_profiles.presets import merge_domain_profile
+from db.schema import DocumentRow, RedlineClauseRow
 from domain_profiles.prompt_resolver import resolve_stage_prompt
 from domain_profiles.router import load_workspace_prompt_context
-from rag_core.llm_client import generate_text, parse_json_object_lenient
-from rag_core.prompt_safety import wrap_untrusted_block
+from job_packs.active_packs import load_active_packs
+from persian_writing.polish import polish_values
+from persian_writing.rules import FIELD_RULES
+from rag_core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted_block
+from redline.document_review import keyword_findings, review_document
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
+from settings_store.model_resolution import resolve_model_config
 
 router = APIRouter(prefix="/redline", tags=["redline"])
 
@@ -64,7 +66,7 @@ class AnalyzeRedlineBody(ApiModel):
     document_id: str | None = None
     contract_doc_id: str | None = None
     playbook_doc_id: str | None = None
-    playbook_guidance: str = ""
+    playbook_guidance: str = Field(default="", max_length=20_000)
     job_pack_ids: list[str] = []
     rag_config: dict[str, Any] = {}
     air_gapped: bool | None = None
@@ -87,6 +89,12 @@ def _normalize_risk_db(raw: str | None) -> str:
     return val if val in {"low", "medium", "high", "critical"} else "medium"
 
 
+def _in_document_order(rows: Iterable[RedlineClauseRow]) -> list[RedlineClauseRow]:
+    """Rows of one review share their creation time, so the position keeps them in the order of the document."""
+    by_position = sorted(rows, key=lambda r: int((r.metadata_json or {}).get("position") or 0))
+    return sorted(by_position, key=lambda r: r.created_at, reverse=True)
+
+
 def _serialize(row: RedlineClauseRow, idx: int = 1) -> dict[str, Any]:
     meta = row.metadata_json if isinstance(row.metadata_json, dict) else {}
     fa_risk = _EN_TO_FA_RISK.get(row.risk_level, "متوسط")
@@ -97,7 +105,7 @@ def _serialize(row: RedlineClauseRow, idx: int = 1) -> dict[str, Any]:
         "clauseNumber": str(meta.get("clauseNumber") or f"ماده {idx}"),
         "heading": row.clause_title,
         "clauseTitle": row.clause_title,
-        "playbookRef": str(meta.get("playbookRef") or "پلی‌بوک استاندارد لنز"),
+        "playbookRef": str(meta.get("playbookRef") or ""),
         "riskLevel": fa_risk,
         "riskLevelCode": row.risk_level,
         "originalText": row.original_text,
@@ -113,7 +121,6 @@ def _serialize(row: RedlineClauseRow, idx: int = 1) -> dict[str, Any]:
     }
 
 
-@router.get("/workspaces/{workspace_id}/clauses")
 @router.get("/workspaces/{workspace_id}")
 async def list_clauses(
     workspace_id: str,
@@ -123,15 +130,15 @@ async def list_clauses(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     ws_id = validate_safe_id(workspace_id, "workspace_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         await require_workspace_read_access(session, ws_id, user.uid)
         stmt = select(RedlineClauseRow).where(RedlineClauseRow.workspace_id == ws_id)
         if document_id:
             stmt = stmt.where(RedlineClauseRow.document_id == validate_safe_id(document_id, "document_id"))
-        rows = (await session.execute(stmt.order_by(RedlineClauseRow.created_at.desc()))).scalars().all()
-        return {"clauses": [_serialize(r, idx=i + 1) for i, r in enumerate(rows)]}
+        rows = (await session.execute(stmt)).scalars()
+        return {"clauses": [_serialize(r, idx=i + 1) for i, r in enumerate(_in_document_order(rows))]}
 
 
 @router.post("/analyze", status_code=201)
@@ -140,10 +147,10 @@ async def analyze_document_redlines(
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    """Identify risky legal clauses with active Job Pack playbooks persisted in PostgreSQL."""
+    """Review one document. A repeated review replaces the undecided clauses of that document and keeps the decided ones."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     ws_id = validate_safe_id(body.workspace_id, "workspace_id")
     raw_doc_id = body.document_id or body.contract_doc_id
     if not raw_doc_id:
@@ -151,6 +158,7 @@ async def analyze_document_redlines(
     doc_id = validate_safe_id(raw_doc_id, "document_id")
 
     playbook_doc_text = ""
+    playbook_doc_id: str | None = None
     async with tenant_session(pool.session_factory, user.uid) as session:
         ws, role, gate = await require_workspace_write_context(session, ws_id, user.uid)
         ws_folders = list(ws.folders or [])
@@ -166,7 +174,8 @@ async def analyze_document_redlines(
                 document_id=doc.id,
                 folder_id=doc.folder_id,
                 folders=ws_folders,
-                write=False,
+                # A new review replaces the open findings of this document, so reading it is not enough.
+                write=True,
             )
         elif doc.owner_id != user.uid:
             raise HTTPException(status_code=403, detail="مجوز دسترسی به این سند را ندارید.")
@@ -187,36 +196,27 @@ async def analyze_document_redlines(
                 )
             elif pb_doc.owner_id != user.uid:
                 raise HTTPException(status_code=403, detail="مجوز دسترسی به سند پلی‌بوک را ندارید.")
-            playbook_doc_text = (pb_doc.raw_text or "")[:3600]
+            playbook_doc_id = pb_doc.id
+            playbook_doc_text = (pb_doc.raw_text or "")[:12_000]
         ws_owner_id = ws.owner_id
         doc_title = doc.title
         doc_raw_text = doc.raw_text or ""
-        ws_rag_config = dict(ws.rag_config or {})
-        ws_air_gapped = ws.air_gapped
-
-        # Inject active Job Packs scoped to redline/all matching workspace domain.
-        ws_domain_key = (ws.domain_key or "general").strip().lower()
-        pack_stmt = select(JobPackRow).where(
-            JobPackRow.owner_id == user.uid,
-            JobPackRow.enabled.is_(True),
-            JobPackRow.scope.in_(("redline", "all")),
+        if not doc_raw_text.strip():
+            raise HTTPException(status_code=409, detail="متن این سند هنوز آماده نیست یا سند متنی ندارد.")
+        rag_config, effective_air_gapped = await resolve_model_config(
+            session,
+            owner_id=ws.owner_id,
+            workspace=ws,
+            request_rag_config=body.rag_config,
+            request_air_gapped=body.air_gapped,
         )
-        if body.job_pack_ids:
-            clean_pack_ids = [validate_safe_id(pid, "job_pack_id") for pid in body.job_pack_ids]
-            pack_stmt = pack_stmt.where(JobPackRow.id.in_(clean_pack_ids))
-        active_packs = (await session.execute(pack_stmt)).scalars().all()
-        pack_rules: list[str] = []
-        active_pack_names: list[str] = []
-        for p in active_packs:
-            manifest = p.manifest_json if isinstance(p.manifest_json, dict) else {}
-            pack_domains = manifest.get("domains") or ([manifest["domainKey"]] if manifest.get("domainKey") else [])
-            if not body.job_pack_ids and pack_domains and "all" not in pack_domains and ws_domain_key not in pack_domains:
-                continue
-            active_pack_names.append(p.name)
-            rules = manifest.get("rules") or manifest.get("playbookRules") or []
-            if isinstance(rules, list):
-                for r in rules[:12]:
-                    pack_rules.append(f"[{p.name}] {str(r)}")
+        active_pack_names, pack_rules = await load_active_packs(
+            session,
+            owner_id=ws.owner_id,
+            scope="redline",
+            domain_key=ws.domain_key,
+            pack_ids=[validate_safe_id(pid, "job_pack_id") for pid in body.job_pack_ids],
+        )
 
         prompt_ctx = await load_workspace_prompt_context(
             session,
@@ -227,97 +227,89 @@ async def analyze_document_redlines(
 
     domain_profile = prompt_ctx.domain_profile
     domain_key = prompt_ctx.domain_key
-    review_label = str(domain_profile.get("reviewModuleLabel") or "بررسی و ممیزی سند")
     combined_playbook = "\n".join(
-        [part for part in [body.playbook_guidance.strip(), playbook_doc_text.strip(), *pack_rules] if part]
-    )[:2500]
+        [part for part in [body.playbook_guidance.strip(), *pack_rules, playbook_doc_text.strip()] if part]
+    )
     default_playbook_ref = active_pack_names[0] if active_pack_names else f"چارچوب {domain_profile.get('name') or 'لنز'}"
-    effective_air_gapped = ws_air_gapped if body.air_gapped is None else (body.air_gapped or ws_air_gapped)
 
     resolved_review = resolve_stage_prompt(
         "review_redline",
         prompt_ctx,
-        runtime_variables={
+        runtime_vars={
             "document_title": sanitize_bounded_text(doc_title, 200),
-            "playbook_rules": sanitize_bounded_text(combined_playbook, 2500),
+            # Playbook text comes from a document, so it goes only into the untrusted block below.
+            "playbook_rules": "\n".join([body.playbook_guidance.strip(), *pack_rules]).strip(),
         },
     )
-    prompt = (
-        f"{resolved_review.user_template}\n"
-        'Return STRICT JSON: {"clauses": [{"clauseNumber": "بند ۱", "heading": "...", "playbookRef": "...", '
-        '"riskLevel": "high|medium|low", "originalText": "...", "proposedText": "...", "comment": "..."}]}.\n'
-        + (f"Active Playbook & Job Pack Rules:\n{sanitize_bounded_text(combined_playbook, 2500)}\n" if combined_playbook else "")
-        + f"\nDocument Title: {sanitize_bounded_text(doc_title, 200)}\n"
-        + wrap_untrusted_block("user_document", doc_raw_text[:24000])
+    instructions = (
+        (f"{resolved_review.user_rendered}\n" if resolved_review.user_rendered else "")
+        + "بندهایی از سند را بیابید که با معیارهای بازبینی نمی‌خوانند یا برای صاحب سند خطر دارند.\n"
+        "معیارها را یکی‌یکی بررسی کنید: برای هر معیار بندی را بیابید که درباره همان موضوع است و عدد، مهلت یا شرط آن را "
+        "با معیار بسنجید. اگر با معیار نمی‌خواند، همان بند را ثبت کنید و در playbookRef خود معیار را بنویسید.\n"
+        'Reply with one JSON object and nothing else: {"clauses": [{"clauseNumber": "بند ۱", "heading": "...", "playbookRef": "...", '
+        '"riskLevel": "high|medium|low", "originalText": "...", "proposedText": "...", "comment": "..."}]}. '
+        'Reply with {"clauses": []} when the text holds no risk.\n'
+        "قواعد بازبینی:\n"
+        "۱. originalText را حرف‌به‌حرف از سند بردارید و هیچ نویسه‌ای از آن را عوض نکنید؛ متن پیشنهادی جای همین متن می‌نشیند.\n"
+        "۲. proposedText متن جایگزین کامل همان بند باشد و ایراد را برطرف کند، پس با originalText فرق دارد. آن را به زبان و لحن خود سند بنویسید؛ در متن قراردادی هر تعهد فاعل و مهلت مشخص داشته باشد.\n"
+        "۳. comment در یک یا دو جمله بگوید خطر چیست و با کدام معیار نمی‌خواند.\n"
+        "۴. riskLevel را از اثر بند بر صاحب سند بگیرید، نه از لحن آن. بندی را که ایرادی ندارد نیاورید.\n"
+        f"{FIELD_RULES}\n"
+        + f"{UNTRUSTED_NOTICE}\n"
+        + (f"Review against this playbook:\n{wrap_untrusted_block('playbook', combined_playbook)}\n" if combined_playbook else "")
+        + wrap_untrusted_block("document_title", sanitize_bounded_text(doc_title, 200))
     )
-
-    extracted: list[dict[str, Any]] = []
-    llm_error: str | None = None
-    fallback_used = False
-    try:
-        raw = await generate_text(
-            prompt=prompt,
-            system_instruction=resolved_review.system_prompt or "You are a Persian/English document risk & compliance review analyst.",
-            rag_config=body.rag_config or ws_rag_config,
-            air_gapped=effective_air_gapped,
-            expect_json=True,
-            temperature=0.1,
-            max_tokens=2048,
-        )
-        parsed = parse_json_object_lenient(raw)
-        if isinstance(parsed.get("clauses"), list):
-            extracted = [c for c in parsed["clauses"] if isinstance(c, dict)]
-    except Exception as exc:
-        logger.warning("Redline LLM analysis failed (doc=%s, ws=%s): %s", doc_id, ws_id, exc)
-        llm_error = str(exc)[:300]
-        extracted = []
-
-    if not extracted:
-        fallback_used = True
+    review = await review_document(
+        doc_raw_text,
+        instructions=instructions,
+        system_instruction=resolved_review.system_rendered or "You are a Persian/English document risk & compliance review analyst.",
+        rag_config=rag_config,
+        air_gapped=effective_air_gapped,
+    )
+    # The model's own words are cleaned. originalText is a quote, and the replacement is found by matching it.
+    extracted = polish_values(review.clauses, keep=("originalText",))
+    if not review.answered:
         extra_terms = tuple(
             str(t).lower()
             for t in (domain_profile.get("terminology") or [])
             if isinstance(t, str) and len(t.strip()) >= 3
         )
-        risk_keywords = _DOMAIN_FALLBACK_KEYWORDS.get(domain_key, _DOMAIN_FALLBACK_KEYWORDS["general"]) + extra_terms[:8]
-        for idx, para in enumerate(doc_raw_text.split("\n\n"), start=1):
-            clean = para.strip()
-            if not clean:
-                continue
-            low = clean.lower()
-            if any(k in low for k in risk_keywords):
-                extracted.append(
-                    {
-                        "clauseNumber": f"مورد {idx}",
-                        "heading": f"یافته حساس {idx} — {doc_title}",
-                        "playbookRef": default_playbook_ref,
-                        "riskLevel": "high",
-                        "originalText": clean[:1200],
-                        "proposedText": clean[:1200],
-                        "comment": f"شناسایی خودکار در چارچوب «{review_label}» بر اساس کلیدواژه‌های ریسک و انطباق دامنه.",
-                    }
-                )
-                if len(extracted) >= 20:
-                    break
+        keywords = _DOMAIN_FALLBACK_KEYWORDS.get(domain_key, _DOMAIN_FALLBACK_KEYWORDS["general"]) + extra_terms[:8]
+        extracted = keyword_findings(doc_raw_text, keywords)
 
     async with tenant_session(pool.session_factory, user.uid) as session:
+        await require_workspace_write_context(session, ws_id, user.uid)
+        same_document = (RedlineClauseRow.workspace_id == ws_id, RedlineClauseRow.document_id == doc_id)
+        earlier = (await session.execute(select(RedlineClauseRow).where(*same_document))).scalars().all()
+        if earlier and review.failed:
+            raise HTTPException(
+                status_code=502,
+                detail="مدل زبانی بازبینی را کامل نکرد. نتیجه بازبینی پیشین بدون تغییر ماند. اتصال مدل را بررسی و دوباره تلاش کنید.",
+            )
+        await session.execute(delete(RedlineClauseRow).where(*same_document, RedlineClauseRow.status == "pending"))
+        decided = [r for r in earlier if r.status != "pending"]
+        decided_texts = {r.original_text.strip() for r in decided}
         created: list[RedlineClauseRow] = []
-        for idx, item in enumerate(extracted[:20], start=1):
-            level = _normalize_risk_db(str(item.get("riskLevel") or "medium"))
-            heading = str(item.get("heading") or item.get("clauseTitle") or f"بند قراردادی {idx}")
+        for idx, item in enumerate(extracted, start=1):
+            original = str(item.get("originalText") or "")[:4000]
+            if original.strip() and original.strip() in decided_texts:
+                continue
+            heading = str(item.get("heading") or item.get("clauseTitle") or f"بند {idx}")
             comment = str(item.get("comment") or item.get("rationale") or "")
             row = RedlineClauseRow(
                 id=f"red_{uuid.uuid4().hex[:16]}",
                 owner_id=ws_owner_id,
                 workspace_id=ws_id,
                 document_id=doc_id,
+                source_doc_ids=sorted({doc_id, playbook_doc_id} - {None}),
                 clause_title=sanitize_bounded_text(heading, 300),
-                risk_level=level,
-                original_text=str(item.get("originalText") or "")[:4000],
+                risk_level=_normalize_risk_db(str(item.get("riskLevel") or "medium")),
+                original_text=original,
                 proposed_text=str(item.get("proposedText") or "")[:4000],
                 rationale=comment[:2000],
                 status="pending",
                 metadata_json={
+                    "position": idx,
                     "clauseNumber": sanitize_bounded_text(str(item.get("clauseNumber") or f"ماده {idx}"), 64),
                     "playbookRef": sanitize_bounded_text(str(item.get("playbookRef") or default_playbook_ref), 160),
                     "internalNote": "",
@@ -327,15 +319,17 @@ async def analyze_document_redlines(
             session.add(row)
             created.append(row)
         await session.flush()
+        for row in created:
+            await session.refresh(row)
         return {
-            "clauses": [_serialize(r, idx=i + 1) for i, r in enumerate(created)],
+            "documentId": doc_id,
+            "clauses": [_serialize(r, idx=i + 1) for i, r in enumerate(_in_document_order([*created, *decided]))],
             "appliedJobPacks": active_pack_names,
-            "fallbackUsed": fallback_used,
-            "llmError": llm_error,
+            "fallbackUsed": not review.answered,
+            "complete": not review.failed and not review.left_out,
         }
 
 
-@router.patch("/clauses/{clause_id}")
 @router.patch("/{clause_id}")
 async def update_clause(
     clause_id: str,
@@ -345,7 +339,7 @@ async def update_clause(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     cid = validate_safe_id(clause_id, "clause_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(RedlineClauseRow, cid)
@@ -369,7 +363,6 @@ async def update_clause(
         return {"clause": _serialize(row)}
 
 
-@router.post("/workspaces/{workspace_id}/export")
 @router.get("/workspaces/{workspace_id}/export")
 async def export_redline_summary(
     workspace_id: str,
@@ -379,19 +372,20 @@ async def export_redline_summary(
     """Export all redline clauses of a workspace as structured Markdown."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     ws_id = validate_safe_id(workspace_id, "workspace_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         ws, _, _ = await require_workspace_read_access(session, ws_id, user.uid)
-        profile = merge_domain_profile(ws.domain_key, ws.domain_profile or {})
+        prompt_ctx = await load_workspace_prompt_context(session, owner_id=ws.owner_id, workspace_id=ws_id)
+        profile = prompt_ctx.domain_profile
         report_title = str(profile.get("reviewModuleLabel") or "گزارش ممیزی و بازبینی")
         rows = (
             await session.execute(
                 select(RedlineClauseRow)
                 .where(RedlineClauseRow.workspace_id == ws_id)
-                .order_by(RedlineClauseRow.created_at.asc())
             )
-        ).scalars().all()
+        ).scalars()
+        rows = _in_document_order(rows)
         lines = [f"# {report_title} — {ws.name}", ""]
         if profile.get("safetyNotice"):
             lines.extend([f"> {profile['safetyNotice']}", ""])

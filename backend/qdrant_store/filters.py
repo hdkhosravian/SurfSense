@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -12,6 +12,8 @@ class SearchScopeFilter:
     workspace_id: str
     global_owner_id: str | None = None
     include_global_library: bool = False
+    # False for the second search over a member's own library, which lives in the member's collections.
+    include_workspace: bool = True
     # Explicit @doc / #folder mentions (applies across the active search corpus).
     allowed_doc_ids: tuple[str, ...] = ()
     allowed_folder_ids: tuple[str, ...] = ()
@@ -32,22 +34,7 @@ class SearchScopeFilter:
     global_scope_doc_ids: tuple[str, ...] = ()
     global_excluded_folder_ids: tuple[str, ...] = ()
     global_excluded_doc_ids: tuple[str, ...] = ()
-    domains: tuple[str, ...] = ()
-    workspace_domains: tuple[str, ...] = ()
-    document_categories: tuple[str, ...] = ()
-    entity_names: tuple[str, ...] = ()
-    entity_types: tuple[str, ...] = ()
-    record_subjects: tuple[str, ...] = ()
-    custom_tags: tuple[str, ...] = ()
-    compliance_tags: tuple[str, ...] = ()
-    adaptive_attribute_pairs: tuple[str, ...] = ()
-    jalali_year: int | None = None
-    strict_jalali_year: bool = False
-    iso_from: str | None = None
-    iso_to: str | None = None
-    exclude_sensitivity_flags: tuple[str, ...] = ()
     include_superseded: bool = False
-    extra_must: tuple[dict[str, Any], ...] = field(default_factory=tuple)
 
 
 def _folder_or_doc_should(
@@ -125,7 +112,7 @@ def build_filter_spec(scope: SearchScopeFilter) -> dict[str, Any]:
         excluded_doc_ids=scope.workspace_excluded_doc_ids,
         rbac_folder_ids=scope.rbac_allowed_folder_ids,
         rbac_doc_ids=scope.rbac_allowed_doc_ids,
-    )
+    ) if scope.include_workspace else None
 
     global_branch: dict[str, Any] | None = None
     if scope.include_global_library:
@@ -174,59 +161,6 @@ def build_filter_spec(scope: SearchScopeFilter) -> dict[str, Any]:
 
     if not scope.include_superseded:
         must_not.append({"key": "is_superseded", "match": {"value": True}})
-
-    if scope.domains:
-        must.append({"key": "domains", "match": {"any": list(scope.domains)}})
-    if scope.workspace_domains:
-        must.append({"key": "workspace_domain", "match": {"any": list(scope.workspace_domains)}})
-    if scope.document_categories:
-        must.append({"key": "document_category", "match": {"any": list(scope.document_categories)}})
-    if scope.entity_names:
-        must.append({"key": "entity_names", "match": {"any": list(scope.entity_names)}})
-    if scope.entity_types:
-        must.append({"key": "entity_types", "match": {"any": list(scope.entity_types)}})
-    if scope.record_subjects:
-        must.append({"key": "record_subject", "match": {"any": list(scope.record_subjects)}})
-    if scope.custom_tags:
-        must.append({"key": "custom_tags", "match": {"any": list(scope.custom_tags)}})
-    if scope.compliance_tags:
-        must.append({"key": "compliance_tags", "match": {"any": list(scope.compliance_tags)}})
-    if scope.adaptive_attribute_pairs:
-        must.append(
-            {"key": "adaptive_attribute_pairs", "match": {"any": list(scope.adaptive_attribute_pairs)}}
-        )
-    if scope.jalali_year is not None and scope.strict_jalali_year:
-        must.append(
-            {
-                "should": [
-                    {"key": "jalali_years", "match": {"value": scope.jalali_year}},
-                    {"key": "jalali_year", "match": {"value": scope.jalali_year}},
-                ]
-            }
-        )
-    if scope.iso_from or scope.iso_to:
-        date_range: dict[str, str] = {}
-        if scope.iso_from:
-            date_range["gte"] = scope.iso_from
-        if scope.iso_to:
-            date_range["lte"] = scope.iso_to
-        overlap_must: list[dict[str, Any]] = []
-        if scope.iso_to:
-            overlap_must.append({"key": "temporal_valid_from", "range": {"lte": scope.iso_to}})
-        if scope.iso_from:
-            overlap_must.append({"key": "temporal_valid_to", "range": {"gte": scope.iso_from}})
-        temporal_should: list[dict[str, Any]] = [{"key": "iso_date", "range": date_range}]
-        if overlap_must:
-            temporal_should.append({"must": overlap_must})
-        must.append({"should": temporal_should})
-
-    if scope.exclude_sensitivity_flags:
-        must_not.append(
-            {"key": "sensitivity_flags", "match": {"any": list(scope.exclude_sensitivity_flags)}}
-        )
-
-    if scope.extra_must:
-        must.extend(scope.extra_must)
 
     spec: dict[str, Any] = {"must": must}
     if must_not:

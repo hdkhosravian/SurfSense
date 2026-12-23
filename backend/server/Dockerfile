@@ -1,7 +1,7 @@
 # syntax=docker.io/docker/dockerfile:1
 # The Lenz Research API and worker. The build context is backend/.
 
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -9,10 +9,11 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /srv/remote
 
-# Dependencies first from pyproject.toml so code changes reuse this layer.
-COPY pyproject.toml ./
+# Dependencies first, so code changes reuse this layer. The lock file gives the versions that the tests ran with.
+COPY pyproject.toml uv.lock ./
 RUN pip install --no-cache-dir uv \
-    && uv pip install --system --no-cache-dir -r pyproject.toml
+    && uv export --frozen --no-dev --output-file /tmp/requirements.txt \
+    && uv pip install --system --no-cache-dir --require-hashes -r /tmp/requirements.txt
 
 COPY . .
 ENV PYTHONPATH=/srv/remote

@@ -39,7 +39,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_01_zero_norm",
-            title="Zero-Norm Persian/Arabic/ZWNJ & Digit Expansion",
+            title="گونه‌های نویسه فارسی و عربی، نیم‌فاصله و رقم‌ها",
             passed=s1_ok,
             score=100.0 if s1_ok else 0.0,
             details=f"Expanded {len(variants)} token groups without mutating source text.",
@@ -53,7 +53,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_02_persian_triage",
-            title="Per-Page Persian BiDi/OCR Triage",
+            title="تشخیص صفحه‌های خراب PDF",
             passed=s2_ok,
             score=100.0 if s2_ok else 0.0,
             details=f"clean={clean_triage.score}, garbled={garbled_triage.score}",
@@ -76,7 +76,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_03_cross_page_stitch",
-            title="Cross-Page Table & Paragraph Stitching",
+            title="پیوند جدول و بند میان دو صفحه",
             passed=s3_ok,
             score=100.0 if s3_ok else 0.0,
             details=f"sections={len(chunked.sections)}, chunks={len(chunked.chunks)}, stitched={chunked.stitched_page_breaks}",
@@ -90,15 +90,16 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
         p_exact.intent == "exact_lookup"
         and p_exact.semantic_weight < 0.5
         and p_math.needs_math_engine
-        and p_math.jalali_year == 1403
+        # A comparison needs both years; one year as a filter would drop the other.
+        and p_math.jalali_years == (1402, 1403)
     )
     results.append(
         EvalSliceResult(
             slice_id="slice_04_query_planner",
-            title="Intent Routing & Jalali Year Extraction",
+            title="تشخیص نوع پرسش و سال شمسی",
             passed=s4_ok,
             score=100.0 if s4_ok else 0.0,
-            details=f"exact={p_exact.intent}({p_exact.semantic_weight}), math={p_math.intent}(year={p_math.jalali_year})",
+            details=f"exact={p_exact.intent}({p_exact.semantic_weight}), math={p_math.intent}(years={p_math.jalali_years})",
         )
     )
 
@@ -134,7 +135,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_05_bitemporal_hybrid",
-            title="Bitemporal Boost & ADR 0033 Hybrid Rescoring",
+            title="امتیازدهی ترکیبی و تاریخ اعتبار سند",
             passed=s5_ok,
             score=100.0 if s5_ok else 0.0,
             details=f"top={ranked[0].candidate.chunk_id}, score={ranked[0].final_score}",
@@ -160,7 +161,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_06_abstention_gate",
-            title="Hallucination Prevention via Abstention Gate",
+            title="خودداری از پاسخ بدون مدرک",
             passed=s6_ok,
             score=100.0 if s6_ok else 0.0,
             details=f"abstained={abst.abstain}",
@@ -173,7 +174,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_07_transitive_amendments",
-            title="Transitive Legal Amendment Chain Resolution",
+            title="زنجیره اصلاحیه‌های حقوقی",
             passed=s7_ok,
             score=100.0 if s7_ok else 0.0,
             details=f"resolved={smap}",
@@ -190,7 +191,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_08_decimal_math",
-            title="Exact NUMERIC(28,8) Fact Math Engine",
+            title="محاسبه دقیق اعشاری",
             passed=s8_ok,
             score=100.0 if s8_ok else 0.0,
             details=f"sum={sums[0].result if sums else None}",
@@ -212,7 +213,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_09_numeric_audit",
-            title="Post-Generation Numeric Grounding Audit",
+            title="کنترل عددهای پاسخ با منبع",
             passed=s9_ok,
             score=100.0 if s9_ok else 0.0,
             details=f"good={audit_good.passed}, hallucination_caught={not audit_bad.passed}",
@@ -225,7 +226,7 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
     results.append(
         EvalSliceResult(
             slice_id="slice_10_identifier_integrity",
-            title="Alphanumeric Identifier & Clause Integrity",
+            title="حفظ شناسه‌ها و شماره بندها",
             passed=s10_ok,
             score=100.0 if s10_ok else 0.0,
             details=f"tokens={toks}",

@@ -24,7 +24,7 @@ _METADATA_IPS = frozenset(
     }
 )
 
-_LOOPBACK_NAMES = frozenset({"localhost", "127.0.0.1", "::1", "host.docker.internal"})
+LOCAL_HOST_NAMES = frozenset({"localhost", "127.0.0.1", "::1", "host.docker.internal"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,11 +135,18 @@ async def validate_safe_http_url(
             hostname=hostname,
             error="دامنه مورد نظر در سقف مجاز خروج شبکه سرور قرار ندارد.",
         )
+    # This covers local servers too, so switching a local host off in settings really stops the calls.
+    if user_allowlist and not _matches_allowlist(hostname, user_allowlist):
+        return SsrfValidationResult(
+            valid=False,
+            hostname=hostname,
+            error=f"میزبان «{hostname}» در فهرست میزبان‌های مجاز روشن نیست. مالک فضا می‌تواند آن را در تنظیمات، بخش «امنیت و شبکه»، روشن کند.",
+        )
     allowlist = user_allowlist if user_allowlist else server_allowlist
     global_private_allowed = (
         os.environ.get("ALLOW_PRIVATE_NETWORK_ENDPOINTS", "false").strip().lower() == "true"
     )
-    is_loopback_name = hostname in _LOOPBACK_NAMES
+    is_loopback_name = hostname in LOCAL_HOST_NAMES
 
     if is_loopback_name:
         if allow_loopback_only or allow_private_hosts or global_private_allowed:
@@ -200,7 +207,7 @@ async def validate_safe_http_url(
             valid=False,
             hostname=hostname,
             is_internal=False,
-            error="External hosts are blocked while Air-Gapped mode is enabled.",
+            error=f"حالت آفلاین روشن است؛ میزبان بیرونی «{hostname}» خوانده نمی‌شود.",
         )
 
     # Resolve DNS and inspect EVERY returned address (no early exit before inspecting all records).

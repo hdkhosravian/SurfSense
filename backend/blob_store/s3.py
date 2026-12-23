@@ -104,27 +104,6 @@ class S3BlobStore:
                     break
                 yield chunk
 
-    async def head(self, storage_key: str) -> BlobMeta | None:
-        import aioboto3
-
-        validated = validate_blob_key(storage_key)
-        session = aioboto3.Session()
-        async with session.client("s3", **self._client_kwargs()) as client:
-            try:
-                meta = await client.head_object(Bucket=self._bucket, Key=validated)
-            except Exception as exc:
-                if _is_s3_not_found(exc):
-                    return None
-                raise BlobStoreError(f"S3 head_object failed for {validated}: {exc}") from exc
-        digest = validated.rsplit("/", 1)[-1]
-        return BlobMeta(
-            storage_driver=self.driver_name,
-            storage_key=validated,
-            content_sha256=digest,
-            byte_size=int(meta.get("ContentLength", 0)),
-            mime_type=str(meta.get("ContentType", "application/octet-stream")),
-        )
-
     async def delete(self, storage_key: str) -> bool:
         import aioboto3
 
@@ -133,15 +112,3 @@ class S3BlobStore:
         async with session.client("s3", **self._client_kwargs()) as client:
             await client.delete_object(Bucket=self._bucket, Key=validated)
         return True
-
-    async def create_download_handle(self, storage_key: str, expires_seconds: int = 300) -> str:
-        import aioboto3
-
-        validated = validate_blob_key(storage_key)
-        session = aioboto3.Session()
-        async with session.client("s3", **self._client_kwargs()) as client:
-            return await client.generate_presigned_url(
-                "get_object",
-                Params={"Bucket": self._bucket, "Key": validated},
-                ExpiresIn=expires_seconds,
-            )

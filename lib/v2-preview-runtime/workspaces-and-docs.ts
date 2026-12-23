@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requirePreviewUser } from "@/lib/v2-preview-runtime/auth";
 import {
   getPreviewState,
+  isPreviewOffline,
   persistPreviewState,
+  previewAllowedHosts,
   randomId,
   seedNewUserData,
   sha256Hex,
@@ -10,6 +12,7 @@ import {
 } from "@/lib/v2-preview-runtime/store";
 import {
   compilePreviewWorkspaceGate,
+  copyPreviewDenials,
   isPreviewDocumentAccessible,
   isPreviewFolderAccessible,
   type PreviewWorkspaceGate,
@@ -33,7 +36,9 @@ import { mergeDomainProfile } from "@/lib/domain-profiles/presets";
 import type {
   DocumentFormat,
   DomainProfileConfig,
+  EmbeddingIndex,
   FolderItem,
+  GlobalLibraryState,
   SourceDocument,
   WorkspacePromptConfig,
   WorkspaceRecord,
@@ -171,30 +176,61 @@ function serializeWorkspace(
     ownerId: string;
     airGapped?: boolean;
     vaultServerIndexingOptIn?: boolean;
-    piiRedactionMode?: string;
-    encryptedPayload?: Record<string, unknown> | null;
+    trashedDocuments?: SourceDocument[];
   },
   gateOrRole: PreviewWorkspaceGate | string
 ) {
-  const accessRole = typeof gateOrRole === "string" ? gateOrRole : gateOrRole.role;
+  // The real list carries headers only; documents and chats have their own routes.
+  const {
+    documents: _documents,
+    trashedDocuments: _trashedDocuments,
+    threads: _threads,
+    artifacts: _artifacts,
+    redlines: _redlines,
+    questionnaireRows: _questionnaireRows,
+    ...header
+  } = ws;
   if (typeof gateOrRole === "string" || gateOrRole.isOwner) {
-    return {
-      ...ws,
-      accessRole,
-    };
+    return { ...header, accessRole: typeof gateOrRole === "string" ? gateOrRole : gateOrRole.role };
   }
-  const visibleFolders = ws.folders.filter((f) =>
-    isPreviewFolderAccessible(gateOrRole, f.id, ws.folders)
-  );
-  const visibleDocs = ws.documents.filter((d) =>
-    isPreviewDocumentAccessible(gateOrRole, d.id, d.folderId, ws.folders)
-  );
   return {
-    ...ws,
-    folders: visibleFolders,
-    documents: visibleDocs,
-    accessRole,
+    ...header,
+    folders: ws.folders.filter((f) => isPreviewFolderAccessible(gateOrRole, f.id, ws.folders)),
+    accessRole: gateOrRole.role,
   };
+}
+
+function documentText(doc: SourceDocument): string {
+  return doc.rawText ?? doc.chunks.map((c) => c.text).join("\n\n");
+}
+
+/** A list item: everything but the text, sections, chunks and tables. */
+function documentHeader(doc: SourceDocument): SourceDocument {
+  const { rawText: _rawText, sections: _sections, extractedTables: _tables, ...header } = doc;
+  return { ...header, isDeleted: Boolean(doc.deletedAt), chunkCount: doc.chunks.length, chunks: [] };
+}
+
+function documentDetail(doc: SourceDocument): SourceDocument {
+  return { ...doc, detailLoaded: true, chunkCount: doc.chunks.length, rawText: documentText(doc) };
+}
+
+function serializeGlobalLibrary(lib: GlobalLibraryState): GlobalLibraryState {
+  return {
+    ...lib,
+    documents: lib.documents.map(documentHeader),
+    trashedDocuments: lib.trashedDocuments.map(documentHeader),
+  };
+}
+
+function toTrash(doc: SourceDocument, now: string): SourceDocument {
+  return { ...doc, deletedAt: now, originalFolderId: doc.folderId, originalFolderPath: doc.folderPath };
+}
+
+/** Put a document back in its folder, or in the root when the folder is gone. */
+function fromTrash(doc: SourceDocument, folders: FolderItem[]): SourceDocument {
+  const { deletedAt: _deletedAt, originalFolderId, originalFolderPath: _path, ...rest } = doc;
+  const folderId = folders.some((f) => f.id === originalFolderId) ? originalFolderId ?? null : null;
+  return { ...rest, folderId, folderPath: buildFolderPath(folders, folderId) };
 }
 
 export async function handlePreviewWorkspacesAndDocsRoute(
@@ -277,7 +313,6 @@ export async function handlePreviewWorkspacesAndDocsRoute(
           : undefined,
       airGapped,
       vaultServerIndexingOptIn: false,
-      piiRedactionMode: resolvedProfile.defaultPrivacy?.piiMasking ? "mask_pii" : "none",
       folders: initialFolders,
       documents: [],
       scope: (body.scope as WorkspaceRecord["scope"]) || {
@@ -491,17 +526,27 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       if (!delRes.ok) {
         return NextResponse.json({ detail: delRes.error }, { status: delRes.status });
       }
+      const now = new Date().toISOString();
+      const removedDocs = existingDocs
+        .filter((d) => delRes.data.removedDocumentIds.includes(d.id))
+        .map((d) => toTrash(d, now));
       if (isGlobal) {
         const lib = state.globalLibraries[auth.user.uid];
         lib.folders = delRes.data.folders;
         lib.documents = delRes.data.documents;
-        lib.updatedAt = new Date().toISOString();
+        lib.trashedDocuments = [...removedDocs, ...lib.trashedDocuments];
+        lib.trashedFolders = [
+          { ...target, deletedAt: now, originalParentId: target.parentId ?? null, originalPath: buildFolderPath(folders, folderId) },
+          ...lib.trashedFolders,
+        ];
+        lib.updatedAt = now;
       } else if (state.workspaces[workspaceId]) {
         const ws = state.workspaces[workspaceId];
         ws.folders = delRes.data.folders;
         ws.documents = delRes.data.documents;
+        ws.trashedDocuments = [...removedDocs, ...(ws.trashedDocuments ?? [])];
         ws.scope = delRes.data.scope;
-        ws.updatedAt = new Date().toISOString();
+        ws.updatedAt = now;
       }
       persistPreviewState();
       return NextResponse.json({
@@ -528,10 +573,15 @@ export async function handlePreviewWorkspacesAndDocsRoute(
         return NextResponse.json({ detail: "دسترسی ویرایش فضای کاری ندارید." }, { status: 403 });
       }
       const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      if (typeof body.airGapped === "boolean" && gate.role !== "owner" && gate.role !== "admin") {
+        return NextResponse.json({ detail: "تنها مالک یا مدیر فضا می‌تواند حالت آفلاین را تغییر دهد." }, { status: 403 });
+      }
       if (typeof body.name === "string" && body.name.trim()) ws.name = body.name.trim().slice(0, 240);
       if (typeof body.description === "string") ws.description = body.description.slice(0, 2000);
       if (typeof body.airGapped === "boolean") ws.airGapped = body.airGapped;
       if (typeof body.domainKey === "string" && body.domainKey.trim()) {
+        // The changes of another domain do not belong to the new one.
+        if (body.domainKey.trim() !== ws.domainKey) ws.domainProfile = undefined;
         ws.domainKey = body.domainKey.trim();
       } else if (typeof body.domain_key === "string" && body.domain_key.trim()) {
         ws.domainKey = body.domain_key.trim();
@@ -547,7 +597,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
         ws.promptConfig = body.prompt_config as WorkspacePromptConfig;
       }
       if (body.scaffoldDefaultFolders === true || body.scaffold_default_folders === true) {
-        const customProfiles = state.customDomainProfilesByUser[auth.user.uid] || [];
+        const customProfiles = state.customDomainProfilesByUser[ws.ownerId] || [];
         const customMatch = customProfiles.find((p) => p.domainKey === ws.domainKey);
         const profile = mergeDomainProfile(ws.domainKey || "general", customMatch || ws.domainProfile);
         const existingNames = new Set(ws.folders.map((f) => f.name.trim()));
@@ -602,10 +652,11 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     const gate = resolveWorkspaceGate(wsId, auth.user.uid, auth.user.email);
     if (!gate) return NextResponse.json({ detail: "فضای کاری یافت نشد." }, { status: 404 });
     const ws = state.workspaces[wsId];
-    const visibleDocs = ws.documents.filter((d) =>
+    const withDeleted = request.nextUrl.searchParams.get("include_deleted") === "true";
+    const visibleDocs = [...ws.documents, ...(withDeleted ? ws.trashedDocuments ?? [] : [])].filter((d) =>
       isPreviewDocumentAccessible(gate, d.id, d.folderId, ws.folders)
     );
-    return NextResponse.json({ documents: visibleDocs });
+    return NextResponse.json({ documents: visibleDocs.map(documentHeader) });
   }
 
   // Single document GET / PATCH
@@ -626,12 +677,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     }
 
     if (method === "GET") {
-      return NextResponse.json({
-        document: {
-          ...doc,
-          rawText: doc.chunks.map((c) => c.text).join("\n\n"),
-        },
-      });
+      return NextResponse.json({ document: documentDetail(doc) });
     }
 
     if (method === "PATCH") {
@@ -676,8 +722,12 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       if (typeof body.summary === "string") doc = { ...doc, summary: body.summary.slice(0, 1200) };
       if (typeof body.rawText === "string" || typeof body.raw_text === "string") {
         const text = String(body.rawText ?? body.raw_text ?? "");
+        if (!text.trim()) {
+          return NextResponse.json({ detail: "متن یادداشت نمی‌تواند خالی باشد." }, { status: 400 });
+        }
         doc = {
           ...doc,
+          rawText: text,
           chunks: buildChunksFromText(doc.id, doc.title, text),
           sizeBytes: Buffer.byteLength(text, "utf8"),
           summary: text.slice(0, 220),
@@ -688,7 +738,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       ws.documents[docIdx] = doc;
       ws.updatedAt = now;
       persistPreviewState();
-      return NextResponse.json({ document: doc });
+      return NextResponse.json({ document: documentHeader(doc) });
     }
   }
 
@@ -716,12 +766,12 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       if (!isPreviewDocumentAccessible(gate, trashedTarget.id, trashedTarget.folderId, ws.folders)) {
         return NextResponse.json({ detail: "مجوز بازیابی این سند را ندارید." }, { status: 403 });
       }
-      const restored: SourceDocument = { ...trashedTarget, deletedAt: undefined };
+      const restored = fromTrash(trashedTarget, ws.folders);
       ws.trashedDocuments = ws.trashedDocuments.filter((d) => d.id !== docId);
       ws.documents = [restored, ...ws.documents.filter((d) => d.id !== docId)];
       ws.updatedAt = new Date().toISOString();
       persistPreviewState();
-      return NextResponse.json({ restored: true, documentId: docId, document: restored });
+      return NextResponse.json({ restored: true, documentId: docId, document: documentHeader(restored) });
     }
 
     const activeOrTrashed = targetDoc || trashedTarget;
@@ -746,7 +796,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       if (targetDoc) {
         ws.documents = ws.documents.filter((d) => d.id !== docId);
         ws.trashedDocuments = [
-          { ...targetDoc, deletedAt: now },
+          toTrash(targetDoc, now),
           ...ws.trashedDocuments.filter((d) => d.id !== docId),
         ];
       }
@@ -755,7 +805,9 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       return NextResponse.json({ trashed: true, documentId: docId });
     }
 
-    ws.documents = ws.documents.filter((d) => d.id !== docId);
+    if (!trashedTarget) {
+      return NextResponse.json({ detail: "نخست سند را به سطل بازیافت منتقل کنید." }, { status: 409 });
+    }
     ws.trashedDocuments = ws.trashedDocuments.filter((d) => d.id !== docId);
     ws.updatedAt = now;
     persistPreviewState();
@@ -771,6 +823,8 @@ export async function handlePreviewWorkspacesAndDocsRoute(
 
     let title = "سند جدید";
     let rawText = "";
+    let contentSha256 = "";
+    let supersedesDocId: string | undefined;
     let format: DocumentFormat = "note";
     let sizeBytes = 0;
     let workspaceId = "";
@@ -795,12 +849,14 @@ export async function handlePreviewWorkspacesAndDocsRoute(
           .map((t) => t.trim())
           .filter(Boolean);
       }
+      supersedesDocId = String(form.get("supersedesDocId") || "") || undefined;
       const file = form.get("file");
       if (file instanceof File) {
         title = String(form.get("title") || file.name).trim() || file.name;
         format = detectFormat(file.name, "markdown");
         sizeBytes = file.size;
         const buf = Buffer.from(await file.arrayBuffer());
+        contentSha256 = sha256Hex(buf);
         rawText = await extractBinaryPreviewText(buf, format, title, file.type || "");
       } else {
         title = String(form.get("title") || "یادداشت جدید").trim();
@@ -832,6 +888,9 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       }
     }
 
+    if (!rawText.trim()) {
+      return NextResponse.json({ detail: "متن سند خالی است." }, { status: 400 });
+    }
     const effectiveDomainKey =
       domainKey || (!isGlobal && workspaceId ? state.workspaces[workspaceId]?.domainKey : undefined) || "general";
     const docId = randomId("doc");
@@ -847,7 +906,9 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       domainKey: effectiveDomainKey,
       subjectRef,
       customTags,
-      contentSha256: sha256Hex(rawText || title),
+      contentSha256: contentSha256 || sha256Hex(rawText),
+      supersedesDocId,
+      rawText,
       status: "ready",
       progressPercent: 100,
       sizeBytes: Math.max(sizeBytes, Buffer.byteLength(rawText, "utf8")),
@@ -860,6 +921,9 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       extractionStatus: "complete",
       chunks,
     };
+
+    const replaceOlder = (d: SourceDocument) =>
+      d.id === supersedesDocId ? { ...d, isSuperseded: true } : d;
 
     if (isGlobal) {
       const lib = state.globalLibraries[auth.user.uid];
@@ -877,7 +941,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
         return NextResponse.json({ detail: verdict.reason || "بارگذاری مجاز نیست." }, { status: verdict.status });
       }
       newDoc.folderPath = verdict.folderPath || buildFolderPath(lib.folders, newDoc.folderId);
-      lib.documents = [newDoc, ...lib.documents];
+      lib.documents = [newDoc, ...lib.documents.map(replaceOlder)];
       lib.updatedAt = now;
     } else {
       const gate = resolveWorkspaceGate(workspaceId, auth.user.uid, auth.user.email);
@@ -901,7 +965,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
         return NextResponse.json({ detail: verdict.reason || "بارگذاری در این پوشه مجاز نیست." }, { status: verdict.status });
       }
       newDoc.folderPath = verdict.folderPath || buildFolderPath(ws.folders, newDoc.folderId);
-      ws.documents = [newDoc, ...ws.documents];
+      ws.documents = [newDoc, ...ws.documents.map(replaceOlder)];
       ws.updatedAt = now;
     }
 
@@ -926,53 +990,11 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       {
         jobId,
         documentId: docId,
-        document: newDoc,
+        document: documentHeader(newDoc),
         status: "queued",
       },
       { status: 202 }
     );
-  }
-
-  // Job status + SSE progress stream
-  const jobSseMatch = subPath.match(/^\/ingestion\/jobs\/([^/]+)\/events$/);
-  if (jobSseMatch && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const jobId = decodeURIComponent(jobSseMatch[1]);
-    const job = state.jobs[jobId];
-    if (!job || job.ownerId !== auth.user.uid) {
-      return NextResponse.json({ detail: "وظیفه یافت نشد." }, { status: 404 });
-    }
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      async start(controller) {
-        const stages = [
-          { stage: "extracting", label: "استخراج متن و ساختار سند", progress: 30 },
-          { stage: "chunking", label: "بخش‌بندی سلسله‌مراتبی و جداول", progress: 65 },
-          { stage: "embedding", label: "برداری‌سازی ۳-لایه در Qdrant", progress: 90 },
-          { stage: "completed", label: "سند آماده پژوهش است", progress: 100, status: "completed" },
-        ];
-        for (const s of stages) {
-          controller.enqueue(
-            encoder.encode(
-              `event: progress\ndata: ${JSON.stringify({ jobId, documentId: job.documentId, ...s })}\n\n`
-            )
-          );
-          await new Promise((r) => setTimeout(r, 90));
-        }
-        controller.enqueue(
-          encoder.encode(`event: done\ndata: ${JSON.stringify({ jobId, documentId: job.documentId, status: "completed" })}\n\n`)
-        );
-        controller.close();
-      },
-    });
-    return new Response(stream, {
-      headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache, no-store",
-        "X-Accel-Buffering": "no",
-      },
-    });
   }
 
   const jobMatch = subPath.match(/^\/ingestion\/jobs\/([^/]+)$/);
@@ -1024,7 +1046,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     if (!targetDoc) {
       return NextResponse.json({ detail: "سند موردنظر برای بازنمایه‌سازی یافت نشد." }, { status: 404 });
     }
-    const rawText = targetDoc.chunks.map((c) => c.text).join("\n\n") || targetDoc.summary || targetDoc.title;
+    const rawText = documentText(targetDoc) || targetDoc.summary || targetDoc.title;
     targetDoc.chunks = buildChunksFromText(targetDoc.id, targetDoc.title, rawText);
     targetDoc.status = "ready";
     targetDoc.progressPercent = 100;
@@ -1050,85 +1072,86 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     return NextResponse.json({
       jobId,
       documentId: targetDoc.id,
-      status: "completed",
-      document: targetDoc,
+      status: "queued",
+    });
+  }
+
+  // The preview keeps the text only, so that is what it hands out.
+  const docDownloadMatch = subPath.match(/^\/ingestion\/documents\/([^/]+)\/download$/);
+  if (docDownloadMatch && method === "GET") {
+    const auth = requirePreviewUser(request);
+    if ("error" in auth) return auth.error;
+    const docId = decodeURIComponent(docDownloadMatch[1]);
+    const inWorkspaces = Object.values(state.workspaces).flatMap((ws) => {
+      const gate = resolveWorkspaceGate(ws.id, auth.user.uid, auth.user.email);
+      return gate
+        ? ws.documents.filter((d) => isPreviewDocumentAccessible(gate, d.id, d.folderId, ws.folders))
+        : [];
+    });
+    const doc = [...inWorkspaces, ...(state.globalLibraries[auth.user.uid]?.documents ?? [])].find(
+      (d) => d.id === docId
+    );
+    if (!doc) return NextResponse.json({ detail: "سند یافت نشد." }, { status: 404 });
+    return new Response(documentText(doc), {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(`${doc.title}.md`)}`,
+      },
     });
   }
 
   // Embedding index registry (GET / POST activate)
-  if (subPath === "/ingestion/indexes" && method === "GET") {
+  if ((subPath === "/ingestion/indexes" && method === "GET") || (subPath === "/ingestion/indexes/activate" && method === "POST")) {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     seedNewUserData(auth.user.uid);
-    const rag = state.settingsByUser[auth.user.uid].ragConfig;
-    return NextResponse.json({
-      activeIndexId: rag.activeIndexId,
-      indexes: rag.embeddingIndexes || [],
-    });
-  }
-
-  if (subPath === "/ingestion/indexes/activate" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const rag = state.settingsByUser[auth.user.uid].ragConfig;
-    const requestedId = typeof body.indexId === "string" ? body.indexId.trim() : "";
-    const activeExisting = rag.embeddingIndexes.find((idx) => idx.id === rag.activeIndexId) || rag.embeddingIndexes[0];
-    const modelId = String(body.modelId || activeExisting?.modelId || "bge-m3").trim();
-    const dimensions = Number(body.dimensions || activeExisting?.dimensions || 1024);
-    const label = String(body.label || `${modelId} (${dimensions}d)`).trim();
-    const runnerKind =
-      body.runnerKind === "gemini" || body.runnerKind === "local_lexical_fallback"
-        ? body.runnerKind
-        : "openai_compatible";
-    const baseUrl = String(body.baseUrl || activeExisting?.baseUrl || "http://127.0.0.1:11434/v1").trim();
-    const now = new Date().toISOString();
-
-    let nextId = requestedId;
-    const existingList = [...(rag.embeddingIndexes || [])];
-    const existing = nextId ? existingList.find((idx) => idx.id === nextId) : undefined;
-    if (existing) {
-      rag.embeddingIndexes = existingList.map((idx) => ({
-        ...idx,
-        state: idx.id === existing.id ? ("active" as const) : ("retired" as const),
-      }));
-      rag.activeIndexId = existing.id;
-    } else {
-      nextId = nextId || `idx_${modelId.replace(/[^a-zA-Z0-9_-]/g, "_")}_${dimensions}d`;
-      const created = {
-        id: nextId,
-        label,
-        runnerKind: runnerKind as "openai_compatible" | "gemini" | "local_lexical_fallback",
-        baseUrl,
-        modelId,
-        dimensions,
-        sendDimensionsParam: Boolean(body.sendDimensionsParam),
-        cosineFloor: Number(body.cosineFloor ?? 0.32),
-        semanticWeight: Number(body.semanticWeight ?? 0.65),
-        queryPrefix: typeof body.queryPrefix === "string" ? body.queryPrefix : undefined,
-        documentPrefix: typeof body.documentPrefix === "string" ? body.documentPrefix : undefined,
-        maxTokens: Number(body.maxTokens ?? 8192),
-        state: "active" as const,
-        chunkCount: Object.values(state.workspaces).reduce(
-          (acc, ws) => acc + ws.documents.reduce((s, d) => s + d.chunks.length, 0),
-          0
-        ),
-        createdAt: now,
+    const settings = state.settingsByUser[auth.user.uid];
+    let target: EmbeddingIndex | undefined;
+    if (method === "POST") {
+      const { indexId, ...draft } = (await request.json().catch(() => ({}))) as Partial<EmbeddingIndex> & { indexId?: string };
+      if (indexId && Object.keys(draft).length > 0) {
+        return NextResponse.json(
+          { detail: "نمایه موجود با مدل خودش دوباره ساخته می‌شود؛ برای مدل دیگر نمایه تازه بسازید." },
+          { status: 422 }
+        );
+      }
+      target = settings.embeddingIndexes.find((index) => index.id === indexId);
+      if (indexId && !target) return NextResponse.json({ detail: "نمایه یافت نشد." }, { status: 404 });
+      const owned = Object.values(state.workspaces).filter((ws) => ws.ownerId === auth.user.uid);
+      const documents =
+        owned.reduce((sum, ws) => sum + ws.documents.length, 0) +
+        (state.globalLibraries[auth.user.uid]?.documents.length ?? 0);
+      target ??= {
+        id: randomId("idx"),
+        label: draft.label || draft.modelId || "فقط واژه‌ها",
+        modelId: draft.modelId ?? "",
+        runnerKind: draft.runnerKind ?? "openai_compatible",
+        baseUrl: draft.baseUrl ?? "",
+        dimensions: Number(draft.dimensions ?? 1024),
+        sendDimensionsParam: draft.sendDimensionsParam !== false,
+        queryPrefix: draft.queryPrefix ?? "",
+        documentPrefix: draft.documentPrefix ?? "",
+        cosineFloor: Number(draft.cosineFloor ?? 0.32),
+        status: "building",
+        documentsDone: 0,
+        documentsTotal: documents,
+        error: null,
+        createdAt: new Date().toISOString(),
       };
-      rag.embeddingIndexes = [
-        created,
-        ...existingList
-          .filter((idx) => idx.id !== nextId)
-          .map((idx) => ({ ...idx, state: "retired" as const })),
-      ];
-      rag.activeIndexId = nextId;
+      // The sample documents have no vectors, so there is nothing to wait for.
+      for (const index of settings.embeddingIndexes) if (index.status === "active") index.status = "inactive";
+      Object.assign(target, { status: "active", documentsDone: documents, documentsTotal: documents });
+      settings.embeddingIndexes = [target, ...settings.embeddingIndexes.filter((index) => index !== target)];
+      persistPreviewState();
     }
-    persistPreviewState();
-    return NextResponse.json({
-      activeIndexId: rag.activeIndexId,
-      indexes: rag.embeddingIndexes,
-    });
+    return NextResponse.json(
+      {
+        ...(target ? { indexId: target.id } : {}),
+        activeIndexId: settings.embeddingIndexes.find((index) => index.status === "active")?.id ?? null,
+        indexes: settings.embeddingIndexes,
+      },
+      { status: target ? 202 : 200 }
+    );
   }
 
   // --- WEB SEARCH (SEARXNG) ---
@@ -1140,13 +1163,12 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const query = String(body.query || "").trim();
     const limit = Math.min(20, Math.max(1, Number(body.limit || 8)));
-    const airGapped = Boolean(body.airGapped ?? body.air_gapped ?? s?.airGapped);
     if (!query) {
       return NextResponse.json({ detail: "عبارت جست‌وجو خالی است." }, { status: 400 });
     }
-    if (airGapped) {
+    if (isPreviewOffline(auth.user.uid, body.workspaceId, body.airGapped)) {
       return NextResponse.json(
-        { detail: "جست‌وجوی وب در حالت ایزوله (Air-Gapped) غیرفعال است." },
+        { detail: "حالت آفلاین روشن است؛ هیچ نشانی بیرونی خوانده نمی‌شود." },
         { status: 403 }
       );
     }
@@ -1157,11 +1179,10 @@ export async function handlePreviewWorkspacesAndDocsRoute(
         { status: 503 }
       );
     }
-    const allowedHosts = s?.egressRules.filter((r) => r.allowed).map((r) => r.host) || null;
     const check = validatePreviewEgressUrl(searxUrl, {
       allowLoopback: true,
       serverCeilingEnv: "ALLOWED_WEB_IMPORT_HOSTS",
-      userAllowlist: allowedHosts,
+      userAllowlist: previewAllowedHosts(auth.user.uid, ["web_import", "general"]),
     });
     if (!check.valid || !check.normalized) {
       return NextResponse.json({ detail: check.error || "نشانی SearxNG توسط گارد امنیتی رد شد." }, { status: 400 });
@@ -1198,19 +1219,16 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     seedNewUserData(auth.user.uid);
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const url = String(body.url || "").trim();
-    const airGapped = Boolean(body.airGapped ?? body.air_gapped ?? state.settingsByUser[auth.user.uid]?.airGapped);
-    if (airGapped) {
+    if (isPreviewOffline(auth.user.uid, body.workspaceId, body.airGapped)) {
       return NextResponse.json(
-        { detail: "درون‌ریزی وب در حالت ایزوله (Air-Gapped) مسدود است." },
+        { detail: "حالت آفلاین روشن است؛ هیچ نشانی بیرونی خوانده نمی‌شود." },
         { status: 403 }
       );
     }
-    const settings = state.settingsByUser[auth.user.uid];
-    const allowedHosts = settings?.egressRules.filter((r) => r.allowed).map((r) => r.host) || null;
     const check = validatePreviewEgressUrl(url, {
       allowLoopback: false,
       serverCeilingEnv: "ALLOWED_WEB_IMPORT_HOSTS",
-      userAllowlist: allowedHosts,
+      userAllowlist: previewAllowedHosts(auth.user.uid, ["web_import", "general"]),
     });
     if (!check.valid || !check.normalized) {
       return NextResponse.json({ detail: check.error || "نشانی وب مسدود شد." }, { status: 400 });
@@ -1251,7 +1269,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
   }
 
   // --- TRANSFORMS ---
-  if ((subPath === "/transforms/run" || subPath === "/transforms/execute") && method === "POST") {
+  if (subPath === "/transforms/run" && method === "POST") {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -1263,10 +1281,22 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     if (!gate || gate.role === "viewer") {
       return NextResponse.json({ detail: "دسترسی اجرای تبدیل اسناد ندارید." }, { status: 403 });
     }
+    if (operation !== "pdf-merge" && documentIds.length !== 1) {
+      return NextResponse.json(
+        { detail: "این عملیات فقط روی یک سند انجام می‌شود؛ یک سند را انتخاب کنید." },
+        { status: 400 }
+      );
+    }
     const ws = state.workspaces[workspaceId];
     const sources = ws.documents.filter(
       (d) => documentIds.includes(d.id) && isPreviewDocumentAccessible(gate, d.id, d.folderId, ws.folders)
     );
+    if (sources.length === 0 || sources.length !== new Set(documentIds).size) {
+      return NextResponse.json({ detail: "یکی از سندهای انتخاب‌شده یافت نشد." }, { status: 404 });
+    }
+    if (operation === "pdf-split" && (!body.pageStart || !body.pageEnd)) {
+      return NextResponse.json({ detail: "برای تفکیک، صفحه آغاز و پایان را وارد کنید." }, { status: 400 });
+    }
     const outFolderId =
       !isPreviewFolderAccessible(gate, null, ws.folders) && sources[0]?.folderId
         ? sources[0].folderId
@@ -1274,12 +1304,10 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     if (!isPreviewFolderAccessible(gate, outFolderId, ws.folders)) {
       return NextResponse.json({ detail: "مجوز ذخیره خروجی تبدیل در پوشه مقصد را ندارید." }, { status: 403 });
     }
-    const combinedText =
-      sources.map((s) => `## ${s.title}\n${s.chunks.map((c) => c.text).join("\n")}`).join("\n\n") ||
-      `خروجی عملیات تبدیل ${operation}`;
+    const combinedText = sources.map((s) => `## ${s.title}\n${documentText(s)}`).join("\n\n");
     const docId = randomId("doc");
     const now = new Date().toISOString();
-    const outTitle = customTitle || `خروجی ${operation} (${sources.length || 1} سند)`;
+    const outTitle = customTitle || `خروجی ${operation} (${sources.length} سند)`;
     const outDoc: SourceDocument = {
       id: docId,
       title: outTitle.slice(0, 320),
@@ -1289,13 +1317,15 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       status: "ready",
       sizeBytes: Buffer.byteLength(combinedText, "utf8"),
       updatedAt: now,
-      summary: `تولیدشده توسط عملیات تبدیل ${operation} از ${sources.length} سند منتخب.`,
+      summary: "نسخه پیش‌نمایش فایل PDF نمی‌سازد؛ این سند فقط متن سندهای انتخاب‌شده را دارد.",
+      rawText: combinedText,
       chunks: buildChunksFromText(docId, outTitle, combinedText),
     };
     ws.documents = [outDoc, ...ws.documents];
     ws.updatedAt = now;
+    copyPreviewDenials(state.grants, ws, sources, outDoc);
     persistPreviewState();
-    return NextResponse.json({ document: outDoc, output: outDoc, operation }, { status: 201 });
+    return NextResponse.json({ document: documentHeader(outDoc), operation, sheets: null }, { status: 201 });
   }
 
   // --- GLOBAL LIBRARY ---
@@ -1303,7 +1333,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     seedNewUserData(auth.user.uid);
-    return NextResponse.json({ globalLibrary: state.globalLibraries[auth.user.uid] });
+    return NextResponse.json({ globalLibrary: serializeGlobalLibrary(state.globalLibraries[auth.user.uid]) });
   }
 
   if (subPath === "/global-library" && method === "PATCH") {
@@ -1312,15 +1342,10 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     seedNewUserData(auth.user.uid);
     const lib = state.globalLibraries[auth.user.uid];
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    if (typeof body.name === "string") lib.name = body.name.slice(0, 200);
-    if (typeof body.description === "string") lib.description = body.description.slice(0, 1000);
     if (Array.isArray(body.folders)) lib.folders = body.folders as FolderItem[];
-    if (Array.isArray(body.trashedFolders)) lib.trashedFolders = body.trashedFolders as FolderItem[];
-    if (Array.isArray(body.documents)) lib.documents = body.documents as SourceDocument[];
-    if (Array.isArray(body.trashedDocuments)) lib.trashedDocuments = body.trashedDocuments as SourceDocument[];
     lib.updatedAt = new Date().toISOString();
     persistPreviewState();
-    return NextResponse.json({ globalLibrary: lib });
+    return NextResponse.json({ globalLibrary: serializeGlobalLibrary(lib) });
   }
 
   if (subPath === "/global-library/promote" && method === "POST") {
@@ -1365,7 +1390,65 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     lib.documents = [cloned, ...lib.documents];
     lib.updatedAt = cloned.updatedAt;
     persistPreviewState();
-    return NextResponse.json({ document: cloned, globalLibrary: lib }, { status: 201 });
+    return NextResponse.json({ promoted: true, document: documentHeader(cloned), globalLibrary: serializeGlobalLibrary(lib) }, { status: 201 });
+  }
+
+  const globalDocMatch = subPath.match(/^\/global-library\/documents\/([^/]+)$/);
+  if (globalDocMatch && (method === "GET" || method === "PATCH")) {
+    const auth = requirePreviewUser(request);
+    if ("error" in auth) return auth.error;
+    seedNewUserData(auth.user.uid);
+    const lib = state.globalLibraries[auth.user.uid];
+    const docId = decodeURIComponent(globalDocMatch[1]);
+    let doc = lib.documents.find((d) => d.id === docId);
+    if (!doc) return NextResponse.json({ detail: "سند یافت نشد." }, { status: 404 });
+    if (method === "GET") return NextResponse.json({ document: documentDetail(doc) });
+
+    const editCheck = evaluateGlobalMutationPolicy(doc.folderId, lib.folders, "edit");
+    if (doc.folderId && !editCheck.allowed) {
+      return NextResponse.json({ detail: editCheck.reason }, { status: editCheck.status });
+    }
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    if (body.folderId !== undefined && body.folderId !== doc.folderId) {
+      const folderId = body.folderId as string | null;
+      const dest = evaluateGlobalUploadPolicy({
+        folderId,
+        folders: lib.folders,
+        existingDocuments: lib.documents.filter((d) => d.id !== docId),
+        trashedDocuments: lib.trashedDocuments,
+        fileName: doc.title,
+        format: doc.format,
+        sizeBytes: doc.sizeBytes || 0,
+        quotaLimitBytes: lib.quotaLimitBytes || DEFAULT_GLOBAL_QUOTA_BYTES,
+      });
+      if (!dest.allowed) return NextResponse.json({ detail: dest.reason }, { status: dest.status });
+      doc = { ...doc, folderId, folderPath: buildFolderPath(lib.folders, folderId) };
+    }
+    if (typeof body.title === "string" && body.title.trim()) doc = renameDocumentMetadata(doc, body.title.trim());
+    if (typeof body.preventDelete === "boolean") doc = { ...doc, preventDelete: body.preventDelete };
+    const changed = { ...doc, updatedAt: new Date().toISOString() };
+    lib.documents = lib.documents.map((d) => (d.id === docId ? changed : d));
+    lib.updatedAt = changed.updatedAt;
+    persistPreviewState();
+    return NextResponse.json({ document: documentHeader(changed), globalLibrary: serializeGlobalLibrary(lib) });
+  }
+
+  const globalFolderRestore = subPath.match(/^\/global-library\/folders\/([^/]+)\/restore$/);
+  if (globalFolderRestore && method === "POST") {
+    const auth = requirePreviewUser(request);
+    if ("error" in auth) return auth.error;
+    seedNewUserData(auth.user.uid);
+    const lib = state.globalLibraries[auth.user.uid];
+    const folderId = decodeURIComponent(globalFolderRestore[1]);
+    const trashed = lib.trashedFolders.find((f) => f.id === folderId);
+    if (!trashed) return NextResponse.json({ detail: "پوشه در سطل بازیافت یافت نشد." }, { status: 404 });
+    const { deletedAt: _deletedAt, originalParentId, originalPath: _originalPath, ...folder } = trashed;
+    const parentId = lib.folders.some((f) => f.id === originalParentId) ? originalParentId ?? null : null;
+    lib.folders = [...lib.folders, { ...folder, parentId }];
+    lib.trashedFolders = lib.trashedFolders.filter((f) => f.id !== folderId);
+    lib.updatedAt = new Date().toISOString();
+    persistPreviewState();
+    return NextResponse.json({ globalLibrary: serializeGlobalLibrary(lib) });
   }
 
   const globalDocAction = subPath.match(/^\/global-library\/documents\/([^/]+)\/(trash|restore|purge)$/);
@@ -1391,16 +1474,14 @@ export async function handlePreviewWorkspacesAndDocsRoute(
       }
       lib.documents = lib.documents.filter((d) => d.id !== docId);
       lib.trashedDocuments = [
-        { ...target, deletedAt: now, originalFolderId: target.folderId, originalFolderPath: target.folderPath },
+        toTrash(target, now),
         ...lib.trashedDocuments,
       ];
     } else if (action === "restore") {
       const target = lib.trashedDocuments.find((d) => d.id === docId);
       if (!target) return NextResponse.json({ detail: "سند در سطل بازیافت یافت نشد." }, { status: 404 });
       lib.trashedDocuments = lib.trashedDocuments.filter((d) => d.id !== docId);
-      const restored = { ...target };
-      delete restored.deletedAt;
-      lib.documents = [restored, ...lib.documents];
+      lib.documents = [fromTrash(target, lib.folders), ...lib.documents];
     } else if (action === "purge") {
       const activeTarget = lib.documents.find((d) => d.id === docId);
       const trashedTarget = lib.trashedDocuments.find((d) => d.id === docId);
@@ -1419,7 +1500,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     }
     lib.updatedAt = now;
     persistPreviewState();
-    return NextResponse.json({ ok: true, globalLibrary: lib });
+    return NextResponse.json({ ok: true, globalLibrary: serializeGlobalLibrary(lib) });
   }
 
   if (subPath === "/global-library/trash/empty" && method === "POST") {
@@ -1427,11 +1508,11 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     if ("error" in auth) return auth.error;
     seedNewUserData(auth.user.uid);
     const lib = state.globalLibraries[auth.user.uid];
-    lib.trashedDocuments = [];
+    lib.trashedDocuments = lib.trashedDocuments.filter((d) => d.preventDelete);
     lib.trashedFolders = [];
     lib.updatedAt = new Date().toISOString();
     persistPreviewState();
-    return NextResponse.json({ emptied: true, globalLibrary: lib });
+    return NextResponse.json({ heldCount: lib.trashedDocuments.length, globalLibrary: serializeGlobalLibrary(lib) });
   }
 
   return null;

@@ -93,20 +93,6 @@ class LocalBlobStore:
         finally:
             await asyncio.to_thread(fh.close)
 
-    async def head(self, storage_key: str) -> BlobMeta | None:
-        target = self._safe_path(storage_key)
-        if not await asyncio.to_thread(target.exists):
-            return None
-        stat = await asyncio.to_thread(target.stat)
-        digest = storage_key.rsplit("/", 1)[-1]
-        return BlobMeta(
-            storage_driver=self.driver_name,
-            storage_key=storage_key,
-            content_sha256=digest,
-            byte_size=stat.st_size,
-            mime_type="application/octet-stream",
-        )
-
     async def delete(self, storage_key: str) -> bool:
         target = self._safe_path(storage_key)
 
@@ -117,11 +103,6 @@ class LocalBlobStore:
             return True
 
         return await asyncio.to_thread(_unlink)
-
-    async def create_download_handle(self, storage_key: str, expires_seconds: int = 300) -> str:
-        # Local driver streams via authenticated FastAPI route; S3 driver returns a presigned URL.
-        validated = validate_blob_key(storage_key)
-        return f"/api/v2/blobs/download?key={validated}&ttl={expires_seconds}"
 
     async def sweep_stale_staging(self, max_age_seconds: int = 7200) -> int:
         """Delete crashed .staging/*.part files older than max_age_seconds."""

@@ -1,7 +1,7 @@
 """Add allowed_document_ids to compiled_member_gates, enforce folder/doc-scoped RLS, and return share-link targets atomically.
 
-Revision ID: 0005_folder_file_rbac_and_share_targets
-Revises: 0004_security_rls_fk_and_contracts
+Revision ID: 0005_folder_file_rbac
+Revises: 0004_security_rls
 Create Date: 2026-12-18
 """
 
@@ -12,8 +12,8 @@ import re
 
 from alembic import op
 
-revision = "0005_folder_file_rbac_and_share_targets"
-down_revision = "0004_security_rls_fk_and_contracts"
+revision = "0005_folder_file_rbac"
+down_revision = "0004_security_rls"
 branch_labels = None
 depends_on = None
 

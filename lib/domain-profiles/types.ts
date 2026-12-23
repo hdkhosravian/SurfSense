@@ -56,9 +56,6 @@ export interface DomainUiLabels {
 
 export interface DomainPrivacyDefaults {
   airGapMode: boolean;
-  redactionBeforeCloud: boolean;
-  piiMasking: boolean;
-  phiMode: boolean;
 }
 
 export interface DomainProfileConfig {

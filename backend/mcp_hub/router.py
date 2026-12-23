@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
@@ -19,7 +19,8 @@ from security_guard.schemas import ApiModel
 from security_guard.secret_box import decrypt_secret, encrypt_secret
 from security_guard.ssrf import validate_safe_http_url
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
-from settings_store.router import load_user_active_egress_hosts
+from settings_store.egress_rules import MCP_CATEGORIES, load_user_egress_allowlist
+from settings_store.offline_mode import stored_air_gapped
 from vault.router import append_hash_chained_audit
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
@@ -28,24 +29,30 @@ router = APIRouter(prefix="/mcp", tags=["mcp"])
 class CreateMcpServerBody(ApiModel):
     name: str = Field(min_length=2, max_length=200)
     url: str = Field(min_length=8, max_length=1024)
-    transport: Literal["streamable_http", "sse"] = "streamable_http"
     description: str = Field(default="", max_length=500)
     enabled: bool = True
     auth_header: str | None = Field(default=None, max_length=512)
     allowed_tool_names: list[str] = Field(default_factory=list, max_length=100)
+    workspace_id: str | None = None
 
 
 class UpdateMcpServerBody(ApiModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     url: str | None = Field(default=None, min_length=8, max_length=1024)
-    transport: Literal["streamable_http", "sse"] | None = None
     description: str | None = Field(default=None, max_length=500)
     enabled: bool | None = None
     auth_header: str | None = Field(default=None, max_length=512)
-    allowed_tool_names: list[str] | None = None
+    allowed_tool_names: list[str] | None = Field(default=None, max_length=100)
+    workspace_id: str | None = None
+
+
+class SyncMcpToolsBody(ApiModel):
+    # The workspace on screen. Its saved offline switch decides whether an external server may be called.
+    workspace_id: str | None = None
 
 
 class InvokeMcpToolBody(ApiModel):
+    workspace_id: str | None = None
     tool_name: str = Field(min_length=1, max_length=120)
     arguments: dict[str, Any] = Field(default_factory=dict)
 
@@ -55,11 +62,10 @@ def _serialize_server(row: McpServerRow) -> dict[str, Any]:
         "id": row.id,
         "name": row.name,
         "url": row.url,
-        "transport": row.transport,
+        "description": row.description,
         "enabled": row.enabled,
         "hasAuthHeader": bool(row.auth_header_encrypted),
         "discoveredTools": row.discovered_tools or [],
-        "tools": row.discovered_tools or [],
         "allowedToolNames": row.allowed_tool_names or [],
         "healthStatus": row.health_status,
         "lastCheckedAt": row.last_checked_at.isoformat() if row.last_checked_at else None,
@@ -86,7 +92,7 @@ async def list_mcp_servers(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     async with tenant_session(pool.session_factory, user.uid) as session:
         return {"servers": await _list_owner_servers(session, user.uid)}
 
@@ -99,15 +105,16 @@ async def create_mcp_server(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
 
     async with tenant_session(pool.session_factory, user.uid) as session:
-        egress = await load_user_active_egress_hosts(session, user.uid)
+        egress = await load_user_egress_allowlist(session, user.uid, MCP_CATEGORIES)
         validation = await validate_safe_http_url(
             body.url,
             allow_loopback_only=True,
             specific_allowlist_env="ALLOWED_MCP_HOSTS",
-            user_allowlist=egress or None,
+            user_allowlist=egress,
+            skip_dns_in_offline=await stored_air_gapped(session, user.uid, body.workspace_id),
         )
         if not validation.valid or not validation.normalized:
             raise HTTPException(status_code=400, detail=validation.error or "نشانی سرور MCP مجاز نیست.")
@@ -117,7 +124,7 @@ async def create_mcp_server(
             owner_id=user.uid,
             name=sanitize_bounded_text(body.name, 200),
             url=validation.normalized,
-            transport=body.transport,
+            description=sanitize_bounded_text(body.description, 500),
             enabled=body.enabled,
             auth_header_encrypted=encrypt_secret(body.auth_header),
             discovered_tools=[],
@@ -147,7 +154,7 @@ async def update_mcp_server(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     sid = validate_safe_id(server_id, "server_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(McpServerRow, sid)
@@ -155,19 +162,20 @@ async def update_mcp_server(
             raise HTTPException(status_code=404, detail="سرور MCP یافت نشد.")
         if body.name is not None:
             row.name = sanitize_bounded_text(body.name, 200)
+        if body.description is not None:
+            row.description = sanitize_bounded_text(body.description, 500)
         if body.url is not None:
-            egress = await load_user_active_egress_hosts(session, user.uid)
+            egress = await load_user_egress_allowlist(session, user.uid, MCP_CATEGORIES)
             validation = await validate_safe_http_url(
                 body.url,
                 allow_loopback_only=True,
                 specific_allowlist_env="ALLOWED_MCP_HOSTS",
-                user_allowlist=egress or None,
+                user_allowlist=egress,
+                skip_dns_in_offline=await stored_air_gapped(session, user.uid, body.workspace_id),
             )
             if not validation.valid or not validation.normalized:
                 raise HTTPException(status_code=400, detail=validation.error or "نشانی سرور MCP مجاز نیست.")
             row.url = validation.normalized
-        if body.transport is not None:
-            row.transport = body.transport
         if body.enabled is not None:
             row.enabled = body.enabled
         if body.auth_header is not None:
@@ -186,7 +194,7 @@ async def delete_mcp_server(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     sid = validate_safe_id(server_id, "server_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(McpServerRow, sid)
@@ -200,13 +208,14 @@ async def delete_mcp_server(
 @router.post("/servers/{server_id}/sync-tools")
 async def sync_mcp_server_tools(
     server_id: str,
+    body: SyncMcpToolsBody,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     """Connect to the configured MCP server, run tools/list, and persist discovered tools & health."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     sid = validate_safe_id(server_id, "server_id")
 
     async with tenant_session(pool.session_factory, user.uid) as session:
@@ -218,7 +227,8 @@ async def sync_mcp_server_tools(
             auth_header = decrypt_secret(row.auth_header_encrypted)
         except ValueError as exc:
             raise HTTPException(status_code=500, detail="رمزگشایی اعتبارنامه سرور MCP ناموفق بود.") from exc
-        egress = await load_user_active_egress_hosts(session, user.uid)
+        egress = await load_user_egress_allowlist(session, user.uid, MCP_CATEGORIES)
+        air_gapped = await stored_air_gapped(session, user.uid, body.workspace_id)
 
     now = datetime.now(timezone.utc)
     tools: list[dict[str, Any]] = []
@@ -227,7 +237,8 @@ async def sync_mcp_server_tools(
         tools = await discover_mcp_tools(
             url=url,
             auth_header=auth_header,
-            user_egress_allowlist=egress or None,
+            user_egress_allowlist=egress,
+            air_gapped=air_gapped,
         )
     except McpClientError as exc:
         err_msg = str(exc)
@@ -239,8 +250,6 @@ async def sync_mcp_server_tools(
         row.last_checked_at = now
         if err_msg is None:
             row.discovered_tools = tools
-            if not row.allowed_tool_names:
-                row.allowed_tool_names = [t["name"] for t in tools]
             row.health_status = "healthy"
             row.last_error = None
         else:
@@ -250,7 +259,6 @@ async def sync_mcp_server_tools(
         return {
             "server": _serialize_server(row),
             "servers": await _list_owner_servers(session, user.uid),
-            "tools": row.discovered_tools or [],
             "ok": err_msg is None,
             "error": err_msg,
         }
@@ -266,7 +274,7 @@ async def invoke_mcp_server_tool(
     """Execute a single allowlisted tool on an active MCP server and log it to the audit chain."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     sid = validate_safe_id(server_id, "server_id")
 
     async with tenant_session(pool.session_factory, user.uid) as session:
@@ -275,15 +283,16 @@ async def invoke_mcp_server_tool(
             raise HTTPException(status_code=404, detail="سرور MCP یافت نشد.")
         if not row.enabled:
             raise HTTPException(status_code=403, detail="این سرور MCP غیرفعال است.")
-        allowed = set(row.allowed_tool_names or [])
-        if allowed and body.tool_name not in allowed:
+        # New tools start switched off, so an empty list allows nothing.
+        if body.tool_name not in (row.allowed_tool_names or []):
             raise HTTPException(status_code=403, detail="اجرای این ابزار در لیست مجاز سرور نیست.")
         url = row.url
         try:
             auth_header = decrypt_secret(row.auth_header_encrypted)
         except ValueError as exc:
             raise HTTPException(status_code=500, detail="رمزگشایی اعتبارنامه سرور MCP ناموفق بود.") from exc
-        egress = await load_user_active_egress_hosts(session, user.uid)
+        egress = await load_user_egress_allowlist(session, user.uid, MCP_CATEGORIES)
+        air_gapped = await stored_air_gapped(session, user.uid, body.workspace_id)
 
     try:
         result = await invoke_mcp_tool(
@@ -291,7 +300,8 @@ async def invoke_mcp_server_tool(
             tool_name=body.tool_name,
             arguments=body.arguments,
             auth_header=auth_header,
-            user_egress_allowlist=egress or None,
+            user_egress_allowlist=egress,
+            air_gapped=air_gapped,
         )
     except McpClientError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -306,4 +316,5 @@ async def invoke_mcp_server_tool(
             severity="info",
             details={"serverId": sid, "toolName": body.tool_name},
         )
-    return {"ok": True, "toolName": body.tool_name, "result": result}
+    # A tool reports its own failure inside a normal reply.
+    return {"ok": not result.get("isError"), "toolName": body.tool_name, "result": result}

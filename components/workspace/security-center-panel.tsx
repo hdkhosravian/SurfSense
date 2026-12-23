@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   CheckCircle2,
   Clock,
   Copy,
   Download,
-  Eraser,
   KeyRound,
   Loader2,
   Lock,
@@ -18,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PasswordChangeDialog } from "@/components/auth/password-change-dialog";
 import { useAuth } from "@/components/providers/auth-provider";
 import {
   type IdleTimeoutOption,
@@ -32,16 +32,21 @@ import { toPersianDigits } from "@/lib/research-engine";
 import { evaluatePassphraseStrength } from "@/lib/vault-crypto/envelope";
 import {
   type PiiCategory,
-  redactPiiForServerIndexing,
+  redactPii,
 } from "@/lib/vault-crypto/pii-redactor";
-import type { SecurityAuditEventType } from "@/lib/vault-crypto/types";
+import { auditEventLabel, auditEventSummary } from "@/lib/vault-crypto/audit-labels";
+import type { SecurityAuditEvent } from "@/lib/vault-crypto/types";
 
 interface SecurityCenterPanelProps {
   activeWorkspaceId: string;
   activeWorkspaceName: string;
   onRotateActiveWorkspaceDek: () => Promise<boolean>;
   onRotateGlobalLibraryDek?: () => Promise<boolean>;
-  onWipeEncryptedLocalCache: () => Promise<void>;
+}
+
+interface IndexingPolicy {
+  isIndexed: boolean;
+  isOwner: boolean;
 }
 
 const PII_CATEGORY_LABELS: Record<PiiCategory, string> = {
@@ -54,20 +59,6 @@ const PII_CATEGORY_LABELS: Record<PiiCategory, string> = {
   medical_record_number: "شماره پرونده پزشکی",
   tagged_person_name: "نام شخص",
 };
-
-const VAULT_OPT_IN_STORAGE_KEY = "lenz_vault_opt_in_by_ws_v1";
-
-function loadPersistedOptInMap(): Record<string, boolean> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(VAULT_OPT_IN_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, boolean>) : {};
-  } catch {
-    return {};
-  }
-}
 
 const PII_TEST_PRESETS: Array<{ id: string; label: string; text: string }> = [
   {
@@ -87,7 +78,7 @@ const PII_TEST_PRESETS: Array<{ id: string; label: string; text: string }> = [
   },
 ];
 
-type AuditFilter = "all" | "auth" | "crypto" | "warnings";
+type AuditFilter = "all" | "access" | "auth" | "crypto" | "warnings";
 
 const IDLE_OPTIONS: Array<{ value: IdleTimeoutOption; label: string }> = [
   { value: 5, label: "۵ دقیقه" },
@@ -95,35 +86,6 @@ const IDLE_OPTIONS: Array<{ value: IdleTimeoutOption; label: string }> = [
   { value: 30, label: "۳۰ دقیقه" },
   { value: 60, label: "۶۰ دقیقه" },
 ];
-
-const EVENT_TYPE_LABELS: Record<SecurityAuditEventType, string> = {
-  sign_in: "ورود به حساب",
-  sign_out: "خروج از حساب",
-  vault_setup: "راه‌اندازی گاوصندوق",
-  vault_unlock: "بازگشایی گاوصندوق",
-  vault_unlock_failed: "تلاش ناموفق بازگشایی",
-  vault_locked: "قفل گاوصندوق",
-  passphrase_rotated: "چرخش عبارت عبور",
-  dek_rotated: "چرخش کلید فضای کاری",
-  recovery_exported: "مشاهده کلید بازیابی",
-  step_up_verified: "تأیید هویت مجدد",
-  workspace_deleted: "حذف فضای کاری",
-  local_cache_wiped: "پاک‌سازی حافظه محلی",
-  global_folder_policy_changed: "تغییر سیاست پوشه سراسری",
-  global_file_uploaded: "بارگذاری سند سراسری",
-  global_file_trashed: "انتقال سند سراسری به سطل بازیافت",
-  global_file_restored: "بازیابی از سطل بازیافت سراسری",
-  global_file_purged: "حذف دائمی از مخزن سراسری",
-  global_dek_rotated: "چرخش کلید مخزن سراسری",
-  workspace_global_toggle: "تغییر اتصال مخزن سراسری",
-  access_granted: "اعطای دسترسی جدید",
-  access_role_changed: "تغییر نقش همکار",
-  access_override_set: "ثبت استثنای پوشه یا سند",
-  access_revoked: "لغو دسترسی همکار",
-  share_link_created: "ایجاد لینک اشتراک‌گذاری",
-  share_link_redeemed: "فعال‌سازی لینک اشتراک‌گذاری",
-  share_link_revoked: "لغو لینک اشتراک‌گذاری",
-};
 
 export function formatPersianTimestamp(iso: string): string {
   try {
@@ -146,7 +108,7 @@ export function formatPersianTimestamp(iso: string): string {
 
 function downloadRecoveryKeyTxt(key: string, label: string) {
   const content = [
-    "Lenz Research — Zero-Knowledge Vault Recovery Key",
+    "Lenz Research — Key Vault Recovery Key",
     `Identity: ${label}`,
     `Exported At (UTC): ${new Date().toISOString()}`,
     "",
@@ -168,7 +130,6 @@ export function SecurityCenterPanel({
   activeWorkspaceName,
   onRotateActiveWorkspaceDek,
   onRotateGlobalLibraryDek,
-  onWipeEncryptedLocalCache,
 }: SecurityCenterPanelProps) {
   const {
     user,
@@ -191,26 +152,62 @@ export function SecurityCenterPanel({
   const [copiedRedacted, setCopiedRedacted] = useState(false);
   const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
   const [isVerifyingChain, setIsVerifyingChain] = useState(false);
-  const [optInByWorkspace, setOptInByWorkspace] = useState<Record<string, boolean>>(
-    () => loadPersistedOptInMap()
-  );
+  const [indexingPolicy, setIndexingPolicy] = useState<IndexingPolicy | null>(null);
   const [isUpdatingIndexingPolicy, setIsUpdatingIndexingPolicy] = useState(false);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [piiSampleInput, setPiiSampleInput] = useState(PII_TEST_PRESETS[0].text);
-  const vaultServerOptIn = Boolean(optInByWorkspace[activeWorkspaceId]);
 
-  const updateOptInByWorkspace = (workspaceId: string, enabled: boolean) => {
-    setOptInByWorkspace((prev) => {
-      const next = { ...prev, [workspaceId]: enabled };
-      try {
-        window.localStorage.setItem(VAULT_OPT_IN_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage quota errors
+  useEffect(() => {
+    let cancelled = false;
+    setIndexingPolicy(null);
+    v2Client
+      .listWorkspaces()
+      .then(({ workspaces }) => {
+        const ws = workspaces.find((w) => w.id === activeWorkspaceId);
+        if (cancelled || !ws) return;
+        setIndexingPolicy({
+          isIndexed: !ws.vaultEnabled || Boolean(ws.vaultServerIndexingOptIn),
+          isOwner: ws.accessRole === "owner",
+        });
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("وضعیت نمایه‌سازی این فضای کاری خوانده نشد.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkspaceId]);
+
+  const handleToggleIndexing = async (nextChecked: boolean) => {
+    if (!(await vault.requestStepUp("تغییر نمایه‌سازی سرور"))) return;
+    setIsUpdatingIndexingPolicy(true);
+    try {
+      const saved = await v2Client.updateVaultIndexingPolicy(activeWorkspaceId, {
+        // Without `vaultEnabled` the server keeps indexing, whatever the opt-in says.
+        vaultEnabled: true,
+        vaultServerIndexingOptIn: nextChecked,
+      });
+      setIndexingPolicy({ isIndexed: saved.vaultServerIndexingOptIn, isOwner: true });
+      if (nextChecked) {
+        toast.success(`نمایه‌سازی سرور برای «${activeWorkspaceName}» روشن شد.`);
+      } else if (saved.qdrantPurgeQueued) {
+        toast.warning("نمایه‌سازی خاموش شد، اما بردارهای قبلی هنوز پاک نشده‌اند. سرور به‌زودی دوباره تلاش می‌کند.");
+      } else {
+        toast.success(
+          saved.qdrantPurged
+            ? `نمایه‌سازی «${activeWorkspaceName}» خاموش شد و بردارهای آن پاک شدند.`
+            : `نمایه‌سازی «${activeWorkspaceName}» خاموش شد.`
+        );
       }
-      return next;
-    });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تغییر نمایه‌سازی انجام نشد.");
+    } finally {
+      setIsUpdatingIndexingPolicy(false);
+    }
   };
+
   const piiPreview = useMemo(
-    () => redactPiiForServerIndexing(piiSampleInput),
+    () => redactPii(piiSampleInput),
     [piiSampleInput]
   );
 
@@ -235,32 +232,23 @@ export function SecurityCenterPanel({
   }, [sessionAuthTimeSec]);
 
   const filteredAuditEvents = useMemo(() => {
-    const newestFirst = [...vault.auditEvents].reverse();
-    if (auditFilter === "all") return newestFirst;
-    if (auditFilter === "warnings") {
-      return newestFirst.filter(
-        (e) => e.severity === "warning" || e.severity === "critical"
-      );
+    const isSession = (e: SecurityAuditEvent) => e.action === "client.step_up_verified";
+    if (auditFilter === "warnings") return vault.auditEvents.filter((e) => e.severity !== "info");
+    if (auditFilter === "auth") return vault.auditEvents.filter(isSession);
+    if (auditFilter === "access") return vault.auditEvents.filter((e) => e.action.startsWith("access."));
+    if (auditFilter === "crypto") {
+      return vault.auditEvents.filter((e) => /^(client|vault)\./.test(e.action) && !isSession(e));
     }
-    if (auditFilter === "auth") {
-      return newestFirst.filter((e) =>
-        ["sign_in", "sign_out", "step_up_verified", "vault_locked"].includes(
-          e.eventType
-        )
-      );
-    }
-    return newestFirst.filter((e) =>
-      [
-        "vault_setup",
-        "vault_unlock",
-        "vault_unlock_failed",
-        "passphrase_rotated",
-        "dek_rotated",
-        "recovery_exported",
-        "local_cache_wiped",
-      ].includes(e.eventType)
-    );
+    return vault.auditEvents;
   }, [vault.auditEvents, auditFilter]);
+
+  const runOrReport = async (action: () => Promise<unknown>, fallback: string) => {
+    try {
+      await action();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : fallback);
+    }
+  };
 
   const handleRotatePassphrase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -315,6 +303,8 @@ export function SecurityCenterPanel({
       } else {
         toast.error(res.reason ?? "ناهماهنگی در زنجیره هش شناسایی شد.");
       }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "رویدادها برای بررسی خوانده نشدند.");
     } finally {
       setIsVerifyingChain(false);
     }
@@ -331,15 +321,17 @@ export function SecurityCenterPanel({
             </div>
             <div className="space-y-1">
               <h2 className="text-base font-bold text-foreground">
-                گاوصندوق رمزنگاری صفر-دانش{" "}
+                گاوصندوق کلیدها{" "}
                 <span dir="ltr" className="inline-block">
-                  (Zero-Knowledge Envelope)
+                  (Key Vault)
                 </span>
               </h2>
               <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
                 {vault.status === "unlocked"
-                  ? "رمزنگاری سرتاسری فعال است؛ اسناد، جداول، فکت‌های عددی، گفت‌وگوها و حافظه محلی مرورگر با کلید اختصاصی هر فضای کاری رمزنگاری می‌شوند."
-                  : "با فعال‌سازی گاوصندوق صفر-دانش، کلیدهای AES-256-GCM تنها در حافظه موقت مرورگر شما مشتق می‌شوند و هیچ سروری به متن اسناد دسترسی نخواهد داشت."}
+                  ? "کلیدهای هر فضای کاری در مرورگر باز شده‌اند. سرور فقط نسخه پوشانده‌شده آن‌ها را دارد."
+                  : "گاوصندوق برای هر فضای کاری یک کلید می‌سازد و فقط نسخه پوشانده‌شده آن را به سرور می‌فرستد."}{" "}
+                این کلیدها سندها را رمزنگاری نمی‌کنند؛ متن سندها در
+                پایگاه داده خوانا است.
               </p>
               <p className="text-[11px] text-muted-foreground pt-1 persian-nums">
                 وضعیت:{" "}
@@ -354,7 +346,9 @@ export function SecurityCenterPanel({
                     ? "فعال و بازگشایی‌شده"
                     : vault.status === "locked"
                       ? "قفل‌شده"
-                      : "غیرفعال"}
+                      : vault.status === "load_failed"
+                        ? "نامشخص؛ کلیددان خوانده نشد"
+                        : "غیرفعال"}
                 </strong>
                 {" · "}
                 الگوریتم: AES-256-GCM · PBKDF2-SHA256 (۶۰۰٬۰۰۰ تکرار)
@@ -368,11 +362,23 @@ export function SecurityCenterPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {vault.status === "uninitialized" ? (
+            {vault.status === "load_failed" ? (
               <Button
                 type="button"
                 size="sm"
                 className="min-h-10"
+                disabled={vault.isLoadingKeyring}
+                onClick={() => void vault.reloadKeyring()}
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>تلاش دوباره برای خواندن کلیددان</span>
+              </Button>
+            ) : vault.status === "uninitialized" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-10"
+                disabled={vault.isLoadingKeyring}
                 onClick={vault.openSetupDialog}
               >
                 <KeyRound className="h-4 w-4" />
@@ -415,79 +421,40 @@ export function SecurityCenterPanel({
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-foreground">
-              نمایه‌سازی اختیاری سرور{" "}
+              نمایه‌سازی سرور{" "}
               <span dir="ltr" className="inline-block">
                 (Qdrant)
-              </span>{" "}
-              با حذف محلی اطلاعات هویتی{" "}
-              <span dir="ltr" className="inline-block">
-                (PII / PHI)
               </span>
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
               فضای کاری فعال:{" "}
               <strong className="text-foreground">{activeWorkspaceName}</strong>.
-              به‌طور پیش‌فرض خاموش است و در حالت گاوصندوق صفر-دانش هیچ متنی به
-              موتور برداری سرور ارسال نمی‌شود. در صورت فعال‌سازی، پیش از ارسال
-              متن، کد ملی (Mod-11)، شماره شبا، کارت بانکی، موبایل، ایمیل، شماره
-              پرونده پزشکی و نام افراد به‌صورت قطعی در مرورگر شما سانسور می‌شود.
+              نمایه‌سازی به‌طور پیش‌فرض روشن است. با خاموش‌کردن آن، بردارهای این
+              فضا از سرور پاک می‌شوند و سرور سند تازه‌ای برای آن نمی‌پذیرد.
+              متن‌های قبلی در پایگاه داده می‌مانند.
             </p>
           </div>
           <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 rounded-xl bg-background/70 border border-border px-3.5 py-2.5">
             <span className="text-xs font-semibold text-foreground whitespace-nowrap">
-              {vaultServerOptIn ? "فعال (سانسور محلی اجباری)" : "خاموش (صفر-دانش کامل)"}
+              {indexingPolicy === null
+                ? "در حال خواندن…"
+                : indexingPolicy.isIndexed
+                  ? "روشن"
+                  : "خاموش"}
             </span>
             <Switch
-              checked={vaultServerOptIn}
-              disabled={isUpdatingIndexingPolicy}
-              aria-label="فعال‌سازی نمایه‌سازی سرور با حذف محلی PII"
-              onCheckedChange={async (nextChecked) => {
-                updateOptInByWorkspace(activeWorkspaceId, nextChecked);
-                if (!user) {
-                  toast.info(
-                    nextChecked
-                      ? "سیاست حذف محلی PII به‌صورت محلی فعال شد (پس از ورود و اتصال به بک‌اند همگام می‌شود)."
-                      : "سیاست صفر-دانش کامل فعال شد."
-                  );
-                  return;
-                }
-                setIsUpdatingIndexingPolicy(true);
-                try {
-                  await v2Client.updateVaultIndexingPolicy(activeWorkspaceId, {
-                    vaultServerIndexingOptIn: nextChecked,
-                    piiRedactionMode: nextChecked ? "local_strict" : "none",
-                  });
-                  toast.success(
-                    nextChecked
-                      ? `نمایه‌سازی سرور با حذف اجباری PII محلی برای «${activeWorkspaceName}» فعال شد.`
-                      : `نمایه‌سازی سرور برای «${activeWorkspaceName}» غیرفعال شد و پاک‌سازی بردارهای Qdrant ثبت گردید.`
-                  );
-                } catch {
-                  toast.info(
-                    nextChecked
-                      ? "سیاست حذف محلی PII به‌صورت محلی فعال شد (پس از اتصال به بک‌اند همگام می‌شود)."
-                      : "سیاست صفر-دانش کامل فعال شد و بردارهای سرور پس از اتصال پاک‌سازی می‌شوند."
-                  );
-                } finally {
-                  setIsUpdatingIndexingPolicy(false);
-                }
-              }}
+              checked={indexingPolicy?.isIndexed ?? false}
+              disabled={!indexingPolicy?.isOwner || isUpdatingIndexingPolicy}
+              aria-label="نمایه‌سازی سرور"
+              onCheckedChange={(next) => void handleToggleIndexing(next)}
             />
           </div>
         </div>
 
-        {vaultServerOptIn && (
-          <div
-            role="status"
-            className="rounded-xl border border-saffron/40 bg-saffron/10 px-3.5 py-2.5 text-xs text-foreground flex items-center gap-2"
-          >
-            <ShieldAlert className="h-4 w-4 text-saffron shrink-0" />
-            <span>
-              متن سانسورشده این فضای کاری برای جست‌وجوی سریع در Qdrant نمایه‌سازی
-              می‌شود؛ با خاموش‌کردن این گزینه، کل بردارهای این فضای کاری بلافاصله
-              از Qdrant پاک می‌شوند.
-            </span>
-          </div>
+        {indexingPolicy?.isOwner === false && (
+          <p className="text-xs text-muted-foreground">
+            تنها مالک فضای کاری می‌تواند این گزینه را تغییر دهد.
+          </p>
         )}
 
         <div className="border-t border-border pt-3.5 space-y-2.5">
@@ -496,7 +463,7 @@ export function SecurityCenterPanel({
               htmlFor="pii-redactor-preview"
               className="text-xs font-semibold text-foreground"
             >
-              آزمایش زنده فیلتر سانسور محلی (پیش از ارسال به سرور)
+              پوشاندن اطلاعات هویتی یک متن (سندهای بارگذاری‌شده تغییر نمی‌کنند)
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
               {PII_TEST_PRESETS.map((preset) => (
@@ -539,7 +506,7 @@ export function SecurityCenterPanel({
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 rounded-lg border border-border/70 bg-background/60 px-3 py-2.5 text-xs text-muted-foreground leading-relaxed">
             <div className="space-y-1 min-w-0">
               <div>
-                <span className="font-semibold text-foreground ml-1.5">خروجی امن:</span>
+                <span className="font-semibold text-foreground ml-1.5">خروجی فیلتر:</span>
                 <span>
                   {piiPreview.redactedText || "متنی برای آزمایش وارد نشده است."}
                 </span>
@@ -593,8 +560,8 @@ export function SecurityCenterPanel({
             <span>مهلت قفل خودکار عدم فعالیت</span>
           </h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            پس از این مدت بدون تعامل کاربر، کلیدهای رمزنگاری و داده‌های حساس از
-            حافظه موقت مرورگر پاک و صفحه قفل می‌شود.
+            پس از این مدت بدون تعامل، کلیدهای گاوصندوق از حافظه مرورگر پاک و صفحه
+            قفل می‌شود.
           </p>
           <div
             role="radiogroup"
@@ -610,11 +577,11 @@ export function SecurityCenterPanel({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => {
-                    void vault.updateIdleTimeout(opt.value).then(() => {
-                      toast.success(
-                        `مهلت قفل خودکار روی ${opt.label} تنظیم شد.`
-                      );
-                    });
+                    void runOrReport(async () => {
+                      if (await vault.updateIdleTimeout(opt.value)) {
+                        toast.success(`مهلت قفل خودکار روی ${opt.label} تنظیم شد.`);
+                      }
+                    }, "مهلت قفل خودکار تغییر نکرد.");
                   }}
                   className={`min-h-10 rounded-xl border px-2 py-2 text-xs font-medium cursor-pointer transition-colors persian-nums ${
                     selected
@@ -631,31 +598,19 @@ export function SecurityCenterPanel({
 
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
           <h3 className="text-sm font-bold text-foreground">
-            نشست کاربری و حافظه نهان محلی
+            نشست کاربری
           </h3>
-          {user ? (
+          {user && (
             <div className="space-y-1 text-xs text-muted-foreground">
               <p className="text-foreground font-medium truncate" dir="ltr">
                 {user.email}
               </p>
-              <p className="persian-nums">
-                تأیید ایمیل:{" "}
-                <strong className="text-emerald-700 dark:text-emerald-400">
-                  {user.emailVerified ? "تأییدشده" : "تأییدنشده"}
-                </strong>
-                {sessionFreshness && (
-                  <>
-                    {" · "}آخرین احراز هویت: {sessionFreshness.formattedTime}
-                  </>
-                )}
-              </p>
+              {sessionFreshness && (
+                <p className="persian-nums">
+                  آخرین احراز هویت: {sessionFreshness.formattedTime}
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              اکنون در حالت محلی کار می‌کنید. با ورود از طریق گوگل، کلیددان
-              رمزنگاری‌شده و زنجیره رویدادهای امنیتی در پایگاه داده اختصاصی شما
-              همگام می‌شوند.
-            </p>
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -697,14 +652,15 @@ export function SecurityCenterPanel({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void onWipeEncryptedLocalCache()}
+              onClick={() => setIsPasswordDialogOpen(true)}
             >
-              <Eraser className="h-3.5 w-3.5" />
-              <span>پاک‌سازی حافظه نهان محلی</span>
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>تغییر گذرواژه</span>
             </Button>
           </div>
         </section>
       </div>
+      <PasswordChangeDialog open={isPasswordDialogOpen} onClose={() => setIsPasswordDialogOpen(false)} />
 
       {/* 3. Key Rotation & Recovery Key Management */}
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6 space-y-5">
@@ -737,16 +693,19 @@ export function SecurityCenterPanel({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2">
             <p className="text-xs text-muted-foreground">
               برای استفاده از چرخش عبارت عبور، چرخش کلید اختصاصی فضای کاری و
-              پشتیبان‌گیری کلید بازیابی، ابتدا گاوصندوق صفر-دانش را فعال کنید.
+              پشتیبان‌گیری کلید بازیابی، ابتدا گاوصندوق را فعال کنید.
             </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={vault.openSetupDialog}
-              className="shrink-0"
-            >
-              راه‌اندازی گاوصندوق
-            </Button>
+            {vault.status === "uninitialized" && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={vault.isLoadingKeyring}
+                onClick={vault.openSetupDialog}
+                className="shrink-0"
+              >
+                راه‌اندازی گاوصندوق
+              </Button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -848,8 +807,7 @@ export function SecurityCenterPanel({
                   <strong className="text-foreground">
                     {activeWorkspaceName}
                   </strong>
-                  . با چرخش DEK، یک کلید ۲۵۶ بیتی تصادفی جدید ساخته شده و اسناد
-                  این فضای کاری مجدداً رمزنگاری می‌شوند.
+                  . یک کلید تصادفی ۲۵۶ بیتی جای کلید قبلی را می‌گیرد.
                 </p>
                 <Button
                   type="button"
@@ -861,7 +819,7 @@ export function SecurityCenterPanel({
                   onClick={async () => {
                     setIsRotatingDek(true);
                     try {
-                      await onRotateActiveWorkspaceDek();
+                      await runOrReport(onRotateActiveWorkspaceDek, "چرخش کلید انجام نشد.");
                     } finally {
                       setIsRotatingDek(false);
                     }
@@ -870,7 +828,7 @@ export function SecurityCenterPanel({
                   {isRotatingDek ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>در حال بازرمزنگاری فضای کاری…</span>
+                      <span>در حال چرخش کلید…</span>
                     </>
                   ) : (
                     <>
@@ -890,7 +848,7 @@ export function SecurityCenterPanel({
                     </span>
                   </h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    کلید مستقل AES-256-GCM مخزن سراسری را بازتولید کرده و تمام اسناد مشترک سیستم را مجدداً رمزنگاری می‌کند.
+                    یک کلید تصادفی تازه جای کلید قبلی مخزن سراسری را می‌گیرد.
                   </p>
                   <Button
                     type="button"
@@ -902,7 +860,7 @@ export function SecurityCenterPanel({
                     onClick={async () => {
                       setIsRotatingGlobalDek(true);
                       try {
-                        await onRotateGlobalLibraryDek();
+                        await runOrReport(onRotateGlobalLibraryDek, "چرخش کلید انجام نشد.");
                       } finally {
                         setIsRotatingGlobalDek(false);
                       }
@@ -911,7 +869,7 @@ export function SecurityCenterPanel({
                     {isRotatingGlobalDek ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>در حال بازرمزنگاری مخزن سراسری…</span>
+                        <span>در حال چرخش کلید…</span>
                       </>
                     ) : (
                       <>
@@ -1013,7 +971,7 @@ export function SecurityCenterPanel({
               variant="outline"
               size="sm"
               disabled={vault.isLoadingAudit}
-              onClick={() => void vault.refreshAuditLogs()}
+              onClick={() => void runOrReport(vault.refreshAuditLogs, "رویدادها خوانده نشدند.")}
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${vault.isLoadingAudit ? "animate-spin" : ""}`}
@@ -1042,8 +1000,9 @@ export function SecurityCenterPanel({
             {(
               [
                 { id: "all", label: "همه رویدادها" },
-                { id: "crypto", label: "کلیدها و رمزنگاری" },
-                { id: "auth", label: "ورود و نشست" },
+                { id: "access", label: "دسترسی‌ها" },
+                { id: "crypto", label: "گاوصندوق" },
+                { id: "auth", label: "تأیید هویت" },
                 { id: "warnings", label: "هشدارها" },
               ] as const
             ).map((item) => (
@@ -1124,21 +1083,21 @@ export function SecurityCenterPanel({
                               : "text-foreground"
                         }
                       >
-                        {EVENT_TYPE_LABELS[ev.eventType] ?? ev.eventType}
+                        {auditEventLabel(ev)}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-muted-foreground leading-relaxed">
-                      {ev.summary}
+                      {auditEventSummary(ev)}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground persian-nums">
-                      {formatPersianTimestamp(ev.clientTimestampIso)}
+                      {formatPersianTimestamp(ev.createdAt)}
                     </td>
                     <td
                       dir="ltr"
                       className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-muted-foreground"
-                      title={ev.eventHash}
+                      title={ev.entryHash}
                     >
-                      {ev.eventHash.slice(0, 12)}
+                      {ev.entryHash.slice(0, 12)}
                     </td>
                   </tr>
                 ))}

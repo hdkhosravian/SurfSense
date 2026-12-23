@@ -37,7 +37,7 @@ interface VaultDialogsProps {
 
 function downloadRecoveryKeyFile(recoveryKey: string, identityLabel: string) {
   const lines = [
-    "Lenz Research — Zero-Knowledge Vault Recovery Key",
+    "Lenz Research — Key Vault Recovery Key",
     "==================================================",
     `Account / Scope: ${identityLabel}`,
     `Generated At (UTC): ${new Date().toISOString()}`,
@@ -130,7 +130,7 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
       toast.success(
         unlockMode === "recovery"
           ? "گاوصندوق با کلید بازیابی باز شد؛ لطفاً در مرکز امنیت عبارت عبور جدید تنظیم کنید."
-          : "گاوصندوق رمزنگاری بازگشایی شد."
+          : "گاوصندوق کلیدها بازگشایی شد."
       );
     } catch (err) {
       setUnlockError(
@@ -158,7 +158,7 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
       setSetupStep(2);
       setSetupPassphrase("");
       setSetupConfirm("");
-      toast.success("گاوصندوق رمزنگاری صفر-دانش ایجاد شد.");
+      toast.success("گاوصندوق کلیدها ایجاد شد.");
     } catch (err) {
       setSetupError(
         err instanceof Error ? err.message : "ایجاد گاوصندوق با خطا مواجه شد."
@@ -193,6 +193,8 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
       } else {
         setStepUpError("گذرواژه واردشده نادرست است.");
       }
+    } catch (err) {
+      setStepUpError(err instanceof Error ? err.message : "تأیید هویت انجام نشد. دوباره تلاش کنید.");
     } finally {
       setStepUpBusy(false);
     }
@@ -200,10 +202,10 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
 
   const lockReasonText =
     vault.lockReason === "idle"
-      ? `قفل خودکار پس از ${toPersianDigits(vault.idleTimeoutMinutes)} دقیقه عدم فعالیت برای محافظت از اسناد شما.`
+      ? `قفل خودکار پس از ${toPersianDigits(vault.idleTimeoutMinutes)} دقیقه عدم فعالیت.`
       : vault.lockReason === "manual"
         ? "گاوصندوق به‌صورت دستی قفل و کلیدهای رمزنگاری از حافظه موقت پاک شدند."
-        : "برای دسترسی به اسناد رمزنگاری‌شده، عبارت عبور یا کلید بازیابی خود را وارد کنید.";
+        : "برای بازکردن گاوصندوق، عبارت عبور یا کلید بازیابی خود را وارد کنید.";
 
   const strengthColors = [
     "bg-destructive",
@@ -233,7 +235,7 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
                   id="vault-lock-title"
                   className="text-base font-bold text-foreground"
                 >
-                  گاوصندوق رمزنگاری لنز قفل است
+                  گاوصندوق کلیدهای لنز قفل است
                 </h1>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {lockReasonText}
@@ -426,14 +428,14 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
               <ShieldCheck className="h-5 w-5 text-primary" />
               <span>
                 {setupStep === 1
-                  ? "راه‌اندازی گاوصندوق رمزنگاری صفر-دانش"
+                  ? "راه‌اندازی گاوصندوق کلیدها"
                   : "ذخیره کلید بازیابی اضطراری"}
               </span>
             </DialogTitle>
             <DialogDescription>
               {setupStep === 1
-                ? "اسناد، جداول، فکت‌های عددی و گفت‌وگوهای شما پیش از ذخیره در حافظه محلی و پایگاه داده با AES-256-GCM رمزنگاری می‌شوند."
-                : "این کلید تنها یک‌بار در این مرحله نمایش داده می‌شود. بدون عبارت عبور یا این کلید، هیچ سروری قادر به بازیابی اسناد نیست."}
+                ? "برای هر فضای کاری یک کلید AES-256-GCM در مرورگر ساخته می‌شود و سرور فقط نسخه پوشانده‌شده آن را نگه می‌دارد. این کلیدها سندها را رمزنگاری نمی‌کنند."
+                : "این کلید را همین حالا ذخیره کنید. اگر عبارت عبور و این کلید هر دو گم شوند، کلیدهای گاوصندوق بازیابی نمی‌شوند."}
             </DialogDescription>
           </DialogHeader>
 
@@ -639,7 +641,7 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
                 />
                 <span className="leading-relaxed">
                   کلید بازیابی را در جای امن (آفلاین) ذخیره کردم و می‌دانم بدون
-                  عبارت عبور یا این کلید، امکان بازیابی اطلاعات وجود ندارد.
+                  عبارت عبور یا این کلید، کلیدهای گاوصندوق بازیابی نمی‌شوند.
                 </span>
               </label>
 
@@ -650,7 +652,7 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
                   onClick={handleCloseSetupModal}
                   className="w-full sm:w-auto"
                 >
-                  تکمیل و ورود به محیط رمزنگاری‌شده
+                  پایان راه‌اندازی
                 </Button>
               </DialogFooter>
             </div>
@@ -697,7 +699,8 @@ export function VaultDialogs({ workspaceIds }: VaultDialogsProps) {
                     setStepUpPassphrase(e.target.value);
                     if (stepUpError) setStepUpError(null);
                   }}
-                  placeholder="عبارت عبور فعلی را وارد کنید"
+                  autoComplete="current-password"
+                  placeholder="گذرواژه ورود به حساب"
                 />
               </div>
               {stepUpError && (

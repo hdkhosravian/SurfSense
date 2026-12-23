@@ -100,46 +100,6 @@ export function normalizeFolderItem(raw: Partial<FolderItem>): FolderItem {
 
   return normalized;
 }
-
-/** Sanitizes an untrusted array of folders from client payloads, breaking cycles and dropping orphans. */
-export function sanitizeFoldersInput(
-  raw: unknown,
-  maxFolders = MAX_FOLDERS_PER_WORKSPACE
-): FolderItem[] {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  const prelim: FolderItem[] = [];
-
-  for (const item of raw.slice(0, maxFolders)) {
-    if (!item || typeof item !== "object") continue;
-    const norm = normalizeFolderItem(item as Partial<FolderItem>);
-    if (seen.has(norm.id)) continue;
-    seen.add(norm.id);
-    prelim.push(norm);
-  }
-
-  const byId = new Map(prelim.map((f) => [f.id, f]));
-
-  // Null out missing parents and break any cycles deterministically
-  return prelim.map((folder) => {
-    if (!folder.parentId || !byId.has(folder.parentId)) {
-      return { ...folder, parentId: null };
-    }
-    const visited = new Set<string>([folder.id]);
-    let cur: string | null = folder.parentId;
-    let depth = 1;
-    while (cur) {
-      if (visited.has(cur) || depth > MAX_FOLDER_DEPTH) {
-        return { ...folder, parentId: null };
-      }
-      visited.add(cur);
-      cur = byId.get(cur)?.parentId ?? null;
-      depth += 1;
-    }
-    return folder;
-  });
-}
-
 export function getFolderBreadcrumbs(
   folderId: string | null,
   folders: FolderItem[]
@@ -801,76 +761,6 @@ export function deleteFolderWithMode(
     },
   };
 }
-
-/**
- * Sanitizes browser `webkitRelativePath` entries (e.g. `Contracts/2026/NDA.pdf`)
- * and creates any missing nested subdirectories under `baseParentId` safely,
- * preventing path traversal (`..`), honoring max depth & max folder count.
- */
-export function planRelativePathFolders(
-  existingFolders: FolderItem[],
-  baseParentId: string | null,
-  relativePaths: string[]
-): {
-  folders: FolderItem[];
-  createdFolders: FolderItem[];
-  pathToFolderId: Map<string, string | null>;
-  warnings: string[];
-} {
-  let workingFolders = [...existingFolders];
-  const createdFolders: FolderItem[] = [];
-  const pathToFolderId = new Map<string, string | null>();
-  const warnings: string[] = [];
-
-  for (const rawRelPath of relativePaths) {
-    const cleanedSegments = rawRelPath
-      .replace(/\\/g, "/")
-      .split("/")
-      .map((seg) => sanitizeText(seg, MAX_FOLDER_NAME_LENGTH))
-      .filter((seg) => seg && seg !== "." && seg !== "..");
-
-    // Drop the filename itself (last segment) to get directory path segments
-    const dirSegments = cleanedSegments.slice(0, -1);
-    let currentParentId = baseParentId;
-
-    for (const seg of dirSegments) {
-      const existingSibling = workingFolders.find(
-        (f) =>
-          f.parentId === currentParentId &&
-          normalizeNameForComparison(f.name) === normalizeNameForComparison(seg)
-      );
-      if (existingSibling) {
-        currentParentId = existingSibling.id;
-        continue;
-      }
-
-      const created = validateAndCreateFolder(workingFolders, {
-        name: seg,
-        parentId: currentParentId,
-        description: "ایجادشده خودکار هنگام بارگذاری پوشه محلی",
-        allowUploads: true,
-      });
-
-      if (!created.ok) {
-        warnings.push(`${seg}: ${created.error}`);
-        break;
-      }
-      workingFolders = created.data.folders;
-      createdFolders.push(created.data.folder);
-      currentParentId = created.data.folder.id;
-    }
-
-    pathToFolderId.set(rawRelPath, currentParentId);
-  }
-
-  return {
-    folders: workingFolders,
-    createdFolders,
-    pathToFolderId,
-    warnings: Array.from(new Set(warnings)),
-  };
-}
-
 export interface MentionableFolderEntry {
   folder: FolderItem;
   path: string;

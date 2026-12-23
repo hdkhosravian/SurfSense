@@ -1,4 +1,4 @@
-"""ARQ background tasks: 7-stage ingestion DAG, transactional Qdrant outbox drain, and 24h blob GC."""
+"""The worker's jobs: ingestion, search-index sync, lost-job recovery, ended access rules and file clean-up."""
 
 from __future__ import annotations
 
@@ -6,21 +6,27 @@ import logging
 import os
 from typing import Any
 
-from arq.connections import RedisSettings
+from arq.constants import job_key_prefix
 from arq.cron import cron
 
 from blob_store.factory import create_driver_registry
 from blob_store.gc import sweep_orphaned_blobs
 from blob_store.settings import BlobStoreSettings
 from db.engine import create_database_pool
+from access_control.gate_compiler import recompile_ended_gates
 from db.rls import worker_session
 from db.settings import DatabaseSettings
-from ingestion.pipeline import run_seven_stage_ingestion
+from ingestion.failed_jobs import sweep_stale_jobs
+from ingestion.pipeline import JOB_TIMEOUT_SECONDS, run_seven_stage_ingestion
+from ingestion.index_build import builds_without_a_worker, start_build_here, stop_builds_here
 from qdrant_store.client import QdrantVectorStore
 from qdrant_store.outbox_sync import drain_vector_outbox
 from qdrant_store.settings import QdrantSettings
+from worker.queue import connect_queue, queue_settings
 
 logger = logging.getLogger("lenz.worker")
+
+_REDIS_URL = os.environ.get("REDIS_URL", "").strip() or "redis://redis:6379/0"
 
 
 async def startup(ctx: dict[str, Any]) -> None:
@@ -31,26 +37,17 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["blob_drivers"] = create_driver_registry(ctx["blob_settings"])
 
     qdrant_settings = QdrantSettings()
-    qdrant = QdrantVectorStore(qdrant_settings)
-    ctx["qdrant"] = qdrant
-    try:
-        await qdrant.ensure_index_collections(
-            embedding_index_id=qdrant_settings.default_index_id,
-            dimensions=qdrant_settings.default_dimensions,
-            bind_active_aliases=True,
-        )
-    except Exception as exc:
-        logger.warning("Qdrant startup collection bootstrap deferred: %s", exc)
+    ctx["qdrant"] = QdrantVectorStore(qdrant_settings) if qdrant_settings.url else None
+    if ctx["qdrant"] is not None:
+        await ctx["qdrant"].ensure_default_index()
 
-    redis_url = os.environ.get("REDIS_URL", "redis://redis:6379/0")
-    from redis.asyncio import Redis
-
-    ctx["redis_client"] = Redis.from_url(redis_url)
+    ctx["redis_client"] = connect_queue(_REDIS_URL)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
+    await stop_builds_here()
     if ctx.get("redis_client") is not None:
-        await ctx["redis_client"].close()
+        await ctx["redis_client"].aclose()
     if ctx.get("qdrant") is not None:
         await ctx["qdrant"].close()
     if ctx.get("db_pool") is not None:
@@ -68,12 +65,61 @@ async def run_ingestion_job(ctx: dict[str, Any], payload: dict[str, Any]) -> dic
     )
 
 
+async def run_index_build_job(ctx: dict[str, Any], index_id: str, owner_id: str) -> None:
+    """Start filling a new embedding index.
+
+    The build can take hours, so it is a task of its own: arq locks every job of a killed worker for as long
+    as its slowest function may run. The database records whether the build is alive.
+    """
+    start_build_here(
+        index_id=index_id,
+        owner_id=owner_id,
+        session_factory=ctx["db_pool"].session_factory,
+        qdrant=ctx["qdrant"],
+        redis_client=ctx["redis_client"],
+    )
+
+
+async def resume_index_builds_cron(ctx: dict[str, Any]) -> int:
+    """Pick up builds that a restart interrupted, or that were requested while the queue was away."""
+    pool = ctx.get("db_pool")
+    if pool is None or ctx.get("qdrant") is None:
+        return 0
+    lost = await builds_without_a_worker(pool.session_factory)
+    for index_id, owner_id in lost:
+        await run_index_build_job(ctx, index_id, owner_id)
+    return len(lost)
+
+
 async def drain_outbox_cron(ctx: dict[str, Any]) -> dict[str, int]:
     """Drain pending vector_sync_outbox rows under the worker RLS role without holding locks across Qdrant I/O."""
     pool = ctx.get("db_pool")
     if pool is None or ctx.get("qdrant") is None:
         return {"succeeded": 0, "failed": 0}
     return await drain_vector_outbox(pool.session_factory, ctx["qdrant"], batch_size=100)
+
+
+async def sweep_stale_jobs_cron(ctx: dict[str, Any]) -> int:
+    """Fail jobs whose worker died, or that the queue lost, so their documents do not wait for ever."""
+    pool = ctx.get("db_pool")
+    if pool is None:
+        return 0
+
+    async def _in_queue(job_id: str) -> bool:
+        return bool(await ctx["redis"].exists(f"{job_key_prefix}{job_id}"))
+
+    return await sweep_stale_jobs(
+        pool.session_factory, older_than_seconds=JOB_TIMEOUT_SECONDS + 60, is_alive=_in_queue
+    )
+
+
+async def recompile_ended_gates_cron(ctx: dict[str, Any]) -> int:
+    """When a temporary access rule ends, restore what the member still has."""
+    pool = ctx.get("db_pool")
+    if pool is None:
+        return 0
+    async with worker_session(pool.session_factory) as session:
+        return await recompile_ended_gates(session)
 
 
 async def sweep_blobs_cron(ctx: dict[str, Any]) -> dict[str, int]:
@@ -91,20 +137,21 @@ async def sweep_blobs_cron(ctx: dict[str, Any]) -> dict[str, int]:
         )
 
 
-def _redis_settings_from_env() -> RedisSettings:
-    url = os.environ.get("REDIS_URL", "redis://redis:6379/0")
-    return RedisSettings.from_dsn(url)
-
-
 class WorkerSettings:
-    functions = [run_ingestion_job]
+    functions = [run_ingestion_job, run_index_build_job]
     cron_jobs = [
         cron(drain_outbox_cron, second={0, 30}),
+        cron(recompile_ended_gates_cron, second={5, 35}),
+        cron(sweep_stale_jobs_cron, second=15),
+        cron(resume_index_builds_cron, second=45),
         cron(sweep_blobs_cron, minute=17),
     ]
     on_startup = startup
     on_shutdown = shutdown
-    redis_settings = _redis_settings_from_env()
+    redis_settings = queue_settings(_REDIS_URL)
+    health_check_interval = 30  # Compose reads the sign of life that arq leaves in Redis
     max_jobs = int(os.environ.get("ARQ_MAX_JOBS", "8"))
-    job_timeout = int(os.environ.get("ARQ_JOB_TIMEOUT_SECONDS", "600"))
+    # The pipeline stops itself at its own limit and records why; this one is only a backstop.
+    job_timeout = JOB_TIMEOUT_SECONDS + 60
+    keep_result = 0  # nobody reads the results, and arq would keep the job's arguments with them
     max_tries = int(os.environ.get("ARQ_MAX_TRIES", "3"))

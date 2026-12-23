@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import uuid
 from typing import Any
 
@@ -21,14 +22,16 @@ from auth.protocol import AuthenticatedUser
 from db.rls import tenant_session
 from db.schema import ResearchThreadRow
 from research.orchestrator import execute_research_pipeline
+from research.threads import open_thread, save_exchange, serialize_thread
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
 
 router = APIRouter(prefix="/research", tags=["research"])
+logger = logging.getLogger(__name__)
 
 _STAGE_LABELS: dict[str, str] = {
     "planned": "تحلیل پرسش و دامنه امنیتی",
-    "recalling": "جست‌وجوی ترکیبی ۳-لایه Qdrant",
+    "recalling": "جست‌وجو در قطعات، بخش‌ها و جدول‌ها",
     "scoring": "امتیازدهی ترکیبی و دروازه مستندسازی",
     "hydrating": "بازیابی بافت مجاور، جداول و محاسبات دقیق",
     "synthesizing": "تولید پاسخ مستند و ممیزی عددی",
@@ -38,10 +41,14 @@ _STAGE_LABELS: dict[str, str] = {
 class ResearchQueryBody(ApiModel):
     workspace_id: str
     thread_id: str | None = None
+    # True when the answer takes the place of the last exchange of the thread.
+    replace_last: bool = False
     query: str = Field(min_length=1, max_length=4000)
-    mode: str = "deep_research"
     mentioned_doc_ids: list[str] = Field(default_factory=list)
     mentioned_folder_ids: list[str] = Field(default_factory=list)
+    # The names under which the question showed its mentions; saved with the question.
+    mentioned_doc_titles: list[str] = Field(default_factory=list, max_length=50)
+    mentioned_folder_paths: list[str] = Field(default_factory=list, max_length=50)
     include_global_library: bool = True
     rag_config: dict[str, Any] = Field(default_factory=dict)
     air_gapped: bool | None = None
@@ -52,45 +59,28 @@ class ThreadUpsertBody(ApiModel):
     id: str | None = None
     workspace_id: str
     title: str = "پژوهش جدید"
-    messages: list[dict[str, Any]] = Field(default_factory=list)
-    encrypted_payload: dict[str, Any] | None = None
+    include_global_library: bool | None = None
 
 
 def _state(request: Request) -> Any:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     return request.app.state
 
 
-async def _append_thread_exchange(
-    session_factory: Any,
-    caller_uid: str,
-    thread_id: str | None,
-    query: str,
-    result: dict[str, Any],
-) -> None:
-    if not thread_id:
-        return
-    tid = validate_safe_id(thread_id, "thread_id")
-    async with tenant_session(session_factory, caller_uid) as session:
-        thread = await session.get(ResearchThreadRow, tid)
-        if thread is not None:
-            try:
-                await require_workspace_write_access(session, thread.workspace_id, caller_uid)
-            except HTTPException:
-                return
-            msgs = list(thread.messages or [])
-            msgs.append({"role": "user", "content": query})
-            msgs.append(
-                {
-                    "role": "assistant",
-                    "content": result["content"],
-                    "citations": result["citations"],
-                    "numericAudit": result.get("numericAudit"),
-                }
-            )
-            thread.messages = msgs
+def _exchange(body: ResearchQueryBody, query: str) -> dict[str, Any]:
+    return {
+        "query": query,
+        "thread_id": validate_safe_id(body.thread_id, "thread_id") if body.thread_id else None,
+        "replace_last": body.replace_last,
+        "mentions": {
+            "mentionedDocIds": body.mentioned_doc_ids[:50],
+            "mentionedDocTitles": [sanitize_bounded_text(t, 320) for t in body.mentioned_doc_titles],
+            "mentionedFolderIds": body.mentioned_folder_ids[:50],
+            "mentionedFolderPaths": [sanitize_bounded_text(p, 640) for p in body.mentioned_folder_paths],
+        },
+    }
 
 
 @router.post("/query")
@@ -101,11 +91,15 @@ async def post_research_query(
 ) -> dict[str, Any]:
     st = _state(request)
     ws_id = validate_safe_id(body.workspace_id, "workspace_id")
+    clean_query = sanitize_bounded_text(body.query, 4000)
+    exchange = _exchange(body, clean_query)
+    async with tenant_session(st.db_pool.session_factory, user.uid) as session:
+        await require_workspace_read_access(session, ws_id, user.uid)
     result = await execute_research_pipeline(
         owner_id=user.uid,
         workspace_id=ws_id,
-        query=sanitize_bounded_text(body.query, 4000),
-        mode=body.mode,
+        query=clean_query,
+        mode="research",
         mentioned_doc_ids=[validate_safe_id(d, "doc_id") for d in body.mentioned_doc_ids[:50]],
         mentioned_folder_ids=[validate_safe_id(f, "folder_id") for f in body.mentioned_folder_ids[:50]],
         include_global_library=body.include_global_library,
@@ -116,10 +110,8 @@ async def post_research_query(
         qdrant=st.qdrant,
         redis_client=st.redis_client,
     )
-    await _append_thread_exchange(
-        st.db_pool.session_factory, user.uid, body.thread_id, body.query, result
-    )
-    return result
+    saved = await save_exchange(st.db_pool.session_factory, user.uid, ws_id, result=result, **exchange)
+    return {**result, "saved": saved}
 
 
 @router.post("/stream")
@@ -135,6 +127,7 @@ async def stream_research_query(
     clean_docs = [validate_safe_id(d, "doc_id") for d in body.mentioned_doc_ids[:50]]
     clean_folders = [validate_safe_id(f, "folder_id") for f in body.mentioned_folder_ids[:50]]
 
+    exchange = _exchange(body, clean_query)
     async with tenant_session(st.db_pool.session_factory, user.uid) as session:
         await require_workspace_read_access(session, ws_id, user.uid)
 
@@ -159,7 +152,7 @@ async def stream_research_query(
                     owner_id=user.uid,
                     workspace_id=ws_id,
                     query=clean_query,
-                    mode=body.mode,
+                    mode="research",
                     mentioned_doc_ids=clean_docs,
                     mentioned_folder_ids=clean_folders,
                     include_global_library=body.include_global_library,
@@ -171,12 +164,15 @@ async def stream_research_query(
                     redis_client=st.redis_client,
                     on_stage=_on_stage,
                 )
-                await _append_thread_exchange(
-                    st.db_pool.session_factory, user.uid, body.thread_id, body.query, result
+                saved = await save_exchange(
+                    st.db_pool.session_factory, user.uid, ws_id, result=result, **exchange
                 )
-                await queue.put(("result", result))
-            except Exception as exc:
-                await queue.put(("error", {"error": str(exc)[:600]}))
+                await queue.put(("result", {**result, "saved": saved}))
+            except HTTPException as exc:
+                await queue.put(("error", {"error": str(exc.detail)}))
+            except Exception:
+                logger.exception("Research stream failed (ws=%s)", ws_id)
+                await queue.put(("error", {"error": "پاسخ ساخته نشد. لطفاً دوباره تلاش کنید."}))
             finally:
                 await queue.put(("done", {}))
 
@@ -218,19 +214,7 @@ async def list_threads(
                 .order_by(ResearchThreadRow.updated_at.desc())
             )
         ).scalars().all()
-        return {
-            "threads": [
-                {
-                    "id": t.id,
-                    "workspaceId": t.workspace_id,
-                    "title": t.title,
-                    "messages": t.messages,
-                    "encryptedPayload": t.encrypted_payload,
-                    "updatedAt": t.updated_at.isoformat() if t.updated_at else None,
-                }
-                for t in rows
-            ]
-        }
+        return {"threads": [serialize_thread(t) for t in rows]}
 
 
 @router.put("/threads")
@@ -244,25 +228,12 @@ async def upsert_thread(
     tid = validate_safe_id(body.id, "thread_id") if body.id else f"thr_{uuid.uuid4().hex[:14]}"
     async with tenant_session(st.db_pool.session_factory, user.uid) as session:
         ws = await require_workspace_write_access(session, ws_id, user.uid)
-        row = await session.get(ResearchThreadRow, tid)
-        if row is None:
-            row = ResearchThreadRow(
-                id=tid,
-                owner_id=ws.owner_id,
-                workspace_id=ws_id,
-                title=sanitize_bounded_text(body.title, 320),
-                messages=body.messages,
-                encrypted_payload=body.encrypted_payload,
-            )
-            session.add(row)
-        else:
-            if row.workspace_id != ws_id:
-                raise HTTPException(status_code=403, detail="Thread does not belong to the specified workspace.")
-            row.title = sanitize_bounded_text(body.title, 320)
-            row.messages = body.messages
-            row.encrypted_payload = body.encrypted_payload
+        row = await open_thread(session, tid, ws)
+        row.title = sanitize_bounded_text(body.title, 320) or "پژوهش جدید"
+        if "include_global_library" in body.model_fields_set:
+            row.include_global_library = body.include_global_library
         await session.flush()
-        return {"thread": {"id": row.id, "workspaceId": row.workspace_id, "title": row.title}}
+        return {"thread": serialize_thread(row)}
 
 
 @router.delete("/threads/{thread_id}")

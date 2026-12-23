@@ -1,40 +1,36 @@
-"""Document transformation endpoints powered by PyMuPDF and Polars, saving outputs to BlobStore and queuing indexing."""
+"""File operations: build a new document from existing ones, store it and send it to indexing."""
 
 from __future__ import annotations
 
 import asyncio
-import os
 import uuid
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import text
+from pydantic import Field
 
-from access_control.workspace_guard import (
-    assert_document_access,
-    require_workspace_read_access,
-    require_workspace_write_context,
-)
+from access_control.inherited_denials import copy_denials
+from access_control.workspace_guard import assert_document_access, require_workspace_read_access
 from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
+from blob_store.commit import store_blob
 from db.rls import tenant_session
-from db.schema import DocumentRow, IngestionJobRow, WorkspaceRow
-from ingestion.pipeline import run_seven_stage_ingestion
-from ingestion.router import _resolve_active_index
-from rag_core.binary_parser import parse_binary_document
+from db.schema import DocumentRow
+from ingestion.parse_in_thread import _PDF_LOCK, parse_in_thread
+from ingestion.router import _assert_workspace_write_access, _enqueue_or_run, _parser_file_name, prepare_reindex
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
+from transforms import pdf_files
+from transforms.spreadsheet_analysis import analyze
+from workspaces.document_view import latest_jobs, serialize_document
+from workspaces.policy import folder_ancestors
 
 router = APIRouter(prefix="/transforms", tags=["transforms"])
 
 MAX_TRANSFORM_DOCS = 25
-
-_UNICODE_FONT_CANDIDATES = (
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-)
+_PERSIAN_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+_SHEET_FORMATS = {"xlsx", "xlsm", "xls", "csv", "tsv"}
 
 TransformOperation = Literal[
     "pdf-merge",
@@ -49,412 +45,199 @@ TransformOperation = Literal[
 class TransformRequestBody(ApiModel):
     operation: TransformOperation
     workspace_id: str | None = None
-    document_ids: list[str]
+    # Only pdf-merge takes more than one document.
+    document_ids: list[str] = Field(min_length=1, max_length=MAX_TRANSFORM_DOCS)
     output_title: str | None = None
-    watermark_text: str = "CONFIDENTIAL — LENZ RESEARCH"
-    page_start: int = 1
+    watermark_text: str = Field(default="محرمانه — استفاده داخلی", max_length=120)
+    # Both are needed for pdf-split; pages count from 1 and the last page is included.
+    page_start: int | None = None
     page_end: int | None = None
 
 
-def _find_unicode_font() -> str | None:
-    """Return an installed Unicode/Persian-capable TrueType font path when available."""
-    for path in _UNICODE_FONT_CANDIDATES:
-        if os.path.isfile(path):
-            return path
-    return None
+@dataclass(frozen=True)
+class _Source:
+    id: str
+    title: str
+    file_name: str
+    format: str
+    folder_id: str | None
+    in_workspace: bool
+    raw_text: str
+    data: bytes
 
 
-async def _load_doc_bytes(state: Any, doc: DocumentRow) -> bytes:
-    if doc.storage_key and doc.storage_driver:
-        driver = state.blob_drivers.get(doc.storage_driver)
-        if driver is not None:
-            return await driver.get_bytes(doc.storage_key)
-    return doc.raw_text.encode("utf-8")
+@dataclass(frozen=True)
+class _Output:
+    title: str
+    format: Literal["pdf", "md"]
+    data: bytes
+    raw_text: str = ""
+    sheets: list[dict[str, Any]] | None = None
 
 
-def _open_pdf_checked(raw: bytes, doc_title: str) -> Any:
-    import fitz
-
-    if not raw or not raw.lstrip()[:5].startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"سند «{doc_title}» یک فایل PDF معتبر نیست.",
+async def _read_sources(state: Any, session: Any, body: TransformRequestBody, ws_id: str | None, uid: str) -> list[_Source]:
+    role, gate, folders = "owner", None, []
+    if ws_id is not None:
+        ws, role, gate = await require_workspace_read_access(session, ws_id, uid)
+        folders = list(ws.folders or [])
+    sources: list[_Source] = []
+    for raw_id in body.document_ids:
+        doc = await session.get(DocumentRow, validate_safe_id(raw_id, "document_id"))
+        if doc is None or doc.is_deleted:
+            raise HTTPException(status_code=404, detail="یکی از سندهای انتخاب‌شده یافت نشد.")
+        in_workspace = doc.container_type == "workspace"
+        if in_workspace:
+            if ws_id is None or doc.container_id != ws_id:
+                raise HTTPException(status_code=403, detail="سند متعلق به فضای کاری انتخاب‌شده نیست.")
+            assert_document_access(role, gate, document_id=doc.id, folder_id=doc.folder_id, folders=folders, write=False)
+        elif doc.owner_id != uid:
+            raise HTTPException(status_code=403, detail="مجوز دسترسی به این سند را ندارید.")
+        driver = state.blob_drivers.get(doc.storage_driver) if doc.storage_key else None
+        if doc.storage_key and driver is None:
+            raise HTTPException(status_code=503, detail=f"فایل سند «{doc.title}» در دسترس نیست.")
+        sources.append(
+            _Source(
+                id=doc.id,
+                title=doc.title,
+                file_name=_parser_file_name(doc),
+                format=(doc.format or "").lower(),
+                folder_id=doc.folder_id,
+                in_workspace=in_workspace,
+                raw_text=doc.raw_text or "",
+                data=await driver.get_bytes(doc.storage_key) if driver else (doc.raw_text or "").encode(),
+            )
         )
-    try:
-        return fitz.open(stream=raw, filetype="pdf")
-    except Exception as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=f"باز کردن فایل PDF «{doc_title}» ناموفق بود: {str(exc)[:160]}",
-        ) from exc
+    return sources
 
 
-async def _enqueue_transform_ingestion(state: Any, payload: dict[str, Any]) -> None:
-    arq_pool = getattr(state, "arq_pool", None)
-    if arq_pool is not None:
-        serializable = {
-            k: v
-            for k, v in payload.items()
-            if k not in {"session_factory", "blob_drivers", "qdrant", "redis_client"}
-        }
-        await arq_pool.enqueue_job("run_ingestion_job", serializable)
-    else:
-        asyncio.create_task(run_seven_stage_ingestion(**payload))
+def _with_extension(title: str, extension: str) -> str:
+    return title if title.lower().endswith(f".{extension}") else f"{title}.{extension}"
 
 
-async def _save_output_document(
-    *,
+async def _run_pdf(function: Any, *args: Any) -> bytes:
+    def locked() -> bytes:
+        with _PDF_LOCK:
+            return function(*args)
+
+    return await asyncio.to_thread(locked)
+
+
+async def _build(body: TransformRequestBody, sources: list[_Source]) -> _Output:
+    first = sources[0]
+    stem = first.title.rsplit(".", 1)[0] if first.title.lower().endswith(f".{first.format}") else first.title
+    if body.operation == "pdf-merge":
+        data = await _run_pdf(pdf_files.merge, [(s.title, s.data) for s in sources])
+        return _Output(f"ادغام {len(sources)} سند".translate(_PERSIAN_DIGITS), "pdf", data)
+    if body.operation == "pdf-split":
+        if body.page_start is None or body.page_end is None:
+            raise pdf_files.TransformError("برای تفکیک، صفحه آغاز و پایان را وارد کنید.")
+        data = await _run_pdf(pdf_files.split, first.title, first.data, body.page_start, body.page_end)
+        pages = f"صفحه {body.page_start} تا {body.page_end}".translate(_PERSIAN_DIGITS)
+        return _Output(f"{stem} — {pages}", "pdf", data)
+    if body.operation == "pdf-watermark":
+        mark = sanitize_bounded_text(body.watermark_text, 120)
+        if not mark:
+            raise pdf_files.TransformError("متن مهر را وارد کنید.")
+        return _Output(f"{stem} — مهرشده", "pdf", await _run_pdf(pdf_files.watermark, first.title, first.data, mark))
+    if body.operation == "pdf-page-numbers":
+        return _Output(f"{stem} — شماره‌گذاری‌شده", "pdf", await _run_pdf(pdf_files.number_pages, first.title, first.data))
+    if body.operation == "office-to-pdf":
+        if first.format == "pdf":
+            raise pdf_files.TransformError("این سند از پیش PDF است.")
+        content = first.raw_text
+        if not content:
+            content = (await parse_in_thread(filename=first.file_name, data=first.data, vlm_repair=None)).raw_text
+        return _Output(stem, "pdf", await _run_pdf(pdf_files.render_text, content))
+    if first.format not in _SHEET_FORMATS:
+        raise pdf_files.TransformError("تحلیل جدول فقط برای فایل‌های Excel و CSV است.")
+    parsed = await parse_in_thread(filename=first.file_name, data=first.data, vlm_repair=None)
+    if not parsed.tables:
+        raise pdf_files.TransformError("در این فایل جدولی پیدا نشد.")
+    sheets, markdown = analyze(first.title, parsed.tables)
+    return _Output(f"تحلیل {stem}", "md", markdown.encode(), raw_text=markdown, sheets=sheets)
+
+
+async def _save(
     state: Any,
     session: Any,
-    owner_id: str,
-    workspace_id: str | None,
+    output: _Output,
+    *,
+    sources: list[_Source],
     title: str,
-    fmt: str,
-    mime_type: str,
-    data: bytes,
-    raw_text: str = "",
+    ws_id: str | None,
+    folder_id: str | None,
+    uid: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    blob_meta = await state.blob_store.put_bytes(
+    """Store the file and return the new document with the indexing job to start after the commit."""
+    owner_id, folder_path = uid, ""
+    if ws_id is not None:
+        ws, _, _ = await require_workspace_read_access(session, ws_id, uid)
+        owner_id = ws.owner_id
+        _, folder_path = folder_ancestors(list(ws.folders or []), folder_id)
+    mime_type = "application/pdf" if output.format == "pdf" else "text/markdown"
+    blob = await store_blob(session, state.blob_store, owner_id=owner_id, data=output.data, mime_type=mime_type)
+    doc = DocumentRow(
+        id=f"doc_{uuid.uuid4().hex[:16]}",
         owner_id=owner_id,
-        data=data,
-        mime_type=mime_type,
+        container_type="workspace" if ws_id else "global_library",
+        container_id=ws_id or uid,
+        folder_id=folder_id,
+        folder_path=folder_path,
+        title=_with_extension(title, output.format),
+        format=output.format,
+        size_bytes=blob.byte_size,
+        storage_driver=blob.storage_driver,
+        storage_key=blob.storage_key,
+        content_sha256=blob.content_sha256,
+        raw_text=output.raw_text,
+        vector_indexing_state="queued",
     )
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtext('blob:' || :key))"),
-        {"key": blob_meta.storage_key},
-    )
-    await session.execute(
-        text(
-            """
-            INSERT INTO storage_blobs (storage_key, owner_id, storage_driver, content_sha256, byte_size, mime_type, status, orphaned_at)
-            VALUES (:key, :owner, :driver, :sha, :size, :mime, 'active', NULL)
-            ON CONFLICT (storage_key) DO UPDATE SET status = 'active', orphaned_at = NULL
-            """
-        ),
-        {
-            "key": blob_meta.storage_key,
-            "owner": owner_id,
-            "driver": blob_meta.storage_driver,
-            "sha": blob_meta.content_sha256,
-            "size": blob_meta.byte_size,
-            "mime": blob_meta.mime_type,
-        },
-    )
-    doc_id = f"doc_{uuid.uuid4().hex[:16]}"
-    job_id = f"job_{uuid.uuid4().hex[:16]}"
-    container_type = "workspace" if workspace_id else "global_library"
-    container_id = workspace_id or owner_id
-    clean_title = sanitize_bounded_text(title, 300)
-
-    ws_rag_config: dict[str, Any] = {}
-    ws_air_gapped = True
-    if workspace_id:
-        ws = await session.get(WorkspaceRow, workspace_id)
-        if ws is not None:
-            ws_rag_config = dict(ws.rag_config or {})
-            ws_air_gapped = ws.air_gapped
-
-    embedding_index_id, target_collections = await _resolve_active_index(
-        session, owner_id, state.qdrant_settings.default_index_id
-    )
-
-    session.add(
-        DocumentRow(
-            id=doc_id,
-            owner_id=owner_id,
-            container_type=container_type,
-            container_id=container_id,
-            title=clean_title,
-            format=fmt,
-            size_bytes=blob_meta.byte_size,
-            storage_driver=blob_meta.storage_driver,
-            storage_key=blob_meta.storage_key,
-            content_sha256=blob_meta.content_sha256,
-            raw_text=raw_text,
-            vector_indexing_state="queued",
-        )
-    )
-    session.add(
-        IngestionJobRow(
-            id=job_id,
-            owner_id=owner_id,
-            document_id=doc_id,
-            stage="blob_committed",
-            progress_pct=10,
-            status="queued",
-        )
-    )
-
-    job_kwargs = {
-        "job_id": job_id,
-        "owner_id": owner_id,
-        "document_id": doc_id,
-        "container_type": container_type,
-        "container_id": container_id,
-        "folder_id": None,
-        "folder_ancestor_ids": [],
-        "folder_path": "",
-        "filename": clean_title,
-        "storage_driver": blob_meta.storage_driver,
-        "storage_key": blob_meta.storage_key,
-        "raw_text_override": raw_text or None,
-        "rag_config": ws_rag_config,
-        "air_gapped": ws_air_gapped,
-        "is_redacted_for_server": False,
-        "embedding_index_id": embedding_index_id,
-        "target_collections": target_collections,
-        "purge_existing_vectors": False,
-        "session_factory": state.db_pool.session_factory,
-        "blob_drivers": state.blob_drivers,
-        "qdrant": state.qdrant,
-        "redis_client": state.redis_client,
-    }
-    output_meta = {
-        "id": doc_id,
-        "documentId": doc_id,
-        "jobId": job_id,
-        "title": clean_title,
-        "format": fmt,
-        "sizeBytes": blob_meta.byte_size,
-        "storageKey": blob_meta.storage_key,
-        "vectorIndexingState": "queued",
-        "status": "queued",
-    }
-    return output_meta, job_kwargs
+    session.add(doc)
+    await session.flush()
+    if ws_id is not None:
+        from_here = [(s.id, s.folder_id) for s in sources if s.in_workspace]
+        await copy_denials(session, ws, sources=from_here, document_id=doc.id, folder_id=folder_id)
+    # Checks write access to the folder, and that a vault workspace allows server indexing.
+    job = await prepare_reindex(state, session, doc, uid)
+    if output.raw_text:
+        # The analysis is text already, so nothing has to be parsed. A PDF is read back, which gives its page numbers.
+        job["raw_text_override"] = output.raw_text
+    jobs = await latest_jobs(session, [doc.id])
+    return serialize_document(doc, jobs.get(doc.id)), job
 
 
-@router.post("/execute")
 @router.post("/run", status_code=201)
 async def execute_transform(
     body: TransformRequestBody,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    """Run real PyMuPDF or Polars document transforms, persist output to BlobStore, and enqueue vector indexing."""
+    """Build one new document. The source files stay as they are."""
     st = request.app.state
     pool = getattr(st, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    if not body.document_ids or len(body.document_ids) > MAX_TRANSFORM_DOCS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Provide between 1 and {MAX_TRANSFORM_DOCS} document_ids.",
-        )
-
-    clean_ids = [validate_safe_id(d, "document_id") for d in body.document_ids]
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
+    if body.operation != "pdf-merge" and len(body.document_ids) != 1:
+        raise HTTPException(status_code=400, detail="این عملیات فقط روی یک سند انجام می‌شود؛ یک سند را انتخاب کنید.")
     ws_id = validate_safe_id(body.workspace_id, "workspace_id") if body.workspace_id else None
-    pending_job: dict[str, Any] | None = None
-    response_payload: dict[str, Any] = {}
 
     async with tenant_session(pool.session_factory, user.uid) as session:
-        effective_owner_id = user.uid
-        ws_role = "owner"
-        ws_gate: Any = None
-        ws_folders: list[dict[str, Any]] = []
+        sources = await _read_sources(st, session, body, ws_id, user.uid)
+        # The folder of the sources, so that its limits hold for the output too.
+        folders = {s.folder_id if s.in_workspace == (ws_id is not None) else None for s in sources}
+        folder_id = folders.pop() if len(folders) == 1 else None
         if ws_id is not None:
-            if body.operation == "spreadsheet-analysis":
-                ws, ws_role, ws_gate = await require_workspace_read_access(session, ws_id, user.uid)
-            else:
-                ws, ws_role, ws_gate = await require_workspace_write_context(
-                    session, ws_id, user.uid, require_vault_indexable=True
-                )
-            effective_owner_id = ws.owner_id
-            ws_folders = list(ws.folders or [])
+            ws, _, _ = await require_workspace_read_access(session, ws_id, user.uid)
+            await _assert_workspace_write_access(session, ws, user.uid, folder_id, [])
+    try:
+        output = await _build(body, sources)
+    except pdf_files.TransformError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        docs: list[DocumentRow] = []
-        for did in clean_ids:
-            doc = await session.get(DocumentRow, did)
-            if doc is None or doc.is_deleted:
-                raise HTTPException(status_code=404, detail=f"Document {did} not found.")
-            if doc.container_type == "workspace":
-                if ws_id is not None and doc.container_id != ws_id:
-                    raise HTTPException(status_code=403, detail="سند متعلق به فضای کاری انتخاب‌شده نیست.")
-                doc_ws, doc_role, doc_gate = (
-                    (None, ws_role, ws_gate)
-                    if ws_id is not None
-                    else await require_workspace_read_access(session, doc.container_id, user.uid)
-                )
-                doc_folders = ws_folders if ws_id is not None else list(doc_ws.folders or [])
-                assert_document_access(
-                    doc_role,
-                    doc_gate,
-                    document_id=doc.id,
-                    folder_id=doc.folder_id,
-                    folders=doc_folders,
-                    write=False,
-                )
-            elif doc.owner_id != user.uid:
-                raise HTTPException(status_code=403, detail="مجوز دسترسی به این سند را ندارید.")
-            docs.append(doc)
-
-        if body.operation == "spreadsheet-analysis":
-            raw = await _load_doc_bytes(st, docs[0])
-            parsed = await parse_binary_document(filename=docs[0].title, data=raw, vlm_repair=None)
-            analysis_summary = [
-                {
-                    "sheetName": tbl.sheet_name,
-                    "headers": tbl.headers,
-                    "rowCount": len(tbl.rows),
-                    "sampleRows": tbl.rows[:10],
-                }
-                for tbl in parsed.tables
-            ]
-            md_text = parsed.raw_text[:20000]
-            saved_out: dict[str, Any] = {
-                "id": docs[0].id,
-                "documentId": docs[0].id,
-                "title": body.output_title or f"تحلیل جدول — {docs[0].title}",
-                "format": "md",
-                "rawText": md_text,
-            }
-            return {
-                "operation": body.operation,
-                "documentId": docs[0].id,
-                "sheets": analysis_summary,
-                "markdown": md_text,
-                "output": saved_out,
-                "document": saved_out,
-            }
-
-        import fitz
-
-        unicode_font = _find_unicode_font()
-
-        if body.operation == "pdf-merge":
-            merged = fitz.open()
-            try:
-                for doc in docs:
-                    raw = await _load_doc_bytes(st, doc)
-                    src = _open_pdf_checked(raw, doc.title)
-                    try:
-                        merged.insert_pdf(src)
-                    finally:
-                        src.close()
-                out_bytes = merged.tobytes(deflate=True)
-            finally:
-                merged.close()
-            saved, pending_job = await _save_output_document(
-                state=st,
-                session=session,
-                owner_id=effective_owner_id,
-                workspace_id=ws_id,
-                title=body.output_title or f"merged_{len(docs)}_files.pdf",
-                fmt="pdf",
-                mime_type="application/pdf",
-                data=out_bytes,
-            )
-            response_payload = {"operation": body.operation, "output": saved, "document": saved}
-
-        elif body.operation == "pdf-split":
-            raw = await _load_doc_bytes(st, docs[0])
-            src = _open_pdf_checked(raw, docs[0].title)
-            try:
-                start_idx = max(0, body.page_start - 1)
-                end_idx = min(len(src) - 1, (body.page_end or len(src)) - 1)
-                if start_idx > end_idx:
-                    raise HTTPException(status_code=400, detail="Invalid page range for split.")
-                out_doc = fitz.open()
-                try:
-                    out_doc.insert_pdf(src, from_page=start_idx, to_page=end_idx)
-                    out_bytes = out_doc.tobytes(deflate=True)
-                finally:
-                    out_doc.close()
-            finally:
-                src.close()
-            saved, pending_job = await _save_output_document(
-                state=st,
-                session=session,
-                owner_id=effective_owner_id,
-                workspace_id=ws_id,
-                title=body.output_title or f"{docs[0].title}_p{start_idx + 1}-{end_idx + 1}.pdf",
-                fmt="pdf",
-                mime_type="application/pdf",
-                data=out_bytes,
-            )
-            response_payload = {"operation": body.operation, "output": saved, "document": saved}
-
-        elif body.operation in {"pdf-watermark", "pdf-page-numbers"}:
-            raw = await _load_doc_bytes(st, docs[0])
-            pdf = _open_pdf_checked(raw, docs[0].title)
-            try:
-                wm = sanitize_bounded_text(body.watermark_text, 120)
-                font_kwargs: dict[str, Any] = {}
-                if unicode_font:
-                    font_kwargs = {"fontname": "lenzuni", "fontfile": unicode_font}
-                for idx, page in enumerate(pdf, start=1):
-                    rect = page.rect
-                    if body.operation == "pdf-watermark":
-                        page.insert_text(
-                            fitz.Point(rect.width * 0.18, rect.height * 0.5),
-                            wm,
-                            fontsize=28,
-                            color=(0.72, 0.72, 0.72),
-                            overlay=True,
-                            **font_kwargs,
-                        )
-                    else:
-                        page.insert_text(
-                            fitz.Point(rect.width * 0.48, rect.height - 24),
-                            f"{idx} / {len(pdf)}",
-                            fontsize=10,
-                            color=(0.35, 0.35, 0.35),
-                            overlay=True,
-                            **font_kwargs,
-                        )
-                out_bytes = pdf.tobytes(deflate=True)
-            finally:
-                pdf.close()
-            suffix = "watermarked" if body.operation == "pdf-watermark" else "numbered"
-            saved, pending_job = await _save_output_document(
-                state=st,
-                session=session,
-                owner_id=effective_owner_id,
-                workspace_id=ws_id,
-                title=body.output_title or f"{docs[0].title}_{suffix}.pdf",
-                fmt="pdf",
-                mime_type="application/pdf",
-                data=out_bytes,
-            )
-            response_payload = {"operation": body.operation, "output": saved, "document": saved}
-
-        else:
-            # office-to-pdf: render extracted text/tables cleanly into a PDF with Unicode font support.
-            text_body = docs[0].raw_text
-            if not text_body and docs[0].format in {"docx", "xlsx", "xls", "csv"}:
-                raw = await _load_doc_bytes(st, docs[0])
-                parsed = await parse_binary_document(filename=docs[0].title, data=raw, vlm_repair=None)
-                text_body = parsed.raw_text
-
-            pdf = fitz.open()
-            try:
-                font_kwargs = {"fontname": "lenzuni", "fontfile": unicode_font} if unicode_font else {}
-                lines = (text_body or docs[0].title).splitlines()
-                chunk_size = 42
-                for i in range(0, max(1, len(lines)), chunk_size):
-                    page = pdf.new_page()
-                    block = "\n".join(lines[i : i + chunk_size])
-                    page.insert_textbox(
-                        fitz.Rect(42, 48, 550, 790),
-                        block,
-                        fontsize=10.5,
-                        **font_kwargs,
-                    )
-                out_bytes = pdf.tobytes(deflate=True)
-            finally:
-                pdf.close()
-            saved, pending_job = await _save_output_document(
-                state=st,
-                session=session,
-                owner_id=effective_owner_id,
-                workspace_id=ws_id,
-                title=body.output_title or f"{docs[0].title}.pdf",
-                fmt="pdf",
-                mime_type="application/pdf",
-                data=out_bytes,
-                raw_text=text_body,
-            )
-            response_payload = {"operation": body.operation, "output": saved, "document": saved}
-
-    if pending_job is not None:
-        await _enqueue_transform_ingestion(st, pending_job)
-    return response_payload
+    title = sanitize_bounded_text(body.output_title, 300) or sanitize_bounded_text(output.title, 300)
+    async with tenant_session(pool.session_factory, user.uid) as session:
+        document, job = await _save(
+            st, session, output, sources=sources, title=title, ws_id=ws_id, folder_id=folder_id, uid=user.uid
+        )
+    await _enqueue_or_run(st, job)
+    return {"operation": body.operation, "document": document, "sheets": output.sheets}

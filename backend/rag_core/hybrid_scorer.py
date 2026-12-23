@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 from collections import Counter
+import logging
 import math
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from rag_core.llm_client import generate_text, parse_json_object_lenient, should_attach_server_api_key
+from rag_core.llm_client import (
+    generate_text,
+    parse_json_object_lenient,
+    should_attach_server_api_key,
+    user_allowlist_from,
+)
+from rag_core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted_block
 from rag_core.zero_norm import expand_query_variants, tokenize_zero_norm
+from security_guard.pinned_http import pinned_client
 from security_guard.ssrf import validate_safe_http_url
+
+logger = logging.getLogger(__name__)
 
 # Exact scoring constants ported 1-to-1 from lib/persian-rag/hybrid-retriever.ts + Okapi BM25F parameters.
 FIELD_WEIGHTS = {
@@ -30,8 +40,11 @@ FIELD_BM25_B = {
     "title": 0.35,
 }
 BM25_K1 = 1.5
-PHRASE_BONUS = 2.2
-BM25_FLOOR_DIVISOR = 3.2
+# What a passage adds when it holds the whole question word for word.
+PHRASE_BONUS = 0.15
+# The saturated frequency of a word that occurs once in the text and once in a heading.
+FULL_MATCH_SATURATION = 1.25
+MIN_EVIDENCE = 0.01
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +80,8 @@ class ScoredCandidate:
     semantic_score: float
     variant_coverage: float
     bitemporal_multiplier: float
+    # True when only one word of a longer question occurs in the chunk.
+    single_word_match: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,10 +138,10 @@ def _score_lexical_six_field(
     avg_field_lengths: dict[str, float] | None = None,
     group_idfs: list[float] | None = None,
     max_sparse_score: float = 0.0,
-) -> tuple[float, float]:
-    """Compute true 6-field Okapi BM25F score (TF saturation, pool IDF, field length norm), phrase bonus, and Qdrant sparse fusion."""
+) -> tuple[float, float, float]:
+    """Score how much of the question a passage holds: six fields, pool IDF, length norm, phrase bonus, Qdrant sparse fusion."""
     if not variant_groups:
-        return 0.0, 0.0
+        return 0.0, 0.0, 0.0
 
     if field_counters is None or field_lengths is None:
         field_counters, field_lengths = _tokenize_candidate_fields(cand)
@@ -140,8 +155,9 @@ def _score_lexical_six_field(
         "title": max(1.0, float(field_lengths["title"] or 6)),
     }
 
-    raw_bm25 = 0.0
+    matched_weight = 0.0
     matched_groups = 0
+    matched_idf = 0.0
     for g_idx, group in enumerate(variant_groups):
         pseudo_tf = 0.0
         for field_name, counts in field_counters.items():
@@ -159,20 +175,23 @@ def _score_lexical_six_field(
             matched_groups += 1
             idf = group_idfs[g_idx] if group_idfs and g_idx < len(group_idfs) else 1.0
             saturated = ((BM25_K1 + 1.0) * pseudo_tf) / (BM25_K1 + pseudo_tf)
-            raw_bm25 += idf * saturated
+            # A word counts at most once in full: five uses of one word are not five words of the question.
+            matched_weight += idf * min(1.0, saturated / FULL_MATCH_SATURATION)
+            matched_idf += idf
 
     coverage = matched_groups / len(variant_groups)
+    question_weight = sum(group_idfs) if group_idfs else float(len(variant_groups))
+    # A missing rare word, such as a clause number, costs more than a missing common one.
+    weighted_coverage = matched_idf / question_weight
 
-    # Exact multi-word or ZWNJ phrase match bonus (+2.2).
     cleaned_q = query.strip().lower()
     phrase_hit = len(cleaned_q) >= 6 and (
         cleaned_q in cand.text.lower() or cleaned_q in cand.heading.lower()
     )
-    if phrase_hit:
-        raw_bm25 += PHRASE_BONUS
-
-    # Absolute BM25F floor anchor prevents weak single-term hits from inflating to 1.0.
-    local_bm25_norm = min(1.0, (raw_bm25 / (BM25_FLOOR_DIVISOR * 1.35)) * (0.55 + 0.45 * coverage))
+    # The share of the question that the passage holds. One rare word of five can no longer reach the top.
+    local_bm25_norm = min(1.0, matched_weight / question_weight + (PHRASE_BONUS if phrase_hit else 0.0)) * (
+        0.55 + 0.45 * weighted_coverage
+    )
 
     # Preserve and blend Qdrant's corpus-wide BM25-IDF sparse score when available.
     if cand.sparse_score > 0.0 and max_sparse_score > 0.0:
@@ -181,7 +200,7 @@ def _score_lexical_six_field(
     else:
         normalized_lex = local_bm25_norm
 
-    return round(normalized_lex, 5), round(coverage, 4)
+    return round(normalized_lex, 5), round(coverage, 4), weighted_coverage
 
 
 def rescale_cosine_adr0033(raw_cosine: float, cosine_floor: float) -> float:
@@ -202,8 +221,11 @@ def rescore_hybrid_candidates(
     target_jalali_years: tuple[int, ...] = (),
     max_per_doc: int | None = None,
     top_k: int = 8,
+    superseded_by: dict[str, str] | None = None,
 ) -> list[ScoredCandidate]:
-    """Run true Okapi BM25F + ADR 0033 dense cosine + Qdrant RRF fusion over top-60 pool with doc diversity."""
+    """`superseded_by` names, for an amended or replaced document, the document that changes it.
+
+    Run true Okapi BM25F + ADR 0033 dense cosine + Qdrant RRF fusion over top-60 pool with doc diversity."""
     if not candidates:
         return []
 
@@ -233,7 +255,7 @@ def rescore_hybrid_candidates(
 
     scored: list[ScoredCandidate] = []
     for cand, (counters, lengths) in zip(candidates, tokenized_pool):
-        lex_score, coverage = _score_lexical_six_field(
+        lex_score, coverage, weighted_coverage = _score_lexical_six_field(
             query,
             variant_groups,
             cand,
@@ -259,7 +281,7 @@ def rescore_hybrid_candidates(
 
         # Gentle down-weight for OCR-degraded pages or superseded drafts.
         quality_factor = 0.88 if cand.triage_score < 0.6 else 1.0
-        supersede_factor = 0.85 if cand.is_superseded else 1.0
+        supersede_factor = 0.85 if cand.is_superseded or cand.document_id in (superseded_by or {}) else 1.0
 
         # When Qdrant RRF rank signal is present alongside dense/lexical evidence, grant a bounded 10% RRF consensus boost.
         base_hybrid = semantic_weight * sem_score + (1.0 - semantic_weight) * lex_score
@@ -269,9 +291,12 @@ def rescore_hybrid_candidates(
         else:
             combined = base_hybrid
 
-        # Bounded consensus bonuses from parent-section alignment and HippoRAG PPR graph signal.
-        section_bonus = min(0.18, max(0.0, float(cand.parent_section_boost)))
-        graph_bonus = min(0.16, max(0.0, float(cand.graph_ppr_score)) * 0.16)
+        # A section supports a passage only as far as the passage itself matches; otherwise a similar passage
+        # beats the one with the right number.
+        own_match = max(weighted_coverage, sem_score)
+        section_bonus = min(1.0, max(0.0, float(cand.parent_section_boost))) * 0.18 * own_match
+        # A passage that only the entity graph points at may be cited, but below the ones that match the question.
+        graph_bonus = min(0.16, max(0.0, float(cand.graph_ppr_score)) * 0.16) * (0.25 + 0.75 * own_match)
         boosted = min(1.0, combined + section_bonus + graph_bonus)
 
         final_score = round(boosted * bitemp * quality_factor * supersede_factor, 5)
@@ -283,43 +308,88 @@ def rescore_hybrid_candidates(
                 semantic_score=round(sem_score, 5),
                 variant_coverage=coverage,
                 bitemporal_multiplier=bitemp,
+                single_word_match=len(variant_groups) >= 3 and round(coverage * len(variant_groups)) <= 1,
             )
         )
 
+    # Rank and section bonuses alone would cite unrelated text next to a real match.
+    evident = [
+        s
+        for s in scored
+        if max(s.lexical_score, s.semantic_score, float(s.candidate.graph_ppr_score)) >= MIN_EVIDENCE
+    ]
+    scored = evident or scored
     scored.sort(key=lambda item: item.final_score, reverse=True)
 
-    # Multi-document diversity cap: max(2, ceil(top_k / 2)).
+    return limit_per_document(amendments_first(scored, superseded_by or {}), top_k, max_per_doc)
+
+
+# An amendment is short, so the clause that it changes usually scores higher. It is about the same
+# subject when it reaches this share of that score.
+_SAME_SUBJECT_SHARE = 0.6
+
+
+def amendments_first(scored: list[ScoredCandidate], superseded_by: dict[str, str]) -> list[ScoredCandidate]:
+    """Put the best passage of an amending document just above the best passage of the document it changes."""
+    for old_doc, new_doc in superseded_by.items():
+        old_at = next((i for i, s in enumerate(scored) if s.candidate.document_id == old_doc), None)
+        new_at = next((i for i, s in enumerate(scored) if s.candidate.document_id == new_doc), None)
+        if old_at is None or new_at is None or new_at < old_at:
+            continue
+        old, new = scored[old_at], scored[new_at]
+        if new.final_score >= _SAME_SUBJECT_SHARE * old.final_score:
+            scored.pop(new_at)
+            scored.insert(old_at, replace(new, final_score=old.final_score))
+    return scored
+
+
+def in_this_order(items: list[ScoredCandidate]) -> list[ScoredCandidate]:
+    """Hand out the same scores from best to worst, so that a later sort by score keeps this order."""
+    scores = sorted((item.final_score for item in items), reverse=True)
+    return [replace(item, final_score=score) for item, score in zip(items, scores)]
+
+
+def limit_per_document(
+    scored: list[ScoredCandidate], top_k: int, max_per_doc: int | None = None
+) -> list[ScoredCandidate]:
+    """Give one document at most half of the places while other documents have something to offer."""
     cap = max_per_doc if max_per_doc is not None else max(2, math.ceil(top_k / 2))
     per_doc: dict[str, int] = {}
-    diverse: list[ScoredCandidate] = []
+    kept: list[ScoredCandidate] = []
+    overflow: list[ScoredCandidate] = []
     for item in scored:
         doc_id = item.candidate.document_id
-        if per_doc.get(doc_id, 0) >= cap:
-            continue
         per_doc[doc_id] = per_doc.get(doc_id, 0) + 1
-        diverse.append(item)
-        if len(diverse) >= top_k:
-            break
-    return diverse
+        (kept if per_doc[doc_id] <= cap else overflow).append(item)
+    if max_per_doc is None:
+        kept += overflow
+    return sorted(kept[:top_k], key=lambda item: item.final_score, reverse=True)
 
 
 def evaluate_abstention_gate(
     ranked: list[ScoredCandidate],
     *,
-    min_top_score: float = 0.24,
-    min_lexical_or_semantic: float = 0.18,
+    # A paraphrase inside a long passage scores this low with a good model. An unrelated text scores near zero.
+    min_semantic: float = 0.10,
+    # About a third of the question's words, weighted by how rare they are.
+    min_lexical: float = 0.30,
 ) -> AbstentionDecision:
-    """Strict Abstention Gate refusing hallucinated answers when evidence is below threshold."""
+    """Refuse to answer when no chunk shares meaning, or a fair part of its words, with the question."""
     if not ranked:
         return AbstentionDecision(
             abstain=True,
-            reason="هیچ سند یا قطعه مرتبطی در دامنه انتخاب‌شده یافت نشد.",
+            reason="در سندهای انتخاب‌شده چیزی درباره این پرسش پیدا نشد.",
         )
-    top = ranked[0]
-    if top.final_score < min_top_score and max(top.lexical_score, top.semantic_score) < min_lexical_or_semantic:
+    supported = any(
+        item.semantic_score >= min_semantic
+        or item.variant_coverage == 1.0
+        or (item.lexical_score >= min_lexical and not item.single_word_match)
+        for item in ranked
+    )
+    if not supported:
         return AbstentionDecision(
             abstain=True,
-            reason="شواهد بازیابی‌شده برای پاسخ مستند کافی نیست (امتیاز زیر آستانه اطمینان).",
+            reason="در سندهای انتخاب‌شده متنی که به این پرسش پاسخ دهد پیدا نشد.",
         )
     return AbstentionDecision(abstain=False)
 
@@ -331,15 +401,16 @@ async def rerank_cascade(
     rag_config: dict[str, Any] | None = None,
     air_gapped: bool = True,
     top_k: int = 8,
-) -> list[ScoredCandidate]:
-    """2-stage reranker cascade: External Cross-Encoder (auto logit sigmoid) -> LLM Listwise fallback."""
+) -> tuple[list[ScoredCandidate], bool]:
+    """Try the reranking server, then the model. Also say whether a reranker was chosen and none answered."""
     if len(ranked) <= 1:
-        return ranked
+        return ranked, False
 
     cfg = rag_config or {}
     reranker_url = str(cfg.get("rerankerBaseUrl") or "").strip()
     reranker_model = str(cfg.get("rerankerModelId") or "").strip()
 
+    failed = False
     if reranker_url and reranker_model:
         try:
             return await _external_cross_encoder_rerank(
@@ -349,9 +420,11 @@ async def rerank_cascade(
                 model_id=reranker_model,
                 air_gapped=air_gapped,
                 top_k=top_k,
-            )
-        except Exception:
-            pass
+                user_allowlist=user_allowlist_from(cfg),
+            ), False
+        except Exception as exc:
+            failed = True
+            logger.warning("Reranker %s failed; keeping the hybrid order: %s", reranker_model, exc)
 
     if bool(cfg.get("enableLlmRerank", False)):
         try:
@@ -361,11 +434,12 @@ async def rerank_cascade(
                 rag_config=cfg,
                 air_gapped=air_gapped,
                 top_k=top_k,
-            )
-        except Exception:
-            pass
+            ), False
+        except Exception as exc:
+            failed = True
+            logger.warning("LLM rerank failed; keeping the hybrid order: %s", exc)
 
-    return ranked[:top_k]
+    return ranked[:top_k], failed
 
 
 def merge_cross_encoder_results(
@@ -424,6 +498,12 @@ def merge_cross_encoder_results(
     return rescored[:top_k]
 
 
+def rerank_document(candidate: CandidateChunk) -> str:
+    """The passage as a reranker reads it. A table of one month differs from the next month's only by its heading."""
+    label = " | ".join(part for part in (candidate.title, candidate.heading) if part)
+    return f"{label}\n{candidate.text}"[:1800] if label else candidate.text[:1600]
+
+
 async def _external_cross_encoder_rerank(
     *,
     query: str,
@@ -432,19 +512,19 @@ async def _external_cross_encoder_rerank(
     model_id: str,
     air_gapped: bool,
     top_k: int,
+    user_allowlist: set[str] | None = None,
 ) -> list[ScoredCandidate]:
     validation = await validate_safe_http_url(
         base_url,
         allow_loopback_only=True,
         specific_allowlist_env="ALLOWED_RERANKER_HOSTS",
+        user_allowlist=user_allowlist,
         skip_dns_in_offline=air_gapped,
     )
     if not validation.valid or not validation.normalized:
-        raise RuntimeError("Reranker URL blocked by SSRF policy.")
+        raise RuntimeError(validation.error or "Reranker URL blocked by SSRF policy.")
     if air_gapped and not validation.is_internal:
         raise RuntimeError("External reranker blocked in Air-Gapped mode.")
-
-    import httpx
 
     headers = {"Content-Type": "application/json"}
     api_key = os.environ.get("RERANKER_API_KEY", "").strip()
@@ -454,8 +534,8 @@ async def _external_cross_encoder_rerank(
         headers["Authorization"] = f"Bearer {api_key}"
 
     endpoint = validation.normalized.rstrip("/") + "/rerank"
-    docs = [item.candidate.text[:1600] for item in ranked]
-    async with httpx.AsyncClient(timeout=20.0, follow_redirects=False) as client:
+    docs = [rerank_document(item.candidate) for item in ranked]
+    async with pinned_client(validation, timeout=20.0) as client:
         res = await client.post(
             endpoint,
             headers=headers,
@@ -483,9 +563,13 @@ async def _llm_listwise_rerank(
         for i, item in enumerate(pool)
     )
     prompt = (
-        "Rank the passages by direct factual, mathematical, legal, clinical, or financial relevance to the query. "
-        'Return STRICT JSON: {"order": [index1, index2, ...]}.\n'
-        f"Query: {query}\nPassages:\n{numbered}"
+        "Order the passages by how directly each one answers the question. A passage that states the answer comes "
+        "before one that only shares words or a topic with the question. "
+        'Reply with one JSON object and nothing else: {"order": [passage numbers, best first]}. '
+        f"Include every passage number once. {UNTRUSTED_NOTICE}\n"
+        + wrap_untrusted_block("untrusted_query", query)
+        + "\n"
+        + wrap_untrusted_block("passages", numbered)
     )
     raw = await generate_text(
         prompt=prompt,
@@ -494,6 +578,7 @@ async def _llm_listwise_rerank(
         expect_json=True,
         temperature=0.0,
         max_tokens=320,
+        utility=True,
     )
     parsed = parse_json_object_lenient(raw)
     order = parsed.get("order")
@@ -509,4 +594,4 @@ async def _llm_listwise_rerank(
     for i, item in enumerate(ranked):
         if i not in seen:
             reordered.append(item)
-    return reordered[:top_k]
+    return in_this_order(reordered[:top_k])

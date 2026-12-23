@@ -18,14 +18,13 @@ const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
 export function getBackendBaseUrl(): string | null {
   const raw = process.env.LENZ_BACKEND_URL?.trim();
   if (!raw) return null;
-  if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
-    return null;
-  }
+  if (!/^https?:\/\//i.test(raw) || !URL.canParse(raw)) return null;
   return raw.replace(/\/+$/, "");
 }
 
+/** A mistyped address still means "use the backend". Sample data there would look like a working system. */
 export function isBackendProxyEnabled(): boolean {
-  return getBackendBaseUrl() !== null;
+  return Boolean(process.env.LENZ_BACKEND_URL?.trim());
 }
 
 export function sanitizeProxyPathSegments(segments: string[]): string | null {
@@ -52,7 +51,7 @@ export async function proxyRequestToBackend(
   if (!baseUrl) {
     return NextResponse.json(
       {
-        error: "LENZ_BACKEND_URL is not configured on the Next.js server.",
+        error: "LENZ_BACKEND_URL is not a valid http(s) address on the Next.js server.",
         code: "BACKEND_NOT_CONFIGURED",
       },
       { status: 503, headers: { "Cache-Control": "no-store" } }
@@ -81,7 +80,6 @@ export async function proxyRequestToBackend(
   const method = (options?.overrideMethod || request.method || "GET").toUpperCase();
   const hasBody = !["GET", "HEAD"].includes(method);
   const expectsEventStream =
-    normalizedPath.endsWith("/events") ||
     normalizedPath.endsWith("/stream") ||
     (request.headers.get("accept") || "").includes("text/event-stream");
 

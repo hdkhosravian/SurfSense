@@ -1,8 +1,7 @@
-# Base UI in the desktop frontend
+# Base UI
 
-`lenz_local/frontend` builds its `components/ui/` on Base UI (shadcn
-`base-nova`). `www` is still on Radix (`new-york`): none of this
-applies there.
+The components in `components/ui/` use Radix, so none of this applies to them.
+It is for a component that moves to Base UI.
 
 These are the rules that compile fine and still break. Check
 `node_modules/@base-ui/react/**/*.d.ts` or its `docs/` for anything else.

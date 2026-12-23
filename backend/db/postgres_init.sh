@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs once on fresh Postgres 17 volume creation to provision least-privilege NOBYPASSRLS roles.
+# Runs once on fresh Postgres volume creation to provision least-privilege NOBYPASSRLS roles.
 set -e
 
 WORKER_USER="${LENZ_WORKER_DB_USER:-lenz_worker}"

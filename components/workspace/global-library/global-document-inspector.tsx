@@ -4,13 +4,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
+  Download,
   EyeOff,
   FolderInput,
   Globe,
   Hash,
   Lock,
   Pencil,
-  Share2,
   ShieldCheck,
   Trash2,
   X,
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { DocumentStructureInspector } from "@/components/workspace/document-structure-inspector";
+import type { ActionResult } from "@/components/workspace/hooks/use-documents-slice";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { FormatIcon } from "@/components/workspace/format-icon";
 import { buildFolderTree, flattenFolderTree } from "@/lib/directory-tree";
@@ -29,6 +30,7 @@ import {
   isGlobalFolderSharedToWorkspaces,
   resolveEffectiveFolderPolicy,
 } from "@/lib/global-library/policy-engine";
+import { persianDateTime } from "@/lib/persian-date";
 import { formatBytesPersian, toPersianDigits } from "@/lib/research-engine";
 import type {
   GlobalLibraryState,
@@ -41,14 +43,15 @@ interface GlobalDocumentInspectorProps {
   globalLibrary: GlobalLibraryState;
   workspaces: WorkspaceRecord[];
   onClose?: () => void;
-  onRenameDocument: (docId: string, newTitle: string) => { ok: boolean; error?: string };
+  onRenameDocument: (docId: string, newTitle: string) => Promise<ActionResult>;
   onMoveDocument: (
     docId: string,
     targetFolderId: string | null
-  ) => { ok: boolean; error?: string };
+  ) => Promise<ActionResult>;
   onToggleLegalHold: (docId: string) => Promise<boolean>;
-  onTrashDocument: (docId: string) => { ok: boolean; error?: string };
-  onShareDocument?: (doc: SourceDocument) => void;
+  onTrashDocument: (docId: string) => Promise<ActionResult>;
+  onDownloadDocument: (doc: SourceDocument) => Promise<void>;
+  onReindexDocument: (docId: string) => Promise<void>;
 }
 
 /** Right-side detail panel for a Global Library document with Workspace Usage Matrix and Legal Hold controls. */
@@ -61,7 +64,8 @@ export function GlobalDocumentInspector({
   onMoveDocument,
   onToggleLegalHold,
   onTrashDocument,
-  onShareDocument,
+  onDownloadDocument,
+  onReindexDocument,
 }: GlobalDocumentInspectorProps) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
@@ -132,8 +136,8 @@ export function GlobalDocumentInspector({
     (w) => w.status === "active"
   ).length;
 
-  const handleCommitRename = () => {
-    const res = onRenameDocument(doc.id, renameDraft);
+  const handleCommitRename = async () => {
+    const res = await onRenameDocument(doc.id, renameDraft);
     if (res.ok) setIsRenaming(false);
   };
 
@@ -160,7 +164,7 @@ export function GlobalDocumentInspector({
                 value={renameDraft}
                 onChange={(e) => setRenameDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") handleCommitRename();
+                  if (e.key === "Enter") void handleCommitRename();
                   if (e.key === "Escape") setIsRenaming(false);
                 }}
                 className="h-8 text-xs"
@@ -171,7 +175,7 @@ export function GlobalDocumentInspector({
                 size="sm"
                 variant="outline"
                 className="h-8 px-2"
-                onClick={handleCommitRename}
+                onClick={() => void handleCommitRename()}
                 aria-label="ذخیره نام جدید"
               >
                 <Check className="h-3.5 w-3.5" />
@@ -218,7 +222,7 @@ export function GlobalDocumentInspector({
             </span>
             <span>·</span>
             <span className="persian-nums tabular-nums">
-              {toPersianDigits(doc.chunks.length)} قطعه
+              {toPersianDigits(doc.chunkCount ?? doc.chunks.length)} قطعه
             </span>
             {isStaging && (
               <>
@@ -233,19 +237,16 @@ export function GlobalDocumentInspector({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {onShareDocument && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 px-2.5 text-xs"
-              onClick={() => onShareDocument(doc)}
-              aria-label={`اشتراک‌گذاری سند ${doc.title}`}
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              <span>اشتراک‌گذاری</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 px-2.5"
+            onClick={() => void onDownloadDocument(doc)}
+            aria-label={`دریافت فایل ${doc.title}`}
+          >
+            <Download className="h-3.5 w-3.5" />
+          </Button>
           {onClose && (
             <Button
               type="button"
@@ -278,7 +279,7 @@ export function GlobalDocumentInspector({
                 value={doc.folderId ?? "__root__"}
                 disabled={isReadOnly}
                 onChange={(e) =>
-                  onMoveDocument(
+                  void onMoveDocument(
                     doc.id,
                     e.target.value === "__root__" ? null : e.target.value
                   )
@@ -362,7 +363,7 @@ export function GlobalDocumentInspector({
                 size="sm"
                 variant="outline"
                 disabled={isProtectedFromDelete}
-                onClick={() => onTrashDocument(doc.id)}
+                onClick={() => void onTrashDocument(doc.id)}
                 className="h-7 gap-1.5 text-xs text-destructive hover:text-destructive whitespace-nowrap"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -426,11 +427,20 @@ export function GlobalDocumentInspector({
                 {doc.supersedesDocId && (
                   <span>· جایگزین نسخه پیشین: {doc.supersedesDocId}</span>
                 )}
-                <span>· آخرین به‌روزرسانی: {doc.updatedAt}</span>
+                <span>· آخرین به‌روزرسانی: {persianDateTime(doc.updatedAt)}</span>
               </div>
             </div>
 
-            <DocumentStructureInspector doc={doc} />
+            {doc.status === "failed" && (
+              <p role="alert" className="text-xs text-destructive leading-relaxed">
+                {doc.errorReason || "پردازش سند ناموفق بود."}
+              </p>
+            )}
+            <DocumentStructureInspector
+              doc={doc}
+              isReindexing={doc.status === "indexing"}
+              onReindexDocument={onReindexDocument}
+            />
           </div>
         </div>
       </ScrollArea>

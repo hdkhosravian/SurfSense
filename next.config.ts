@@ -2,19 +2,21 @@ import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-// Iframe-compatible Content-Security-Policy (intentionally omits frame-ancestors 'none'
-// and X-Frame-Options so preview embedding works while blocking unsafe plugins, objects, and base-uri hijacking).
+// Only this site may show the app in a frame: another site that framed it could lay its own page over the
+// buttons of a signed-in person. Inline scripts stay allowed because Next.js writes them without a nonce.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "form-action 'self'",
-  `script-src 'self' 'unsafe-inline' ${isProduction ? "" : "'unsafe-eval' "}https://apis.google.com https://www.gstatic.com https://www.google.com https://www.recaptcha.net`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  `connect-src 'self' ${isProduction ? "" : "ws: wss: "}https://*.googleapis.com wss://*.googleapis.com https://apis.google.com https://accounts.google.com https://*.firebaseio.com https://*.firebaseapp.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://firestore.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com https://www.recaptcha.net wss://*.firebaseio.com`,
-  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://www.recaptcha.net",
+  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self'${isProduction ? "" : " ws: wss:"}`,
+  "frame-src 'self'",
+  "frame-ancestors 'self'",
 ].join("; ");
 
 const nextConfig: NextConfig = {
@@ -22,7 +24,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   experimental: {
-    optimizePackageImports: ["lucide-react", "motion", "firebase", "sonner"],
+    optimizePackageImports: ["lucide-react", "motion", "sonner"],
   },
   turbopack: {},
   images: {
@@ -44,6 +46,10 @@ const nextConfig: NextConfig = {
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
+          },
+          {
+            key: "X-Frame-Options",
+            value: "SAMEORIGIN",
           },
           {
             key: "X-DNS-Prefetch-Control",

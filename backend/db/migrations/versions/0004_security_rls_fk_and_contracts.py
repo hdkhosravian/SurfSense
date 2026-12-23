@@ -1,7 +1,7 @@
 """Harden RLS policies, close access_grants privilege escalation, fix collaborator RLS & indexes, add FKs and user_connections.
 
-Revision ID: 0004_security_rls_fk_and_contracts
-Revises: 0003_native_auth_rbac_settings_mcp
+Revision ID: 0004_security_rls
+Revises: 0003_native_auth
 Create Date: 2026-12-18
 """
 
@@ -12,8 +12,8 @@ import re
 
 from alembic import op
 
-revision = "0004_security_rls_fk_and_contracts"
-down_revision = "0003_native_auth_rbac_settings_mcp"
+revision = "0004_security_rls"
+down_revision = "0003_native_auth"
 branch_labels = None
 depends_on = None
 

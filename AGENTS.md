@@ -41,4 +41,4 @@ python scripts/check_docs.py                      # after editing docs/
 
 ## Skills
 
-Skills live in `.agents/skills/`; `.claude/skills` is a symlink to it. `frontend-workflow` and `shadcn` were written for an app that has been removed, so check their paths first.
+Skills live in `.agents/skills/`; `.claude/skills` is a symlink to it.

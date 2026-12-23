@@ -35,24 +35,23 @@ function makeGrant(
     memberUid: "collab_1",
     memberEmail: "collab@example.com",
     memberName: "Collab",
-    containerType: "workspace",
     workspaceId: "ws_1",
+    workspaceName: "فضای آزمون",
     targetLabel: "target",
     role: "editor",
     effect: "allow",
     status: "accepted",
-    wrappedSharedDek: null,
+    expiresAt: null,
     createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: "2026-01-01T00:00:00Z",
     ...overrides,
   };
 }
 
 const folders: FolderItem[] = [
-  { id: "f_root", name: "حقوقی", parentId: null, allowUploads: true },
-  { id: "f_ok", name: "عمومی", parentId: "f_root", allowUploads: true },
-  { id: "f_secret", name: "محرمانه", parentId: "f_root", allowUploads: true },
-  { id: "f_other", name: "مالی", parentId: null, allowUploads: true },
+  { id: "f_root", name: "حقوقی", description: "", parentId: null, allowUploads: true },
+  { id: "f_ok", name: "عمومی", description: "", parentId: "f_root", allowUploads: true },
+  { id: "f_secret", name: "محرمانه", description: "", parentId: "f_root", allowUploads: true },
+  { id: "f_other", name: "مالی", description: "", parentId: null, allowUploads: true },
 ];
 
 const workspace: WorkspaceRecord & { ownerId: string } = {
@@ -91,13 +90,16 @@ const workspace: WorkspaceRecord & { ownerId: string } = {
 };
 
 const callerGlobalLib: GlobalLibraryState = {
+  id: "global_library",
+  quotaLimitBytes: 1024 ** 3,
   name: "کتابخانه من",
   description: "",
   updatedAt: "2026-01-01T00:00:00Z",
   folders: [
-    { id: "gf_shared", name: "قوانین", parentId: null, allowUploads: true },
+    { id: "gf_shared", name: "قوانین", description: "", parentId: null, allowUploads: true },
     {
       id: "gf_staging",
+      description: "",
       name: "پیش‌نویس خصوصی",
       parentId: null,
       allowUploads: true,

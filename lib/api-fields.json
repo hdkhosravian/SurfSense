@@ -1,0 +1,405 @@
+{
+  "PATCH /access/grants/{grant_id}": [
+    "effect",
+    "expiresInHours",
+    "role"
+  ],
+  "PATCH /auth/me": [
+    "displayName"
+  ],
+  "PATCH /connections/{conn_id}": [
+    "baseUrl",
+    "enabled",
+    "kind",
+    "modelsCount",
+    "name",
+    "status",
+    "workspaceId"
+  ],
+  "PATCH /domains/profiles/{profile_id}": [
+    "config",
+    "description",
+    "englishName",
+    "name"
+  ],
+  "PATCH /global-library": [
+    "folders",
+    "foldersVersion"
+  ],
+  "PATCH /global-library/documents/{document_id}": [
+    "folderId",
+    "preventDelete",
+    "title"
+  ],
+  "PATCH /job-packs/{pack_id}": [
+    "description",
+    "domainKey",
+    "domains",
+    "enabled",
+    "kind",
+    "name",
+    "prompts",
+    "rules",
+    "scope"
+  ],
+  "PATCH /mcp/servers/{server_id}": [
+    "allowedToolNames",
+    "authHeader",
+    "description",
+    "enabled",
+    "name",
+    "url",
+    "workspaceId"
+  ],
+  "PATCH /questionnaires/{row_id}": [
+    "answer",
+    "confirmed",
+    "detail",
+    "needsReview"
+  ],
+  "PATCH /redline/{clause_id}": [
+    "comment",
+    "decision",
+    "internalNote",
+    "proposedText",
+    "rationale",
+    "riskLevel",
+    "status"
+  ],
+  "PATCH /settings/egress-hosts/{rule_id}": [
+    "allowed",
+    "category",
+    "enabled",
+    "label",
+    "purpose"
+  ],
+  "PATCH /studio/{artifact_id}": [
+    "title"
+  ],
+  "PATCH /workspaces/{workspace_id}": [
+    "airGapped",
+    "description",
+    "domainKey",
+    "domainProfile",
+    "folders",
+    "foldersVersion",
+    "globalLibraryPolicy",
+    "name",
+    "promptConfig",
+    "ragConfig",
+    "scaffoldDefaultFolders",
+    "scope"
+  ],
+  "PATCH /workspaces/{workspace_id}/documents/{document_id}": [
+    "folderId",
+    "rawText",
+    "summary",
+    "title"
+  ],
+  "POST /access/grants": [
+    "effect",
+    "expiresInHours",
+    "memberEmail",
+    "role",
+    "targetId",
+    "targetType",
+    "workspaceId"
+  ],
+  "POST /access/share-links": [
+    "expiresInHours",
+    "maxUses",
+    "password",
+    "role",
+    "targetId",
+    "targetLabel",
+    "targetType",
+    "workspaceId"
+  ],
+  "POST /access/share-links/redeem": [
+    "password",
+    "token"
+  ],
+  "POST /auth/bootstrap-admin": [
+    "displayName",
+    "email",
+    "password"
+  ],
+  "POST /auth/change-password": [
+    "currentPassword",
+    "newPassword"
+  ],
+  "POST /auth/login": [
+    "email",
+    "password"
+  ],
+  "POST /auth/reauth": [
+    "password"
+  ],
+  "POST /auth/register": [
+    "displayName",
+    "email",
+    "password"
+  ],
+  "POST /connections": [
+    "baseUrl",
+    "enabled",
+    "kind",
+    "modelsCount",
+    "name",
+    "status",
+    "workspaceId"
+  ],
+  "POST /connections/probe-embedding": [
+    "airGapped",
+    "baseUrl",
+    "dimensions",
+    "documentPrefix",
+    "modelId",
+    "queryPrefix",
+    "runnerKind",
+    "sendDimensionsParam",
+    "workspaceId"
+  ],
+  "POST /connections/test": [
+    "airGapped",
+    "apiKey",
+    "baseUrl",
+    "kind",
+    "workspaceId"
+  ],
+  "POST /domains/profiles": [
+    "baseDomainKey",
+    "config",
+    "description",
+    "englishName",
+    "name",
+    "persona",
+    "safetyNotice",
+    "terminology"
+  ],
+  "POST /domains/prompts/preview": [
+    "domainKey",
+    "domainProfileOverride",
+    "sampleVariables",
+    "stage",
+    "systemPrompt",
+    "userTemplate",
+    "workspaceId"
+  ],
+  "POST /global-library/promote": [
+    "documentId",
+    "targetFolderId",
+    "workspaceId"
+  ],
+  "POST /ingestion/documents/{document_id}/retry-sections": [
+    "sectionIds"
+  ],
+  "POST /ingestion/indexes/activate": [
+    "baseUrl",
+    "cosineFloor",
+    "dimensions",
+    "documentPrefix",
+    "indexId",
+    "label",
+    "modelId",
+    "queryPrefix",
+    "runnerKind",
+    "sendDimensionsParam"
+  ],
+  "POST /ingestion/text": [
+    "airGapped",
+    "customTags",
+    "domainKey",
+    "folderId",
+    "format",
+    "isGlobal",
+    "isRedactedForServer",
+    "ragConfig",
+    "rawText",
+    "sourceUrl",
+    "subjectRef",
+    "supersedesDocId",
+    "title",
+    "workspaceId"
+  ],
+  "POST /job-packs": [
+    "description",
+    "domainKey",
+    "domains",
+    "enabled",
+    "kind",
+    "name",
+    "prompts",
+    "rules",
+    "scope",
+    "version"
+  ],
+  "POST /mcp/servers": [
+    "allowedToolNames",
+    "authHeader",
+    "description",
+    "enabled",
+    "name",
+    "url",
+    "workspaceId"
+  ],
+  "POST /mcp/servers/{server_id}/invoke": [
+    "arguments",
+    "toolName",
+    "workspaceId"
+  ],
+  "POST /mcp/servers/{server_id}/sync-tools": [
+    "workspaceId"
+  ],
+  "POST /questionnaires/run": [
+    "airGapped",
+    "includeGlobalLibrary",
+    "questions",
+    "ragConfig",
+    "workspaceId"
+  ],
+  "POST /redline/analyze": [
+    "airGapped",
+    "contractDocId",
+    "documentId",
+    "jobPackIds",
+    "playbookDocId",
+    "playbookGuidance",
+    "ragConfig",
+    "workspaceId"
+  ],
+  "POST /research/query": [
+    "airGapped",
+    "history",
+    "includeGlobalLibrary",
+    "mentionedDocIds",
+    "mentionedDocTitles",
+    "mentionedFolderIds",
+    "mentionedFolderPaths",
+    "query",
+    "ragConfig",
+    "replaceLast",
+    "threadId",
+    "workspaceId"
+  ],
+  "POST /research/stream": [
+    "airGapped",
+    "history",
+    "includeGlobalLibrary",
+    "mentionedDocIds",
+    "mentionedDocTitles",
+    "mentionedFolderIds",
+    "mentionedFolderPaths",
+    "query",
+    "ragConfig",
+    "replaceLast",
+    "threadId",
+    "workspaceId"
+  ],
+  "POST /settings/egress-hosts": [
+    "allowed",
+    "category",
+    "enabled",
+    "host",
+    "hostPattern",
+    "label",
+    "purpose"
+  ],
+  "POST /studio/generate": [
+    "airGapped",
+    "instructions",
+    "kind",
+    "ragConfig",
+    "sourceDocIds",
+    "title",
+    "workspaceId"
+  ],
+  "POST /transforms/run": [
+    "documentIds",
+    "operation",
+    "outputTitle",
+    "pageEnd",
+    "pageStart",
+    "watermarkText",
+    "workspaceId"
+  ],
+  "POST /vault/audit-events": [
+    "eventType",
+    "severity",
+    "summary",
+    "workspaceId"
+  ],
+  "POST /web-import/fetch": [
+    "airGapped",
+    "preferredLanguages",
+    "url",
+    "workspaceId"
+  ],
+  "POST /web-import/search": [
+    "airGapped",
+    "limit",
+    "query",
+    "workspaceId"
+  ],
+  "POST /workspaces": [
+    "airGapped",
+    "description",
+    "domainKey",
+    "domainProfile",
+    "folders",
+    "globalLibraryPolicy",
+    "id",
+    "name",
+    "promptConfig",
+    "ragConfig",
+    "scaffoldDefaultFolders",
+    "scope",
+    "vaultEnabled",
+    "vaultServerIndexingOptIn"
+  ],
+  "POST /workspaces/directories/action": [
+    "action",
+    "allowUploads",
+    "deleteMode",
+    "description",
+    "fileName",
+    "folderId",
+    "format",
+    "isGlobal",
+    "name",
+    "parentId",
+    "policy",
+    "sizeBytes",
+    "workspaceId"
+  ],
+  "PUT /domains/prompts/{stage}": [
+    "domainKey",
+    "isActive",
+    "systemPrompt",
+    "userTemplate",
+    "workspaceId"
+  ],
+  "PUT /research/threads": [
+    "id",
+    "includeGlobalLibrary",
+    "title",
+    "workspaceId"
+  ],
+  "PUT /settings": [
+    "airGapped",
+    "modelEndpoints",
+    "ragConfig",
+    "reduceMotion",
+    "searxUrl",
+    "selectedModelsBySlot"
+  ],
+  "PUT /vault/keyring": [
+    "expectedVersion",
+    "keyring",
+    "rotate"
+  ],
+  "PUT /vault/workspaces/{workspace_id}/indexing-policy": [
+    "vaultEnabled",
+    "vaultServerIndexingOptIn"
+  ]
+}

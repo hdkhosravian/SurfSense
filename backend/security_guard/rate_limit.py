@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import time
 import uuid
 from collections import deque
 from dataclasses import dataclass
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # Atomic sliding-window check-and-record Lua script to eliminate multi-pipeline races.
 # KEYS[1] = sorted set key
@@ -55,15 +58,16 @@ class RateLimiter:
     def __init__(self, redis_client: Any | None = None, max_memory_buckets: int = 8192) -> None:
         self._redis = redis_client
         self._max_memory_buckets = max_memory_buckets
+        # The window of each bucket: a bucket is over only when its own window has passed.
+        self._windows: dict[str, int] = {}
         self._buckets: dict[str, deque[float]] = {}
 
     async def check(self, key: str, limit: int, window_seconds: int) -> RateLimitResult:
         if self._redis is not None:
             try:
                 return await self._check_redis(key, limit, window_seconds)
-            except Exception:
-                # Degrade gracefully to local memory limiter if Redis is transiently unreachable.
-                pass
+            except Exception as exc:
+                logger.warning("Redis is away, so this process counts requests by itself: %s", type(exc).__name__)
         return self._check_memory(key, limit, window_seconds)
 
     async def _check_redis(self, key: str, limit: int, window_seconds: int) -> RateLimitResult:
@@ -89,20 +93,29 @@ class RateLimiter:
             retry_after_sec=retry_after,
         )
 
+    def _forget(self, key: str) -> None:
+        self._buckets.pop(key, None)
+        self._windows.pop(key, None)
+
     def _check_memory(self, key: str, limit: int, window_seconds: int) -> RateLimitResult:
         now = time.monotonic()
         cutoff = now - window_seconds
 
         if len(self._buckets) >= self._max_memory_buckets and key not in self._buckets:
-            # First drop idle/expired buckets; only then evict the least-recently-active key.
-            expired_keys = [k for k, dq in self._buckets.items() if not dq or dq[-1] <= cutoff]
+            # First drop the buckets whose own window has passed; a request with a short window must not
+            # reset a ten-minute count. Only then evict the bucket that is nearest to its end.
+            expired_keys = [
+                k for k, dq in self._buckets.items() if not dq or dq[-1] <= now - self._windows.get(k, window_seconds)
+            ]
             for k in expired_keys:
-                self._buckets.pop(k, None)
+                self._forget(k)
             if len(self._buckets) >= self._max_memory_buckets:
-                lru_key = min(self._buckets.items(), key=lambda item: item[1][-1] if item[1] else 0.0)[0]
-                self._buckets.pop(lru_key, None)
+                self._forget(
+                    min(self._buckets, key=lambda k: self._buckets[k][-1] + self._windows.get(k, window_seconds))
+                )
 
         bucket = self._buckets.setdefault(key, deque())
+        self._windows[key] = window_seconds
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
 

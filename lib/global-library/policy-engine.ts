@@ -10,9 +10,7 @@ import {
   getSubtreeFolderIds,
 } from "../directory-tree";
 
-export const GLOBAL_LIBRARY_DEK_ID = "__global_library__";
-export const GLOBAL_LIBRARY_DOC_ID = "main";
-export const DEFAULT_GLOBAL_QUOTA_BYTES = 250 * 1024 * 1024; // 250 MB
+export const GLOBAL_LIBRARY_DEK_ID = "__global_library__";export const DEFAULT_GLOBAL_QUOTA_BYTES = 250 * 1024 * 1024; // 250 MB
 export const MAX_GLOBAL_FOLDERS = 150;
 export const MAX_GLOBAL_DOCUMENTS = 300;
 export const SYSTEM_MAX_SINGLE_FILE_MB = 50;
@@ -86,13 +84,6 @@ export interface GlobalMutationValidationResult {
   code?: "FOLDER_NOT_FOUND" | "DIRECTORY_READ_ONLY" | "LEGAL_HOLD_ACTIVE";
   reason?: string;
 }
-
-export interface DuplicateMatchResult {
-  matched: boolean;
-  location?: "active" | "trash";
-  document?: SourceDocument;
-}
-
 export interface GlobalStorageStats {
   activeBytes: number;
   trashedBytes: number;
@@ -525,50 +516,7 @@ export function evaluateGlobalMutationPolicy(
   }
 
   return { allowed: true, status: 200 };
-}
-
-/** Computes a lowercase SHA-256 hex digest using Web Crypto (works in browser and Node 19+). */
-export async function computeSha256Hex(
-  input: string | Uint8Array
-): Promise<string> {
-  const bytes =
-    typeof input === "string" ? new TextEncoder().encode(input) : input;
-  const copy = new ArrayBuffer(bytes.byteLength);
-  new Uint8Array(copy).set(bytes);
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", copy);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-/** Checks active documents first, then Recycle Bin, for an identical SHA-256 content fingerprint. */
-export function findDuplicateBySha256(
-  sha256: string | undefined,
-  activeDocuments: SourceDocument[],
-  trashedDocuments: SourceDocument[]
-): DuplicateMatchResult {
-  if (!sha256) return { matched: false };
-  const normalized = sha256.trim().toLowerCase();
-  if (normalized.length < 16) return { matched: false };
-
-  const activeHit = activeDocuments.find(
-    (d) => d.contentSha256?.toLowerCase() === normalized
-  );
-  if (activeHit) {
-    return { matched: true, location: "active", document: activeHit };
-  }
-
-  const trashHit = trashedDocuments.find(
-    (d) => d.contentSha256?.toLowerCase() === normalized
-  );
-  if (trashHit) {
-    return { matched: true, location: "trash", document: trashHit };
-  }
-
-  return { matched: false };
-}
-
-/** Returns whether a global folder (and its inheriting ancestors) shares files to workspaces. */
+}/** Returns whether a global folder (and its inheriting ancestors) shares files to workspaces. */
 export function isGlobalFolderSharedToWorkspaces(
   folderId: string | null,
   folders: FolderItem[]

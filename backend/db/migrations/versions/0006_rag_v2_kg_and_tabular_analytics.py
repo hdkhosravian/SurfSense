@@ -1,7 +1,7 @@
 """Add PostgreSQL-native Knowledge Graph tables (kg_entities, kg_edges, kg_entity_chunks, kg_cross_refs) and tabular analytics columns with strict RLS.
 
-Revision ID: 0006_rag_v2_kg_and_tabular_analytics
-Revises: 0005_folder_file_rbac_and_share_targets
+Revision ID: 0006_rag_v2_kg
+Revises: 0005_folder_file_rbac
 Create Date: 2026-12-18
 """
 
@@ -12,8 +12,8 @@ import re
 
 from alembic import op
 
-revision = "0006_rag_v2_kg_and_tabular_analytics"
-down_revision = "0005_folder_file_rbac_and_share_targets"
+revision = "0006_rag_v2_kg"
+down_revision = "0005_folder_file_rbac"
 branch_labels = None
 depends_on = None
 

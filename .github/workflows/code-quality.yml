@@ -1,9 +1,6 @@
 name: Code Quality Checks
 
-# Checks that belong to no product, on every PR: file hygiene, docs and
-# secrets. A PR touching only docs/, .github/ or scripts/ starts neither
-# product workflow, so these must not live in one. Each product lints, scans
-# and tests itself in its own workflow, such as desktop-tests.yml.
+# File hygiene, docs and secrets, on every pull request. Code is tested in tests.yml.
 
 on:
   pull_request:
@@ -13,6 +10,10 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+# The checks only read the code. Without this line a job gets whatever the repository's default allows.
+permissions:
+  contents: read
 
 jobs:
   file-quality:
@@ -33,7 +34,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Install pre-commit
         run: pip install pre-commit
@@ -46,8 +47,6 @@ jobs:
           restore-keys: |
             pre-commit-
 
-      # Named, not skipped around, so a hook added for one product never runs
-      # here. Each product lints and scans its own code in its own workflow.
       - name: Run file quality checks on changed files
         env:
           HOOKS: check-yaml check-json check-toml check-merge-conflict check-added-large-files debug-statements check-case-conflict check-docs
@@ -84,7 +83,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Install pre-commit
         run: pip install pre-commit
@@ -97,8 +96,6 @@ jobs:
           restore-keys: |
             pre-commit-security-
 
-      # Secrets are a leak wherever they land, so this scans every PR. bandit
-      # is per product: desktop-tests.yml runs its own.
       - name: Scan changed files for secrets
         run: |
           if git show-ref --verify --quiet refs/heads/${{ github.base_ref }}; then

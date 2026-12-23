@@ -6,6 +6,7 @@ import os
 import re
 import uuid
 from collections.abc import AsyncIterator
+from typing import Any
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
@@ -20,6 +21,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from blob_store.protocol import BlobNotFoundError
 from rag_core.llm_client import LlmClientError
+from security_guard.client_address import client_address
 
 # Routes whose bodies may carry passwords, Vault passphrases, or auth tokens.
 _REDACTED_PREFIXES = ("/api/v2/",)
@@ -38,35 +40,41 @@ def _allowed_origins() -> list[str]:
     return origins
 
 
-def _rate_bucket_for_path(path: str) -> tuple[str, int, int] | None:
+def _rate_bucket_for_path(path: str, method: str = "POST") -> tuple[str, int, int] | None:
     """Return (bucket, max_requests, window_seconds) for /api/v2/* routes."""
     if not path.startswith("/api/v2/") or path in {"/api/v2/system/status", "/api/v2/auth/bootstrap-status"}:
         return None
-    if path in {"/api/v2/auth/login", "/api/v2/auth/register", "/api/v2/auth/bootstrap-admin", "/api/v2/auth/reauth"}:
+    if path in {
+        "/api/v2/auth/login",
+        "/api/v2/auth/register",
+        "/api/v2/auth/bootstrap-admin",
+        "/api/v2/auth/reauth",
+        "/api/v2/auth/change-password",
+    }:
         return ("auth_sensitive", 15, 60)
     if "/share-links/redeem" in path:
         return ("share_redeem", 15, 60)
     if "/ingestion/upload" in path or "/transforms/" in path or "/job-packs/install" in path:
         return ("heavy_io", 30, 60)
-    if "/research/" in path or "/studio/" in path or "/redline/" in path or "/questionnaires/" in path or "/mcp/" in path:
+    # Only POST starts a model; reading a list or confirming a row must not use up that budget.
+    if method == "POST" and ("/research/" in path or "/studio/" in path or "/redline/" in path or "/questionnaires/" in path or "/mcp/" in path):
         return ("ai_compute", 60, 60)
     return ("api_v2", 180, 60)
 
 
-def _extract_client_ip(scope: Scope, headers: Headers) -> str:
-    """Resolve client IP without trusting spoofable leftmost X-Forwarded-For entries."""
-    direct_host = scope["client"][0] if scope.get("client") else "unknown"
-    try:
-        trust_hops = max(0, int(os.environ.get("TRUST_PROXY_HOPS", "0")))
-    except ValueError:
-        trust_hops = 0
-    if trust_hops > 0:
-        xff = headers.get("x-forwarded-for", "")
-        parts = [p.strip() for p in xff.split(",") if p.strip()]
-        if parts:
-            idx = max(0, len(parts) - trust_hops)
-            return parts[idx]
-    return direct_host
+async def limit_subject(fastapi_app: Any, scope: Scope, headers: Headers) -> str:
+    """Who a request counts against: the signed-in account when its token is valid, otherwise the address.
+
+    An address can be forged where no proxy sets it, and one office shares one. An account is neither.
+    """
+    verifier = getattr(getattr(fastapi_app, "state", None), "token_verifier", None)
+    authorization = headers.get("authorization", "")
+    if verifier is not None and authorization[:7].lower() == "bearer ":
+        try:
+            return f"user:{(await verifier.verify(authorization[7:])).uid}"
+        except Exception:
+            pass  # an invalid token is refused later; until then it counts against the address
+    return client_address(scope, headers)
 
 
 class _BodyTooLargeError(Exception):
@@ -108,13 +116,12 @@ class _SecurityAndRateLimitMiddleware:
             await resp(scope, receive, send)
             return
 
-        bucket_spec = _rate_bucket_for_path(path)
+        bucket_spec = _rate_bucket_for_path(path, scope.get("method", "GET"))
         fastapi_app = scope.get("app")
         limiter = getattr(getattr(fastapi_app, "state", None), "rate_limiter", None)
         if bucket_spec is not None and limiter is not None:
             bucket, limit, window_s = bucket_spec
-            client_ip = _extract_client_ip(scope, headers)
-            rate_key = f"{bucket}:{client_ip}"
+            rate_key = f"{bucket}:{await limit_subject(fastapi_app, scope, headers)}"
             decision = await limiter.check(rate_key, limit=limit, window_seconds=window_s)
             if not decision.allowed:
                 resp = JSONResponse(

@@ -115,6 +115,11 @@ const ENTITY_TYPE_LABELS: Record<UniversalEntityType, string> = {
   other: "سایر",
 };
 
+// The model may return a type that is not in the list.
+function entityTypeLabel(type: UniversalEntityType): string {
+  return ENTITY_TYPE_LABELS[type] ?? ENTITY_TYPE_LABELS.other;
+}
+
 const DATE_ROLE_LABELS: Record<TemporalDateRole, string> = {
   effective: "تاریخ اجرا",
   expiry: "انقضا",
@@ -244,7 +249,7 @@ export function DocumentStructureInspector({
       return (
         e.name.toLowerCase().includes(q) ||
         (e.role?.toLowerCase().includes(q) ?? false) ||
-        ENTITY_TYPE_LABELS[e.type].includes(q)
+        entityTypeLabel(e.type).includes(q)
       );
     });
 
@@ -264,10 +269,13 @@ export function DocumentStructureInspector({
     };
   }, [sections, metaSearch]);
 
-  const extractionInfo = formatExtractionStatus(
-    doc.extractionStatus,
-    sections.length > 0
-  );
+  const extractionInfo =
+    doc.status !== "ready"
+      ? {
+          label: doc.status === "failed" ? "نمایه‌سازی ناموفق" : "در حال نمایه‌سازی…",
+          toneClass: "text-muted-foreground",
+        }
+      : formatExtractionStatus(doc.extractionStatus, sections.length > 0);
 
   const toggleSection = (id: string) => {
     setExpandedSectionIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -311,7 +319,7 @@ export function DocumentStructureInspector({
             <span className="text-muted-foreground block">ساختار سلسله‌مراتبی</span>
             <span className="text-foreground font-medium persian-nums block">
               {toPersianDigits(doc.sectionCount ?? sections.length)} بخش والد ·{" "}
-              {toPersianDigits(doc.chunks.length)} قطعه فرزند
+              {toPersianDigits(doc.chunkCount ?? doc.chunks.length)} قطعه فرزند
             </span>
           </div>
 
@@ -398,7 +406,7 @@ export function DocumentStructureInspector({
             جداول ({toPersianDigits(tables.length)})
           </TabsTrigger>
           <TabsTrigger value="chunks" className="text-[11px] px-1.5">
-            قطعات ({toPersianDigits(doc.chunks.length)})
+            قطعات ({toPersianDigits(doc.chunkCount ?? doc.chunks.length)})
           </TabsTrigger>
         </TabsList>
 
@@ -525,7 +533,7 @@ export function DocumentStructureInspector({
                                   >
                                     <span className="font-medium text-foreground">{ent.name}</span>
                                     <span className="text-muted-foreground">
-                                      ({ENTITY_TYPE_LABELS[ent.type]})
+                                      ({entityTypeLabel(ent.type)})
                                     </span>
                                     {ent.role && (
                                       <span className="text-muted-foreground">· {ent.role}</span>
@@ -718,7 +726,7 @@ export function DocumentStructureInspector({
                       )}
                     </div>
                     <span className="text-[10.5px] text-muted-foreground shrink-0 persian-nums">
-                      {ENTITY_TYPE_LABELS[ent.type]}
+                      {entityTypeLabel(ent.type)}
                       {ent.sectionCount > 1
                         ? ` · ${toPersianDigits(ent.sectionCount)} بخش`
                         : ""}

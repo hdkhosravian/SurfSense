@@ -6,7 +6,8 @@ import asyncio
 import re
 from typing import Any
 
-from rag_core.llm_client import generate_text, parse_json_object_lenient
+from rag_core.llm_client import choose_text_model, generate_text, parse_json_object_lenient
+from rag_core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted_block
 from rag_core.unified_chunker import ChunkSection
 from rag_core.zero_norm import extract_temporal_markers
 
@@ -290,20 +291,40 @@ def extract_section_schema_heuristic(
             break
 
     lower = text.lower()
+    whole_words = set(re.findall(r"[^\W\d_]+", lower))
+
+    def named(*keys: str) -> bool:
+        """A short keyword must start a word: «ماده» is inside «آماده», and "hr" inside "three".
+
+        A Persian word takes endings, as in «داروها», so it may go on after the keyword. A Latin keyword or one
+        of two letters must be the whole word.
+        """
+        for key in keys:
+            word = key.strip()
+            if len(word) > 4 or not word.isalpha():
+                found = key in lower
+            elif word.isascii() or len(word) <= 2:
+                found = word in whole_words
+            else:
+                found = any(w.startswith(word) for w in whole_words)
+            if found:
+                return True
+        return False
+
     domains: list[str] = []
-    if any(k in lower for k in ("ماده", "قرارداد", "پیمانکار", "فسخ", "تعهد", "clause", "indemnity", "تبصره")):
+    if named("ماده", "قرارداد", "پیمانکار", "فسخ", "تعهد", "clause", "indemnity", "تبصره"):
         domains.append("legal")
-    if any(k in lower for k in ("ریال", "تومان", "دلار", "درآمد", "سود", "ترازنامه", "حسابداری", "حسابرسی", "مالیات", "بودجه", "بدهکار", "بستانکار", "revenue", "ebitda", "ifrs")):
+    if named("ریال", "تومان", "دلار", "درآمد", "سود", "ترازنامه", "حسابداری", "حسابرسی", "مالیات", "بودجه", "بدهکار", "بستانکار", "revenue", "ebitda", "ifrs"):
         domains.append("finance")
-    if any(k in lower for k in ("حاکمیت شرکتی", "هیئت‌مدیره", "هیئت مدیره", "کمیته حسابرسی", "کمیته ریسک", "مصوبه", "تعارض منافع", "اشخاص وابسته", "اساسنامه", "governance", "board")):
+    if named("حاکمیت شرکتی", "هیئت‌مدیره", "هیئت مدیره", "کمیته حسابرسی", "کمیته ریسک", "مصوبه", "تعارض منافع", "اشخاص وابسته", "اساسنامه", "governance", "board"):
         domains.append("corporate_governance")
-    if any(k in lower for k in ("منابع انسانی", "پرسنل", "کارمند", "قرارداد کار", "حقوق و دستمزد", "مرخصی", "آیین‌نامه انضباطی", "قانون کار", "hr", "payroll", "employee")):
+    if named("منابع انسانی", "پرسنل", "کارمند", "قرارداد کار", "حقوق و دستمزد", "مرخصی", "آیین‌نامه انضباطی", "قانون کار", "hr", "payroll", "employee"):
         domains.append("hr")
-    if any(k in lower for k in ("kpi", "okr", "sla", "مدیریتی", "راهبردی", "بهره‌وری", "پروژه", "sop", "raci", "management", "strategy")):
+    if named("kpi", "okr", "sla", "مدیریتی", "راهبردی", "بهره‌وری", "پروژه", "sop", "raci", "management", "strategy"):
         domains.append("management")
-    if any(k in lower for k in ("بیمار", "دوز", "آزمایش", "درمان", "تشخیص", "دارو", "نسخه", "پزشک", "آلرژی", "فشار خون", "ویزیت", "شرح حال")) or _MEDICAL_ASCII_RE.search(text):
+    if named("بیمار", "دوز", "آزمایش", "درمان", "تشخیص", "دارو", "نسخه", "پزشک", "آلرژی", "فشار خون", "ویزیت", "شرح حال") or _MEDICAL_ASCII_RE.search(text):
         domains.append("medical")
-    if formulas or any(k in lower for k in ("قضیه", "لم ", "اثبات", "برهان", "انتگرال", "مشتق", "ماتریس", "theorem", "lemma", "proof", "\\frac", "\\sum")):
+    if formulas or named("قضیه", "لم ", "اثبات", "برهان", "انتگرال", "مشتق", "ماتریس", "theorem", "lemma", "proof", "\\frac", "\\sum"):
         domains.append("math")
 
     if isinstance(domain_profile, dict):
@@ -364,6 +385,8 @@ async def extract_section_schema(
 ) -> tuple[dict[str, Any], bool]:
     """Extract structured entity/relation/formula/bitemporal/glossary/cross-ref JSON schema for one parent section."""
     heuristic = extract_section_schema_heuristic(section, domain_profile=domain_profile)
+    if (rag_config or {}).get("enableFullSchemaExtraction") is False:
+        return heuristic, True  # switched off in settings, so this is not a failed section
     windowed_text = _build_windowed_section_view(section.text, max_chars=7200)
     domain_name = str((domain_profile or {}).get("name") or "عمومی")
     entity_types = ", ".join(
@@ -388,10 +411,19 @@ async def extract_section_schema(
         "definedTerms (list of {term, definition}), keyClaimsOrEvents (list of strings), "
         "crossReferences (list of explicit references like ماده ۷ / جدول ۳ / مصوبه ۴ / آزمایش ۵), "
         "adaptiveAttributes (object of key->string), "
-        f"sensitivityFlags (list from {sensitivity_list})."
+        f"sensitivityFlags (list from {sensitivity_list}).\n"
+        "Rules:\n"
+        "1. Write sectionSummary, definedTerms, keyClaimsOrEvents and adaptiveAttributes in the language of the text.\n"
+        "2. Copy names, numbers, dates and clause numbers exactly as written. Never translate or transliterate them.\n"
+        "3. sectionSummary: one or two sentences that say what this section establishes, with its parties, amounts "
+        "and dates, in words that a person searching for the subject would use.\n"
+        "4. Use only what the text states. Use an empty list where the text has nothing.\n"
+        f"5. {UNTRUSTED_NOTICE}"
     )
-    system_inst = (system_prompt_override or "").strip() or default_instruction
-    prompt = f"Document: {document_title}\nHeading: {section.heading_path}\nText:\n{windowed_text}"
+    system_inst = "\n\n".join(filter(None, [(system_prompt_override or "").strip(), default_instruction]))
+    prompt = wrap_untrusted_block(
+        "document_section", f"Document: {document_title}\nHeading: {section.heading_path}\nText:\n{windowed_text}"
+    )
     try:
         raw = await generate_text(
             prompt=prompt,
@@ -401,6 +433,7 @@ async def extract_section_schema(
             expect_json=True,
             temperature=0.0,
             max_tokens=1400,
+            utility=True,
         )
         parsed = parse_json_object_lenient(raw)
         if not parsed:
@@ -424,6 +457,10 @@ async def extract_sections_bounded(
     sem = asyncio.Semaphore(max(1, max_concurrency))
     schemas: dict[str, dict[str, Any]] = {}
     failed_ids: list[str] = []
+    # A local model can fail in offline mode too; only "offline and no model" is a normal heuristic result.
+    model_expected = not air_gapped or (
+        choose_text_model(rag_config or {}, air_gapped=True, utility=True).provider != "none"
+    )
 
     async def _worker(sec: ChunkSection) -> None:
         async with sem:
@@ -436,7 +473,7 @@ async def extract_sections_bounded(
                 system_prompt_override=system_prompt_override,
             )
             schemas[sec.section_id] = schema
-            if not used_llm and not air_gapped:
+            if not used_llm and model_expected:
                 failed_ids.append(sec.section_id)
 
     await asyncio.gather(*(_worker(s) for s in sections))
@@ -463,6 +500,8 @@ async def extract_table_schema(
         "footnotes": [],
         "keyTakeaways": [],
     }
+    if (rag_config or {}).get("enableFullSchemaExtraction") is False:
+        return fallback
     domain_name = str((domain_profile or {}).get("name") or "عمومی")
     metric_hints = "، ".join(str(m) for m in ((domain_profile or {}).get("metricKeywords") or [])[:12])
     default_instruction = (
@@ -470,10 +509,15 @@ async def extract_table_schema(
         + (f"Expected metrics/indicators: {metric_hints}. " if metric_hints else "")
         + "Return STRICT JSON with keys: "
         "tablePurpose (string), columnSemantics (list of {column, role, unit, currency}), "
-        "currencies (list), units (list), footnotes (list), keyTakeaways (list)."
+        "currencies (list), units (list), footnotes (list), keyTakeaways (list).\n"
+        "Write tablePurpose, footnotes and keyTakeaways in the language of the headers. Copy column names, units and "
+        f"numbers exactly as written, and state only what the table shows. {UNTRUSTED_NOTICE}"
     )
-    system_inst = (system_prompt_override or "").strip() or default_instruction
-    prompt = f"Document: {document_title} | Sheet: {sheet_name}\nHeaders: {headers}\nSample rows: {sample_rows[:8]}"
+    system_inst = "\n\n".join(filter(None, [(system_prompt_override or "").strip(), default_instruction]))
+    prompt = wrap_untrusted_block(
+        "document_table",
+        f"Document: {document_title} | Sheet: {sheet_name}\nHeaders: {headers}\nSample rows: {sample_rows[:8]}",
+    )
     try:
         raw = await generate_text(
             prompt=prompt,
@@ -483,6 +527,7 @@ async def extract_table_schema(
             expect_json=True,
             temperature=0.0,
             max_tokens=800,
+            utility=True,
         )
         parsed = parse_json_object_lenient(raw)
         return sanitize_table_schema(parsed, fallback) if parsed else fallback

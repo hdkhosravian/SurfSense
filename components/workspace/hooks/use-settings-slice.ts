@@ -1,537 +1,511 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  INITIAL_CONNECTIONS,
-  INITIAL_EGRESS_HOSTS,
-  INITIAL_JOB_PACKS,
-  INITIAL_PERSIAN_RAG_CONFIG,
-  INITIAL_PLUGINS,
-  INITIAL_SELECTED_MODELS,
-} from "@/lib/seed-data";
-import {
+  type NewDomainProfile,
   v2Client,
+  type EmbeddingIndexDraft,
   type EmbedProbeApiResponse,
-  type PersistedJobPack,
-  type PersistedMcpServer,
+  type McpServer,
   type SystemStatusResponse,
+  type UserSettingsPayload,
 } from "@/lib/v2-client";
 import { BUILTIN_DOMAIN_PROFILES } from "@/lib/domain-profiles/presets";
+import { readRagSettings } from "@/lib/rag-settings";
+import { toPersianDigits } from "@/lib/research-engine";
+import { saveFile } from "@/lib/save-file";
 import type {
   ApiConnection,
   DomainProfileConfig,
+  EffectiveModel,
+  EgressCategory,
   EgressHost,
-  EmbeddingRunnerKind,
-  ModelSlot,
-  PersianEvalReport,
-  PersianRagConfig,
+  EmbeddingIndex,
+  JobPack,
+  QualityReport,
+  RagProfile,
+  RagSettings,
   ReduceMotionMode,
 } from "@/lib/types";
 
-export function useSettingsSlice(userUid: string | null) {
-  const [airGapped, setAirGapped] = useState(true);
-  const [selectedModelsBySlot, setSelectedModelsBySlot] = useState<Record<ModelSlot, string>>({
-    ...INITIAL_SELECTED_MODELS,
-  });
-  const [searxUrl, setSearxUrlState] = useState("http://127.0.0.1:8080");
-  const [officeSupportEnabled, setOfficeSupportState] = useState(true);
+const INDEX_POLL_MS = 2500;
+const TOP_K: Record<RagProfile, number> = { fast: 5, balanced: 8, max_precision: 12 };
+
+function reason(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
+/** Every refusal reaches the person, and null tells the caller to change nothing. */
+async function attempt<T>(call: () => Promise<T>, failure: string): Promise<T | null> {
+  try {
+    return await call();
+  } catch (err) {
+    toast.error(reason(err, failure));
+    return null;
+  }
+}
+
+export interface SettingsWorkspace {
+  id: string;
+  airGapped: boolean;
+}
+
+export type SettingsSlice = ReturnType<typeof useSettingsSlice>;
+
+/** `workspace` is the open one, or null. Its stored offline switch decides what a test may reach. */
+export function useSettingsSlice(userUid: string | null, workspace: SettingsWorkspace | null) {
+  const workspaceId = workspace?.id;
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
+  const [libraryAirGapped, setLibraryAirGappedState] = useState(true);
+  const [answerModel, setAnswerModel] = useState({ endpoint: "", modelId: "" });
+  const [searxUrl, setSearxUrlState] = useState("");
   const [reduceMotion, setReduceMotionState] = useState<ReduceMotionMode>("system");
-  const [ragConfig, setRagConfig] = useState<PersianRagConfig>(() =>
-    JSON.parse(JSON.stringify(INITIAL_PERSIAN_RAG_CONFIG))
-  );
-  const [egressHosts, setEgressHosts] = useState<EgressHost[]>(INITIAL_EGRESS_HOSTS);
+  const [ragSettings, setRagSettings] = useState<RagSettings>(() => readRagSettings(null));
+  // Two quick changes must build on each other, not on the same older render.
+  const ragRef = useRef(ragSettings);
+  const [effectiveModels, setEffectiveModels] = useState<EffectiveModel[] | null>(null);
+  const [modelRevision, setModelRevision] = useState(0);
+  const [indexes, setIndexes] = useState<EmbeddingIndex[]>([]);
+  const [egressHosts, setEgressHosts] = useState<EgressHost[]>([]);
   const [serverCeilingHosts, setServerCeilingHosts] = useState<string[]>([]);
-  const [connections, setConnections] = useState<ApiConnection[]>(INITIAL_CONNECTIONS);
+  const [connections, setConnections] = useState<ApiConnection[]>([]);
+  const [connectionModels, setConnectionModels] = useState<Record<string, string[]>>({});
   const [testingConnectionId, setTestingConnectionId] = useState<string | null>(null);
-  const [jobPacks, setJobPacks] = useState<PersistedJobPack[]>(
-    INITIAL_JOB_PACKS.map((p) => ({ ...p, enabled: true }))
-  );
-  const [mcpServers, setMcpServers] = useState<PersistedMcpServer[]>(
-    INITIAL_PLUGINS.map((p) => ({
-      ...p,
-      url: p.url || "http://127.0.0.1:8787/mcp",
-      status: p.verified ? "connected" : "untested",
-      discoveredTools: [],
-      lastSyncedAt: null,
-      lastError: null,
-    }))
-  );
+  const [jobPacks, setJobPacks] = useState<JobPack[]>([]);
+  const [mcpServers, setMcpServers] = useState<McpServer[]>([]);
   const [syncingMcpId, setSyncingMcpId] = useState<string | null>(null);
   const [systemStatus, setSystemStatus] = useState<SystemStatusResponse | null>(null);
-  const [lastEvalReport, setLastEvalReport] = useState<PersianEvalReport | null>(null);
+  const [lastQualityReport, setLastQualityReport] = useState<QualityReport | null>(null);
   const [isProbingEmbedding, setIsProbingEmbedding] = useState(false);
-  const [isReembedding, setIsReembedding] = useState(false);
-  const [isRunningEval, setIsRunningEval] = useState(false);
+  const [isStartingIndex, setIsStartingIndex] = useState(false);
+  const [isRunningQuality, setIsRunningQuality] = useState(false);
   const [domainProfiles, setDomainProfiles] = useState<DomainProfileConfig[]>(() =>
     Object.values(BUILTIN_DOMAIN_PROFILES)
   );
 
+  const applyRag = useCallback((next: RagSettings) => {
+    ragRef.current = next;
+    setRagSettings(next);
+  }, []);
+
+  const applySettings = useCallback(
+    (settings: UserSettingsPayload["settings"]) => {
+      setLibraryAirGappedState(settings.airGapped);
+      setAnswerModel({
+        endpoint: settings.modelEndpoints.text_gen,
+        modelId: settings.selectedModelsBySlot.text_gen,
+      });
+      setSearxUrlState(settings.searxUrl);
+      setReduceMotionState(settings.reduceMotion);
+      applyRag(readRagSettings(settings.ragConfig));
+    },
+    [applyRag]
+  );
+
+  const loadSettings = useCallback(async () => {
+    setLoadState("loading");
+    const [settingsRes, packsRes, mcpRes, connRes, sysRes, domainsRes, indexRes] = await Promise.allSettled([
+      v2Client.getSettings(),
+      v2Client.listJobPacks(),
+      v2Client.listMcpServers(),
+      v2Client.listConnections(),
+      v2Client.getSystemStatus(),
+      v2Client.listDomainProfiles(),
+      v2Client.listEmbeddingIndexes(),
+    ]);
+    if (settingsRes.status === "fulfilled") {
+      applySettings(settingsRes.value.settings);
+      setEgressHosts(settingsRes.value.egressHosts);
+      setServerCeilingHosts(settingsRes.value.serverCeilingHosts);
+    }
+    if (packsRes.status === "fulfilled") setJobPacks(packsRes.value.jobPacks);
+    if (mcpRes.status === "fulfilled") setMcpServers(mcpRes.value.servers);
+    if (connRes.status === "fulfilled") setConnections(connRes.value.connections);
+    if (sysRes.status === "fulfilled") setSystemStatus(sysRes.value);
+    if (domainsRes.status === "fulfilled") setDomainProfiles(domainsRes.value.profiles);
+    if (indexRes.status === "fulfilled") setIndexes(indexRes.value.indexes);
+    const all = [settingsRes, packsRes, mcpRes, connRes, sysRes, domainsRes, indexRes];
+    setLoadState(all.every((res) => res.status === "fulfilled") ? "ready" : "failed");
+  }, [applySettings]);
+
+  useEffect(() => {
+    if (userUid) void loadSettings();
+  }, [userUid, loadSettings]);
+
+  // The server knows which model serves a workspace: it also reads the owner's settings and its own defaults.
   useEffect(() => {
     if (!userUid) return;
-    let cancelled = false;
-    const hydrate = async () => {
-      const [settingsRes, packsRes, mcpRes, connRes, sysRes, domainsRes] =
-        await Promise.allSettled([
-          v2Client.getSettings(),
-          v2Client.listJobPacks(),
-          v2Client.listMcpServers(),
-          v2Client.listConnections(),
-          v2Client.getSystemStatus(),
-          v2Client.listDomainProfiles(),
-        ]);
-      if (cancelled) return;
-      if (settingsRes.status === "fulfilled" && settingsRes.value) {
-        const s = settingsRes.value.settings;
-        if (s) {
-          if (typeof s.airGapped === "boolean") setAirGapped(s.airGapped);
-          if (s.selectedModelsBySlot) setSelectedModelsBySlot(s.selectedModelsBySlot);
-          if (typeof s.searxUrl === "string") setSearxUrlState(s.searxUrl);
-          if (typeof s.officeSupportEnabled === "boolean") setOfficeSupportState(s.officeSupportEnabled);
-          if (s.reduceMotion) setReduceMotionState(s.reduceMotion);
-          if (s.ragConfig) setRagConfig(s.ragConfig);
-        }
-        if (Array.isArray(settingsRes.value.egressHosts)) setEgressHosts(settingsRes.value.egressHosts);
-        if (Array.isArray(settingsRes.value.serverCeilingHosts)) {
-          setServerCeilingHosts(settingsRes.value.serverCeilingHosts);
-        }
-      }
-      if (packsRes.status === "fulfilled" && Array.isArray(packsRes.value.jobPacks)) {
-        setJobPacks(packsRes.value.jobPacks);
-      }
-      if (mcpRes.status === "fulfilled" && Array.isArray(mcpRes.value.servers)) {
-        setMcpServers(mcpRes.value.servers);
-      }
-      if (connRes.status === "fulfilled" && Array.isArray(connRes.value.connections)) {
-        setConnections(connRes.value.connections);
-      }
-      if (sysRes.status === "fulfilled" && sysRes.value) {
-        setSystemStatus(sysRes.value);
-      }
-      if (domainsRes.status === "fulfilled" && Array.isArray(domainsRes.value.profiles)) {
-        setDomainProfiles(domainsRes.value.profiles);
-      }
-    };
-    void hydrate();
+    let current = true;
+    v2Client
+      .getEffectiveModels(workspaceId)
+      .then((res) => current && setEffectiveModels(res.models))
+      .catch(() => current && setEffectiveModels(null));
     return () => {
-      cancelled = true;
+      current = false;
     };
-  }, [userUid]);
+  }, [userUid, workspaceId, workspace?.airGapped, modelRevision]);
+  const modelsChanged = useCallback(() => setModelRevision((n) => n + 1), []);
 
-  const toggleAirGapped = useCallback((enabled: boolean) => {
-    setAirGapped(enabled);
-    void v2Client.updateSettings({ airGapped: enabled }).catch(() => {
-      toast.error("ذخیره وضعیت حالت ایزوله ناموفق بود.");
-    });
-  }, []);
+  const buildingId = indexes.find((index) => index.status === "building")?.id;
+  useEffect(() => {
+    if (!buildingId) return;
+    const timer = setInterval(async () => {
+      const res = await v2Client.listEmbeddingIndexes().catch(() => null);
+      if (!res) return;
+      setIndexes(res.indexes);
+      const built = res.indexes.find((index) => index.id === buildingId);
+      if (built?.status === "active") {
+        modelsChanged();
+        toast.success("نمایه تازه کامل شد و جست‌وجو از آن استفاده می‌کند.");
+      } else if (built?.status === "failed") {
+        toast.error(built.error || "ساخت نمایه ناموفق بود. جست‌وجو با نمایه پیشین ادامه دارد.");
+      }
+    }, INDEX_POLL_MS);
+    return () => clearInterval(timer);
+  }, [buildingId, modelsChanged]);
 
-  const selectModelForSlot = useCallback((slot: ModelSlot, modelId: string) => {
-    setSelectedModelsBySlot((prev) => {
-      const next = { ...prev, [slot]: modelId };
-      void v2Client.updateSettings({ selectedModelsBySlot: next }).catch(() => {
-        toast.error("ذخیره انتخاب مدل ناموفق بود.");
-      });
-      return next;
-    });
-  }, []);
+  /** Save, then show what the server kept. */
+  const saveSettings = useCallback(
+    async (change: Partial<UserSettingsPayload["settings"]>, failure: string): Promise<boolean> => {
+      const res = await attempt(() => v2Client.updateSettings(change), failure);
+      if (!res) return false;
+      applySettings(res.settings);
+      modelsChanged();
+      return true;
+    },
+    [applySettings, modelsChanged]
+  );
 
-  const setSearxUrl = useCallback((url: string) => {
-    setSearxUrlState(url);
-    void v2Client.updateSettings({ searxUrl: url }).catch(() => {});
-  }, []);
+  const setLibraryAirGapped = useCallback(
+    async (enabled: boolean) => {
+      if (await saveSettings({ airGapped: enabled }, "ذخیره حالت آفلاین کتابخانه ناموفق بود.")) {
+        toast.success(enabled ? "کتابخانه سراسری آفلاین شد." : "کتابخانه سراسری از حالت آفلاین خارج شد.");
+      }
+    },
+    [saveSettings]
+  );
 
-  const setOfficeSupportEnabled = useCallback((enabled: boolean) => {
-    setOfficeSupportState(enabled);
-    void v2Client.updateSettings({ officeSupportEnabled: enabled }).catch(() => {});
-  }, []);
+  const saveAnswerModel = useCallback(
+    async (endpoint: string, modelId: string) => {
+      const saved = await saveSettings(
+        { selectedModelsBySlot: { text_gen: modelId }, modelEndpoints: { text_gen: endpoint } },
+        "ذخیره مدل پاسخ ناموفق بود."
+      );
+      if (saved) toast.success("مدل پاسخ ذخیره شد.");
+    },
+    [saveSettings]
+  );
 
-  const setReduceMotion = useCallback((mode: ReduceMotionMode) => {
-    setReduceMotionState(mode);
-    void v2Client.updateSettings({ reduceMotion: mode }).catch(() => {});
-  }, []);
+  const setSearxUrl = useCallback(
+    async (url: string) => {
+      if (await saveSettings({ searxUrl: url }, "ذخیره نشانی جست‌وجوی وب ناموفق بود.")) {
+        toast.success(url ? "نشانی سرور SearXNG ذخیره شد." : "نشانی سرور SearXNG پاک شد.");
+      }
+    },
+    [saveSettings]
+  );
 
-  const updateRagConfig = useCallback((updater: (prev: PersianRagConfig) => PersianRagConfig) => {
-    setRagConfig((prev) => {
-      const next = updater(prev);
-      void v2Client.updateSettings({ ragConfig: next }).catch(() => {});
-      return next;
-    });
-  }, []);
+  const setReduceMotion = useCallback(
+    async (mode: ReduceMotionMode) => {
+      await saveSettings({ reduceMotion: mode }, "ذخیره تنظیم حرکت ناموفق بود.");
+    },
+    [saveSettings]
+  );
+
+  const updateRagSettings = useCallback(
+    async (change: Partial<RagSettings>) => {
+      const before = ragRef.current;
+      const next = { ...before, ...change };
+      applyRag(next);
+      const res = await attempt(
+        () => v2Client.updateSettings({ ragConfig: next }),
+        "ذخیره تنظیمات جست‌وجو ناموفق بود."
+      );
+      if (res) modelsChanged();
+      else applyRag(before);
+      return res !== null;
+    },
+    [applyRag, modelsChanged]
+  );
 
   const setRagProfile = useCallback(
-    (profile: PersianRagConfig["profile"]) => {
-      updateRagConfig((prev) => ({ ...prev, profile }));
-    },
-    [updateRagConfig]
+    (profile: RagProfile) => void updateRagSettings({ profile, topK: TOP_K[profile] }),
+    [updateRagSettings]
   );
 
-  // Egress Allowlist CRUD
-  const addEgressHost = useCallback(async (host: string, purpose: string) => {
-    try {
-      const res = await v2Client.addEgressHost({ host, purpose, allowed: true });
+  // Network rules
+  const addEgressHost = useCallback(
+    async (host: string, purpose: string, category: EgressCategory) => {
+      const res = await attempt(
+        () => v2Client.addEgressHost({ host, purpose, category, allowed: true }),
+        "افزودن میزبان ناموفق بود."
+      );
+      if (!res) return false;
       setEgressHosts(res.egressHosts);
-      toast.success(`میزبان «${host}» به فهرست خروج شبکه مجاز اضافه شد.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "افزودن میزبان ناموفق بود.");
-    }
-  }, []);
+      modelsChanged();
+      toast.success(`میزبان «${host}» مجاز شد.`);
+      return true;
+    },
+    [modelsChanged]
+  );
 
   const toggleEgressHost = useCallback(
-    (id: string) => {
-      const target = egressHosts.find((h) => h.id === id);
-      if (!target) return;
-      const nextAllowed = !target.allowed;
-      setEgressHosts((prev) => prev.map((h) => (h.id === id ? { ...h, allowed: nextAllowed } : h)));
-      void v2Client
-        .updateEgressHost(id, { allowed: nextAllowed })
-        .then((res) => setEgressHosts(res.egressHosts))
-        .catch(() => toast.error("به‌روزرسانی فهرست خروج شبکه ناموفق بود."));
+    async (rule: EgressHost) => {
+      const res = await attempt(
+        () => v2Client.updateEgressHost(rule.id, { allowed: !rule.allowed }),
+        "تغییر قانون شبکه ناموفق بود."
+      );
+      if (!res) return;
+      setEgressHosts(res.egressHosts);
+      modelsChanged();
     },
-    [egressHosts]
+    [modelsChanged]
   );
 
-  const deleteEgressHost = useCallback(async (id: string) => {
-    try {
-      const res = await v2Client.deleteEgressHost(id);
+  const deleteEgressHost = useCallback(
+    async (id: string) => {
+      const res = await attempt(() => v2Client.deleteEgressHost(id), "حذف قانون ناموفق بود.");
+      if (!res) return;
       setEgressHosts(res.egressHosts);
-      toast.info("قانون خروج شبکه حذف شد.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "حذف قانون ناموفق بود.");
-    }
-  }, []);
+      modelsChanged();
+      toast.info("قانون شبکه حذف شد.");
+    },
+    [modelsChanged]
+  );
 
-  // Connections CRUD
-  const addConnection = useCallback((conn: Omit<ApiConnection, "id" | "status">) => {
-    void v2Client
-      .addConnection(conn)
-      .then((res) => {
-        setConnections(res.connections);
-        toast.success(`اتصال «${conn.name}» ثبت شد.`);
-      })
-      .catch((err) => toast.error(err instanceof Error ? err.message : "ثبت اتصال ناموفق بود."));
-  }, []);
+  // Connections
+  const addConnection = useCallback(
+    async (conn: Pick<ApiConnection, "name" | "kind" | "baseUrl">) => {
+      const res = await attempt(() => v2Client.addConnection({ ...conn, workspaceId }), "ثبت اتصال ناموفق بود.");
+      if (!res) return false;
+      setConnections(res.connections);
+      toast.success(`اتصال «${conn.name}» ثبت شد. اکنون آن را بیازمایید.`);
+      return true;
+    },
+    [workspaceId]
+  );
 
   const testConnection = useCallback(
-    async (id: string) => {
-      const target = connections.find((c) => c.id === id);
-      if (!target) return;
-      setTestingConnectionId(id);
+    async (target: ApiConnection) => {
+      setTestingConnectionId(target.id);
+      let error: string | null = null;
+      let models: string[] = [];
+      let latencyMs = 0;
       try {
-        const res = await v2Client.testConnection({
-          baseUrl: target.baseUrl,
-          kind: target.kind,
-          airGapped,
-        });
-        const updated = await v2Client.updateConnection(id, {
-          status: res.ok ? "connected" : "error",
-          modelsCount: res.modelsCount ?? target.modelsCount,
-        });
-        setConnections(updated.connections);
-        if (res.ok) {
-          toast.success(
-            `اتصال «${target.name}» برقرار شد (${res.modelsCount ?? 0} مدل، ${res.latencyMs ?? 0}ms).`
-          );
-        } else {
-          toast.error(res.error || `اتصال به «${target.name}» ناموفق بود.`);
-        }
+        const res = await v2Client.testConnection({ baseUrl: target.baseUrl, kind: target.kind, workspaceId });
+        ({ models, latencyMs } = res);
+        if (!res.ok) error = res.error || `اتصال به «${target.name}» ناموفق بود.`;
       } catch (err) {
-        await v2Client.updateConnection(id, { status: "error" }).catch(() => {});
-        setConnections((prev) => prev.map((c) => (c.id === id ? { ...c, status: "error" } : c)));
-        toast.error(err instanceof Error ? err.message : "آزمون اتصال ناموفق بود.");
-      } finally {
-        setTestingConnectionId(null);
+        error = reason(err, "آزمون اتصال ناموفق بود.");
       }
+      const saved = await attempt(
+        () =>
+          v2Client.updateConnection(target.id, {
+            status: error ? "error" : "connected",
+            ...(error ? {} : { modelsCount: models.length }),
+          }),
+        "نتیجه آزمون ذخیره نشد."
+      );
+      if (saved) setConnections(saved.connections);
+      if (error) toast.error(error);
+      else {
+        setConnectionModels((prev) => ({ ...prev, [target.id]: models }));
+        toast.success(
+          `اتصال «${target.name}» برقرار است: ${toPersianDigits(models.length)} مدل در ${toPersianDigits(latencyMs)} میلی‌ثانیه.`
+        );
+      }
+      setTestingConnectionId(null);
     },
-    [connections, airGapped]
+    [workspaceId]
   );
 
   const toggleConnection = useCallback(
-    (id: string) => {
-      const target = connections.find((c) => c.id === id);
-      if (!target) return;
-      const next = !target.enabled;
-      setConnections((prev) => prev.map((c) => (c.id === id ? { ...c, enabled: next } : c)));
-      void v2Client.updateConnection(id, { enabled: next }).catch(() => {});
+    async (target: ApiConnection) => {
+      const res = await attempt(
+        () => v2Client.updateConnection(target.id, { enabled: !target.enabled }),
+        "تغییر وضعیت اتصال ناموفق بود."
+      );
+      if (!res) return;
+      setConnections(res.connections);
+      modelsChanged();
     },
-    [connections]
+    [modelsChanged]
   );
 
-  const deleteConnection = useCallback((id: string) => {
-    void v2Client
-      .deleteConnection(id)
-      .then((res) => {
-        setConnections(res.connections);
-        toast.info("اتصال API حذف شد.");
-      })
-      .catch(() => toast.error("حذف اتصال ناموفق بود."));
+  const deleteConnection = useCallback(
+    async (id: string) => {
+      const res = await attempt(() => v2Client.deleteConnection(id), "حذف اتصال ناموفق بود.");
+      if (!res) return;
+      setConnections(res.connections);
+      modelsChanged();
+      toast.info("اتصال حذف شد.");
+    },
+    [modelsChanged]
+  );
+
+  // Job packs
+  const importJobPack = useCallback(async (file: File): Promise<{ ok: boolean; message: string }> => {
+    try {
+      const res = await v2Client.installJobPackZip(file);
+      setJobPacks(res.jobPacks);
+      const message = `بسته کاری «${res.jobPack.name}» نصب و فعال شد.`;
+      toast.success(message);
+      return { ok: true, message };
+    } catch (err) {
+      const message = reason(err, "نصب بسته کاری ناموفق بود.");
+      toast.error(message);
+      return { ok: false, message };
+    }
   }, []);
 
-  // Job Packs CRUD + ZIP upload + export
-  const importJobPack = useCallback(
-    async (file: File): Promise<{ ok: boolean; message: string }> => {
-      try {
-        const res = await v2Client.installJobPackZip(file);
-        setJobPacks(res.jobPacks);
-        const message = `بسته کاری «${res.jobPack.name}» نصب و فعال شد.`;
-        toast.success(message);
-        return { ok: true, message };
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "نصب بسته کاری ناموفق بود.";
-        toast.error(message);
-        return { ok: false, message };
-      }
+  const toggleJobPack = useCallback(async (pack: JobPack) => {
+    const res = await attempt(
+      () => v2Client.toggleJobPack(pack.id, !pack.enabled),
+      "تغییر وضعیت بسته کاری ناموفق بود."
+    );
+    if (res) setJobPacks(res.jobPacks);
+  }, []);
+
+  const deleteJobPack = useCallback(async (id: string) => {
+    const res = await attempt(() => v2Client.deleteJobPack(id), "حذف بسته کاری ناموفق بود.");
+    if (!res) return;
+    setJobPacks(res.jobPacks);
+    toast.info("بسته کاری حذف شد.");
+  }, []);
+
+  const exportJobPack = useCallback(async (pack: JobPack) => {
+    const file = await attempt(() => v2Client.exportJobPack(pack.id), "دریافت فایل بسته کاری ناموفق بود.");
+    if (file) saveFile(new File([file], `${pack.name}.zip`, { type: "application/zip" }));
+  }, []);
+
+  // MCP servers
+  const addMcpServer = useCallback(
+    async (draft: { name: string; url: string; description: string; authHeader?: string }) => {
+      const res = await attempt(
+        () => v2Client.addMcpServer({ ...draft, workspaceId }),
+        "افزودن سرور MCP ناموفق بود."
+      );
+      if (!res) return false;
+      setMcpServers(res.servers);
+      toast.success(`سرور MCP «${draft.name}» ثبت شد. اکنون ابزارهای آن را دریافت کنید.`);
+      return true;
+    },
+    [workspaceId]
+  );
+
+  const updateMcpServer = useCallback(
+    async (id: string, change: { enabled?: boolean; allowedToolNames?: string[] }) => {
+      const res = await attempt(() => v2Client.updateMcpServer(id, change), "تغییر سرور MCP ناموفق بود.");
+      if (res) setMcpServers(res.servers);
     },
     []
   );
 
-  const toggleJobPack = useCallback(
+  const deleteMcpServer = useCallback(async (id: string) => {
+    const res = await attempt(() => v2Client.deleteMcpServer(id), "حذف سرور MCP ناموفق بود.");
+    if (!res) return;
+    setMcpServers(res.servers);
+    toast.info("سرور MCP حذف شد.");
+  }, []);
+
+  const syncMcpServer = useCallback(
     async (id: string) => {
-      const target = jobPacks.find((p) => p.id === id);
-      if (!target) return;
-      try {
-        const res = await v2Client.toggleJobPack(id, !target.enabled);
-        setJobPacks(res.jobPacks);
-      } catch {
-        toast.error("تغییر وضعیت بسته کاری ناموفق بود.");
-      }
-    },
-    [jobPacks]
-  );
-
-  const deleteJobPack = useCallback(async (id: string) => {
-    try {
-      const res = await v2Client.deleteJobPack(id);
-      setJobPacks(res.jobPacks);
-      toast.info("بسته کاری حذف شد.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "حذف بسته کاری ناموفق بود.");
-    }
-  }, []);
-
-  // MCP Servers CRUD + sync-tools + invoke
-  const addCustomPlugin = useCallback((name: string, url: string, description: string) => {
-    void v2Client
-      .addMcpServer({ name, url, description })
-      .then((res) => {
-        setMcpServers(res.servers);
-        toast.success(`سرور MCP «${name}» ثبت شد.`);
-      })
-      .catch((err) => toast.error(err instanceof Error ? err.message : "افزودن سرور MCP ناموفق بود."));
-  }, []);
-
-  const togglePlugin = useCallback(
-    (id: string) => {
-      const target = mcpServers.find((p) => p.id === id);
-      if (!target) return;
-      const next = !target.enabled;
-      setMcpServers((prev) => prev.map((p) => (p.id === id ? { ...p, enabled: next } : p)));
-      void v2Client.toggleMcpServer(id, next).catch(() => {});
-    },
-    [mcpServers]
-  );
-
-  const deletePlugin = useCallback(async (id: string) => {
-    try {
-      const res = await v2Client.deleteMcpServer(id);
-      setMcpServers(res.servers);
-      toast.info("سرور MCP حذف شد.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "حذف سرور MCP ناموفق بود.");
-    }
-  }, []);
-
-  const syncPluginTools = useCallback(async (id: string) => {
-    setSyncingMcpId(id);
-    try {
-      const res = await v2Client.syncMcpServerTools(id);
-      setMcpServers((prev) => prev.map((p) => (p.id === id ? res.server : p)));
-      toast.success(`${res.tools.length} ابزار از سرور MCP همگام‌سازی شد.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "همگام‌سازی ابزارهای MCP ناموفق بود.");
-    } finally {
+      setSyncingMcpId(id);
+      const res = await attempt(
+        () => v2Client.syncMcpServerTools(id, workspaceId),
+        "دریافت ابزارهای MCP ناموفق بود."
+      );
       setSyncingMcpId(null);
-    }
-  }, []);
+      if (!res) return;
+      setMcpServers(res.servers);
+      if (res.ok) toast.success(`${toPersianDigits(res.server.discoveredTools.length)} ابزار دریافت شد.`);
+      else toast.error(res.error || "سرور MCP پاسخ نداد.");
+    },
+    [workspaceId]
+  );
 
-  const checkSystemUpdates = useCallback(async (): Promise<SystemStatusResponse> => {
-    const res = await v2Client.getSystemStatus();
+  const runMcpTool = useCallback(
+    (id: string, toolName: string, args: Record<string, unknown>) =>
+      attempt(
+        () => v2Client.invokeMcpTool(id, { toolName, arguments: args, workspaceId }),
+        "اجرای ابزار MCP ناموفق بود."
+      ),
+    [workspaceId]
+  );
+
+  const refreshSystemStatus = useCallback(async () => {
+    const res = await attempt(() => v2Client.getSystemStatus(), "بررسی وضعیت سرور ناموفق بود.");
+    if (!res) return;
     setSystemStatus(res);
-    return res;
+    toast.success("وضعیت سرویس‌ها به‌روز شد.");
   }, []);
 
-  const probeEmbeddingEndpointAction = useCallback(
-    async (draft: {
-      runnerKind: EmbeddingRunnerKind;
-      baseUrl: string;
-      modelId: string;
-      dimensions: number;
-      sendDimensionsParam: boolean;
-      queryPrefix?: string;
-      documentPrefix?: string;
-    }): Promise<EmbedProbeApiResponse> => {
+  const probeEmbedding = useCallback(
+    async (draft: Omit<EmbeddingIndexDraft, "label" | "cosineFloor">): Promise<EmbedProbeApiResponse> => {
       setIsProbingEmbedding(true);
       try {
-        return await v2Client.probeEmbedding({ ...draft, airGapped });
+        return await v2Client.probeEmbedding({ ...draft, workspaceId });
       } finally {
         setIsProbingEmbedding(false);
       }
     },
-    [airGapped]
+    [workspaceId]
   );
 
-  const buildAndActivateEmbeddingIndex = useCallback(
-    async (draft: {
-      label: string;
-      runnerKind: EmbeddingRunnerKind;
-      baseUrl: string;
-      modelId: string;
-      dimensions: number;
-      sendDimensionsParam: boolean;
-      cosineFloor: number;
-      queryPrefix?: string;
-      documentPrefix?: string;
-      maxTokens: number;
-    }) => {
-      setIsReembedding(true);
-      try {
-        const newIdxId = `idx_${Date.now().toString(36)}`;
-        const activated = await v2Client.activateEmbeddingIndex({
-          indexId: newIdxId,
-          label: draft.label,
-          runnerKind: draft.runnerKind,
-          baseUrl: draft.baseUrl,
-          modelId: draft.modelId,
-          dimensions: draft.dimensions,
-          sendDimensionsParam: draft.sendDimensionsParam,
-          cosineFloor: draft.cosineFloor,
-          queryPrefix: draft.queryPrefix,
-          documentPrefix: draft.documentPrefix,
-          maxTokens: draft.maxTokens,
-        });
-        updateRagConfig((prev) => ({
-          ...prev,
-          activeIndexId: activated.activeIndexId || newIdxId,
-          embeddingIndexes:
-            Array.isArray(activated.indexes) && activated.indexes.length > 0
-              ? activated.indexes
-              : [
-                  ...prev.embeddingIndexes.map((idx) => ({ ...idx, state: "retired" as const })),
-                  {
-                    ...draft,
-                    id: newIdxId,
-                    semanticWeight: 0.65,
-                    state: "active" as const,
-                    chunkCount: 0,
-                    createdAt: new Date().toISOString(),
-                  },
-                ],
-        }));
-        toast.success(`نمایه برداری «${draft.label}» فعال شد.`);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "ساخت یا فعال‌سازی نمایه برداری ناموفق بود.");
-      } finally {
-        setIsReembedding(false);
-      }
-    },
-    [updateRagConfig]
-  );
+  /** The server fills the index in the background, and search stays on the old one until that is done. */
+  const buildIndex = useCallback(async (request: { indexId: string } | EmbeddingIndexDraft) => {
+    setIsStartingIndex(true);
+    const res = await attempt(() => v2Client.activateEmbeddingIndex(request), "ساخت نمایه ناموفق بود.");
+    setIsStartingIndex(false);
+    if (!res) return false;
+    setIndexes(res.indexes);
+    toast.info("ساخت نمایه آغاز شد. تا پایان کار، جست‌وجو با نمایه پیشین ادامه دارد.");
+    return true;
+  }, []);
 
-  const activateExistingEmbeddingIndex = useCallback(
-    (indexId: string) => {
-      const target = ragConfig.embeddingIndexes.find((idx) => idx.id === indexId);
-      setIsReembedding(true);
-      void v2Client
-        .activateEmbeddingIndex({
-          indexId,
-          label: target?.label,
-          runnerKind: target?.runnerKind,
-          baseUrl: target?.baseUrl,
-          modelId: target?.modelId,
-          dimensions: target?.dimensions,
-          cosineFloor: target?.cosineFloor,
-          queryPrefix: target?.queryPrefix,
-          documentPrefix: target?.documentPrefix,
-          maxTokens: target?.maxTokens,
-        })
-        .then((activated) => {
-          updateRagConfig((prev) => ({
-            ...prev,
-            activeIndexId: activated.activeIndexId || indexId,
-            embeddingIndexes:
-              Array.isArray(activated.indexes) && activated.indexes.length > 0
-                ? activated.indexes
-                : prev.embeddingIndexes.map((idx) => ({
-                    ...idx,
-                    state: idx.id === indexId ? "active" : "retired",
-                  })),
-          }));
-          toast.success("نمایه برداری فعال تغییر یافت.");
-        })
-        .catch((err) => {
-          toast.error(err instanceof Error ? err.message : "تغییر نمایه برداری فعال ناموفق بود.");
-        })
-        .finally(() => {
-          setIsReembedding(false);
-        });
-    },
-    [ragConfig.embeddingIndexes, updateRagConfig]
-  );
-
-  const runPersianEvalAction = useCallback(async (): Promise<PersianEvalReport | null> => {
-    setIsRunningEval(true);
-    try {
-      const res = await v2Client.runEval(ragConfig.profile);
-      setLastEvalReport(res.report);
-      toast.success(`ارزیابی فارسی با امتیاز ${res.report.overallScore} از ۱۰۰ تکمیل شد.`);
-      return res.report;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "اجرای ارزیابی فارسی ناموفق بود.");
-      return null;
-    } finally {
-      setIsRunningEval(false);
-    }
-  }, [ragConfig.profile]);
+  const runQualityChecks = useCallback(async () => {
+    setIsRunningQuality(true);
+    const res = await attempt(() => v2Client.runEval(), "اجرای آزمون‌های فارسی ناموفق بود.");
+    setIsRunningQuality(false);
+    if (res) setLastQualityReport(res.report);
+  }, []);
 
   const createCustomDomainProfile = useCallback(
     async (
-      body: Partial<DomainProfileConfig> & { name: string; baseDomainKey?: string }
+      body: NewDomainProfile
     ): Promise<DomainProfileConfig | null> => {
-      try {
-        const res = await v2Client.createDomainProfile(body);
-        setDomainProfiles((prev) => [...prev, res.profile]);
-        toast.success(`پروفایل دامنه «${res.profile.name}» ایجاد شد.`);
-        return res.profile;
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "ایجاد پروفایل دامنه ناموفق بود.");
-        return null;
-      }
+      const res = await attempt(() => v2Client.createDomainProfile(body), "ایجاد پروفایل دامنه ناموفق بود.");
+      if (!res) return null;
+      setDomainProfiles((prev) => [...prev, res.profile]);
+      toast.success(`پروفایل دامنه «${res.profile.name}» ایجاد شد.`);
+      return res.profile;
     },
     []
   );
 
   const deleteCustomDomainProfile = useCallback(async (profileId: string) => {
-    try {
-      await v2Client.deleteDomainProfile(profileId);
-      setDomainProfiles((prev) => prev.filter((p) => p.id !== profileId));
-      toast.info("پروفایل دامنه سفارشی حذف شد.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "حذف پروفایل دامنه ناموفق بود.");
-    }
+    const res = await attempt(() => v2Client.deleteDomainProfile(profileId), "حذف پروفایل دامنه ناموفق بود.");
+    if (!res) return;
+    setDomainProfiles((prev) => prev.filter((p) => p.id !== profileId));
+    toast.info("پروفایل دامنه سفارشی حذف شد.");
   }, []);
 
   return {
-    airGapped,
-    toggleAirGapped,
-    selectedModelsBySlot,
-    selectModelForSlot,
+    settingsLoadState: loadState,
+    reloadSettings: loadSettings,
+    libraryAirGapped,
+    setLibraryAirGapped,
+    answerModel,
+    saveAnswerModel,
+    effectiveModels,
+    modelsChanged,
     searxUrl,
     setSearxUrl,
-    officeSupportEnabled,
-    setOfficeSupportEnabled,
     reduceMotion,
     setReduceMotion,
-    ragConfig,
-    updateRagConfig,
+    ragSettings,
+    updateRagSettings,
     setRagProfile,
     egressHosts,
     serverCeilingHosts,
@@ -539,6 +513,7 @@ export function useSettingsSlice(userUid: string | null) {
     toggleEgressHost,
     deleteEgressHost,
     connections,
+    connectionModels,
     addConnection,
     testConnection,
     testingConnectionId,
@@ -548,22 +523,24 @@ export function useSettingsSlice(userUid: string | null) {
     importJobPack,
     toggleJobPack,
     deleteJobPack,
-    plugins: mcpServers,
+    exportJobPack,
+    mcpServers,
     syncingMcpId,
-    togglePlugin,
-    addCustomPlugin,
-    deletePlugin,
-    syncPluginTools,
+    addMcpServer,
+    updateMcpServer,
+    deleteMcpServer,
+    syncMcpServer,
+    runMcpTool,
     systemStatus,
-    checkSystemUpdates,
-    probeEmbeddingEndpointAction,
-    buildAndActivateEmbeddingIndex,
-    activateExistingEmbeddingIndex,
-    runPersianEvalAction,
-    lastEvalReport,
+    refreshSystemStatus,
+    indexes,
+    probeEmbedding,
+    buildIndex,
+    isStartingIndex,
     isProbingEmbedding,
-    isReembedding,
-    isRunningEval,
+    runQualityChecks,
+    lastQualityReport,
+    isRunningQuality,
     domainProfiles,
     createCustomDomainProfile,
     deleteCustomDomainProfile,

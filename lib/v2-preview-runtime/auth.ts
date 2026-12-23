@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { passwordProblem } from "@/lib/password-rule";
 import {
   getPreviewState,
   persistPreviewState,
@@ -32,25 +33,6 @@ function getTokenSecret(): string {
       .digest("hex");
   }
   return globalSecretHolder.__lenzPreviewTokenSecret;
-}
-
-export function validatePasswordStrength(password: string): string | null {
-  if (!password || password.length < 10) {
-    return "گذرواژه باید حداقل ۱۰ کاراکتر باشد.";
-  }
-  if (password.length > 128) {
-    return "گذرواژه نمی‌تواند بیش از ۱۲۸ کاراکتر باشد.";
-  }
-  const classes = [
-    /[a-z]/.test(password),
-    /[A-Z]/.test(password),
-    /\d/.test(password),
-    /[^a-zA-Z0-9]/.test(password),
-  ].filter(Boolean).length;
-  if (classes < 3) {
-    return "گذرواژه باید حداقل شامل ۳ گروه از حروف کوچک، بزرگ، اعداد و علائم باشد.";
-  }
-  return null;
 }
 
 export function hashPassword(password: string): string {
@@ -184,7 +166,7 @@ export function requireFreshPreviewUser(request: NextRequest): { user: VerifiedT
           detail: "برای این عملیات حساس، تأیید هویت مجدد الزامی است.",
           code: "STEP_UP_REQUIRED",
         },
-        { status: 403, headers: { "Cache-Control": "no-store" } }
+        { status: 401, headers: { "Cache-Control": "no-store" } }
       ),
     };
   }
@@ -199,7 +181,7 @@ function setRefreshCookie(resp: NextResponse, request: NextRequest, refreshToken
     httpOnly: true,
     path: "/api/v2/auth",
     maxAge: REFRESH_TTL_SEC,
-    sameSite: isHttps ? "none" : "lax",
+    sameSite: "lax",
     secure: isHttps,
   });
 }
@@ -281,7 +263,7 @@ export async function handlePreviewAuthRoute(
     if (!email.includes("@") || email.length < 5) {
       return NextResponse.json({ detail: "نشانی ایمیل معتبر نیست." }, { status: 400 });
     }
-    const pwErr = validatePasswordStrength(password);
+    const pwErr = passwordProblem(password);
     if (pwErr) {
       return NextResponse.json({ detail: pwErr }, { status: 400 });
     }
@@ -334,7 +316,7 @@ export async function handlePreviewAuthRoute(
     if (Object.values(state.users).some((u) => u.email === email)) {
       return NextResponse.json({ detail: "این نشانی ایمیل قبلاً ثبت شده است." }, { status: 409 });
     }
-    const pwErr = validatePasswordStrength(password);
+    const pwErr = passwordProblem(password);
     if (pwErr) {
       return NextResponse.json({ detail: pwErr }, { status: 400 });
     }
@@ -471,7 +453,7 @@ export async function handlePreviewAuthRoute(
     const password = String(body.password || "");
     const user = state.users[auth.user.uid];
     if (!user || !verifyPassword(password, user.passwordHash)) {
-      return NextResponse.json({ detail: "گذرواژه وارد شده نادرست است." }, { status: 401 });
+      return NextResponse.json({ detail: "گذرواژه وارد شده نادرست است." }, { status: 403 });
     }
     user.lastAuthAt = Math.floor(Date.now() / 1000);
     persistPreviewState();
@@ -484,16 +466,16 @@ export async function handlePreviewAuthRoute(
   }
 
   if (subPath === "/auth/change-password" && method === "POST") {
-    const auth = requireFreshPreviewUser(request);
+    const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const currentPassword = String(body.currentPassword || body.current_password || "");
     const newPassword = String(body.newPassword || body.new_password || "");
     const user = state.users[auth.user.uid];
     if (!user || !verifyPassword(currentPassword, user.passwordHash)) {
-      return NextResponse.json({ detail: "گذرواژه فعلی نادرست است." }, { status: 401 });
+      return NextResponse.json({ detail: "گذرواژه فعلی نادرست است." }, { status: 403 });
     }
-    const pwErr = validatePasswordStrength(newPassword);
+    const pwErr = passwordProblem(newPassword);
     if (pwErr) return NextResponse.json({ detail: pwErr }, { status: 400 });
     user.passwordHash = hashPassword(newPassword);
     user.lastAuthAt = Math.floor(Date.now() / 1000);

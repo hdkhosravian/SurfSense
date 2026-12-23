@@ -13,4 +13,6 @@ uvicorn.run(
     backend_app(v2_api()),
     host="0.0.0.0",
     port=int(os.environ.get("PORT", "8000")),
+    # Longer than the frontend keeps an idle connection, or a reused one is closed under it and gives a 502.
+    timeout_keep_alive=75,
 )

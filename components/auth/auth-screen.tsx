@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PASSWORD_RULE_HINT, passwordProblem } from "@/lib/password-rule";
 
 export function AuthScreen() {
   const {
@@ -35,22 +36,9 @@ export function AuthScreen() {
       return;
     }
     if (activeMode === "bootstrap" || activeMode === "register") {
-      if (password.length < 10) {
-        setErrorMsg("گذرواژه باید حداقل ۱۰ کاراکتر باشد.");
-        return;
-      }
-      if (password.length > 128) {
-        setErrorMsg("گذرواژه نباید بیش از ۱۲۸ کاراکتر باشد.");
-        return;
-      }
-      const classes = [
-        /[a-z]/.test(password),
-        /[A-Z]/.test(password),
-        /\d/.test(password),
-        /[^a-zA-Z0-9]/.test(password),
-      ].filter(Boolean).length;
-      if (classes < 3) {
-        setErrorMsg("گذرواژه باید دست‌کم ۳ گروه از حروف کوچک، حروف بزرگ، اعداد و علائم باشد.");
+      const problem = passwordProblem(password);
+      if (problem) {
+        setErrorMsg(problem);
         return;
       }
     }
@@ -202,7 +190,7 @@ export function AuthScreen() {
             </div>
             {(activeMode === "bootstrap" || activeMode === "register") && (
               <p className="text-[11px] text-muted-foreground">
-                حداقل ۱۰ کاراکتر شامل حداقل ۳ گروه از حروف کوچک، بزرگ، اعداد و علائم.
+                {PASSWORD_RULE_HINT}
               </p>
             )}
           </div>

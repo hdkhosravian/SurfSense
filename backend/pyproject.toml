@@ -17,7 +17,8 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30.0",
     "alembic>=1.14.0",
-    "qdrant-client[fastembed]>=1.13.0",
+    # Keep within one minor version of the server image in docker-compose.yml.
+    "qdrant-client>=1.21.0,<1.22",
     "arq>=0.26.3",
     "python-multipart>=0.0.20",
     "pymupdf>=1.25.0",
@@ -57,6 +58,13 @@ testpaths = [
     "vault",
     "eval",
     "connections",
+    "settings_store",
+    "mcp_hub",
+    "domain_profiles",
+    "job_packs",
+    "persian_writing",
+    "worker",
+    "tests",
 ]
 addopts = "-v --tb=short -ra --strict-markers --import-mode=importlib"
 asyncio_mode = "auto"

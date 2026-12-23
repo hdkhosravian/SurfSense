@@ -81,14 +81,16 @@ export function DuplicateResolutionDialog({
         </div>
 
         <DialogFooter className="flex-col gap-2 sm:flex-col">
-          <Button
-            type="button"
-            className="w-full justify-start gap-2"
-            onClick={() => onResolve("new_version")}
-          >
-            <GitBranch className="h-4 w-4" />
-            ذخیره به‌عنوان نسخه جدید (جایگزین سند قبلی)
-          </Button>
+          {!pending.matchedInTrash && (
+            <Button
+              type="button"
+              className="w-full justify-start gap-2"
+              onClick={() => onResolve("new_version")}
+            >
+              <GitBranch className="h-4 w-4" />
+              ذخیره به‌عنوان نسخه جدید (جایگزین سند قبلی)
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -96,7 +98,7 @@ export function DuplicateResolutionDialog({
             onClick={() => onResolve("keep_both")}
           >
             <Copy className="h-4 w-4" />
-            نگهداری هر دو نسخه به‌صورت مستقل
+            بارگذاری به‌صورت سند مستقل
           </Button>
           <Button
             type="button"

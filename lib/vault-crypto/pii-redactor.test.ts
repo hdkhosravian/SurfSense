@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import {
   isValidIranNationalId,
   isValidLuhnCard,
-  redactPiiForServerIndexing,
+  redactPii,
 } from "./pii-redactor";
 
 describe("client-side Persian/English PII & PHI redactor", () => {
@@ -30,7 +30,7 @@ describe("client-side Persian/English PII & PHI redactor", () => {
       "مبلغ کل قرارداد: 1500000000 ریال در سال ۱۴۰۳",
     ].join("\n");
 
-    const res = redactPiiForServerIndexing(sample);
+    const res = redactPii(sample);
     assert.ok(res.replacementCount >= 6);
     assert.ok(!res.redactedText.includes("علی رضایی"));
     assert.ok(!res.redactedText.includes("۰۰۱۳۵۲۰۸۴۹"));
@@ -43,7 +43,7 @@ describe("client-side Persian/English PII & PHI redactor", () => {
     assert.ok(res.categoriesDetected.includes("iran_sheba"));
     assert.ok(res.categoriesDetected.includes("iran_mobile"));
 
-    const inline = redactPiiForServerIndexing(
+    const inline = redactPii(
       "بیمار: سارا محمدی · کد ملی: ۰۰۱۳۵۲۰۸۴۹ · موبایل: ۰۹۱۲۳۴۵۶۷۸۹ · مبلغ: ۱۵۰۰۰۰۰۰ ریال"
     );
     assert.ok(inline.redactedText.includes("[نام-شخص-1]"));

@@ -7,6 +7,7 @@ import csv
 import html as html_mod
 from html.parser import HTMLParser
 import io
+import logging
 import os
 import posixpath
 import re
@@ -14,16 +15,25 @@ import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
-from rag_core.persian_triage import DocumentTriageReport, PageTriageResult, triage_pages
+from rag_core.pdf_reading_order import has_rtl_letters, rtl_page_blocks, rtl_table_matrix
+from rag_core.persian_triage import DocumentTriageReport, triage_pages
 from rag_core.zero_norm import to_ascii_digits
+
+logger = logging.getLogger(__name__)
 
 VlmRepairCallback = Callable[[int, bytes], Awaitable[str]]
 
 _MAX_VLM_PAGES = int(os.environ.get("RAG_MAX_VLM_PAGES", "120"))
 _VLM_CONCURRENCY = 4
+# An Office file is a zip archive, so a small upload can unpack to any size.
+_MAX_UNPACKED_BYTES = 512 * 1024 * 1024
+_MAX_ARCHIVE_ENTRIES = 20_000
+# PyMuPDF is not thread safe: all PDF work goes through one thread.
+_PDF_THREAD = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pdf")
 _MD_PREVIEW_HEAD_ROWS = 200
 _MD_PREVIEW_TAIL_ROWS = 40
 _MD_PREVIEW_MAX_ROWS = 500
@@ -59,6 +69,7 @@ class ParsedTable:
     currency_hint: str = ""
     unit_hint: str = ""
     footnotes: tuple[str, ...] = ()
+    title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,21 +88,21 @@ def _sanitize_spreadsheet_cell(value: object) -> str:
     """Prevent CSV/XLSX formula injection while preserving exact Persian/Arabic text and numbers."""
     if value is None:
         return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
     text = str(value).strip()
     if text.startswith(("=", "+", "-", "@")) and not _looks_like_signed_number(text):
         return f"'{text}"
     return text
 
 
+_SIGNED_NUMBER_RE = re.compile(
+    r"[+\-]\s*[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،٫./]*(?:[eE][+\-]?\d+)?\s*(?:[%٪$€£]|[A-Za-z\u0600-\u06FF\u200c ]*)"
+)
+
+
 def _looks_like_signed_number(text: str) -> bool:
-    cleaned = text.replace(",", "").replace("٬", "").replace("،", "").strip()
-    if cleaned.startswith("(") and cleaned.endswith(")"):
-        cleaned = cleaned[1:-1].strip()
-    try:
-        float(cleaned)
-        return True
-    except ValueError:
-        return False
+    return bool(_SIGNED_NUMBER_RE.fullmatch(text))
 
 
 def _deduplicate_headers(raw_headers: list[str]) -> list[str]:
@@ -198,6 +209,12 @@ def detect_table_scale_and_currency(
     return scale_factor, scale_label, currency, unit_hint
 
 
+_YEAR_HEADER_RE = re.compile(r"(?:سال\s*)?(?:13|14|20)\d{2}(?:[/\-]\d{1,2}){0,2}")
+
+
+_UNIT_NOTE_RE = re.compile(r"\([^)]*(?:میلیارد|میلیون|هزار|ریال|تومان|دلار|یورو|million|billion|thousand)[^)]*\)", re.IGNORECASE)
+
+
 def _is_numeric_cell(val: str) -> bool:
     s = val.strip()
     if not s:
@@ -223,6 +240,9 @@ def extract_smart_table_from_matrix(
 
     max_cols = max(len(r) for r in cleaned)
     normalized = [r + [""] * (max_cols - len(r)) for r in cleaned]
+    used = [i for i in range(max_cols) if any(r[i] for r in normalized)]
+    normalized = [[r[i] for i in used] for r in normalized]
+    max_cols = len(used)
 
     # 1. Identify leading banner/title/unit rows (only 1 non-empty cell or explicit scale/unit banner).
     banner_lines: list[str] = list(context_lines or [])
@@ -235,7 +255,7 @@ def extract_smart_table_from_matrix(
             header_start += 1
             continue
         joined_row = " ".join(non_empty)
-        if any(p.search(joined_row) for p, _, _ in _SCALE_PATTERNS) and len(non_empty) <= 2:
+        if any(p.search(joined_row) for p, _, _ in _SCALE_PATTERNS) and len(non_empty) <= 2 < max_cols:
             banner_lines.append(joined_row)
             header_start += 1
             continue
@@ -254,6 +274,13 @@ def extract_smart_table_from_matrix(
         r1_non_empty = sum(1 for c in second_row if c)
         r1_numeric = sum(1 for c in second_row if _is_numeric_cell(c))
         r0_has_blanks = r0_non_empty < max_cols and r0_non_empty >= 1
+        # A blank header cell alone is not proof: the second row must also look like part of the header.
+        r1_continues_header = (
+            any(top and (not sub or sub == top) for top, sub in zip(first_row, second_row))
+            or r1_non_empty > len({c for c in second_row if c})
+            or any(_YEAR_HEADER_RE.fullmatch(to_ascii_digits(c)) for c in second_row)
+            or any(_is_numeric_cell(below) and sub and not _is_numeric_cell(sub) for sub, below in zip(second_row, remaining[2]))
+        )
         r1_looks_like_subheader = (
             r1_non_empty >= 2
             and r1_numeric / max(1, r1_non_empty) <= 0.45
@@ -273,7 +300,7 @@ def extract_smart_table_from_matrix(
                 if c
             )
         )
-        if r0_has_blanks and (r1_looks_like_subheader or r1_year_subheaders):
+        if r0_has_blanks and r1_continues_header and (r1_looks_like_subheader or r1_year_subheaders):
             merged: list[str] = []
             carry_parent = ""
             for col_idx in range(max_cols):
@@ -314,6 +341,12 @@ def extract_smart_table_from_matrix(
     if not rows:
         return None
 
+    # The table's own title row, or a short caption right above it; never a sentence of the text before it.
+    own_title = banner_lines[len(context_lines or [])] if len(banner_lines) > len(context_lines or []) else ""
+    caption = (context_lines or [""])[-1].strip()
+    if not own_title and len(caption) <= 80 and not caption.endswith((".", "؟", "?", "!", ":")):
+        own_title = caption.lstrip("# ")
+
     scale_factor, scale_label, currency_hint, unit_hint = detect_table_scale_and_currency(
         banner_lines + headers,
         footnote_lines=footnotes,
@@ -328,6 +361,7 @@ def extract_smart_table_from_matrix(
         currency_hint=currency_hint,
         unit_hint=unit_hint,
         footnotes=tuple(footnotes),
+        title=_UNIT_NOTE_RE.sub("", own_title).strip(" -–—:")[:200],
     )
 
 
@@ -464,9 +498,9 @@ def _extract_html_metadata(raw_html: str) -> dict[str, Any]:
     return meta
 
 
-_PLAIN_TEXT_EXTS = frozenset({"txt", "md", "markdown", "json", "yaml", "yml", "xml", "log", "rtf", "tsv"})
+_PLAIN_TEXT_EXTS = frozenset({"txt", "md", "markdown", "json", "yaml", "yml", "xml", "log", "tsv"})
 _UNSUPPORTED_BINARY_EXTS = frozenset(
-    {"doc", "ppt", "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin", "mp3", "wav", "mp4", "mov"}
+    {"doc", "ppt", "rtf", "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin", "mp3", "wav", "mp4", "mov"}
 )
 
 
@@ -480,7 +514,20 @@ class _HtmlTableParser(HTMLParser):
         self._cur_table: list[list[str]] = []
         self._cur_row: list[str] | None = None
         self._cur_cell: list[str] | None = None
+        self._cur_span = (1, 1)
+        self._open_rowspans: dict[int, tuple[int, str]] = {}
         self._skip_depth = 0
+
+    def _fill_open_rowspans(self) -> None:
+        """Put a cell that spans several rows into this row too, so later cells stay under their header."""
+        if self._cur_row is None:
+            return
+        while len(self._cur_row) in self._open_rowspans:
+            col = len(self._cur_row)
+            left, text = self._open_rowspans.pop(col)
+            self._cur_row.append(text)
+            if left > 1:
+                self._next_rowspans[col] = (left - 1, text)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
@@ -493,10 +540,17 @@ class _HtmlTableParser(HTMLParser):
             self._table_depth += 1
             if self._table_depth == 1:
                 self._cur_table = []
+                self._open_rowspans = {}
         elif t == "tr" and self._table_depth == 1:
             self._cur_row = []
+            self._next_rowspans: dict[int, tuple[int, str]] = {}
         elif t in ("td", "th") and self._table_depth == 1 and self._cur_row is not None:
             self._cur_cell = []
+            spans = dict(attrs)
+            self._cur_span = tuple(  # type: ignore[assignment]
+                min(int(v), 100) if (v := spans.get(name) or "").isdigit() and int(v) > 0 else 1
+                for name in ("rowspan", "colspan")
+            )
         elif t == "br" and self._cur_cell is not None:
             self._cur_cell.append(" ")
 
@@ -509,9 +563,16 @@ class _HtmlTableParser(HTMLParser):
             return
         if t in ("td", "th") and self._table_depth == 1 and self._cur_cell is not None and self._cur_row is not None:
             cell_txt = re.sub(r"\s+", " ", "".join(self._cur_cell)).strip()
-            self._cur_row.append(cell_txt)
+            self._fill_open_rowspans()
+            rows_down, cols_across = self._cur_span
+            for offset in range(cols_across):
+                if rows_down > 1:
+                    self._next_rowspans[len(self._cur_row)] = (rows_down - 1, cell_txt if offset == 0 else "")
+                self._cur_row.append(cell_txt if offset == 0 else "")
             self._cur_cell = None
         elif t == "tr" and self._table_depth == 1 and self._cur_row is not None:
+            self._fill_open_rowspans()
+            self._open_rowspans = self._next_rowspans
             if any(c for c in self._cur_row):
                 self._cur_table.append(self._cur_row)
             self._cur_row = None
@@ -526,7 +587,7 @@ class _HtmlTableParser(HTMLParser):
             self._cur_cell.append(data)
 
 
-def _extract_html_tables(raw_html: str) -> list[ParsedTable]:
+def _extract_html_tables(raw_html: str, *, first_number: int = 1) -> list[ParsedTable]:
     parser = _HtmlTableParser()
     try:
         parser.feed(raw_html)
@@ -534,15 +595,48 @@ def _extract_html_tables(raw_html: str) -> list[ParsedTable]:
     except Exception:
         return []
     parsed_tables: list[ParsedTable] = []
-    for idx, matrix in enumerate(parser.tables, start=1):
+    for idx, matrix in enumerate(parser.tables, start=first_number):
         tbl = extract_smart_table_from_matrix(matrix, sheet_name=f"HTML_Table_{idx}", page_number=1)
         if tbl is not None:
             parsed_tables.append(tbl)
     return parsed_tables
 
 
+def _parse_html(data: bytes) -> BinaryParseResult:
+    raw_html = _decode_text_smart(data)
+    tables: list[ParsedTable] = []
+    parts: list[str] = []
+    for piece in re.split(r"(<table\b.*?</table\s*>)", raw_html, flags=re.IGNORECASE | re.DOTALL):
+        found = _extract_html_tables(piece, first_number=len(tables) + 1) if piece[:6].lower() == "<table" else []
+        tables.extend(found)
+        parts.extend(
+            _table_to_markdown(t.sheet_name, t.headers, t.rows, unit_hint=t.unit_hint, footnotes=t.footnotes) for t in found
+        )
+        if not found:
+            parts.append(_strip_html_tags(piece))
+    text = "\n\n".join(p for p in parts if p)
+    meta = _extract_html_metadata(raw_html)
+    meta["tableCount"] = len(tables)
+    return BinaryParseResult(
+        raw_text=text,
+        page_count=1,
+        triage=triage_pages([text]),
+        used_vlm=False,
+        vlm_page_numbers=(),
+        tables=tuple(tables),
+        extraction_source="html_parser",
+        metadata=meta,
+    )
+
+
 def _decode_text_smart(data: bytes) -> str:
-    """Decode UTF-8-sig / UTF-8 / Windows-1256 (Persian) cleanly without mojibake."""
+    """Decode UTF-16 / UTF-8 / Windows-1256 (Persian) without mojibake. PostgreSQL cannot store NUL characters."""
+    return _decode_bytes(data).replace("\x00", "")
+
+
+def _decode_bytes(data: bytes) -> str:
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", errors="replace")
     for enc in ("utf-8-sig", "utf-8"):
         try:
             return data.decode(enc)
@@ -592,14 +686,15 @@ def reconstruct_multicolumn_reading_order(
     valid = [(x0, y0, x1, y1, txt.strip()) for x0, y0, x1, y1, txt in blocks if txt and txt.strip()]
     if not valid:
         return ""
-    if page_width <= 0 or len(valid) <= 2:
-        valid.sort(key=lambda b: (round(b[1], 1), round(b[0], 1)))
-        return "\n".join(b[4] for b in valid)
-
     joined = " ".join(b[4] for b in valid)
-    persian_count = len(_PERSIAN_CHAR_RE.findall(joined))
-    latin_count = len(_LATIN_CHAR_RE.findall(joined))
-    is_rtl = persian_count >= latin_count
+    is_rtl = len(_PERSIAN_CHAR_RE.findall(joined)) >= len(_LATIN_CHAR_RE.findall(joined))
+
+    def row_order(b: tuple[float, float, float, float, str]) -> tuple[float, float]:
+        return round(b[1], 1), -round(b[2], 1) if is_rtl else round(b[0], 1)
+
+    if page_width <= 0 or len(valid) <= 2:
+        valid.sort(key=row_order)
+        return "\n".join(b[4] for b in valid)
 
     # Try 3-column layout detection first (narrow blocks cleanly grouped into left / center / right bands).
     third = page_width / 3.0
@@ -636,7 +731,7 @@ def reconstruct_multicolumn_reading_order(
             and (len(left_blocks) + len(right_blocks)) >= len(valid) * 0.55
         )
         if not is_two_column:
-            valid.sort(key=lambda b: (round(b[1], 1), round(b[0], 1)))
+            valid.sort(key=row_order)
             return "\n".join(b[4] for b in valid)
         columns = [right_blocks, left_blocks] if is_rtl else [left_blocks, right_blocks]
 
@@ -652,13 +747,15 @@ def reconstruct_multicolumn_reading_order(
 
     ordered: list[tuple[float, float, float, float, str]] = list(top_spans)
     for col in columns:
-        ordered.extend(sorted(col, key=lambda b: (round(b[1], 1), round(b[0], 1))))
+        ordered.extend(sorted(col, key=row_order))
     ordered.extend(mid_spans)
     ordered.extend(bottom_spans)
     return "\n".join(b[4] for b in ordered)
 
 
 _PAGE_NUM_NORM_RE = re.compile(r"[0-9۰-۹٠-٩]+")
+# "ماده 1", "ماده 2", ... at the top of each page look like a running header but are the text itself.
+_NUMBERED_CLAUSE_RE = re.compile(r"(?:ماده|بند|تبصره|فصل|بخش|پیوست|Article|Section|Clause|Chapter)\s*#", re.IGNORECASE)
 
 
 def _normalize_running_line(line: str) -> str:
@@ -675,9 +772,10 @@ def strip_repeated_headers_footers(pages: list[str]) -> list[str]:
     for p in pages:
         lines = [ln for ln in p.splitlines() if ln.strip()]
         split_pages.append(lines)
-        if lines:
-            first_lines[_normalize_running_line(lines[0])] += 1
-            last_lines[_normalize_running_line(lines[-1])] += 1
+        for counter, line in ((first_lines, lines[0]), (last_lines, lines[-1])) if lines else ():
+            running = _normalize_running_line(line)
+            if not _NUMBERED_CLAUSE_RE.match(running):
+                counter[running] += 1
 
     threshold = max(3, int(len(pages) * 0.6))
     repeated_headers = {
@@ -702,6 +800,8 @@ def strip_repeated_headers_footers(pages: list[str]) -> list[str]:
 def _extract_pdf_page_layout_text(page: Any) -> str:
     """Extract multi-column-aware reading-order text from a PyMuPDF page using block bounding boxes."""
     try:
+        if has_rtl_letters(page.get_text("text")):
+            return reconstruct_multicolumn_reading_order(rtl_page_blocks(page), page_width=float(page.rect.width))
         raw_blocks = page.get_text("blocks") or []
     except Exception:
         return page.get_text("text") or ""
@@ -718,6 +818,16 @@ def _extract_pdf_page_layout_text(page: Any) -> str:
     rect = getattr(page, "rect", None)
     page_width = float(getattr(rect, "width", 0.0) or 0.0)
     return reconstruct_multicolumn_reading_order(text_blocks, page_width=page_width)
+
+
+def _check_archive_size(data: bytes) -> None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            entries = zf.infolist()
+    except zipfile.BadZipFile:
+        return  # The format's own parser reports a damaged file.
+    if len(entries) > _MAX_ARCHIVE_ENTRIES or sum(e.file_size for e in entries) > _MAX_UNPACKED_BYTES:
+        raise ValueError("حجم محتوای بازشدهٔ این فایل بیش از حد مجاز است.")
 
 
 def _parse_pptx(data: bytes) -> BinaryParseResult:
@@ -767,7 +877,13 @@ def _parse_pptx(data: bytes) -> BinaryParseResult:
                         )
                     )
 
-            texts = [el.text.strip() for el in root.iter() if el.tag.endswith("}t") and el.text and el.text.strip()]
+            in_tables = {id(p) for t in root.iter() if t.tag.endswith("}tbl") for p in t.iter()} if slide_tables else set()
+            paragraphs = (
+                "".join(t.text or "" for t in p.iter() if t.tag.endswith("}t")).strip()
+                for p in root.iter()
+                if p.tag.endswith("}p") and id(p) not in in_tables
+            )
+            texts = [text for text in paragraphs if text]
             if texts:
                 slide_parts.append("\n".join(texts))
             if slide_tables:
@@ -873,7 +989,7 @@ def _parse_epub(data: bytes) -> BinaryParseResult:
             )
 
         for idx, name in enumerate(ordered_paths, start=1):
-            raw_html = zf.read(name).decode("utf-8", errors="replace")
+            raw_html = _decode_text_smart(zf.read(name))
             extracted = _strip_html_tags(raw_html).strip()
             if extracted:
                 chapters.append(f"## فصل {idx}\n{extracted}")
@@ -906,44 +1022,19 @@ async def parse_binary_document(
 
     if ext == "pdf":
         return await _parse_pdf(data, vlm_repair=vlm_repair, max_vlm_pages=max_vlm_pages)
-    if ext in {"xlsx", "xls"}:
-        return _parse_xlsx(data)
-    if ext == "csv":
-        return _parse_csv(data)
-    if ext == "docx":
-        return _parse_docx(data)
-    if ext == "pptx":
-        return _parse_pptx(data)
-    if ext == "epub":
-        return _parse_epub(data)
-    if ext in {"html", "htm"}:
-        raw_html = _decode_text_smart(data)
-        html_tables = _extract_html_tables(raw_html)
-        text = _strip_html_tags(raw_html)
-        if html_tables:
-            md_blocks = [
-                _table_to_markdown(t.sheet_name, t.headers, t.rows, unit_hint=t.unit_hint, footnotes=t.footnotes)
-                for t in html_tables
-            ]
-            text = f"{text}\n\n" + "\n\n".join(b for b in md_blocks if b) if text else "\n\n".join(b for b in md_blocks if b)
-        meta = _extract_html_metadata(raw_html)
-        meta["tableCount"] = len(html_tables)
-        return BinaryParseResult(
-            raw_text=text,
-            page_count=1,
-            triage=triage_pages([text]),
-            used_vlm=False,
-            vlm_page_numbers=(),
-            tables=tuple(html_tables),
-            extraction_source="html_parser",
-            metadata=meta,
-        )
+    office = {
+        "xlsx": _parse_xlsx, "xls": _parse_xlsx, "csv": _parse_csv, "docx": _parse_docx,
+        "pptx": _parse_pptx, "epub": _parse_epub, "html": _parse_html, "htm": _parse_html,
+    }.get(ext)
+    if office is not None:
+        _check_archive_size(data)
+        return await asyncio.to_thread(office, data)
     if ext in _UNSUPPORTED_BINARY_EXTS or (ext not in _PLAIN_TEXT_EXTS and b"\x00" in data[:4096]):
         raise ValueError(
             f"فرمت باینری «.{ext}» برای استخراج مستقیم متن پشتیبانی نمی‌شود؛ لطفاً فایل را به PDF/DOCX/XLSX/PPTX/EPUB تبدیل کنید."
         )
 
-    text = data.decode("utf-8", errors="replace")
+    text = _decode_text_smart(data)
     triage = triage_pages([text])
     md_tables = extract_tables_from_markdown(text, page_number=1, sheet_prefix="Text_Table")
     return BinaryParseResult(
@@ -958,15 +1049,13 @@ async def parse_binary_document(
     )
 
 
-async def _parse_pdf(
-    data: bytes,
-    *,
-    vlm_repair: VlmRepairCallback | None,
-    max_vlm_pages: int = _MAX_VLM_PAGES,
-) -> BinaryParseResult:
-    import fitz  # PyMuPDF
+def _read_pdf(
+    data: bytes, render_budget: int
+) -> tuple[list[str], dict[int, list[ParsedTable]], dict[str, Any], DocumentTriageReport, list[tuple[int, bytes]]]:
+    """Read text, tables and metadata, and render the pages that need text recognition (at most render_budget)."""
+    import pymupdf
 
-    doc = fitz.open(stream=data, filetype="pdf")
+    doc = pymupdf.open(stream=data, filetype="pdf")
     tables_by_page: dict[int, list[ParsedTable]] = {}
     file_meta: dict[str, Any] = {}
     try:
@@ -1005,9 +1094,17 @@ async def _parse_pdf(
                 try:
                     found = page.find_tables()
                     page_tables: list[ParsedTable] = []
-                    ctx_hint = page_text.splitlines()[:6]
+                    rtl = has_rtl_letters(page_text)
+                    band_top = 0.0
                     for t_i, tbl in enumerate(getattr(found, "tables", None) or []):
-                        matrix = tbl.extract() or []
+                        matrix = rtl_table_matrix(page, tbl) if rtl else tbl.extract() or []
+                        table_top = float(tbl.bbox[1])
+                        above = pymupdf.Rect(0, band_top if band_top < table_top else 0, page.rect.width, table_top)
+                        above_text = (
+                            "\n".join(b[4] for b in rtl_page_blocks(page, clip=above)) if rtl else page.get_text(clip=above)
+                        )
+                        ctx_hint = [ln for ln in above_text.splitlines() if ln.strip()][-6:]
+                        band_top = float(tbl.bbox[3])
                         parsed_tbl = extract_smart_table_from_matrix(
                             matrix,
                             sheet_name=f"PDF_Page_{page_idx}_Table_{t_i + 1}",
@@ -1023,9 +1120,9 @@ async def _parse_pdf(
 
         pages = strip_repeated_headers_footers(pages)
         triage = triage_pages(pages, page_visual_stats=visual_stats)
-        rendered_vlm_pages: list[tuple[int, bytes, PageTriageResult]] = []
+        rendered_vlm_pages: list[tuple[int, bytes]] = []
 
-        if vlm_repair is not None and triage.vlm_page_numbers:
+        if render_budget > 0 and triage.vlm_page_numbers:
             # Prioritize worst-scoring / BiDi-broken / math-broken pages first instead of blindly stopping at page 30.
             triage_map = {r.page_number: r for r in triage.page_results}
             prioritized = sorted(
@@ -1037,17 +1134,28 @@ async def _parse_pdf(
                     pno,
                 ),
             )
-            budget = max(0, max_vlm_pages)
-            target_pages = prioritized[:budget]
-            if len(prioritized) > budget:
-                file_meta["unrepairedVlmPages"] = sorted(prioritized[budget:])
+            target_pages = prioritized[:render_budget]
+            if len(prioritized) > render_budget:
+                file_meta["unrepairedVlmPages"] = sorted(prioritized[render_budget:])
             for page_no in target_pages:
                 if 1 <= page_no <= len(doc):
                     page = doc[page_no - 1]
                     pix = page.get_pixmap(dpi=200)
-                    rendered_vlm_pages.append((page_no, pix.tobytes("png"), triage_map[page_no]))
+                    rendered_vlm_pages.append((page_no, pix.tobytes("png")))
     finally:
         doc.close()
+    return pages, tables_by_page, file_meta, triage, rendered_vlm_pages
+
+
+async def _parse_pdf(
+    data: bytes,
+    *,
+    vlm_repair: VlmRepairCallback | None,
+    max_vlm_pages: int = _MAX_VLM_PAGES,
+) -> BinaryParseResult:
+    pages, tables_by_page, file_meta, triage, rendered_vlm_pages = await asyncio.get_running_loop().run_in_executor(
+        _PDF_THREAD, _read_pdf, data, max_vlm_pages if vlm_repair is not None else 0
+    )
 
     used_vlm = False
     repaired_pages: list[int] = []
@@ -1060,10 +1168,11 @@ async def _parse_pdf(
                 try:
                     repaired = (await vlm_repair(page_no, png_bytes)).strip()
                     return page_no, (repaired or None)
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Text recognition failed (page=%s): %s", page_no, exc)
                     return page_no, None
 
-        results = await asyncio.gather(*(_repair_one(p, b) for p, b, _ in rendered_vlm_pages))
+        results = await asyncio.gather(*(_repair_one(p, b) for p, b in rendered_vlm_pages))
         for page_no, repaired in results:
             if repaired:
                 pages[page_no - 1] = repaired
@@ -1077,6 +1186,12 @@ async def _parse_pdf(
                 )
                 if vlm_tables:
                     tables_by_page[page_no] = vlm_tables
+
+    failed_pages = sorted({p for p, _ in rendered_vlm_pages} - set(repaired_pages))
+    if failed_pages:
+        file_meta["failedVlmPages"] = failed_pages
+    if not any(p.strip() for p in pages):
+        raise ValueError("هیچ متنی در این PDF پیدا نشد. برای سند اسکن‌شده، مدل بینایی (OCR) را در تنظیمات فعال کنید.")
 
     # Also harvest any Markdown tables present in clean pages when PyMuPDF find_tables missed them.
     for page_idx, page_txt in enumerate(pages, start=1):
@@ -1265,7 +1380,7 @@ def _parse_xlsx_stdlib(data: bytes) -> BinaryParseResult:
 def _parse_xlsx(data: bytes) -> BinaryParseResult:
     try:
         import fastexcel
-        import polars as pl
+        import polars  # noqa: F401  # fastexcel needs it for to_polars()
     except ImportError:
         return _parse_xlsx_stdlib(data)
 
@@ -1290,7 +1405,7 @@ def _parse_xlsx(data: bytes) -> BinaryParseResult:
             sheet = reader.load_sheet(sheet_name, header_row=None)
         except TypeError:
             sheet = reader.load_sheet(sheet_name)
-        df = pl.from_arrow(sheet.to_arrow())
+        df = sheet.to_polars()
         raw_matrix: list[list[str]] = [
             [_sanitize_spreadsheet_cell(val) for val in row]
             for row in df.iter_rows()
@@ -1446,7 +1561,11 @@ def _parse_docx(data: bytes) -> BinaryParseResult:
                     parts.append(text)
             elif tag == "tbl":
                 tbl = DocxTable(child, doc)
-                matrix = [[cell.text.strip() for cell in row.cells] for row in tbl.rows]
+                # python-docx repeats a merged cell once for each column that it spans.
+                matrix = [
+                    ["" if i and c._tc is row.cells[i - 1]._tc else c.text.strip() for i, c in enumerate(row.cells)]
+                    for row in tbl.rows
+                ]
                 if not matrix:
                     continue
                 ctx_hint = parts[-2:] if parts else []

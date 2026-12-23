@@ -15,10 +15,14 @@ _ASCII_DIGITS = "0123456789"
 _TO_ASCII_DIGITS = str.maketrans(_PERSIAN_DIGITS + _ARABIC_DIGITS, _ASCII_DIGITS * 2)
 _TO_PERSIAN_DIGITS = str.maketrans(_ASCII_DIGITS + _ARABIC_DIGITS, _PERSIAN_DIGITS * 2)
 
+# Arabic letters, marks and digits, without Arabic punctuation (، ؛ ؟ ٪ ۔), which would stick to the word before it.
+_WORD_CHARS = r"0-9a-zA-Z\u0610-\u061A\u0620-\u0669\u066E-\u06D3\u06D5-\u06FF"
+_AMOUNT_RE = re.compile(r"\d{1,3}(?:[,٬]\d{3})+|\d{4,}")
+
 # Keeps ZWNJ (\u200c), LaTeX commands (\frac, \alpha), and biomedical/chemical tokens intact.
 _TOKEN_RE = re.compile(
     r"\\[a-zA-Z]+"
-    r"|[0-9۰-۹٠-٩a-zA-Z\u0600-\u06FF\u200c]+(?:[./\-_][0-9۰-۹٠-٩a-zA-Z\u0600-\u06FF]+)*"
+    r"|[" + _WORD_CHARS + r"\u200c]+(?:(?:[./\-_٫٬]|,(?=[0-9۰-۹٠-٩]{3}))[" + _WORD_CHARS + r"]+)*"
     r"|[∑∏∫∬∮√∂∇∞≈≠≤≥∈∉⊂⊃⊆⊇∪∩∀∃⇒⇔→←±×÷αβγδεζηθικλμνξπρστυφχψωΔΣΠΩ]"
 )
 _MATH_SYMBOL_CHARS = frozenset("∑∏∫∬∮√∂∇∞≈≠≤≥∈∉⊂⊃⊆⊇∪∩∀∃⇒⇔→←±×÷αβγδεζηθικλμνξπρστυφχψωΔΣΠΩ")
@@ -106,12 +110,27 @@ _GREGORIAN_YEAR_CONTEXT_RE = re.compile(
 
 _ISO_DATE_RE = re.compile(r"(?<!\d)(20\d{2}|19\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?!\d)")
 
+def _stop_key(token: str) -> str:
+    """One spelling for a word that documents write with Arabic letters or without the half-space."""
+    return token.replace("\u200c", "").replace("ي", "ی").replace("ك", "ک").replace("ى", "ی")
+
+
+# Words that carry no subject. A rare one, such as «دارد» in a pool of headings, would otherwise count as a
+# strong match. Written and spoken forms; nouns such as «کار» and «سال» stay, because documents are about them.
 _PERSIAN_STOPWORDS = frozenset(
-    {
-        "و", "در", "به", "از", "که", "را", "این", "است", "با", "برای", "آن", "یک",
-        "شود", "شد", "های", "می", "تا", "بر", "هم", "یا", "اما", "اگر", "هر", "نیز",
-        "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
-    }
+    _stop_key(word)
+    for word in """
+    و در به از که را رو این آن اون با برای واسه تا بر هم یا اما ولی اگر اگه هر نیز یک یه نه
+    است هست نیست هستند بود بودند بوده باشد باشند شود شوند شد شدند شده بشه میشه نمیشه
+    می‌شود می‌شوند نمی‌شود کرد کردند کرده کردن کند کنند کنه کنن می‌کند می‌کنند نمی‌کند
+    دارد دارند داره دارن داشت داشتند داشته ندارد دهد دهند داد دادند می‌دهد می‌دهند
+    باید نباید می‌توان می‌تواند می‌توانند بتواند می‌تونه می‌تونن
+    چیست چیه کیست کیه چقدر چقد چند چنده چه چی کدام کدوم کجا کجاست چرا چگونه چطور چطوری آیا کی
+    های ها می نمی من تو او ما شما آنها ایشان خود همه هیچ چون وقتی توسط درباره مورد طبق
+    دیگر دیگه همین همان همون چنین البته فقط حتی یعنی مثل مانند توی
+    the and for with that this from are was were is of in to on at by an as it be or
+    what which how when where who why does do did can
+    """.split()
 )
 
 
@@ -198,10 +217,13 @@ def tokenize_zero_norm(text: str, *, include_math: bool = True) -> list[str]:
         if len(tok) < 2 and not tok.isdigit():
             continue
         lowered = tok.lower()
-        if lowered in _PERSIAN_STOPWORDS:
+        if _stop_key(lowered) in _PERSIAN_STOPWORDS:
             continue
         out.append(lowered)
     return out
+
+
+_PERSIAN_WORD_RE = re.compile("[\u0621-\u063a\u0641-\u064a\u067e\u0686\u0698\u06a9\u06af\u06cc]+")
 
 
 def expand_token_variants(token: str) -> list[str]:
@@ -215,9 +237,12 @@ def expand_token_variants(token: str) -> list[str]:
         variants.update(_MATH_ALIAS_MAP[token])
 
     # Persian vs Arabic Yeh/Kaf/Tah-Marbuta equivalence.
-    persian_form = token.replace("ي", "ی").replace("ك", "ک").replace("ة", "ه")
+    persian_form = token.replace("ي", "ی").replace("ى", "ی").replace("ك", "ک").replace("ة", "ه")
     arabic_form = token.replace("ی", "ي").replace("ک", "ك")
     variants.update({persian_form, arabic_form})
+    if persian_form.endswith("ی"):
+        # Some Arabic keyboards write the last «ی» of a word as «ى».
+        variants.add(f"{persian_form[:-1]}ى")
 
     # ZWNJ vs joined vs split variants for Persian compounds (prefixes می/نمی & suffixes ها/های/تر/ترین).
     for base in list(variants):
@@ -236,6 +261,21 @@ def expand_token_variants(token: str) -> list[str]:
                     variants.add(f"{stem}\u200c{suffix}")
                     variants.add(stem)
                     break
+
+    # Number and the indefinite «ی»: a question says «دارو» or «دارویی» where the document says «داروهای».
+    # There is no Persian stemmer here, so the question word brings these forms along.
+    if _PERSIAN_WORD_RE.fullmatch(persian_form) and len(persian_form) >= 3:
+        if not persian_form.endswith(("ها", "های")):
+            variants.update(f"{persian_form}{joint}{plural}" for joint in ("", "\u200c") for plural in ("ها", "های"))
+        for ending in ("یی", "ی"):
+            if persian_form.endswith(ending) and len(persian_form) - len(ending) >= 3:
+                variants.add(persian_form[: -len(ending)])
+                break
+
+    # An amount is written with or without thousands separators.
+    if _AMOUNT_RE.fullmatch(token):
+        plain = token.translate(_TO_ASCII_DIGITS).replace(",", "").replace("٬", "")
+        variants.update({plain, f"{int(plain):,}", f"{int(plain):,}".replace(",", "٬")})
 
     # Digit script variants (ASCII <-> Persian).
     for base in list(variants):
@@ -307,7 +347,6 @@ def extract_temporal_markers(text: str) -> dict[str, object]:
         first = jalali_matches[0]
         jalali_year: int | None = int(first.group(1))
         jalali_month: int | None = int(first.group(2))
-        jalali_day: int = int(first.group(3)) if first.group(3) else 1
         jalali_date: str | None = first.group(0)
         for m in jalali_matches:
             y = int(m.group(1))

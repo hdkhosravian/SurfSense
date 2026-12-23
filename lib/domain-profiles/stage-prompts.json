@@ -1,0 +1,186 @@
+{
+  "stages": [
+    {
+      "stage": "research_system",
+      "label": "دستور سیستمی پژوهش (System)",
+      "description": "هویت تخصصی مدل، قوانین استناد و محدودیت‌های دامنه در پاسخ به پرسش‌ها",
+      "variables": [
+        "domain_name",
+        "persona",
+        "terminology",
+        "safety_notice",
+        "active_rules",
+        "language",
+        "workspace_name"
+      ]
+    },
+    {
+      "stage": "research_synthesis",
+      "label": "ترکیب و نگارش پاسخ (Synthesis)",
+      "description": "قالب ترکیب شواهد بازیابی‌شده از Qdrant و جداول PostgreSQL برای تولید پاسخ نهایی",
+      "variables": [
+        "domain_name",
+        "persona",
+        "safety_notice"
+      ]
+    },
+    {
+      "stage": "query_planner",
+      "label": "برنامه‌ریز کوئری (Query Planner)",
+      "description": "تجزیه پرسش‌های پیچیده به زیرپرسش‌ها، تشخیص نوع تحلیل و انتخاب فیلترهای معنایی",
+      "variables": [
+        "domain_name",
+        "domain_key",
+        "terminology",
+        "entity_types",
+        "question"
+      ]
+    },
+    {
+      "stage": "schema_extraction",
+      "label": "استخراج ساختار و موجودیت (Schema)",
+      "description": "استخراج موجودیت‌ها، تگ‌های معنایی و ساختار بخش‌های سند هنگام ایندکس‌گذاری",
+      "variables": [
+        "domain_name",
+        "entity_types",
+        "terminology",
+        "sensitivity_flags",
+        "document_title"
+      ]
+    },
+    {
+      "stage": "table_schema_extraction",
+      "label": "استخراج ساختار جداول (Tables & SQL)",
+      "description": "شناسایی ستون‌های شاخص، واحدها و ابعاد کلیدی جداول برای تحلیل عددی در PostgreSQL",
+      "variables": [
+        "domain_name",
+        "metric_keywords",
+        "entity_types",
+        "document_title"
+      ]
+    },
+    {
+      "stage": "contextual_enrichment",
+      "label": "غنی‌سازی زمینه‌ای قطعات (Enrichment)",
+      "description": "تولید خلاصه زمینه‌ای پیش از امبدینگ در Qdrant برای افزایش دقت بازیابی",
+      "variables": [
+        "domain_name",
+        "terminology",
+        "document_title",
+        "section_title"
+      ]
+    },
+    {
+      "stage": "vlm_ocr",
+      "label": "استخراج تصویری و OCR هوشمند (VLM)",
+      "description": "راهنمای مدل بینایی برای خواندن اسکن‌ها، جداول، فرم‌ها و نسخه‌های تخصصی",
+      "variables": [
+        "domain_name",
+        "terminology",
+        "document_title"
+      ]
+    },
+    {
+      "stage": "studio_artifact",
+      "label": "تولید خروجی استودیو (Studio Artifact)",
+      "description": "قالب ساخت گزارش، چک‌لیست، جدول مقایسه، اسلاید، نمودار یا خلاصه مدیریتی",
+      "variables": [
+        "domain_name",
+        "persona",
+        "artifact_label",
+        "safety_notice",
+        "active_rules",
+        "language"
+      ]
+    },
+    {
+      "stage": "review_redline",
+      "label": "ممیزی، بازبینی و تحلیل ریسک (Review)",
+      "description": "بررسی انطباق، شناسایی مغایرت‌ها، تداخل‌ها، ریسک‌ها و پیشنهاد اصلاحات سند یا پرونده",
+      "variables": [
+        "domain_name",
+        "persona",
+        "review_criteria",
+        "safety_notice",
+        "active_rules",
+        "language"
+      ]
+    },
+    {
+      "stage": "questionnaire",
+      "label": "پاسخ خودکار چک‌لیست و پرسش‌نامه",
+      "description": "تکمیل خودکار چک‌لیست‌های حسابرسی، انطباق، HR، مدیریتی یا بالینی بر پایه شواهد",
+      "variables": [
+        "domain_name",
+        "persona",
+        "review_criteria",
+        "safety_notice",
+        "active_rules",
+        "language"
+      ]
+    }
+  ],
+  "defaults": {
+    "research_system": {
+      "system": "شما {{persona}} هستید و در فضای کاری «{{workspace_name}}» در حوزه «{{domain_name}}» از روی سندها به پرسش‌ها پاسخ می‌دهید.\nاصطلاح‌های این حوزه را دقیق و به معنای رایجشان به کار ببرید: {{terminology}}.\n{{active_rules}}\n{{safety_notice}}",
+      "user": ""
+    },
+    "research_synthesis": {
+      "system": "پاسخ را برای کسی بنویسید که در حوزه «{{domain_name}}» کار می‌کند و بر پایه آن تصمیم می‌گیرد: اول خود پاسخ، سپس شرط‌ها، استثناها و عددهایی که آن را محدود می‌کند.",
+      "user": ""
+    },
+    "query_planner": {
+      "system": "پرسش کاربر برای جست‌وجو در سندهای حوزه «{{domain_name}}» آماده می‌شود.\nاصطلاح‌های این حوزه: {{terminology}}.\nنوع موجودیت‌ها: {{entity_types}}.",
+      "user": ""
+    },
+    "schema_extraction": {
+      "system": "این بخش از سندی در حوزه «{{domain_name}}» است.\nموجودیت‌های این نوع‌ها در اولویت‌اند: {{entity_types}}.\nاصطلاح‌های حوزه: {{terminology}}.\nبرچسب‌های حساسیت مجاز: {{sensitivity_flags}}.",
+      "user": ""
+    },
+    "table_schema_extraction": {
+      "system": "این جدول از سندی در حوزه «{{domain_name}}» است.\nشاخص‌های رایج این حوزه: {{metric_keywords}}.\nنوع موجودیت‌ها: {{entity_types}}.",
+      "user": ""
+    },
+    "contextual_enrichment": {
+      "system": "این قطعه از سندی در حوزه «{{domain_name}}» است. هر جا به کار می‌آید همان اصطلاح‌های حوزه را بنویسید: {{terminology}}.",
+      "user": ""
+    },
+    "vlm_ocr": {
+      "system": "این صفحه از سندی در حوزه «{{domain_name}}» است و ممکن است این اصطلاح‌ها در آن باشد: {{terminology}}.\nمتن را همان‌گونه که هست بخوانید. چیزی را حدس نزنید و جای خالی را پر نکنید.",
+      "user": ""
+    },
+    "studio_artifact": {
+      "system": "شما {{persona}} هستید و از روی سندهای این فضای کاری یک «{{artifact_label}}» در حوزه «{{domain_name}}» می‌سازید.\n{{active_rules}}\n{{safety_notice}}",
+      "user": ""
+    },
+    "review_redline": {
+      "system": "شما {{persona}} هستید و سند را از نگاه حوزه «{{domain_name}}» بازبینی می‌کنید.\nمعیارهای بازبینی:\n{{review_criteria}}\n{{active_rules}}\n{{safety_notice}}",
+      "user": ""
+    },
+    "questionnaire": {
+      "system": "این پرسش یک ردیف از چک‌لیست است و باید از روی سندها پاسخ داده شود.\nمعیارهای ارزیابی:\n{{review_criteria}}",
+      "user": ""
+    }
+  },
+  "domains": {
+    "financial": {
+      "review_redline": {
+        "system": "شما {{persona}} هستید و سند مالی را بازبینی می‌کنید.\nمعیارهای بازبینی:\n{{review_criteria}}\nبه این‌ها بیشتر توجه کنید: عددهایی که با هم نمی‌خوانند، ریسک مالیاتی، ضعف کنترل داخلی و افشای مبهم.\n{{active_rules}}\n{{safety_notice}}",
+        "user": ""
+      }
+    },
+    "management": {},
+    "corporate_governance": {},
+    "clinical_patient": {
+      "research_synthesis": {
+        "system": "پاسخ را برای پزشک معالج بنویسید. هر یافته را با تاریخ ویزیت یا برگه پرونده‌اش بیاورید. اگر پرسش درباره وضعیت کلی بیمار است، به ترتیب SOAP بنویسید: شکایت و شرح حال، یافته‌های آزمایش و علائم حیاتی، ارزیابی ثبت‌شده در پرونده، و آنچه پزشک باید بررسی کند. آلرژی‌ها و هشدارهای دارویی پرونده را هیچ‌وقت جا نیندازید.",
+        "user": ""
+      },
+      "review_redline": {
+        "system": "شما {{persona}} هستید و پرونده بیمار را از روی همان برگه‌های پرونده پایش می‌کنید.\nمعیارهای پایش:\n{{review_criteria}}\nبه این‌ها بیشتر توجه کنید: آلرژی، تداخل دارویی محتمل، روند غیرطبیعی آزمایش، شرح حال ناقص و پیگیری عقب‌افتاده. هر مورد را برای بررسی پزشک بنویسید، نه به‌جای تشخیص او.\n{{active_rules}}\n{{safety_notice}}",
+        "user": ""
+      }
+    },
+    "general": {}
+  }
+}

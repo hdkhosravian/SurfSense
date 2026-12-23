@@ -47,6 +47,10 @@ function expandSubtrees(folders: FolderItem[], seedIds: string[]): Set<string> {
   return out;
 }
 
+export function isPreviewGrantInForce(grant: PreviewAccessGrant): boolean {
+  return grant.status === "accepted" && (!grant.expiresAt || Date.parse(grant.expiresAt) > Date.now());
+}
+
 /**
  * Compiles accepted allow/deny grants for a user on a workspace with strict deny-overrides-allow
  * semantics and recursive folder descendant expansion (matching backend `compile_member_gate_sets`).
@@ -74,7 +78,7 @@ export function compilePreviewWorkspaceGate(params: {
   const validDocIds = new Set(workspace.documents.map((d) => d.id));
 
   const active = grants.filter((g) => {
-    if (g.status !== "accepted") return false;
+    if (!isPreviewGrantInForce(g)) return false;
     if (g.workspaceId && g.workspaceId !== workspace.id) return false;
     const matchesUser =
       g.memberUid === userId || g.memberEmail.toLowerCase() === emailLower;
@@ -92,6 +96,7 @@ export function compilePreviewWorkspaceGate(params: {
   const docAllows = active.filter((g) => g.targetType === "document" && g.effect === "allow");
   const allAllows = [...wsAllows, ...folderAllows, ...docAllows];
   if (allAllows.length === 0) return null;
+  if (active.some((g) => g.targetType === "workspace" && g.effect === "deny")) return null;
 
   let highestRole: PreviewWorkspaceRole = "viewer";
   for (const grant of allAllows) {
@@ -111,7 +116,7 @@ export function compilePreviewWorkspaceGate(params: {
   let allowedFolderIds = new Set<string>();
   let allowedDocumentIds = new Set<string>();
 
-  if (wsAllows.length === 0 || folderAllows.length > 0 || docAllows.length > 0) {
+  if (wsAllows.length === 0) {
     const expandedAllowed = expandSubtrees(
       workspace.folders,
       folderAllows.map((g) => g.targetId)
@@ -253,4 +258,22 @@ export function resolvePreviewResearchCorpus(params: {
     if (doc.folderId && expandedMentionFolders.has(doc.folderId)) return true;
     return false;
   });
+}
+
+/** Keeps a file made from other documents closed to people who may not open one of them, like the backend. */
+export function copyPreviewDenials(
+  grants: Record<string, PreviewAccessGrant>,
+  workspace: WorkspaceRecord,
+  sources: SourceDocument[],
+  made: SourceDocument
+): void {
+  const chain = (folderId?: string | null) =>
+    folderId ? getFolderBreadcrumbs(folderId, workspace.folders).map((f) => f.id) : [];
+  const covered = new Set(chain(made.folderId));
+  const closed = new Set(sources.flatMap((s) => [s.id, ...chain(s.folderId)]).filter((id) => !covered.has(id)));
+  for (const grant of Object.values(grants)) {
+    if (grant.workspaceId !== workspace.id || grant.effect !== "deny" || !closed.has(grant.targetId)) continue;
+    const id = `${grant.id}_${made.id}`;
+    grants[id] = { ...grant, id, targetType: "document", targetId: made.id, targetLabel: made.title };
+  }
 }

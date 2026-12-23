@@ -17,53 +17,48 @@ The passwords become part of connection URLs, so use letters and digits only, fo
 
 ## Models
 
-Model settings live on each workspace. The settings screen cannot change them yet, and questions asked on the research screen do not use them; see [known gaps](known-gaps.md#model-settings-do-not-reach-the-backend). The atelier, clause review, questionnaires, uploads and direct API calls do.
+Each person chooses models in **Settings**. The first list on the "مدل‌ها و اتصال‌ها" tab comes from the server and names the model that serves each feature in the open workspace.
 
-Sign in and set them through the API:
+| Model | Used for | Where to set it |
+|---|---|---|
+| Answer | Answers, the atelier, clause review and questionnaires | "مدل‌ها و اتصال‌ها": add a connection, test it, then choose it and a model name |
+| Helper | Planning a question, context lines, extracting entities, and reranking by a language model | Same tab. Without one, the answer model does this work |
+| Vision | Damaged PDF pages | Same tab |
+| Reranker | Ordering the passages found | Same tab. A `/rerank` server, or the helper model |
+| Embedding | Vectors for search | "موتور فارسی". A change [builds a new index](ingestion.md#changing-the-embedding-model) |
 
-```bash
-BASE=http://localhost:3000/api/v2
-TOKEN=$(curl -s "$BASE/auth/login" -H 'Content-Type: application/json' \
-  -d '{"email":"you@example.com","password":"..."}' | jq -r .accessToken)
+A workspace uses the settings of its owner, also when a member asks the question. Without a choice, the server's own addresses in the table below apply.
 
-curl -s -X PATCH "$BASE/workspaces/WORKSPACE_ID" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"ragConfig":{
-        "llmBaseUrl":"http://host.docker.internal:11434/v1",
-        "llmModelId":"qwen2.5:14b-instruct",
-        "embeddingBaseUrl":"http://host.docker.internal:11434/v1",
-        "embeddingModelId":"qwen3-embedding:0.6b",
-        "embeddingDimensions":768}}'
-```
+The address must be reachable from the backend container, such as `http://host.docker.internal:11434/v1` for Ollama on the Docker host. On Linux, that name also needs an `extra_hosts` entry for the `backend` and `worker` services. For a model server on another machine, add its address to `ALLOWED_LLM_HOSTS` and `ALLOWED_EMBEDDING_HOSTS`. The host must also be on in the person's own list, under "امنیت و شبکه".
 
-This example uses Ollama on the Docker host, which works while the workspace is air-gapped. On Linux, `host.docker.internal` also needs an `extra_hosts` entry for the `backend` and `worker` services.
+Keys for model servers stay on the server. The settings screen has no field for them.
 
-For a model server on another machine in your network, use its IP address and add that address to `ALLOWED_LLM_HOSTS` and `ALLOWED_EMBEDDING_HOSTS`.
+For Gemini, set `GEMINI_API_KEY`, choose Gemini in settings, and turn offline mode off for the workspace. Document text then leaves your network.
 
-For Gemini, set `GEMINI_API_KEY`, then send `{"airGapped": false}` to the same workspace route. Document text then leaves your network.
+### Override for one workspace
+
+`PATCH /api/v2/workspaces/{id}` accepts a `ragConfig` with these keys. They win over the owner's settings in that workspace. An address and a model name replace each other as a pair, so set both.
 
 | Workspace key | Meaning |
 |---|---|
-| `llmBaseUrl`, `llmModelId` | Writes answers. Both are needed for a local server |
-| `embeddingBaseUrl`, `embeddingModelId`, `embeddingDimensions` | Creates vectors. Without them, search uses keywords only |
-| `embeddingRunnerKind` | `openai_compatible` (default) or `gemini` |
-| `vlmBaseUrl`, `vlmModelId` | Reads damaged PDF pages |
-| `rerankerBaseUrl`, `rerankerModelId` | Reranks results |
-| `enableLlmRerank` | `true` lets the language model rerank when there is no reranker |
-| `calibratedCosineFloor`, `topK`, `parentMaxTokens` | Search tuning |
-
-After changing the embedding model, reindex the documents.
+| `llmBaseUrl`, `llmModelId` | Answer model |
+| `utilityLlmBaseUrl`, `utilityLlmModelId` | Helper model |
+| `vlmBaseUrl`, `vlmModelId` | Vision model |
+| `rerankerBaseUrl`, `rerankerModelId` | Reranker |
+| `enableLlmRerank` | `true` lets the helper model rerank when there is no reranker |
+| `embeddingBaseUrl`, `embeddingModelId`, `embeddingRunnerKind` | Embedding model for the shared default index. Ignored once the owner has an index of their own |
+| `topK`, `parentMaxTokens` | Search tuning |
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `OPENAI_COMPATIBLE_BASE_URL` | | Used when a workspace names a model but no address |
+| `OPENAI_COMPATIBLE_BASE_URL` | | Used when nobody chose a server |
 | `OPENAI_COMPATIBLE_API_KEY` | | Sent only to that exact address |
 | `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY` | | The same, for embeddings |
 | `RERANKER_BASE_URL`, `RERANKER_API_KEY` | | The key is sent only to this address |
 | `VLM_BASE_URL` | | Vision model address |
 | `GEMINI_API_KEY` | | Turns Gemini on for workspaces that are not air-gapped |
 | `GEMINI_DEFAULT_MODEL`, `GEMINI_VLM_MODEL` | `gemini-2.5-flash` | |
-| `SEARXNG_BASE_URL` | | Web search server |
+| `SEARXNG_BASE_URL` | | Web search server, for people who did not save their own |
 
 ## Sign-in
 
@@ -96,14 +91,18 @@ After changing the embedding model, reindex the documents.
 
 ## Tuning
 
-Compose does not pass these. Add them to the service in `docker-compose.yml` to use them.
+| Variable | Default | Service |
+|---|---|---|
+| `MODEL_TIMEOUT_SECONDS` | `120` | backend, worker |
+| `ARQ_MAX_JOBS`, `ARQ_JOB_TIMEOUT_SECONDS`, `ARQ_MAX_TRIES` | `8`, `600`, `3` | worker |
+| `RAG_MAX_VLM_PAGES` | `120` | worker |
+
+Compose does not pass the next ones. Add them to the service in `docker-compose.yml` to use them.
 
 | Variable | Default | Service |
 |---|---|---|
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `15`, `25` | backend, worker |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | backend, worker |
-| `ARQ_MAX_JOBS`, `ARQ_JOB_TIMEOUT_SECONDS`, `ARQ_MAX_TRIES` | `8`, `600`, `3` | worker |
-| `RAG_MAX_VLM_PAGES` | `120` | worker |
 | `BLOB_GC_GRACE_HOURS` | `24` | worker |
 
 `LENZ_BACKEND_URL` is set by Compose. `LENZ_PREVIEW_STATE_FILE` is used only by the preview.

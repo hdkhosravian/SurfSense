@@ -4,6 +4,7 @@
 
 name: lenz-research
 
+# Every service also gets `no-new-privileges`, and the ones that need no Linux capability drop them all.
 x-logging: &default-logging
   driver: "json-file"
   options:
@@ -12,9 +13,11 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-lenz_research}
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:-lenz_admin}
@@ -24,7 +27,7 @@ services:
       LENZ_WORKER_DB_USER: ${POSTGRES_WORKER_USER:-lenz_worker}
       LENZ_WORKER_DB_PASSWORD: ${POSTGRES_WORKER_PASSWORD:?set POSTGRES_WORKER_PASSWORD in .env}
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - pg_data:/var/lib/postgresql
       - ./backend/db/postgres_init.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
     networks:
       - lenz_internal
@@ -35,9 +38,14 @@ services:
       retries: 10
 
   qdrant:
-    image: qdrant/qdrant:v1.13.6
+    # The image whose server does not run as root.
+    image: qdrant/qdrant:v1.21.0-unprivileged
     restart: unless-stopped
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
       QDRANT__SERVICE__GRPC_PORT: 6334
@@ -53,9 +61,11 @@ services:
       retries: 10
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     command:
@@ -85,6 +95,10 @@ services:
     restart: unless-stopped
     stop_grace_period: 25s
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       postgres:
         condition: service_healthy
@@ -119,6 +133,7 @@ services:
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       REQUIRE_API_AUTH: ${REQUIRE_API_AUTH:-true}
       MAX_AUTH_AGE_SECONDS: ${MAX_AUTH_AGE_SECONDS:-600}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-120}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_DEFAULT_MODEL: ${GEMINI_DEFAULT_MODEL:-gemini-2.5-flash}
       GEMINI_VLM_MODEL: ${GEMINI_VLM_MODEL:-gemini-2.5-flash}
@@ -156,6 +171,10 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: ["python", "-m", "worker"]
     depends_on:
       backend:
@@ -177,6 +196,11 @@ services:
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      MODEL_TIMEOUT_SECONDS: ${MODEL_TIMEOUT_SECONDS:-120}
+      RAG_MAX_VLM_PAGES: ${RAG_MAX_VLM_PAGES:-120}
+      ARQ_MAX_JOBS: ${ARQ_MAX_JOBS:-8}
+      ARQ_JOB_TIMEOUT_SECONDS: ${ARQ_JOB_TIMEOUT_SECONDS:-600}
+      ARQ_MAX_TRIES: ${ARQ_MAX_TRIES:-3}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_DEFAULT_MODEL: ${GEMINI_DEFAULT_MODEL:-gemini-2.5-flash}
       GEMINI_VLM_MODEL: ${GEMINI_VLM_MODEL:-gemini-2.5-flash}
@@ -197,7 +221,7 @@ services:
     networks:
       - lenz_internal
     healthcheck:
-      test: ["CMD", "python", "-c", "import asyncio, os; from redis.asyncio import Redis; asyncio.run(Redis.from_url(os.environ['REDIS_URL']).ping())"]
+      test: ["CMD", "python", "-c", "import asyncio, os, sys; from redis.asyncio import Redis; sys.exit(not asyncio.run(Redis.from_url(os.environ['REDIS_URL']).exists('arq:queue:health-check')))"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -209,6 +233,10 @@ services:
     restart: unless-stopped
     stop_grace_period: 15s
     logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       backend:
         condition: service_healthy

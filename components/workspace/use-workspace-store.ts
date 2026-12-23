@@ -6,14 +6,14 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useVault } from "@/components/providers/vault-provider";
 import { useGlobalLibraryActions } from "@/components/workspace/global-library/use-global-library-actions";
 import { useDocumentsSlice } from "@/components/workspace/hooks/use-documents-slice";
-import { useResearchSlice } from "@/components/workspace/hooks/use-research-slice";
+import { newThread, useResearchSlice } from "@/components/workspace/hooks/use-research-slice";
 import { useSettingsSlice } from "@/components/workspace/hooks/use-settings-slice";
 import { useStudioToolsSlice } from "@/components/workspace/hooks/use-studio-tools-slice";
 import { resolveEffectiveKnowledgeCorpus } from "@/lib/global-library/corpus-resolver";
 import { mergeDomainProfile } from "@/lib/domain-profiles/presets";
 import { resolveWorkspacePrompts } from "@/lib/domain-profiles/prompt-resolver";
-import { INITIAL_WORKSPACES } from "@/lib/seed-data";
-import { INITIAL_GLOBAL_LIBRARY } from "@/lib/global-library/seed";
+import { applyGlobalLibrary, EMPTY_GLOBAL_LIBRARY } from "@/lib/global-library/library-state";
+import { mergeDocumentList } from "@/lib/document-list";
 import { v2Client } from "@/lib/v2-client";
 import type {
   DomainProfileConfig,
@@ -57,6 +57,7 @@ function normalizeWorkspace(raw: Partial<WorkspaceRecord> & { id: string; name?:
     domainProfile: raw.domainProfile,
     promptConfig: raw.promptConfig,
     airGapped: raw.airGapped,
+    accessRole: raw.accessRole,
     folders: Array.isArray(raw.folders) ? raw.folders : [],
     documents: Array.isArray(raw.documents) ? raw.documents : [],
     scope: raw.scope && typeof raw.scope === "object"
@@ -89,42 +90,35 @@ function normalizeWorkspace(raw: Partial<WorkspaceRecord> & { id: string; name?:
   };
 }
 
-function normalizeGlobalLibrary(raw: unknown): GlobalLibraryState | null {
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Record<string, unknown>;
-  const lib = (obj.globalLibrary || obj.library || obj) as Partial<GlobalLibraryState>;
-  if (!lib || typeof lib !== "object") return null;
-  return {
-    id: lib.id || "global-library",
-    name: lib.name || "کتابخانه سراسری",
-    description: lib.description || "",
-    updatedAt: lib.updatedAt || new Date().toISOString(),
-    folders: Array.isArray(lib.folders) ? lib.folders : [],
-    trashedFolders: Array.isArray(lib.trashedFolders) ? lib.trashedFolders : [],
-    documents: Array.isArray(lib.documents)
-      ? lib.documents
-      : Array.isArray(obj.documents)
-        ? (obj.documents as GlobalLibraryState["documents"])
-        : [],
-    trashedDocuments: Array.isArray(lib.trashedDocuments) ? lib.trashedDocuments : [],
-    quotaLimitBytes:
-      typeof lib.quotaLimitBytes === "number"
-        ? lib.quotaLimitBytes
-        : INITIAL_GLOBAL_LIBRARY.quotaLimitBytes,
-  };
+function toggleId(ids: string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+}
+
+/** When everything is included, a click excludes; otherwise it includes. */
+function toggleDocumentIn(s: WorkspaceRecord["scope"], docId: string): WorkspaceRecord["scope"] {
+  return s.all
+    ? { ...s, excludedDocumentIds: toggleId(s.excludedDocumentIds, docId) }
+    : { ...s, documentIds: toggleId(s.documentIds, docId) };
+}
+
+function toggleFolderIn(s: WorkspaceRecord["scope"], folderId: string): WorkspaceRecord["scope"] {
+  return s.all
+    ? { ...s, excludedFolderIds: toggleId(s.excludedFolderIds, folderId) }
+    : { ...s, folderIds: toggleId(s.folderIds, folderId) };
 }
 
 export function useWorkspaceStore() {
   const { user, authReady } = useAuth();
   const vault = useVault();
 
-  const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>(INITIAL_WORKSPACES);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(INITIAL_WORKSPACES[0].id);
-  const [activeThreadId, setActiveThreadId] = useState<string>(
-    INITIAL_WORKSPACES[0].threads[0]?.id ?? ""
-  );
+  const uid = authReady ? user?.uid ?? null : null;
+
+  const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>([]);
+  const [workspacesState, setWorkspacesState] = useState<"loading" | "ready" | "error">("loading");
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
+  const [activeThreadId, setActiveThreadId] = useState<string>("");
   const [selectedVaultDocId, setSelectedVaultDocId] = useState<string | null>(null);
-  const [globalLibrary, setGlobalLibrary] = useState<GlobalLibraryState>(INITIAL_GLOBAL_LIBRARY);
+  const [globalLibrary, setGlobalLibrary] = useState<GlobalLibraryState>(EMPTY_GLOBAL_LIBRARY);
   const [selectedGlobalDocId, setSelectedGlobalDocId] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState(false);
 
@@ -152,116 +146,104 @@ export function useWorkspaceStore() {
     });
   }, []);
 
-  const hydratedWorkspaceIdsRef = useRef<Set<string>>(new Set());
-  const [hasHydratedBackend, setHasHydratedBackend] = useState(false);
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
+  const loadedWorkspaceIdsRef = useRef<Set<string>>(new Set());
 
-  // Hydrate workspaces & global library from /api/v2/* when authenticated
+  const loadWorkspaces = useCallback(async () => {
+    setWorkspacesState("loading");
+    try {
+      const res = await v2Client.listWorkspaces();
+      if (uidRef.current !== uid) return;
+      const loaded = res.workspaces.map((w) => normalizeWorkspace(w));
+      setWorkspaces(loaded);
+      setActiveWorkspaceId((prev) =>
+        loaded.some((w) => w.id === prev) ? prev : loaded[0]?.id ?? ""
+      );
+      setWorkspacesState("ready");
+    } catch {
+      if (uidRef.current === uid) setWorkspacesState("error");
+    }
+  }, [uid]);
+
+  const loadGlobalLibrary = useCallback(async () => {
+    try {
+      const res = await v2Client.getGlobalLibrary();
+      if (uidRef.current === uid) setGlobalLibrary((prev) => applyGlobalLibrary(prev, res.globalLibrary));
+    } catch {
+      if (uidRef.current !== uid) return;
+      toast.error("بارگذاری کتابخانه سراسری ناموفق بود.", {
+        duration: Infinity,
+        action: { label: "تلاش دوباره", onClick: () => void loadGlobalLibrary() },
+      });
+    }
+  }, [uid]);
+
+  // Keyed on the account, not on the user object: a renewed token makes a new object, and
+  // reading the bare list again would drop the documents and chats that are on screen.
   useEffect(() => {
-    if (!authReady || !user) return;
-    let cancelled = false;
-    hydratedWorkspaceIdsRef.current.clear();
-    const hydrate = async () => {
-      const [wsRes, glRes] = await Promise.allSettled([
-        v2Client.listWorkspaces(),
-        v2Client.getGlobalLibrary(),
+    loadedWorkspaceIdsRef.current.clear();
+    setWorkspaces([]);
+    setWorkspacesState("loading");
+    setGlobalLibrary(EMPTY_GLOBAL_LIBRARY);
+    if (!uid) return;
+    void loadWorkspaces();
+    void loadGlobalLibrary();
+  }, [uid, loadWorkspaces, loadGlobalLibrary]);
+
+  /** The list of workspaces carries headers only; the content comes when a workspace opens. */
+  const loadWorkspaceContent = useCallback(
+    async (wsId: string) => {
+      loadedWorkspaceIdsRef.current.add(wsId);
+      const results = await Promise.allSettled([
+        v2Client.listDocuments(wsId),
+        v2Client.listThreads(wsId),
+        v2Client.listStudioArtifacts(wsId),
+        v2Client.listRedlines(wsId),
+        v2Client.listQuestionnaireRows(wsId),
       ]);
-      if (cancelled) return;
-      if (wsRes.status === "fulfilled" && Array.isArray(wsRes.value.workspaces)) {
-        const normalized = wsRes.value.workspaces.map((w) => normalizeWorkspace(w));
-        setWorkspaces(normalized);
-        setHasHydratedBackend(true);
-        setActiveWorkspaceId((prev) =>
-          normalized.some((w) => w.id === prev) ? prev : normalized[0]?.id ?? ""
-        );
-      }
-      if (glRes.status === "fulfilled") {
-        const normalizedLib = normalizeGlobalLibrary(glRes.value);
-        if (normalizedLib) {
-          setGlobalLibrary(normalizedLib);
-        }
-      }
-    };
-    void hydrate();
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, user]);
-
-  // Lazy per-workspace hydration (loads documents, threads, artifacts, redlines, questionnaires when backend returns headers)
-  useEffect(() => {
-    if (!authReady || !user || !activeWorkspaceId) return;
-    if (hydratedWorkspaceIdsRef.current.has(activeWorkspaceId)) return;
-    const isSeedId = INITIAL_WORKSPACES.some((w) => w.id === activeWorkspaceId);
-    const currentWs = workspaces.find((w) => w.id === activeWorkspaceId);
-    if (!currentWs) return;
-    if (isSeedId && currentWs.documents.length > 0 && currentWs.threads.length > 0) return;
-
-    hydratedWorkspaceIdsRef.current.add(activeWorkspaceId);
-    let cancelled = false;
-
-    const hydrateWorkspaceDetail = async () => {
-      const [docsRes, threadsRes, artRes, redlinesRes, qRes] = await Promise.allSettled([
-        v2Client.listDocuments(activeWorkspaceId),
-        v2Client.listThreads(activeWorkspaceId),
-        v2Client.listStudioArtifacts(activeWorkspaceId),
-        v2Client.listRedlines(activeWorkspaceId),
-        v2Client.listQuestionnaireRows(activeWorkspaceId),
-      ]);
-      if (cancelled) return;
+      if (uidRef.current !== uid) return;
+      const [docs, threads, artifacts, redlines, rows] = results;
       setWorkspaces((prev) =>
         prev.map((ws) => {
-          if (ws.id !== activeWorkspaceId) return ws;
-          const nextThreads =
-            threadsRes.status === "fulfilled" && Array.isArray(threadsRes.value.threads)
-              ? threadsRes.value.threads
-              : ws.threads;
-          return {
-            ...ws,
-            documents:
-              docsRes.status === "fulfilled" && Array.isArray(docsRes.value.documents)
-                ? docsRes.value.documents
-                : ws.documents,
-            threads:
-              nextThreads.length > 0
-                ? nextThreads
-                : [
-                    {
-                      id: `thr_${activeWorkspaceId}_init`,
-                      title: "پژوهش جدید",
-                      updatedAt: new Date().toISOString(),
-                      mode: "grounded" as const,
-                      messages: [],
-                    },
-                  ],
-            artifacts:
-              artRes.status === "fulfilled" && Array.isArray(artRes.value.artifacts)
-                ? artRes.value.artifacts
-                : ws.artifacts,
-            redlines:
-              redlinesRes.status === "fulfilled" && Array.isArray(redlinesRes.value.clauses)
-                ? redlinesRes.value.clauses
-                : ws.redlines,
-            questionnaireRows:
-              qRes.status === "fulfilled" && Array.isArray(qRes.value.rows)
-                ? qRes.value.rows
-                : ws.questionnaireRows,
-          };
+          if (ws.id !== wsId) return ws;
+          const next = { ...ws };
+          if (docs.status === "fulfilled") {
+            next.documents = mergeDocumentList(ws.documents, docs.value.documents);
+          }
+          if (threads.status === "fulfilled") {
+            const saved = threads.value.threads;
+            // A conversation that started while the list was on its way is not in it yet.
+            const started = ws.threads.filter(
+              (t) => t.messages.length > 0 && !saved.some((s) => s.id === t.id)
+            );
+            next.threads = [...started, ...saved];
+          }
+          if (next.threads.length === 0) next.threads = [newThread()];
+          if (artifacts.status === "fulfilled") next.artifacts = artifacts.value.artifacts;
+          if (redlines.status === "fulfilled") next.redlines = redlines.value.clauses;
+          if (rows.status === "fulfilled") next.questionnaireRows = rows.value.rows;
+          return next;
         })
       );
-    };
+      if (results.some((r) => r.status === "rejected")) {
+        toast.error("بخشی از محتوای فضای کاری بارگذاری نشد.", {
+          duration: Infinity,
+          action: { label: "تلاش دوباره", onClick: () => void loadWorkspaceContent(wsId) },
+        });
+      }
+    },
+    [uid]
+  );
 
-    void hydrateWorkspaceDetail();
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, user, activeWorkspaceId, workspaces]);
+  useEffect(() => {
+    if (!uid || workspacesState !== "ready" || !activeWorkspaceId) return;
+    if (!loadedWorkspaceIdsRef.current.has(activeWorkspaceId)) void loadWorkspaceContent(activeWorkspaceId);
+  }, [uid, workspacesState, activeWorkspaceId, loadWorkspaceContent]);
 
   const activeWorkspace = useMemo(
-    () =>
-      workspaces.find((w) => w.id === activeWorkspaceId) ??
-      workspaces[0] ??
-      (hasHydratedBackend ? EMPTY_WORKSPACE_FALLBACK : INITIAL_WORKSPACES[0]),
-    [workspaces, activeWorkspaceId, hasHydratedBackend]
+    () => workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? EMPTY_WORKSPACE_FALLBACK,
+    [workspaces, activeWorkspaceId]
   );
 
   const effectiveThreadId = useMemo(() => {
@@ -278,19 +260,59 @@ export function useWorkspaceStore() {
     [activeWorkspace.id]
   );
 
-  const persistWorkspacePatch = useCallback(
-    (wsId: string, patch: Record<string, unknown>) => {
-      if (!user) return;
-      void v2Client.updateWorkspace(wsId, patch).catch(() => {});
+  /** Show the change at once, and take it back when the server refuses it. */
+  const saveWorkspace = useCallback(
+    async (
+      change: Partial<
+        Pick<WorkspaceRecord, "name" | "description" | "scope" | "globalLibraryPolicy" | "airGapped">
+      >
+    ): Promise<boolean> => {
+      const { name, description, scope, globalLibraryPolicy, airGapped } = activeWorkspace;
+      updateActiveWorkspaceLocal((ws) => ({ ...ws, ...change }));
+      try {
+        await v2Client.updateWorkspace(activeWorkspace.id, change);
+        return true;
+      } catch (err) {
+        const before = { name, description, scope, globalLibraryPolicy, airGapped };
+        const changed = Object.keys(change) as (keyof typeof before)[];
+        updateActiveWorkspaceLocal((ws) => ({
+          ...ws,
+          ...Object.fromEntries(changed.map((key) => [key, before[key]])),
+        }));
+        toast.error(err instanceof Error ? err.message : "ذخیره تغییر فضای کاری ناموفق بود.");
+        return false;
+      }
     },
-    [user]
+    [activeWorkspace, updateActiveWorkspaceLocal]
   );
 
   // Settings, Models, Egress, Job Packs, MCP, Connections, Eval, Domain Profiles
-  const settings = useSettingsSlice(user?.uid ?? null);
+  // A missing value counts as offline, the same as on the server.
+  const airGapped = activeWorkspace.airGapped !== false;
+  const settings = useSettingsSlice(
+    uid,
+    activeWorkspace.id === EMPTY_WORKSPACE_FALLBACK.id ? null : { id: activeWorkspace.id, airGapped }
+  );
+  const { modelsChanged } = settings;
+
+  const setWorkspaceAirGapped = useCallback(
+    async (enabled: boolean) => {
+      if (!(await saveWorkspace({ airGapped: enabled }))) return;
+      modelsChanged();
+      toast.success(enabled ? "این فضای کاری آفلاین شد." : "این فضای کاری از حالت آفلاین خارج شد.");
+    },
+    [saveWorkspace, modelsChanged]
+  );
+
+  // The server also knows the owner's own domains, which a member cannot list.
+  const [savedDomains, setSavedDomains] = useState<
+    Record<string, { profile: DomainProfileConfig; prompts: ResolvedPromptView[] }>
+  >({});
+  const savedDomain = savedDomains[activeWorkspace.id];
 
   const activeDomainProfile = useMemo<DomainProfileConfig>(() => {
     const key = activeWorkspace.domainKey || "general";
+    if (savedDomain?.profile.domainKey === key) return savedDomain.profile;
     const matched = settings.domainProfiles.find((p) => p.domainKey === key);
     return mergeDomainProfile(
       matched ? matched.domainKey : key,
@@ -298,62 +320,39 @@ export function useWorkspaceStore() {
         ? { ...matched, ...(activeWorkspace.domainProfile || {}) }
         : activeWorkspace.domainProfile
     );
-  }, [activeWorkspace.domainKey, activeWorkspace.domainProfile, settings.domainProfiles]);
+  }, [activeWorkspace.domainKey, activeWorkspace.domainProfile, settings.domainProfiles, savedDomain]);
 
-  const [resolvedPrompts, setResolvedPrompts] = useState<ResolvedPromptView[]>(() =>
-    resolveWorkspacePrompts({
-      workspaceName: INITIAL_WORKSPACES[0].name,
-      domainKey: INITIAL_WORKSPACES[0].domainKey || "corporate_governance",
-    })
+  const resolvedPrompts = useMemo(
+    () =>
+      savedDomain?.prompts ??
+      resolveWorkspacePrompts({
+        workspaceName: activeWorkspace.name,
+        domainKey: activeDomainProfile.domainKey,
+        domainProfile: activeDomainProfile,
+      }),
+    [savedDomain, activeWorkspace.name, activeDomainProfile]
   );
   const [isLoadingPrompts, setIsLoadingPrompts] = useState(false);
 
   const refreshWorkspacePrompts = useCallback(
-    async (wsId: string, fallbackProfile: DomainProfileConfig, wsName: string) => {
-      if (!user || !hasHydratedBackend || !wsId || wsId === "ws_empty_placeholder") {
-        setResolvedPrompts(
-          resolveWorkspacePrompts({
-            workspaceName: wsName,
-            domainKey: fallbackProfile.domainKey,
-            domainProfile: fallbackProfile,
-          })
-        );
-        return;
-      }
+    async (wsId: string) => {
+      if (!uid || wsId === EMPTY_WORKSPACE_FALLBACK.id) return;
       setIsLoadingPrompts(true);
       try {
-        const res = await v2Client.listWorkspacePrompts({ workspaceId: wsId });
-        if (Array.isArray(res.prompts) && res.prompts.length > 0) {
-          setResolvedPrompts(res.prompts);
-        }
+        const { profile, prompts } = await v2Client.listWorkspacePrompts({ workspaceId: wsId });
+        setSavedDomains((prev) => ({ ...prev, [wsId]: { profile, prompts } }));
       } catch {
-        setResolvedPrompts(
-          resolveWorkspacePrompts({
-            workspaceName: wsName,
-            domainKey: fallbackProfile.domainKey,
-            domainProfile: fallbackProfile,
-          })
-        );
+        toast.error("دامنه و پرامپت‌های این فضا از سرور خوانده نشد؛ متن‌های پایه نشان داده می‌شود.");
       } finally {
         setIsLoadingPrompts(false);
       }
     },
-    [user, hasHydratedBackend]
+    [uid]
   );
 
   useEffect(() => {
-    void refreshWorkspacePrompts(
-      activeWorkspace.id,
-      activeDomainProfile,
-      activeWorkspace.name
-    );
-  }, [
-    activeWorkspace.id,
-    activeWorkspace.name,
-    activeWorkspace.domainKey,
-    activeDomainProfile,
-    refreshWorkspacePrompts,
-  ]);
+    void refreshWorkspacePrompts(activeWorkspace.id);
+  }, [activeWorkspace.id, activeWorkspace.name, activeWorkspace.domainKey, refreshWorkspacePrompts]);
 
   // Resolved document scope (workspace + global library policy)
   const resolvedScope = useMemo(() => {
@@ -406,17 +405,7 @@ export function useWorkspaceStore() {
         })
         .then((res) => {
           const created = normalizeWorkspace(res.workspace);
-          if (created.threads.length === 0) {
-            created.threads = [
-              {
-                id: `thr_${created.id}_init`,
-                title: "پژوهش جدید",
-                updatedAt: created.updatedAt,
-                mode: "grounded",
-                messages: [],
-              },
-            ];
-          }
+          created.threads = [newThread()];
           setWorkspaces((prev) => [created, ...prev]);
           setActiveWorkspaceId(created.id);
           setActiveThreadId(created.threads[0]?.id ?? "");
@@ -444,13 +433,24 @@ export function useWorkspaceStore() {
         });
         const updated = normalizeWorkspace(res.workspace);
         setWorkspaces((prev) =>
-          prev.map((ws) => (ws.id === wsId ? { ...ws, ...updated } : ws))
+          prev.map((ws) =>
+            ws.id === wsId
+              ? {
+                  ...ws,
+                  // The answer carries the header only, so nothing else may be replaced.
+                  domainKey: updated.domainKey,
+                  domainProfile: updated.domainProfile,
+                  folders: updated.folders,
+                  updatedAt: updated.updatedAt,
+                }
+              : ws
+          )
         );
         const nextProfile = mergeDomainProfile(
           updated.domainKey || domainKey,
           updated.domainProfile || options?.domainProfile
         );
-        await refreshWorkspacePrompts(wsId, nextProfile, updated.name);
+        await refreshWorkspacePrompts(wsId);
         toast.success(
           options?.scaffoldDefaultFolders
             ? `دامنه «${nextProfile.name}» و پوشه‌های پیش‌فرض آن اعمال شد.`
@@ -472,17 +472,13 @@ export function useWorkspaceStore() {
           systemPrompt,
           userTemplate,
         });
-        await refreshWorkspacePrompts(
-          activeWorkspace.id,
-          activeDomainProfile,
-          activeWorkspace.name
-        );
+        await refreshWorkspacePrompts(activeWorkspace.id);
         toast.success("پرامپت مرحله انتخابی برای این فضای کاری ذخیره و فعال شد.");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "ذخیره پرامپت ناموفق بود.");
       }
     },
-    [activeWorkspace.id, activeWorkspace.domainKey, activeWorkspace.name, activeDomainProfile, refreshWorkspacePrompts]
+    [activeWorkspace.id, activeWorkspace.domainKey, refreshWorkspacePrompts]
   );
 
   const resetWorkspacePrompt = useCallback(
@@ -492,17 +488,13 @@ export function useWorkspaceStore() {
           workspaceId: activeWorkspace.id,
           domainKey: activeWorkspace.domainKey || "general",
         });
-        await refreshWorkspacePrompts(
-          activeWorkspace.id,
-          activeDomainProfile,
-          activeWorkspace.name
-        );
+        await refreshWorkspacePrompts(activeWorkspace.id);
         toast.info("پرامپت این مرحله به پیش‌فرض دامنه بازنشانی شد.");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "بازنشانی پرامپت ناموفق بود.");
       }
     },
-    [activeWorkspace.id, activeWorkspace.domainKey, activeWorkspace.name, activeDomainProfile, refreshWorkspacePrompts]
+    [activeWorkspace.id, activeWorkspace.domainKey, refreshWorkspacePrompts]
   );
 
   const previewWorkspacePrompt = useCallback(
@@ -529,19 +521,14 @@ export function useWorkspaceStore() {
   );
 
   const renameActiveWorkspace = useCallback(
-    (name: string, description: string) => {
+    async (name: string, description: string) => {
       const cleanName = name.trim();
       if (!cleanName) return;
-      updateActiveWorkspaceLocal((ws) => ({
-        ...ws,
-        name: cleanName,
-        description: description.trim(),
-        updatedAt: new Date().toISOString(),
-      }));
-      persistWorkspacePatch(activeWorkspace.id, { name: cleanName, description: description.trim() });
-      toast.success("اطلاعات فضای کاری به‌روزرسانی شد.");
+      if (await saveWorkspace({ name: cleanName, description: description.trim() })) {
+        toast.success("اطلاعات فضای کاری به‌روزرسانی شد.");
+      }
     },
-    [activeWorkspace.id, updateActiveWorkspaceLocal, persistWorkspacePatch]
+    [saveWorkspace]
   );
 
   const deleteWorkspace = useCallback(
@@ -569,19 +556,14 @@ export function useWorkspaceStore() {
 
   // Scope toggles
   const updateScope = useCallback(
-    (updater: (prev: WorkspaceRecord["scope"]) => WorkspaceRecord["scope"]) => {
-      updateActiveWorkspaceLocal((ws) => {
-        const nextScope = updater(ws.scope);
-        persistWorkspacePatch(ws.id, { scope: nextScope });
-        return { ...ws, scope: nextScope };
-      });
-    },
-    [updateActiveWorkspaceLocal, persistWorkspacePatch]
+    (updater: (prev: WorkspaceRecord["scope"]) => WorkspaceRecord["scope"]) =>
+      saveWorkspace({ scope: updater(activeWorkspace.scope) }),
+    [activeWorkspace.scope, saveWorkspace]
   );
 
   const toggleAllScope = useCallback(
     (all?: boolean) =>
-      updateScope((s) => {
+      void updateScope((s) => {
         const nextAll = typeof all === "boolean" ? all : !s.all;
         return {
           ...s,
@@ -596,36 +578,12 @@ export function useWorkspaceStore() {
   );
 
   const toggleDocumentScope = useCallback(
-    (docId: string) =>
-      updateScope((s) => {
-        if (s.all) {
-          const excluded = s.excludedDocumentIds.includes(docId)
-            ? s.excludedDocumentIds.filter((id) => id !== docId)
-            : [...s.excludedDocumentIds, docId];
-          return { ...s, excludedDocumentIds: excluded };
-        }
-        const included = s.documentIds.includes(docId)
-          ? s.documentIds.filter((id) => id !== docId)
-          : [...s.documentIds, docId];
-        return { ...s, documentIds: included };
-      }),
+    (docId: string) => void updateScope((s) => toggleDocumentIn(s, docId)),
     [updateScope]
   );
 
   const toggleFolderScope = useCallback(
-    (folderId: string) =>
-      updateScope((s) => {
-        if (s.all) {
-          const excluded = s.excludedFolderIds.includes(folderId)
-            ? s.excludedFolderIds.filter((id) => id !== folderId)
-            : [...s.excludedFolderIds, folderId];
-          return { ...s, excludedFolderIds: excluded };
-        }
-        const included = s.folderIds.includes(folderId)
-          ? s.folderIds.filter((id) => id !== folderId)
-          : [...s.folderIds, folderId];
-        return { ...s, folderIds: included };
-      }),
+    (folderId: string) => void updateScope((s) => toggleFolderIn(s, folderId)),
     [updateScope]
   );
 
@@ -641,112 +599,46 @@ export function useWorkspaceStore() {
     [updateScope]
   );
 
+  const globalPolicy = useMemo(
+    () => activeWorkspace.globalLibraryPolicy ?? { enabled: true, scope: DEFAULT_SCOPE },
+    [activeWorkspace.globalLibraryPolicy]
+  );
+
+  const updateGlobalScope = useCallback(
+    (updater: (prev: WorkspaceRecord["scope"]) => WorkspaceRecord["scope"]) =>
+      void saveWorkspace({ globalLibraryPolicy: { ...globalPolicy, scope: updater(globalPolicy.scope) } }),
+    [globalPolicy, saveWorkspace]
+  );
+
   const toggleWorkspaceGlobalLibrary = useCallback(
-    (enabled: boolean) => {
-      updateActiveWorkspaceLocal((ws) => {
-        const nextPolicy = {
-          enabled,
-          scope: ws.globalLibraryPolicy?.scope ?? {
-            all: true,
-            folderIds: [],
-            excludedFolderIds: [],
-            documentIds: [],
-            excludedDocumentIds: [],
-          },
-        };
-        persistWorkspacePatch(ws.id, { globalLibraryPolicy: nextPolicy });
-        return { ...ws, globalLibraryPolicy: nextPolicy };
-      });
-    },
-    [updateActiveWorkspaceLocal, persistWorkspacePatch]
+    (enabled: boolean) => void saveWorkspace({ globalLibraryPolicy: { ...globalPolicy, enabled } }),
+    [globalPolicy, saveWorkspace]
   );
 
   const toggleWorkspaceGlobalScopeAll = useCallback(
-    (all?: boolean) => {
-      updateActiveWorkspaceLocal((ws) => {
-        const current = ws.globalLibraryPolicy ?? {
-          enabled: true,
-          scope: { all: true, folderIds: [], excludedFolderIds: [], documentIds: [], excludedDocumentIds: [] },
-        };
-        const nextAll = typeof all === "boolean" ? all : !current.scope.all;
-        const nextPolicy = {
-          ...current,
-          scope: {
-            ...current.scope,
-            all: nextAll,
-            excludedDocumentIds: [],
-            excludedFolderIds: [],
-          },
-        };
-        persistWorkspacePatch(ws.id, { globalLibraryPolicy: nextPolicy });
-        return { ...ws, globalLibraryPolicy: nextPolicy };
-      });
-    },
-    [updateActiveWorkspaceLocal, persistWorkspacePatch]
+    (all?: boolean) =>
+      updateGlobalScope((s) => ({
+        ...s,
+        all: typeof all === "boolean" ? all : !s.all,
+        excludedDocumentIds: [],
+        excludedFolderIds: [],
+      })),
+    [updateGlobalScope]
   );
 
   const toggleWorkspaceGlobalFolderScope = useCallback(
-    (folderId: string) => {
-      updateActiveWorkspaceLocal((ws) => {
-        const current = ws.globalLibraryPolicy ?? {
-          enabled: true,
-          scope: { all: true, folderIds: [], excludedFolderIds: [], documentIds: [], excludedDocumentIds: [] },
-        };
-        const s = current.scope;
-        const nextScope = s.all
-          ? {
-              ...s,
-              excludedFolderIds: s.excludedFolderIds.includes(folderId)
-                ? s.excludedFolderIds.filter((x) => x !== folderId)
-                : [...s.excludedFolderIds, folderId],
-            }
-          : {
-              ...s,
-              folderIds: s.folderIds.includes(folderId)
-                ? s.folderIds.filter((x) => x !== folderId)
-                : [...s.folderIds, folderId],
-            };
-        const nextPolicy = { ...current, scope: nextScope };
-        persistWorkspacePatch(ws.id, { globalLibraryPolicy: nextPolicy });
-        return { ...ws, globalLibraryPolicy: nextPolicy };
-      });
-    },
-    [updateActiveWorkspaceLocal, persistWorkspacePatch]
+    (folderId: string) => updateGlobalScope((s) => toggleFolderIn(s, folderId)),
+    [updateGlobalScope]
   );
 
   const toggleWorkspaceGlobalDocScope = useCallback(
-    (docId: string) => {
-      updateActiveWorkspaceLocal((ws) => {
-        const current = ws.globalLibraryPolicy ?? {
-          enabled: true,
-          scope: { all: true, folderIds: [], excludedFolderIds: [], documentIds: [], excludedDocumentIds: [] },
-        };
-        const s = current.scope;
-        const nextScope = s.all
-          ? {
-              ...s,
-              excludedDocumentIds: s.excludedDocumentIds.includes(docId)
-                ? s.excludedDocumentIds.filter((x) => x !== docId)
-                : [...s.excludedDocumentIds, docId],
-            }
-          : {
-              ...s,
-              documentIds: s.documentIds.includes(docId)
-                ? s.documentIds.filter((x) => x !== docId)
-                : [...s.documentIds, docId],
-            };
-        const nextPolicy = { ...current, scope: nextScope };
-        persistWorkspacePatch(ws.id, { globalLibraryPolicy: nextPolicy });
-        return { ...ws, globalLibraryPolicy: nextPolicy };
-      });
-    },
-    [updateActiveWorkspaceLocal, persistWorkspacePatch]
+    (docId: string) => updateGlobalScope((s) => toggleDocumentIn(s, docId)),
+    [updateGlobalScope]
   );
 
   // Vertical-slice hooks
   const docsSlice = useDocumentsSlice({
     activeWorkspace,
-    airGapped: settings.airGapped,
     updateActiveWorkspaceLocal,
     setSelectedVaultDocId,
   });
@@ -755,15 +647,14 @@ export function useWorkspaceStore() {
     activeWorkspace,
     effectiveThreadId,
     setActiveThreadId,
-    airGapped: settings.airGapped,
-    ragConfig: settings.ragConfig,
     globalEnabledInThread: resolvedScope.globalEnabledInThread,
     updateActiveWorkspaceLocal,
   });
 
+  const sourceDocIds = useMemo(() => resolvedScope.readyDocs.map((d) => d.id), [resolvedScope]);
   const studioSlice = useStudioToolsSlice({
     activeWorkspace,
-    airGapped: settings.airGapped,
+    sourceDocIds,
     updateActiveWorkspaceLocal,
   });
 
@@ -772,7 +663,6 @@ export function useWorkspaceStore() {
     setGlobalLibrary,
     setSelectedGlobalDocId,
     activeWorkspace,
-    airGapped: settings.airGapped,
     rotateGlobalLibraryDek: vault.rotateGlobalLibraryDek,
   });
 
@@ -788,15 +678,10 @@ export function useWorkspaceStore() {
     [vault, activeWorkspace.id]
   );
 
-  const wipeEncryptedLocalCache = useCallback(async () => {
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem("lenz-workspace-state-v1");
-    }
-    toast.success("حافظه نهان محلی پاک‌سازی شد.");
-  }, []);
-
   return {
     workspaces,
+    workspacesState,
+    loadWorkspaces,
     activeWorkspace,
     selectWorkspace,
     createWorkspace,
@@ -821,7 +706,6 @@ export function useWorkspaceStore() {
     toggleWorkspaceGlobalFolderScope,
     toggleWorkspaceGlobalDocScope,
     rotateActiveWorkspaceEncryptionKey,
-    wipeEncryptedLocalCache,
     activeDomainProfile,
     resolvedPrompts,
     isLoadingPrompts,
@@ -829,7 +713,9 @@ export function useWorkspaceStore() {
     saveWorkspacePrompt,
     resetWorkspacePrompt,
     previewWorkspacePrompt,
-    ...settings,
+    airGapped,
+    setWorkspaceAirGapped,
+    settings,
     ...docsSlice,
     ...researchSlice,
     ...studioSlice,

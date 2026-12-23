@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert
 
 from access_control.workspace_guard import resolve_tenant_qdrant_collections
 from auth.dependency import require_fresh_user, require_user
@@ -21,46 +23,62 @@ from db.schema import (
     VectorSyncOutboxRow,
     WorkspaceRow,
 )
+from ingestion.router import prepare_reindex_all, start_jobs
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/vault", tags=["vault"])
 
 
-class KeyringPayload(ApiModel):
-    version: int = 1
-    kdf_algorithm: Literal["PBKDF2-SHA256"] = "PBKDF2-SHA256"
-    kdf_iterations: int = Field(default=600000, ge=600000, le=2_000_000)
-    kdf_salt_b64: str
-    verification_token: dict[str, Any]
-    wrapped_workspace_deks: dict[str, Any] = {}
-    recovery_code_hash: str | None = None
+class CipherEnvelope(ApiModel):
+    v: Literal[1]
+    iv: str = Field(min_length=1, max_length=64)
+    ct: str = Field(min_length=1, max_length=4096)
+    key_version: int = Field(ge=1)
 
 
-class UpsertKeyringBody(ApiModel):
-    keyring: KeyringPayload | None = None
-    version: int = 1
-    kdf_algorithm: Literal["PBKDF2-SHA256"] = "PBKDF2-SHA256"
-    kdf_iterations: int = Field(default=600000, ge=600000, le=2_000_000)
-    kdf_salt_b64: str | None = None
-    verification_token: dict[str, Any] | None = None
-    wrapped_workspace_deks: dict[str, Any] = {}
-    recovery_code_hash: str | None = None
+class WrappedWorkspaceDek(ApiModel):
+    iv: str = Field(min_length=1, max_length=64)
+    wrapped_key: str = Field(min_length=1, max_length=512)
+    recovery_iv: str = Field(min_length=1, max_length=64)
+    recovery_wrapped_key: str = Field(min_length=1, max_length=512)
+    key_version: int = Field(ge=1)
+
+
+class KeyringRecord(ApiModel):
+    """The browser's key record. Every value is public or already encrypted; the server never opens it."""
+
+    kdf: Literal["PBKDF2-SHA256"]
+    iterations: int = Field(ge=600000, le=2_000_000)
+    salt: str = Field(min_length=8, max_length=128)
+    recovery_salt: str = Field(min_length=8, max_length=128)
+    key_version: int = Field(ge=1)
+    verifier: CipherEnvelope
+    recovery_verifier: CipherEnvelope
+    wrapped_recovery_key: CipherEnvelope | None = None
+    wrapped_workspace_deks: dict[str, WrappedWorkspaceDek] = Field(max_length=2000)
+    idle_timeout_minutes: int = Field(ge=1, le=1440)
+
+
+class SaveKeyringBody(ApiModel):
+    keyring: KeyringRecord
+    # The save that the browser last read. Without it, only a first keyring can be stored.
+    expected_version: int | None = None
+    rotate: bool = False
 
 
 class AppendAuditBody(ApiModel):
     workspace_id: str | None = None
-    action: str | None = None
-    event_type: str | None = None
-    summary: str | None = None
+    event_type: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
+    summary: str = Field(default="", max_length=600)
     severity: Literal["info", "warning", "critical"] = "info"
-    details: dict[str, Any] = {}
 
 
 class VaultIndexingPolicyBody(ApiModel):
     vault_enabled: bool | None = None
     vault_server_indexing_opt_in: bool
-    pii_redaction_mode: Literal["none", "local_strict"] = "local_strict"
 
 
 def compute_audit_entry_hash(
@@ -144,113 +162,72 @@ async def append_hash_chained_audit(
     return row
 
 
+def _serialize_keyring(row: VaultKeyringRow | None) -> dict[str, Any]:
+    return {"keyring": row.record if row else None, "version": row.version if row else None}
+
+
+def _db_pool(request: Request) -> Any:
+    pool = getattr(request.app.state, "db_pool", None)
+    if pool is None:
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
+    return pool
+
+
 @router.get("/keyring")
 async def get_keyring(
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    pool = getattr(request.app.state, "db_pool", None)
-    if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    async with tenant_session(pool.session_factory, user.uid) as session:
-        row = await session.get(VaultKeyringRow, user.uid)
-        if row is None:
-            return {"keyring": None}
-        return {
-            "keyring": {
-                "ownerId": row.owner_id,
-                "version": row.version,
-                "kdfAlgorithm": row.kdf_algorithm,
-                "kdfIterations": row.kdf_iterations,
-                "kdfSaltB64": row.kdf_salt_b64,
-                "verificationToken": row.verification_token,
-                "wrappedWorkspaceDeks": row.wrapped_workspace_deks,
-                "hasRecoveryCode": bool(row.recovery_code_hash),
-                "updatedAt": row.updated_at.isoformat() if row.updated_at else None,
-            }
-        }
+    async with tenant_session(_db_pool(request).session_factory, user.uid) as session:
+        return _serialize_keyring(await session.get(VaultKeyringRow, user.uid))
 
 
 @router.put("/keyring")
-async def upsert_keyring(
-    body: UpsertKeyringBody,
+async def save_keyring(
+    body: SaveKeyringBody,
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    """Create a Vault keyring or rotate an existing one (rotation requires <= 10 min fresh sign-in)."""
-    import time
-
-    pool = getattr(request.app.state, "db_pool", None)
-    if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-
-    payload = body.keyring
-    version = payload.version if payload is not None else body.version
-    kdf_algorithm = payload.kdf_algorithm if payload is not None else body.kdf_algorithm
-    kdf_iterations = payload.kdf_iterations if payload is not None else body.kdf_iterations
-    kdf_salt_b64 = payload.kdf_salt_b64 if payload is not None else body.kdf_salt_b64
-    verification_token = payload.verification_token if payload is not None else body.verification_token
-    wrapped_workspace_deks = payload.wrapped_workspace_deks if payload is not None else body.wrapped_workspace_deks
-    recovery_code_hash = payload.recovery_code_hash if payload is not None else body.recovery_code_hash
-
-    if not kdf_salt_b64 or verification_token is None:
-        raise HTTPException(status_code=422, detail="kdfSaltB64 and verificationToken are required.")
-
-    async with tenant_session(pool.session_factory, user.uid) as session:
-        row = await session.get(VaultKeyringRow, user.uid)
+    """Store the first keyring, or replace one that the caller has read (with a recent sign-in)."""
+    record = body.keyring.model_dump(by_alias=True, exclude_none=True)
+    async with tenant_session(_db_pool(request).session_factory, user.uid) as session:
+        row = await session.get(VaultKeyringRow, user.uid, with_for_update=True)
         if row is None:
-            row = VaultKeyringRow(
-                owner_id=user.uid,
-                version=version,
-                kdf_algorithm=kdf_algorithm,
-                kdf_iterations=kdf_iterations,
-                kdf_salt_b64=kdf_salt_b64,
-                verification_token=verification_token,
-                wrapped_workspace_deks=wrapped_workspace_deks,
-                recovery_code_hash=recovery_code_hash,
+            inserted = await session.execute(
+                insert(VaultKeyringRow)
+                .values(owner_id=user.uid, version=1, record=record)
+                .on_conflict_do_nothing()
             )
-            session.add(row)
+            row = await session.get(VaultKeyringRow, user.uid) if inserted.rowcount else None
             action = "vault.keyring.created"
         else:
-            auth_settings = getattr(request.app.state, "auth_settings", None)
-            max_age = getattr(auth_settings, "max_auth_age_seconds", 600)
-            if int(time.time()) - int(user.auth_time or 0) > max_age:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Re-authentication required within the last 10 minutes to rotate Vault keyring.",
-                )
-            row.version = version
-            row.kdf_algorithm = kdf_algorithm
-            row.kdf_iterations = kdf_iterations
-            row.kdf_salt_b64 = kdf_salt_b64
-            row.verification_token = verification_token
-            row.wrapped_workspace_deks = wrapped_workspace_deks
-            if recovery_code_hash is not None:
-                row.recovery_code_hash = recovery_code_hash
-            action = "vault.keyring.rotated"
-
+            # Lost keys cannot be made again, so a browser that failed to load them must not replace them.
+            if body.expected_version != row.version:
+                row = None
+            else:
+                await require_fresh_user(request, user)
+                key_changed = row.record is not None and row.record.get("keyVersion") != record["keyVersion"]
+                if key_changed and not body.rotate:
+                    row = None
+                else:
+                    row.record = record
+                    row.version += 1
+            action = "vault.keyring.rotated" if body.rotate else "vault.keyring.updated"
+        if row is None:
+            raise HTTPException(
+                status_code=409,
+                detail="کلیددان گاوصندوق در دستگاه دیگری تغییر کرده است. صفحه را تازه کنید و دوباره تلاش کنید.",
+            )
         await append_hash_chained_audit(
             session,
             owner_id=user.uid,
             actor_uid=user.uid,
             workspace_id=None,
             action=action,
-            severity="warning",
-            details={"kdfIterations": kdf_iterations, "version": version},
+            severity="warning" if body.rotate else "info",
+            details={"kdfIterations": record["iterations"], "version": row.version},
         )
-        await session.flush()
-        keyring_out = {
-            "ownerId": row.owner_id,
-            "version": row.version,
-            "kdfAlgorithm": row.kdf_algorithm,
-            "kdfIterations": row.kdf_iterations,
-            "kdfSaltB64": row.kdf_salt_b64,
-            "verificationToken": row.verification_token,
-            "wrappedWorkspaceDeks": row.wrapped_workspace_deks,
-            "hasRecoveryCode": bool(row.recovery_code_hash),
-            "updatedAt": row.updated_at.isoformat() if row.updated_at else None,
-        }
-    return {"saved": True, "action": action, "keyring": keyring_out}
+        return _serialize_keyring(row)
 
 
 @router.put("/workspaces/{workspace_id}/indexing-policy")
@@ -262,15 +239,13 @@ async def set_vault_indexing_policy(
 ) -> dict[str, Any]:
     """Toggle Vault encryption & opt-in server indexing; enabling Vault or revoking opt-in immediately purges Qdrant."""
     st = request.app.state
-    pool = getattr(st, "db_pool", None)
-    if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+    pool = _db_pool(request)
     ws_id = validate_safe_id(workspace_id, "workspace_id")
 
     async with tenant_session(pool.session_factory, user.uid) as session:
         ws = await session.get(WorkspaceRow, ws_id)
         if ws is None or ws.owner_id != user.uid:
-            raise HTTPException(status_code=404, detail="Workspace not found.")
+            raise HTTPException(status_code=404, detail="فضای کاری پیدا نشد.")
 
         was_vault_enabled = ws.vault_enabled
         was_opted_in = ws.vault_server_indexing_opt_in
@@ -278,12 +253,18 @@ async def set_vault_indexing_policy(
         if body.vault_enabled is not None:
             ws.vault_enabled = body.vault_enabled
         ws.vault_server_indexing_opt_in = body.vault_server_indexing_opt_in
-        ws.pii_redaction_mode = body.pii_redaction_mode if body.vault_server_indexing_opt_in else "none"
 
         # Purge Qdrant vectors whenever Vault is newly enabled without opt-in, or opt-in is revoked.
         newly_vaulted_without_opt_in = (not was_vault_enabled) and ws.vault_enabled and not ws.vault_server_indexing_opt_in
         opt_in_revoked = was_opted_in and not ws.vault_server_indexing_opt_in
         purged_qdrant = newly_vaulted_without_opt_in or opt_in_revoked
+
+        # Its vectors went when the vault closed, so opening it again must build them again.
+        was_closed = was_vault_enabled and not was_opted_in
+        is_open = not ws.vault_enabled or ws.vault_server_indexing_opt_in
+        reindex_jobs = (
+            await prepare_reindex_all(st, session, user.uid, workspace_id=ws_id) if was_closed and is_open else []
+        )
 
         target_collections: list[str] = []
         if purged_qdrant:
@@ -310,13 +291,15 @@ async def set_vault_indexing_policy(
             details={
                 "vaultEnabled": ws.vault_enabled,
                 "vaultServerIndexingOptIn": ws.vault_server_indexing_opt_in,
-                "piiRedactionMode": ws.pii_redaction_mode,
                 "qdrantPurgeQueued": purged_qdrant,
             },
         )
         final_vault_enabled = ws.vault_enabled
-        final_pii_mode = ws.pii_redaction_mode
 
+    await start_jobs(st, reindex_jobs)
+
+    # The queued operation does the same work later, so a failure here only means "not yet".
+    purged_now = False
     if purged_qdrant and getattr(st, "qdrant", None) is not None:
         try:
             await st.qdrant.purge_container_points(
@@ -325,15 +308,33 @@ async def set_vault_indexing_policy(
                 container_id=ws_id,
                 collections=tuple(target_collections) if target_collections else None,
             )
-        except Exception:
-            pass
+            purged_now = True
+        except Exception as exc:
+            logger.warning("Vector purge for workspace %s is left to the worker: %s", ws_id, exc)
 
     return {
         "workspaceId": ws_id,
         "vaultEnabled": final_vault_enabled,
         "vaultServerIndexingOptIn": body.vault_server_indexing_opt_in,
-        "piiRedactionMode": final_pii_mode,
-        "qdrantPurged": purged_qdrant,
+        "qdrantPurged": purged_now,
+        "qdrantPurgeQueued": purged_qdrant and not purged_now,
+    }
+
+
+def _serialize_audit_event(row: SecurityAuditEventRow) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "seq": row.seq,
+        "ownerId": row.owner_id,
+        "workspaceId": row.workspace_id,
+        "actorUid": row.actor_uid,
+        "action": row.action,
+        "severity": row.severity,
+        "details": row.details,
+        "prevHash": row.prev_hash,
+        "entryHash": row.entry_hash,
+        "hashVersion": "lenz-audit-v2",
+        "createdAt": row.created_at.isoformat() if row.created_at else None,
     }
 
 
@@ -343,36 +344,18 @@ async def list_audit_events(
     limit: int = 100,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    pool = getattr(request.app.state, "db_pool", None)
-    if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    async with tenant_session(pool.session_factory, user.uid) as session:
+    """Return the newest events first."""
+    async with tenant_session(_db_pool(request).session_factory, user.uid) as session:
         rows = (
             await session.execute(
                 select(SecurityAuditEventRow)
+                # One chain per owner: an admin's view of another owner's events would break verification.
+                .where(SecurityAuditEventRow.owner_id == user.uid)
                 .order_by(SecurityAuditEventRow.seq.desc())
                 .limit(max(1, min(200, limit)))
             )
         ).scalars().all()
-        return {
-            "events": [
-                {
-                    "id": r.id,
-                    "seq": r.seq,
-                    "ownerId": r.owner_id,
-                    "workspaceId": r.workspace_id,
-                    "actorUid": r.actor_uid,
-                    "action": r.action,
-                    "severity": r.severity,
-                    "details": r.details,
-                    "prevHash": r.prev_hash,
-                    "entryHash": r.entry_hash,
-                    "hashVersion": "lenz-audit-v2",
-                    "createdAt": r.created_at.isoformat() if r.created_at else None,
-                }
-                for r in rows
-            ]
-        }
+        return {"events": [_serialize_audit_event(r) for r in rows]}
 
 
 @router.post("/audit-events", status_code=201)
@@ -381,24 +364,17 @@ async def create_audit_event(
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    pool = getattr(request.app.state, "db_pool", None)
-    if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    resolved_action = (body.action or body.event_type or "").strip()
-    if not resolved_action:
-        raise HTTPException(status_code=422, detail="action or eventType is required.")
-    merged_details = dict(body.details or {})
-    if body.summary:
-        merged_details.setdefault("summary", sanitize_bounded_text(body.summary, 600))
+    """Record something that happened only in the browser, such as a locked vault."""
     ws_id = validate_safe_id(body.workspace_id, "workspace_id") if body.workspace_id else None
-    async with tenant_session(pool.session_factory, user.uid) as session:
+    async with tenant_session(_db_pool(request).session_factory, user.uid) as session:
         row = await append_hash_chained_audit(
             session,
             owner_id=user.uid,
             actor_uid=user.uid,
             workspace_id=ws_id,
-            action=resolved_action,
+            # The prefix keeps a browser from writing an entry that looks like one of the server's own.
+            action=f"client.{body.event_type}",
             severity=body.severity,
-            details=merged_details,
+            details={"summary": sanitize_bounded_text(body.summary, 600)},
         )
-        return {"id": row.id, "seq": row.seq, "entryHash": row.entry_hash, "hashVersion": "lenz-audit-v2"}
+        return {"event": _serialize_audit_event(row)}

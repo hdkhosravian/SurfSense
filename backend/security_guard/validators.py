@@ -15,16 +15,6 @@ def validate_safe_id(value: str, field_name: str = "id") -> str:
     return cleaned
 
 
-def validate_https_url(value: str | None, max_length: int = 2048) -> str | None:
-    """Allow only https:// profile/avatar URLs; reject javascript:, data:, and http://."""
-    if not value:
-        return None
-    cleaned = value.strip()
-    if len(cleaned) > max_length or not cleaned.startswith("https://"):
-        raise ValueError("URL must use https:// and remain within length bounds.")
-    return cleaned
-
-
 def sanitize_bounded_text(value: object, max_length: int) -> str:
     """Strip control characters (preserving newlines/tabs and exact Persian script) and bound length."""
     if not isinstance(value, str):

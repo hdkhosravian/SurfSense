@@ -4,15 +4,10 @@ import {
   buildFolderTree,
   canUploadToFolder,
   deleteFolderWithMode,
-  filterMentionableFolders,
-  flattenFolderTree,
   getDescendantFolderIds,
   getFolderPath,
   isInvalidMoveTarget,
   MAX_FOLDER_DEPTH,
-  planRelativePathFolders,
-  refreshDocumentFolderPaths,
-  sanitizeFoldersInput,
   validateAndCreateFolder,
   validateAndUpdateFolder,
 } from "./directory-tree";
@@ -231,36 +226,4 @@ test("deleteFolderWithMode supports safe move_up and destructive cascade", () =>
     assert.equal(cascaded.data.scope.folderIds.includes("f-legal-dev"), false);
     assert.equal(cascaded.data.scope.documentIds.includes("d-1"), false);
   }
-});
-
-test("planRelativePathFolders mirrors nested OS directories and strips path traversal segments", () => {
-  const planned = planRelativePathFolders(SAMPLE_FOLDERS, "f-finance", [
-    "../گزارش۱۴۰۵/فصل۱/ترازنامه.xlsx",
-    "گزارش۱۴۰۵/فصل۲/سود.csv",
-  ]);
-  assert.equal(planned.createdFolders.length, 3);
-  const target1 = planned.pathToFolderId.get("../گزارش۱۴۰۵/فصل۱/ترازنامه.xlsx");
-  const target2 = planned.pathToFolderId.get("گزارش۱۴۰۵/فصل۲/سود.csv");
-  assert.ok(target1);
-  assert.ok(target2);
-  assert.equal(getFolderPath(target1!, planned.folders), "مالی / گزارش۱۴۰۵ / فصل۱");
-  assert.equal(getFolderPath(target2!, planned.folders), "مالی / گزارش۱۴۰۵ / فصل۲");
-});
-
-test("sanitizeFoldersInput breaks cyclic parent graphs and refreshDocumentFolderPaths syncs paths", () => {
-  const cyclic = sanitizeFoldersInput([
-    { id: "a", name: "الف", parentId: "b", description: "" },
-    { id: "b", name: "ب", parentId: "a", description: "" },
-  ]);
-  assert.equal(cyclic.every((f) => f.parentId === null), true);
-
-  const synced = refreshDocumentFolderPaths(SAMPLE_DOCS, SAMPLE_FOLDERS);
-  assert.equal(synced[0].folderPath, "قراردادها و اسناد حقوقی / قراردادهای توسعه");
-
-  const flat = flattenFolderTree(buildFolderTree(SAMPLE_FOLDERS, SAMPLE_DOCS));
-  assert.equal(flat.length, 4);
-
-  const mentionable = filterMentionableFolders(SAMPLE_FOLDERS, SAMPLE_DOCS, "حقوقی");
-  assert.equal(mentionable.length, 3);
-  assert.equal(mentionable[0].readyDocCount, 2);
 });

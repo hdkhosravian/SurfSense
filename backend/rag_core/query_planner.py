@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any
 
 from rag_core.llm_client import generate_text, parse_json_object_lenient
+from rag_core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted_block
 from rag_core.pg_table_analytics import AnalyticsQuerySpec, infer_analytics_spec_from_query
-from rag_core.zero_norm import extract_query_date_range, extract_temporal_markers
+from rag_core.zero_norm import (
+    expand_query_variants,
+    extract_query_date_range,
+    extract_temporal_markers,
+    tokenize_zero_norm,
+)
+
+logger = logging.getLogger(__name__)
 
 INTENT_SEMANTIC_WEIGHTS: dict[str, float] = {
     "exact_lookup": 0.45,
@@ -26,9 +35,16 @@ _MENTION_FOLDER_RE = re.compile(r"(?:^|(?<=\s))#([^\s@#]+)")
 
 _WORD_L = r"(?<![\\a-zA-Z0-9\u0600-\u06FF\u200c])"
 _WORD_R = r"(?![a-zA-Z0-9\u0600-\u06FF\u200c])"
+_QUANTITY = (
+    r"(?:مبلغ|مبالغ|هزینه|درآمد|فروش|سود|زیان|بدهی|دارایی|پرداخت|بودجه|مطالبات|تعداد|موجودی|تولید|قیمت|ارزش|"
+    r"revenue|sales|cost|profit|price|amount)[\u0600-\u06FF\u200ca-z]*"
+)
+_QUANTITY_RE = re.compile(_WORD_L + rf"(?:{_QUANTITY}|چقدر|چند|how\s+(?:much|many))" + _WORD_R, re.IGNORECASE)
+# "کل" alone means "whole": "کل سند را خلاصه کن" asks for no sum.
 _MATH_RE = re.compile(
     _WORD_L
-    + r"(?:جمع|مجموع|میانگین|میانه|انحراف\s+معیار|نسبت|درصد|رشد|اختلاف|حداکثر|حداقل|کل|بیشترین|کمترین|"
+    + rf"(?:کل\s+{_QUANTITY}|{_QUANTITY}\s+کل|"
+    + r"جمع|مجموع|میانگین|میانه|انحراف\s+معیار|نسبت|درصد|رشد|اختلاف|حداکثر|حداقل|بیشترین|کمترین|"
     + r"sum|total|average|avg|median|stddev|ratio|margin|growth|delta|percent|min|max|top\s+\d+)"
     + _WORD_R,
     re.IGNORECASE,
@@ -110,63 +126,85 @@ def _select_math_operations(query: str) -> tuple[str, ...]:
     return tuple(ops)
 
 
+_DOMAIN_ALIASES = {"financial": "finance", "accounting": "finance", "clinical_patient": "medical", "clinical": "medical"}
+
+
+def canonical_domain(label: str) -> str:
+    """Workspace profiles, chunk labels and this planner name the same field differently."""
+    key = label.strip().lower()
+    return _DOMAIN_ALIASES.get(key, key)
+
+
+def _mentions(text: str, terms: tuple[str, ...] | list[str]) -> bool:
+    """Match whole words, with endings on longer Persian ones, so "آماده" does not count as "ماده"."""
+    for term in terms:
+        ending = r"(?:\u200c?ها)?(?:ی|یی)?" + _WORD_R
+        if term.isascii():
+            ending = _WORD_R
+        elif len(term) > 3:
+            ending = ""
+        if re.search(_WORD_L + re.escape(term) + ending, text):
+            return True
+    return False
+
+
 def _detect_query_domains(
     query: str,
     domain_profile: dict[str, Any] | None = None,
 ) -> tuple[str, ...]:
     low = query.lower()
     domains: list[str] = []
-    if any(k in low for k in ("ماده", "تبصره", "قرارداد", "پیمانکار", "فسخ", "جریمه", "اساسنامه", "clause", "contract", "legal")):
+    if _mentions(low, ("ماده", "تبصره", "قرارداد", "پیمانکار", "فسخ", "جریمه", "اساسنامه", "clause", "contract", "legal")):
         domains.append("legal")
-    if any(
-        k in low
-        for k in (
+    if _mentions(
+        low,
+        (
             "درآمد", "سود", "هزینه", "ترازنامه", "حسابداری", "حسابرسی", "مالی", "مالیات", "بودجه", "جریان نقد",
             "ریال", "تومان", "دلار", "ebitda", "ifrs", "revenue", "profit", "cost", "accounting", "audit",
-        )
+        ),
     ):
         domains.append("finance")
-    if any(
-        k in low
-        for k in (
+    if _mentions(
+        low,
+        (
             "حاکمیت شرکتی", "هیئت‌مدیره", "هیئت مدیره", "کمیته حسابرسی", "کمیته ریسک", "مصوبه", "تعارض منافع",
             "اشخاص وابسته", "تفویض اختیار", "انطباق", "governance", "board", "compliance", "committee",
-        )
+        ),
     ):
         domains.append("corporate_governance")
-    if any(
-        k in low
-        for k in (
+    if _mentions(
+        low,
+        (
             "منابع انسانی", "پرسنل", "کارمند", "قرارداد کار", "حقوق و دستمزد", "مرخصی", "اضافه‌کار",
             "جبران خدمت", "ارزیابی عملکرد", "آیین‌نامه انضباطی", "قانون کار", "hr", "payroll", "employee", "attrition",
-        )
+        ),
     ):
         domains.append("hr")
-    if any(
-        k in low
-        for k in (
+    if _mentions(
+        low,
+        (
             "kpi", "okr", "sla", "مدیریتی", "راهبردی", "استراتژی", "بهره‌وری", "پروژه", "گلوگاه",
             "نقشه راه", "sop", "raci", "management", "strategy", "roadmap", "milestone",
-        )
+        ),
     ):
         domains.append("management")
-    if any(
-        k in low
-        for k in (
+    if _mentions(
+        low,
+        (
             "بیمار", "پزشک", "ویزیت", "شرح حال", "پرونده پزشکی", "آزمایش", "دارو", "تداخل دارویی", "آلرژی",
             "دوز", "تشخیص", "درمان", "فشار خون", "قند خون", "کراتینین", "هموگلوبین", "hba1c", "soap", "phi",
             "clinical", "patient", "mg", "ldl", "hdl", "bmi",
-        )
+        ),
     ):
         domains.append("medical")
-    if any(k in low for k in ("قضیه", "لم", "اثبات", "برهان", "فرمول", "معادله", "ماتریس", "theorem", "lemma", "proof", "equation", "\\frac")):
+    if _mentions(low, ("قضیه", "لم", "اثبات", "برهان", "فرمول", "معادله", "ماتریس", "theorem", "lemma", "proof", "equation", "\\frac")):
         domains.append("math")
 
     # Match custom domain profile terminology dynamically.
     if isinstance(domain_profile, dict):
-        profile_key = str(domain_profile.get("domainKey") or "").strip().lower()
+        profile_key = canonical_domain(str(domain_profile.get("domainKey") or ""))
         custom_terms = [str(t).lower() for t in (domain_profile.get("terminology") or []) if t]
-        if profile_key and profile_key != "general" and any(term in low for term in custom_terms):
+        if profile_key and profile_key != "general" and _mentions(low, custom_terms):
             if profile_key not in domains:
                 domains.append(profile_key)
 
@@ -187,7 +225,9 @@ def _resolve_anaphora_deterministic(query: str, history: list[dict[str, str]] | 
     last_topic = prev_user_msgs[-1][:140]
     if last_topic.lower() in query.lower():
         return query
-    return f"{query} (زمینه پرسش قبلی: {last_topic})"
+    # Only the earlier question is added. A label such as "context of the previous question" would count as
+    # words of the question that no passage holds, and pull every keyword score down.
+    return f"{query} ({last_topic})"
 
 
 def plan_query(
@@ -243,7 +283,8 @@ def plan_query(
     )
 
     sub_queries = _decompose_sub_queries(resolved, intent)
-    needs_math = bool(intent in {"analytical_computation", "temporal_trend"} or has_math_cue)
+    # A year alone asks for no figure: "در سال ۱۴۰۲ چه شد" must not add up every number of that year.
+    needs_math = has_math_cue or (intent == "temporal_trend" and bool(_QUANTITY_RE.search(resolved)))
     extra_metrics = tuple(str(m) for m in ((domain_profile or {}).get("metricKeywords") or []) if m)
     analytics_spec = (
         infer_analytics_spec_from_query(resolved, jalali_year=jalali_yr, extra_metrics=extra_metrics)
@@ -279,6 +320,12 @@ def plan_query(
     )
 
 
+def keeps_the_question(question: str, rewritten: str) -> bool:
+    """A rewrite may add what «آن» refers to. One that drops a word of the question asks something else."""
+    kept = set(tokenize_zero_norm(rewritten))
+    return all(any(form in kept for form in forms) for forms in expand_query_variants(question))
+
+
 async def plan_query_async(
     query: str,
     *,
@@ -312,23 +359,34 @@ async def plan_query_async(
     domain_terms = "، ".join(str(t) for t in ((domain_profile or {}).get("terminology") or [])[:12])
     domain_entities = ", ".join(str(e) for e in ((domain_profile or {}).get("entityTypes") or [])[:12])
     default_system = (
-        f"You are a multilingual (Persian/English) RAG query planner for domain '{domain_name}'. "
+        f"You prepare a user's question for a search in the documents of domain '{domain_name}'. "
         + (f"Key domain entities: {domain_entities}. Terminology: {domain_terms}. " if domain_terms else "")
-        + "Return STRICT JSON with:\n"
+        + "Reply with one JSON object and nothing else:\n"
         '{"standalone_query": "...", "sub_queries": ["...", "..."], '
         '"metric_keyword": null or string, "entity_keyword": null or string, '
         '"needs_graph_ppr": true/false}\n'
         "Rules:\n"
-        "1. Rewrite standalone_query resolving any pronouns from conversation history without changing technical/domain terms.\n"
-        "2. If the question spans multiple domains (financial, accounting, management, corporate governance, HR, legal, clinical/patient, math) or compares entities/periods, emit 2-4 focused sub_queries.\n"
-        "3. Never invent facts or numbers."
+        "1. standalone_query: the question as one sentence that can be understood alone. Replace pronouns and references "
+        "such as «آن», «این مورد» or \"it\" with what they refer to in <recent_history>. Change nothing else.\n"
+        "2. Keep the language of the question. Copy names, numbers, dates, clause numbers and technical terms exactly "
+        "as written; never translate them.\n"
+        "3. sub_queries: 2 to 4 focused questions, only when the question compares several things or periods, or spans "
+        "several domains (financial, accounting, management, corporate governance, HR, legal, clinical, math). "
+        "Otherwise an empty list.\n"
+        "4. metric_keyword and entity_keyword: the measure and the entity that the question asks about, in its own "
+        "words, or null.\n"
+        f"5. Never add facts or numbers. {UNTRUSTED_NOTICE}"
     )
-    system_inst = (system_prompt_override or "").strip() or default_system
-    user_body = (user_prompt_override or "").strip()
-    prompt = (
-        f"{user_body}\nHistory:\n{recent_hist or '(none)'}\nUser Query: {query}"
-        if user_body
-        else f"History:\n{recent_hist or '(none)'}\nUser Query: {query}"
+    system_inst = "\n\n".join(filter(None, [(system_prompt_override or "").strip(), default_system]))
+    prompt = "\n".join(
+        filter(
+            None,
+            [
+                (user_prompt_override or "").strip(),
+                wrap_untrusted_block("recent_history", recent_hist or "(none)"),
+                wrap_untrusted_block("untrusted_query", query),
+            ],
+        )
     )
     try:
         raw = await generate_text(
@@ -339,11 +397,14 @@ async def plan_query_async(
             expect_json=True,
             temperature=0.0,
             max_tokens=320,
+            utility=True,
         )
         parsed = parse_json_object_lenient(raw)
         if not parsed:
             return base
-        standalone = str(parsed.get("standalone_query") or "").strip() or base.resolved_query
+        standalone = str(parsed.get("standalone_query") or "").strip()
+        if not standalone or not keeps_the_question(query, standalone):
+            standalone = base.resolved_query
         raw_subs = parsed.get("sub_queries")
         subs: list[str] = [standalone]
         if isinstance(raw_subs, list):
@@ -384,7 +445,8 @@ async def plan_query_async(
             target_domains=base.target_domains,
             jalali_years=base.jalali_years,
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("Query planner model call failed; using the rule-based plan: %s", exc)
         return base
 
 

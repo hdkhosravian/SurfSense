@@ -2,26 +2,23 @@
 
 These are places where the interface or a setting suggests something the code does not do. When you fix one, delete its entry.
 
-## Model settings do not reach the backend
+## Thirty-nine places break the new React rules
 
-The settings screen saves models as `ragConfig.utilityLlm`, `visionParseLlm`, `reranker` and `embeddingIndexes`. The backend reads flat names instead: `llmBaseUrl`, `llmModelId`, `embeddingBaseUrl`, `embeddingModelId`, `vlmModelId`, `rerankerBaseUrl` and `rerankerModelId`. Nothing translates between them. Saved connections and the five model slots are stored but not used for model calls either.
+`eslint-plugin-react-hooks` 7 adds rules for code that the React Compiler can optimise, such as no `setState` directly inside an effect. The interface was written before them and breaks them in 39 places in 21 files. The rules are set to warn in `eslint.config.mjs`. The code works; rewrite those effects before you turn the compiler on.
 
-The research screen also sends its own `ragConfig` with every question, and a non-empty one replaces the workspace's. So a question asked in the interface cannot use a local model or an embedding model, even when the workspace has them configured through the API. It searches by keyword. The atelier, clause review and questionnaires do use the workspace's configuration.
+## Three versions are not the newest
 
-## The offline switch does not change the workspace
+- TypeScript is 6.0, not 7: `eslint-config-next` 16.5 accepts TypeScript below 6.1.
+- The backend image is Python 3.14, not 3.15: `onnxruntime`, which `pymupdf` needs, has no wheel for 3.15 yet.
+- Indexes that were created before collections were shared keep their own three collections.
 
-The switch in settings changes a user preference. Each workspace has its own `airGapped` flag, on by default, and the stricter value wins. Turning the switch off therefore does not let a workspace use Gemini. Change the workspace through the API; see [connecting models](configuration.md#models).
+Other decisions that limit what the system does are explained in [architecture](architecture.md#why-the-server-can-read-documents).
 
-## The vault does not encrypt documents
+## Keywords do not match words written with vowel marks
 
-The vault creates, wraps, rotates and locks keys in the browser. No screen uses those keys to encrypt documents, conversations or outputs, although the interface says it does. Postgres and the blob store hold them in readable form. See [security](security.md#vault).
+Stored text is never normalised, and a word is indexed as it is written. A question word matches its Arabic and Persian letter forms, with and without the half-space, but not «مُدیر» with a vowel mark or «مـدیر» with a stretched letter. Such a passage is still found by meaning when an embedding model is configured. To match by keyword too, fold these marks where words are split, in `tokenize_zero_norm`, and reindex.
 
-What the vault does change: when server indexing is off, the backend refuses new uploads to that workspace and removes its entries from Qdrant.
+## A document can be missing from search for a moment during a rebuild
 
-## Personal-data redaction is only a demonstration
+When an index is rebuilt into the collections that are already in use, the vectors of each document are deleted and then written again. Qdrant has no transaction over the two steps, so a search in that moment does not find the document; a failed write is retried. To close the gap, write the new points first under a build number and delete the older ones afterwards.
 
-The redactor in `lib/vault-crypto/` runs on the sample text in the security screen. Uploads are not redacted. `piiRedactionMode` is stored but does not change ingestion.
-
-## Preview mode and the backend differ
-
-The preview has a stricter password rule than the backend. See [frontend](frontend.md#preview-mode).

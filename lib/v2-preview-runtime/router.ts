@@ -22,21 +22,14 @@ export async function handlePreviewV2Request(
         status: "preview",
         version: "2.4.0",
         appVersion: "۲.۴.۰",
-        channel: "preview",
         backendMode: "v2-embedded-preview",
         backendConnected: false,
-        serviceCount: 12,
         backendStatus: {
           postgresConnected: false,
           qdrantConnected: false,
           redisConnected: false,
           blobDriver: "preview-memory",
         },
-        updateAvailable: false,
-        latestVersion: "2.4.0",
-        checkedAt: new Date().toISOString(),
-        notes:
-          "حالت پیش‌نمایش داخلی (Preview) فعال است و اتصال واقعی به PostgreSQL، Qdrant و Redis برقرار نیست. برای فعال‌سازی بک‌اند کامل، متغیر LENZ_BACKEND_URL را روی سرویس FastAPI تنظیم کنید.",
       },
       { headers: { "Cache-Control": "no-store" } }
     );

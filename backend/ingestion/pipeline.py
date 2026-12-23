@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
+import asyncio
 import logging
+import os
 import re
-from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 logger = logging.getLogger(__name__)
 
@@ -20,129 +20,42 @@ from db.schema import (
     DocumentSectionRow,
     ExtractedFactRow,
     ExtractedTableRow,
+    GlobalLibraryRow,
     IngestionJobRow,
-    VectorSyncOutboxRow,
+    WorkspaceRow,
 )
 from domain_profiles.prompt_resolver import resolve_stage_prompt
 from domain_profiles.router import load_workspace_prompt_context
+from ingestion.embedding_texts import (
+    chunk_content_text,
+    chunk_context_text,
+    chunk_meta_text,
+    section_summary_text,
+    table_card_text,
+)
+from ingestion.failed_jobs import TIMED_OUT, IngestionFailure, failure_message, record_job_failure
+from ingestion.parse_in_thread import parse_in_thread
+from ingestion.table_facts import table_row_facts
 from qdrant_store.client import QdrantVectorStore
 from qdrant_store.collections import CHUNKS_ALIAS, SECTIONS_ALIAS, TABLES_ALIAS
+from qdrant_store.document_points import reserve_document_write, write_reserved_points
 from qdrant_store.point_id import deterministic_point_id
-from qdrant_store.protocol import serialize_points_for_outbox
-from rag_core.binary_parser import BinaryParseResult, extract_tables_from_markdown, parse_binary_document
+from rag_core.binary_parser import BinaryParseResult, extract_tables_from_markdown
 from rag_core.contextual_enricher import enrich_chunks_contextual
 from rag_core.embedder import embed_texts
-from rag_core.fact_math import (
-    extract_prose_facts,
-    is_identifier_column,
-    is_reference_range_column,
-    is_summary_row_label,
-    is_unit_column,
-    parse_decimal_safe,
-    parse_financial_cell,
-)
+from rag_core.fact_math import extract_prose_facts
 from rag_core.knowledge_graph import build_document_kg_artifacts, persist_document_kg_pg
-from rag_core.llm_client import repair_pdf_page_with_vlm
+from rag_core.llm_client import repair_pdf_page_with_vlm, user_allowlist_from
 from rag_core.persian_triage import triage_pages
 from rag_core.schema_extractor import extract_sections_bounded, extract_table_schema
 from rag_core.sparse_encoder import encode_six_field_sparse
 from rag_core.unified_chunker import build_unified_hierarchy, collect_semantic_boundary_candidates
-from rag_core.zero_norm import extract_temporal_markers, to_ascii_digits
+from rag_core.zero_norm import extract_temporal_markers
+from workspaces.policy import folder_ancestors
 
 _MAX_FACT_ROWS_PER_TABLE = 50_000
-_PERIOD_HEADER_RE = re.compile(
-    r"(?:^|[\s_\-/])(period|year|date|month|quarter|fy|سال|دوره|تاریخ|ماه|فصل)(?:$|[\s_\-/])",
-    re.IGNORECASE,
-)
-_SUMMARY_ROW_RE = re.compile(
-    r"^\s*(?:جمع|مجموع|جمع\s+کل|مجموع\s+کل|جمع‌بندی|جمع\s+بندی|سرجمع|total|grand\s+total|subtotal|sum)\s*[:：\-]?\s*$",
-    re.IGNORECASE,
-)
-_PERCENT_OR_COUNT_COL_RE = re.compile(
-    r"(?:درصد|%|نرخ|سهم|نسبت|تعداد|نفر|عدد|روز|ماه|سال|ساعت|واحد|امتیاز|رتبه|rate|ratio|percent|pct|count|qty|quantity|days|hours|units|score)",
-    re.IGNORECASE,
-)
-_PROSE_FACT_RE = re.compile(
-    r"(?:^|[\n•\-*])\s*([^\n:：]{3,60}?)\s*[:：]\s*([-−]?[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.]*)\s*(میلیارد\s*ریال|میلیون\s*ریال|میلیارد\s*تومان|میلیون\s*تومان|ریال|تومان|دلار|یورو|درصد|%|نفر|روز|mg/dL|mg|mmol/L|USD|EUR|IRR)?",
-    re.IGNORECASE,
-)
-
-
-def _is_summary_row(headers: list[str], row_dict: dict[str, Any]) -> bool:
-    """Detect leading-label total/subtotal rows so deterministic aggregations never double-count."""
-    for col in headers[:3]:
-        val = str(row_dict.get(col) or "").strip()
-        if val and (_SUMMARY_ROW_RE.match(val) or is_summary_row_label(val)):
-            return True
-    return False
-
-
-def _infer_unit_and_currency(col_header: str, raw_val: object) -> tuple[str, str]:
-    """Infer unit and currency strictly from column header or cell value without corrupting %/count columns."""
-    combined = f"{col_header} {raw_val or ''}"
-    unit = ""
-    currency = ""
-    if "%" in combined or "درصد" in combined or "percent" in combined.lower():
-        return "%", ""
-    if _PERCENT_OR_COUNT_COL_RE.search(col_header):
-        for u in ("نفر", "عدد", "روز", "ساعت", "ماه", "mg/dL", "mg", "mmol/L"):
-            if u in combined:
-                unit = u
-                break
-        return unit, ""
-    if "میلیارد ریال" in combined:
-        return "میلیارد ریال", "IRR"
-    if "میلیون ریال" in combined:
-        return "میلیون ریال", "IRR"
-    if "میلیارد تومان" in combined:
-        return "میلیارد تومان", "IRT"
-    if "میلیون تومان" in combined:
-        return "میلیون تومان", "IRT"
-    if "ریال" in combined or "IRR" in combined:
-        return "ریال", "IRR"
-    if "تومان" in combined or "IRT" in combined:
-        return "تومان", "IRT"
-    if "دلار" in combined or "USD" in combined or "$" in combined:
-        return "دلار", "USD"
-    if "یورو" in combined or "EUR" in combined or "€" in combined:
-        return "یورو", "EUR"
-    return unit, currency
-
-
-def _detect_row_period(
-    headers: list[str],
-    row_dict: dict[str, Any],
-    fallback_period: str,
-) -> tuple[str, set[str]]:
-    """Identify explicit period/date columns in a table row so multi-year spreadsheets keep exact row periods."""
-    period_cols: set[str] = set()
-    period_values: list[str] = []
-    for col in headers:
-        if _PERIOD_HEADER_RE.search(col):
-            period_cols.add(col)
-            val = str(row_dict.get(col) or "").strip()
-            if val:
-                period_values.append(to_ascii_digits(val))
-    if period_values:
-        return " ".join(period_values)[:120], period_cols
-    return fallback_period, period_cols
-
-
-async def _publish_stage(
-    redis_client: Any | None,
-    job_id: str,
-    stage: str,
-    progress_pct: int,
-    status: str = "running",
-    extra: dict[str, Any] | None = None,
-) -> None:
-    if redis_client is None:
-        return
-    payload = {"jobId": job_id, "stage": stage, "progressPct": progress_pct, "status": status, **(extra or {})}
-    try:
-        await redis_client.publish(f"lenz:job:{job_id}", json.dumps(payload))
-    except Exception:
-        pass
+JOB_TIMEOUT_SECONDS = int(os.environ.get("ARQ_JOB_TIMEOUT_SECONDS", "600"))
+_PAGE_MARK_RE = re.compile(r"^## صفحه \d+$", re.MULTILINE)
 
 
 async def _checkpoint(
@@ -160,13 +73,40 @@ async def _checkpoint(
             job.stage = stage
             job.progress_pct = pct
             job.status = status
+            job.error_message = None  # an earlier try of the same job may have left one
             if checkpoint_data:
                 merged = dict(job.checkpoint_json or {})
                 merged.update(checkpoint_data)
                 job.checkpoint_json = merged
 
 
-async def run_seven_stage_ingestion(
+async def _current_placement(
+    session: Any, container_type: str, container_id: str, owner_id: str, folder_id: str | None
+) -> tuple[list[str], str | None]:
+    """Return the folder chain as it is now, and keep the container's rules from changing until the commit."""
+    if container_type == "workspace":
+        ws = await session.get(WorkspaceRow, container_id)
+        folders = ws.folders
+    else:
+        lib = await session.get(GlobalLibraryRow, owner_id)
+        folders = lib.folders if lib is not None else []
+    return folder_ancestors(list(folders or []), folder_id)
+
+
+async def _lock_container(session: Any, container_type: str, container_id: str, owner_id: str) -> None:
+    """Stop here if the vault was closed to the server while the job ran; hold its settings until the commit."""
+    # The container comes before the document, the order in which folder changes lock them.
+    if container_type != "workspace":
+        await session.get(GlobalLibraryRow, owner_id, with_for_update={"read": True})
+        return
+    ws = await session.get(WorkspaceRow, container_id, with_for_update={"read": True})
+    if ws is None:
+        raise IngestionFailure("فضای کاری این سند دیگر وجود ندارد.")
+    if ws.vault_enabled and not ws.vault_server_indexing_opt_in:
+        raise IngestionFailure("نمایه‌سازی روی سرور برای این گاوصندوق خاموش است.")
+
+
+async def _ingest_document(
     *,
     job_id: str,
     owner_id: str,
@@ -179,7 +119,6 @@ async def run_seven_stage_ingestion(
     filename: str,
     storage_driver: str | None,
     storage_key: str | None,
-    raw_text_override: str | None,
     rag_config: dict[str, Any],
     air_gapped: bool,
     is_redacted_for_server: bool,
@@ -190,8 +129,11 @@ async def run_seven_stage_ingestion(
     redis_client: Any | None,
     purge_existing_vectors: bool = False,
     target_collections: dict[str, str] | None = None,
+    retry_section_ids: list[str] | None = None,
+    raw_text_override: str | None = None,
+    use_stored_text: bool = False,
 ) -> dict[str, Any]:
-    """Execute the complete 7-stage resumable ingestion pipeline for one document."""
+    """Run the stages for one document. With `retry_section_ids`, only those sections are extracted again."""
     chunks_col = (target_collections or {}).get("chunks") or CHUNKS_ALIAS
     sections_col = (target_collections or {}).get("sections") or SECTIONS_ALIAS
     tables_col = (target_collections or {}).get("tables") or TABLES_ALIAS
@@ -199,7 +141,30 @@ async def run_seven_stage_ingestion(
     try:
         # Stage 1 [10%]: Load workspace domain/prompt context and binary blob or raw text override.
         await _checkpoint(session_factory, owner_id, job_id, "blob_loaded", 10)
-        await _publish_stage(redis_client, job_id, "blob_loaded", 10)
+
+        embed_runner = str(rag_config.get("embeddingRunnerKind") or "openai_compatible")
+        embed_url = str(rag_config.get("embeddingBaseUrl") or "")
+        embed_model = str(rag_config.get("embeddingModelId") or "")
+        embed_dims = int(rag_config.get("embeddingDimensions") or 768)
+        embed_args: dict[str, Any] = {
+            "runner_kind": embed_runner,
+            "base_url": embed_url,
+            "model_id": embed_model,
+            "dimensions": embed_dims,
+            "send_dimensions_param": bool(rag_config.get("embeddingSendDimensions", True)),
+            "prefix": str(rag_config.get("embeddingDocumentPrefix") or ""),
+            "air_gapped": air_gapped,
+            "redis_client": redis_client,
+            "user_allowlist": user_allowlist_from(rag_config),
+        }
+        dense_embedding_configured = bool(embed_model and (embed_url or embed_runner == "gemini"))
+        if qdrant is not None and dense_embedding_configured:
+            index_dims = await qdrant.dense_dimensions(chunks_col)
+            if index_dims and index_dims != embed_dims:
+                raise IngestionFailure(
+                    f"اندازه بردار مدل نمایه‌سازی ({embed_dims}) با نمایه فعال ({index_dims}) یکی نیست. "
+                    "در تنظیمات، برای این مدل نمایه تازه‌ای بسازید یا مدلی با همان اندازه انتخاب کنید."
+                )
 
         domain_profile: dict[str, Any] | None = None
         workspace_domain_key = "general"
@@ -220,12 +185,27 @@ async def run_seven_stage_ingestion(
             workspace_domain_key = str(prompt_ctx.domain_key or "general")
             domain_profile_id = str(domain_profile.get("id") or f"builtin_{workspace_domain_key}")
             compliance_tags = [str(t) for t in (domain_profile.get("complianceTags") or []) if str(t).strip()]
-            vlm_prompt_override = resolve_stage_prompt("vlm_ocr", prompt_ctx).system_prompt or None
-            schema_prompt_override = resolve_stage_prompt("schema_extraction", prompt_ctx).system_prompt or None
-            table_schema_prompt_override = resolve_stage_prompt("table_schema_extraction", prompt_ctx).system_prompt or None
-            contextual_prompt_override = resolve_stage_prompt("contextual_enrichment", prompt_ctx).system_prompt or None
+            vlm_prompt_override = resolve_stage_prompt("vlm_ocr", prompt_ctx).system_rendered or None
+            schema_prompt_override = resolve_stage_prompt("schema_extraction", prompt_ctx).system_rendered or None
+            table_schema_prompt_override = resolve_stage_prompt("table_schema_extraction", prompt_ctx).system_rendered or None
+            contextual_prompt_override = resolve_stage_prompt("contextual_enrichment", prompt_ctx).system_rendered or None
         except Exception as dp_exc:
             logger.warning("Failed to resolve workspace domain/prompt context for ingestion (doc=%s): %s", document_id, dp_exc)
+
+        kept_schemas: dict[str, tuple[str, dict[str, Any]]] = {}
+        async with tenant_session(session_factory, owner_id) as session:
+            await _lock_container(session, container_type, container_id, owner_id)
+            if raw_text_override is None and (use_stored_text or not storage_key):
+                raw_text_override = await session.scalar(select(DocumentRow.raw_text).where(DocumentRow.id == document_id))
+            if retry_section_ids:
+                rows = await session.execute(
+                    select(DocumentSectionRow.id, DocumentSectionRow.text, DocumentSectionRow.schema_json).where(
+                        DocumentSectionRow.document_id == document_id,
+                        DocumentSectionRow.extraction_status == "ready",
+                        DocumentSectionRow.id.not_in(retry_section_ids),
+                    )
+                )
+                kept_schemas = {sec_id: (sec_text, schema) for sec_id, sec_text, schema in rows}
 
         data_bytes = b""
         if raw_text_override is None and storage_key and storage_driver:
@@ -236,7 +216,6 @@ async def run_seven_stage_ingestion(
 
         # Stage 2 [25%]: Native Parse (PyMuPDF / Polars+Calamine / docx) + Per-Page Persian BiDi Triage -> Selective VLM.
         await _checkpoint(session_factory, owner_id, job_id, "parsed", 25)
-        await _publish_stage(redis_client, job_id, "parsed", 25)
 
         if raw_text_override is not None:
             # Never feed plain-text overrides (e.g. a ".pdf" titled text doc) into binary parsers.
@@ -265,49 +244,41 @@ async def run_seven_stage_ingestion(
             has_vlm_endpoint = bool(
                 rag_config.get("vlmBaseUrl") or rag_config.get("llmBaseUrl") or not air_gapped
             )
-            parse_result = await parse_binary_document(
+            parse_result = await parse_in_thread(
                 filename=filename,
                 data=data_bytes,
                 vlm_repair=_vlm_cb if has_vlm_endpoint else None,
             )
+            if not _PAGE_MARK_RE.sub("", parse_result.raw_text).strip():
+                raise IngestionFailure(
+                    "هیچ متنی از این فایل به دست نیامد. اگر صفحه‌ها تصویر اسکن هستند، در تنظیمات یک مدل بینایی انتخاب کنید و دوباره نمایه‌سازی کنید."
+                )
+        failed_vlm_pages = list((parse_result.metadata or {}).get("failedVlmPages") or [])
 
         # Stage 3 [45%]: Zero-Norm Layout Stitching + Semantic Valley Unified v4 Hierarchical Chunker.
         await _checkpoint(session_factory, owner_id, job_id, "chunked", 45)
-        await _publish_stage(redis_client, job_id, "chunked", 45)
 
         parent_max_tokens = int(rag_config.get("parentMaxTokens") or 1400)
         child_target_tokens = int(rag_config.get("childTargetTokens") or 340)
-        embed_runner = str(rag_config.get("embeddingRunnerKind") or "openai_compatible")
-        embed_url = str(rag_config.get("embeddingBaseUrl") or "")
-        embed_model = str(rag_config.get("embeddingModelId") or "")
-        embed_dims = int(rag_config.get("embeddingDimensions") or 768)
-        doc_prefix = str(rag_config.get("embeddingDocumentPrefix") or "")
 
         sentence_embeddings: dict[int, list[float]] | None = None
-        if embed_model and (embed_url or embed_runner == "gemini"):
-            boundary_lines = collect_semantic_boundary_candidates(
+        if dense_embedding_configured and rag_config.get("enableSemanticBoundarySplit") is not False:
+            boundary_lines = await asyncio.to_thread(
+                collect_semantic_boundary_candidates,
                 parse_result.raw_text,
                 parent_max_tokens=parent_max_tokens,
             )
             if len(boundary_lines) >= 4:
                 try:
                     line_nums = list(boundary_lines.keys())
-                    line_vecs = await embed_texts(
-                        texts=[boundary_lines[ln] for ln in line_nums],
-                        runner_kind=embed_runner,
-                        base_url=embed_url,
-                        model_id=embed_model,
-                        dimensions=embed_dims,
-                        prefix=doc_prefix,
-                        air_gapped=air_gapped,
-                        redis_client=redis_client,
-                    )
+                    line_vecs = await embed_texts(texts=[boundary_lines[ln] for ln in line_nums], **embed_args)
                     if len(line_vecs) == len(line_nums):
                         sentence_embeddings = dict(zip(line_nums, line_vecs))
                 except Exception as exc:
                     logger.warning("Semantic boundary embedding failed (doc=%s); falling back to punctuation splits: %s", document_id, exc)
 
-        hierarchy = build_unified_hierarchy(
+        hierarchy = await asyncio.to_thread(
+            build_unified_hierarchy,
             doc_id=document_id,
             raw_text=parse_result.raw_text,
             parent_max_tokens=parent_max_tokens,
@@ -318,16 +289,21 @@ async def run_seven_stage_ingestion(
 
         # Stage 4 [65%]: Bounded-Parallel Full Section & Table LLM Schema Extraction.
         await _checkpoint(session_factory, owner_id, job_id, "schema_extracted", 65)
-        await _publish_stage(redis_client, job_id, "schema_extracted", 65)
 
+        reused = {
+            sec.section_id: kept_schemas[sec.section_id][1]
+            for sec in hierarchy.sections
+            if sec.section_id in kept_schemas and kept_schemas[sec.section_id][0] == sec.text
+        }
         section_schemas, failed_section_ids = await extract_sections_bounded(
-            list(hierarchy.sections),
+            [sec for sec in hierarchy.sections if sec.section_id not in reused],
             document_title=filename,
             rag_config=rag_config,
             air_gapped=air_gapped,
             domain_profile=domain_profile,
             system_prompt_override=schema_prompt_override,
         )
+        section_schemas.update(reused)
 
         table_schemas: list[dict[str, Any]] = []
         for tbl in parse_result.tables:
@@ -366,7 +342,6 @@ async def run_seven_stage_ingestion(
 
         # Stage 5 [80%]: Multi-Representation Embeddings + 6-Field Weighted Sparse Vectors.
         await _checkpoint(session_factory, owner_id, job_id, "embedded", 80)
-        await _publish_stage(redis_client, job_id, "embedded", 80)
 
         chunk_content_texts = []
         chunk_context_texts = []
@@ -374,15 +349,19 @@ async def run_seven_stage_ingestion(
         for chk in hierarchy.chunks:
             sec_meta = section_schemas.get(chk.parent_section_id, {})
             llm_ctx = chunk_contexts.get(chk.chunk_id) or str(sec_meta.get("sectionSummary") or "")
-            domains_str = " ".join(str(d) for d in (sec_meta.get("domains") or []))
-            ent_names = " ".join(
-                str(e.get("name", "")) for e in (sec_meta.get("entities") or []) if isinstance(e, dict)
+            meta_str = chunk_meta_text(
+                sec_meta.get("domains") or [],
+                [e.get("name", "") for e in (sec_meta.get("entities") or []) if isinstance(e, dict)],
+                chk.formula_symbols,
             )
-            formula_str = " ".join(chk.formula_symbols[:10]) if chk.formula_symbols else ""
-            meta_str = f"{domains_str} {ent_names} {formula_str}".strip()
-            header_prefix = f"[{folder_path or ''} | {chk.heading_path} | {llm_ctx}]"
-            chunk_content_texts.append(f"{header_prefix}\n{chk.text}")
-            chunk_context_texts.append(f"{chk.heading_path} {llm_ctx} {meta_str}".strip() or chk.text[:240])
+            chunk_content_texts.append(
+                chunk_content_text(
+                    folder_path=folder_path or "", heading_path=chk.heading_path, llm_context=llm_ctx, text=chk.text
+                )
+            )
+            chunk_context_texts.append(
+                chunk_context_text(heading_path=chk.heading_path, llm_context=llm_ctx, meta_text=meta_str, text=chk.text)
+            )
             chunk_sparse_vecs.append(
                 encode_six_field_sparse(
                     text=chk.text,
@@ -395,11 +374,17 @@ async def run_seven_stage_ingestion(
             )
 
         section_summary_texts = [
-            f"{sec.heading_path} {section_schemas.get(sec.section_id, {}).get('sectionSummary', '')}".strip()
+            section_summary_text(sec.heading_path, section_schemas.get(sec.section_id, {}).get("sectionSummary", ""))
             for sec in hierarchy.sections
         ]
         table_card_texts = [
-            f"{tbl.sheet_name} {t_schema.get('tablePurpose', '')} {tbl.scale_label} {tbl.currency_hint} {' '.join(tbl.headers)}".strip()
+            table_card_text(
+                sheet_name=tbl.sheet_name,
+                purpose=t_schema.get("tablePurpose", ""),
+                scale=tbl.unit_hint or tbl.scale_label,
+                currency=tbl.currency_hint,
+                headers=tbl.headers,
+            )
             for tbl, t_schema in zip(parse_result.tables, table_schemas)
         ]
 
@@ -407,51 +392,14 @@ async def run_seven_stage_ingestion(
         dense_context: list[list[float]] = []
         dense_summary: list[list[float]] = []
         dense_table: list[list[float]] = []
-        dense_embedding_configured = bool(embed_model and (embed_url or embed_runner == "gemini"))
         dense_embedding_error: str | None = None
 
         if dense_embedding_configured:
             try:
-                dense_content = await embed_texts(
-                    texts=chunk_content_texts,
-                    runner_kind=embed_runner,
-                    base_url=embed_url,
-                    model_id=embed_model,
-                    dimensions=embed_dims,
-                    prefix=doc_prefix,
-                    air_gapped=air_gapped,
-                    redis_client=redis_client,
-                )
-                dense_context = await embed_texts(
-                    texts=chunk_context_texts,
-                    runner_kind=embed_runner,
-                    base_url=embed_url,
-                    model_id=embed_model,
-                    dimensions=embed_dims,
-                    prefix=doc_prefix,
-                    air_gapped=air_gapped,
-                    redis_client=redis_client,
-                )
-                dense_summary = await embed_texts(
-                    texts=section_summary_texts,
-                    runner_kind=embed_runner,
-                    base_url=embed_url,
-                    model_id=embed_model,
-                    dimensions=embed_dims,
-                    prefix=doc_prefix,
-                    air_gapped=air_gapped,
-                    redis_client=redis_client,
-                )
-                dense_table = await embed_texts(
-                    texts=table_card_texts,
-                    runner_kind=embed_runner,
-                    base_url=embed_url,
-                    model_id=embed_model,
-                    dimensions=embed_dims,
-                    prefix=doc_prefix,
-                    air_gapped=air_gapped,
-                    redis_client=redis_client,
-                )
+                dense_content = await embed_texts(texts=chunk_content_texts, **embed_args)
+                dense_context = await embed_texts(texts=chunk_context_texts, **embed_args)
+                dense_summary = await embed_texts(texts=section_summary_texts, **embed_args)
+                dense_table = await embed_texts(texts=table_card_texts, **embed_args)
             except Exception as exc:
                 # Proceed with BM25F sparse indexing when dense provider is offline, but record error honestly.
                 logger.warning("Dense embedding failed for document %s; indexing sparse-only: %s", document_id, exc)
@@ -464,9 +412,8 @@ async def run_seven_stage_ingestion(
             job_id,
             "pg_committed",
             92,
-            checkpoint_data={"denseEmbeddingError": dense_embedding_error} if dense_embedding_error else None,
+            checkpoint_data={"denseEmbeddingError": dense_embedding_error, "failedVlmPages": failed_vlm_pages},
         )
-        await _publish_stage(redis_client, job_id, "pg_committed", 92)
 
         # Scan the entire document text so multi-year reports capture all referenced Jalali years.
         temporal = extract_temporal_markers(parse_result.raw_text)
@@ -518,9 +465,26 @@ async def run_seven_stage_ingestion(
         table_points: list[dict[str, Any]] = []
 
         async with tenant_session(session_factory, owner_id) as session:
-            doc = await session.get(DocumentRow, document_id)
+            await _lock_container(session, container_type, container_id, owner_id)
+            doc = await session.get(DocumentRow, document_id, with_for_update=True)
             if doc is None:
                 raise RuntimeError("Document record disappeared during ingestion.")
+            # A note edited while this job ran has a newer job: writing now would put the old text back.
+            started_at = select(IngestionJobRow.created_at).where(IngestionJobRow.id == job_id).scalar_subquery()
+            newer_job = await session.scalar(
+                select(IngestionJobRow.id)
+                .where(IngestionJobRow.document_id == document_id, IngestionJobRow.created_at > started_at)
+                .limit(1)
+            )
+            if newer_job is not None:
+                job = await session.get(IngestionJobRow, job_id)
+                job.stage, job.status, job.progress_pct = "replaced", "ready", 100
+                return {"replacedByJobId": newer_job}
+            # The document may have been moved while this job ran.
+            folder_id = doc.folder_id
+            folder_ancestor_ids, folder_path = await _current_placement(
+                session, container_type, container_id, owner_id, folder_id
+            )
 
             doc.raw_text = parse_result.raw_text
             if not doc.domain_key:
@@ -539,6 +503,7 @@ async def run_seven_stage_ingestion(
                 "hasVisuals": any(p.has_visuals for p in parse_result.triage.page_results),
                 "hasTableLayoutRisk": any(p.has_table_layout_risk for p in parse_result.triage.page_results),
                 "unrepairedVlmPages": list((parse_result.metadata or {}).get("unrepairedVlmPages") or []),
+                "failedVlmPages": failed_vlm_pages,
                 "extractionSource": parse_result.extraction_source,
             }
             has_dense = bool(dense_content and any(bool(v) for v in dense_content))
@@ -659,7 +624,7 @@ async def run_seven_stage_ingestion(
                             "folder_path": folder_path or "",
                             "document_id": document_id,
                             "document_title": doc.title,
-                            "is_deleted": False,
+                            "is_deleted": doc.is_deleted,
                             "default_shared_to_workspaces": doc.default_shared_to_workspaces,
                             "tier": "sections",
                             "position": sec.position,
@@ -703,6 +668,8 @@ async def run_seven_stage_ingestion(
                         },
                     }
                 )
+
+            await session.flush()  # parents first: the models declare no relationship() to order the inserts
 
             # Insert child chunks.
             for idx, chk in enumerate(hierarchy.chunks):
@@ -765,7 +732,7 @@ async def run_seven_stage_ingestion(
                             "folder_ancestor_ids": folder_ancestor_ids,
                             "document_id": document_id,
                             "parent_section_id": chk.parent_section_id,
-                            "is_deleted": False,
+                            "is_deleted": doc.is_deleted,
                             "default_shared_to_workspaces": doc.default_shared_to_workspaces,
                             "tier": "chunks",
                             "position": chk.position,
@@ -834,13 +801,12 @@ async def run_seven_stage_ingestion(
                 merged_footnotes = list(
                     dict.fromkeys([*list(tbl.footnotes), *[str(x) for x in (t_schema.get("footnotes") or []) if x]])
                 )
-                tbl_scale = Decimal(str(tbl.scale_factor or 1.0))
                 session.add(
                     ExtractedTableRow(
                         id=tbl_id,
                         owner_id=owner_id,
                         document_id=document_id,
-                        sheet_name=tbl.sheet_name,
+                        sheet_name=tbl.sheet_name[:200],
                         table_purpose=str(t_schema.get("tablePurpose") or ""),
                         headers=tbl.headers,
                         column_semantics=list(t_schema.get("columnSemantics") or []),
@@ -854,6 +820,7 @@ async def run_seven_stage_ingestion(
                         row_count=len(tbl.rows),
                     )
                 )
+                await session.flush()
                 # Locate the best matching ChildChunk for this table so ExtractedFactRow.chunk_id is populated.
                 table_chunk_id: str | None = None
                 for chk in hierarchy.chunks:
@@ -872,76 +839,33 @@ async def run_seven_stage_ingestion(
                 table_years: set[int] = set(jalali_years)
                 table_fact_metrics: set[str] = set()
                 for r_idx, row_dict in enumerate(tbl.rows[:_MAX_FACT_ROWS_PER_TABLE]):
-                    if _is_summary_row(tbl.headers, row_dict):
-                        continue
-                    row_period, period_cols = _detect_row_period(tbl.headers, row_dict, fallback_period)
-                    row_iso_date: str | None = temporal.get("iso_date")
-                    if row_period:
-                        row_temporal = extract_temporal_markers(f"سال {row_period}")
-                        for yr in row_temporal.get("jalali_years") or []:
-                            table_years.add(int(yr))
-                        if row_temporal.get("iso_date"):
-                            row_iso_date = str(row_temporal["iso_date"])
-                    entity_col = next(
-                        (
-                            c
-                            for c in tbl.headers
-                            if c not in period_cols
-                            and not is_identifier_column(c)
-                            and not is_unit_column(c)
-                            and not is_reference_range_column(c)
-                        ),
-                        next((c for c in tbl.headers if c not in period_cols), tbl.headers[0] if tbl.headers else ""),
-                    )
-                    entity_label = str(row_dict.get(entity_col, "")).strip() if entity_col else ""
-                    for col in tbl.headers:
-                        if (
-                            col == entity_col
-                            or col in period_cols
-                            or is_identifier_column(col)
-                            or is_reference_range_column(col)
-                            or is_unit_column(col)
-                        ):
-                            continue
-                        raw_cell = row_dict.get(col)
-                        dec, scale_dec, cell_cur, cell_unit = parse_financial_cell(
-                            raw_cell,
-                            table_scale=tbl_scale,
-                            default_currency=tbl.currency_hint or "",
-                        )
-                        if dec is not None:
-                            inferred_unit, inferred_currency = _infer_unit_and_currency(col, raw_cell)
-                            final_unit = cell_unit or inferred_unit or tbl.unit_hint or tbl.scale_label
-                            final_cur = cell_cur or inferred_currency or tbl.currency_hint
-                            # Percentages/ratios/counts must NEVER inherit the table-wide monetary scale factor.
-                            if final_unit == "%" or _PERCENT_OR_COUNT_COL_RE.search(col):
-                                scale_dec = Decimal("1")
-                                final_cur = ""
-                            norm_val = dec * scale_dec
-                            table_fact_metrics.add(col[:120])
-                            session.add(
-                                ExtractedFactRow(
-                                    id=f"{tbl_id}__f_{r_idx}_{fact_count}",
-                                    owner_id=owner_id,
-                                    document_id=document_id,
-                                    table_id=tbl_id,
-                                    chunk_id=table_chunk_id,
-                                    row_index=r_idx,
-                                    metric=col[:240],
-                                    entity=entity_label[:240],
-                                    period=row_period,
-                                    iso_date=row_iso_date,
-                                    numeric_value=dec,
-                                    scale_factor=scale_dec,
-                                    normalized_value=norm_val,
-                                    raw_value_text=str(raw_cell)[:120],
-                                    unit=final_unit[:64],
-                                    currency=final_cur[:32],
-                                    source_quote=f"{tbl.sheet_name} | {entity_label} | {col}={raw_cell}"[:400],
-                                    metadata_json={"is_summary_row": False, "scale_label": tbl.scale_label},
-                                )
+                    for fact in table_row_facts(tbl, row_dict, fallback_period=fallback_period):
+                        fact_temporal = extract_temporal_markers(f"سال {fact.period}") if fact.period else {}
+                        table_years.update(int(yr) for yr in fact_temporal.get("jalali_years") or [])
+                        table_fact_metrics.add(fact.metric[:120])
+                        session.add(
+                            ExtractedFactRow(
+                                id=f"{tbl_id}__f_{r_idx}_{fact_count}",
+                                owner_id=owner_id,
+                                document_id=document_id,
+                                table_id=tbl_id,
+                                chunk_id=table_chunk_id,
+                                row_index=r_idx,
+                                metric=fact.metric[:240],
+                                entity=fact.entity[:240],
+                                period=fact.period,
+                                iso_date=str(fact_temporal.get("iso_date") or temporal.get("iso_date") or "") or None,
+                                numeric_value=fact.value,
+                                scale_factor=fact.scale,
+                                normalized_value=fact.normalized,
+                                raw_value_text=fact.raw_value[:120],
+                                unit=fact.unit[:64],
+                                currency=fact.currency[:32],
+                                source_quote=f"{tbl.sheet_name} | {fact.entity} | {fact.column}={fact.raw_value}"[:400],
+                                metadata_json={"is_summary_row": False, "scale_label": tbl.scale_label},
                             )
-                            fact_count += 1
+                        )
+                        fact_count += 1
 
                 tbl_vec_map: dict[str, Any] = {
                     "sparse_schema": encode_six_field_sparse(
@@ -981,7 +905,7 @@ async def run_seven_stage_ingestion(
                             "folder_path": folder_path or "",
                             "document_id": document_id,
                             "document_title": doc.title,
-                            "is_deleted": False,
+                            "is_deleted": doc.is_deleted,
                             "is_superseded": doc.is_superseded,
                             "default_shared_to_workspaces": doc.default_shared_to_workspaces,
                             "tier": "tables",
@@ -1071,52 +995,33 @@ async def run_seven_stage_ingestion(
             if job is not None:
                 job.failed_section_ids = failed_section_ids
 
-        # Stage 7 [100%]: Batch Qdrant gRPC Upsert across all 3 tiers.
-        if qdrant is not None:
-            try:
-                if purge_existing_vectors:
-                    # Delete stale points synchronously before upserting so reindex never races an async outbox delete.
-                    await qdrant.delete_document_points(
-                        owner_id=owner_id,
-                        document_id=document_id,
-                        collections=(chunks_col, sections_col, tables_col),
-                    )
-                await qdrant.upsert_tier_points(collection_or_alias=chunks_col, points=chunk_points)
-                await qdrant.upsert_tier_points(collection_or_alias=sections_col, points=section_points)
-                await qdrant.upsert_tier_points(collection_or_alias=tables_col, points=table_points)
-            except Exception as q_exc:
-                logger.warning("Qdrant direct upsert failed for doc %s; queuing transactional outbox: %s", document_id, q_exc)
-                # Fall back to transactional outbox with JSON-safe SparseVector serialization for automatic worker retry.
-                async with tenant_session(session_factory, owner_id) as session:
-                    if purge_existing_vectors:
-                        session.add(
-                            VectorSyncOutboxRow(
-                                owner_id=owner_id,
-                                operation="delete_document",
-                                entity_id=document_id,
-                                payload_json={"collections": [chunks_col, sections_col, tables_col]},
-                            )
-                        )
-                    for tier_name, col_name, pts in (
-                        ("chunks", chunks_col, chunk_points),
-                        ("sections", sections_col, section_points),
-                        ("tables", tables_col, table_points),
-                    ):
-                        if pts:
-                            session.add(
-                                VectorSyncOutboxRow(
-                                    owner_id=owner_id,
-                                    operation="upsert_tier_points",
-                                    entity_id=document_id,
-                                    payload_json={
-                                        "tier": tier_name,
-                                        "collection": col_name,
-                                        "points": serialize_points_for_outbox(pts),
-                                    },
-                                )
-                            )
+            reserved = []
+            if qdrant is not None:
+                reserved = await reserve_document_write(
+                    session,
+                    owner_id=owner_id,
+                    document_id=document_id,
+                    container_id=container_id,
+                    points_by_collection={
+                        chunks_col: chunk_points, sections_col: section_points, tables_col: table_points
+                    },
+                    purge=purge_existing_vectors,
+                )
 
-        await _checkpoint(session_factory, owner_id, job_id, "ready", 100, status="ready")
+        # Stage 7 [100%]: write the points to Qdrant, or leave them to the queue when it is away.
+        points_written = qdrant is None or await write_reserved_points(
+            session_factory, qdrant, reserved, owner_id=owner_id, document_id=document_id, container_id=container_id
+        )
+
+        await _checkpoint(
+            session_factory,
+            owner_id,
+            job_id,
+            "ready",
+            100,
+            status="ready",
+            checkpoint_data={"vectorSyncPending": not points_written},
+        )
         summary = {
             "documentId": document_id,
             "sectionCount": len(hierarchy.sections),
@@ -1130,14 +1035,21 @@ async def run_seven_stage_ingestion(
             "semanticSplitsCount": hierarchy.semantic_splits_count,
             "usedVlm": parse_result.used_vlm,
             "denseEmbeddingError": dense_embedding_error,
+            "failedVlmPages": failed_vlm_pages,
+            "vectorSyncPending": not points_written,
         }
-        await _publish_stage(redis_client, job_id, "ready", 100, status="ready", extra=summary)
         return summary
     except Exception as exc:
-        async with tenant_session(session_factory, owner_id) as session:
-            job = await session.get(IngestionJobRow, job_id)
-            if job is not None:
-                job.status = "failed"
-                job.error_message = str(exc)[:1000]
-        await _publish_stage(redis_client, job_id, "failed", 0, status="failed", extra={"error": str(exc)})
+        await record_job_failure(session_factory, owner_id, job_id, failure_message(exc))
+        raise
+
+
+async def run_seven_stage_ingestion(**job: Any) -> dict[str, Any]:
+    """Ingest one document within the time limit, and record a job that had to be stopped as failed."""
+    try:
+        async with asyncio.timeout(JOB_TIMEOUT_SECONDS) as limit:
+            return await _ingest_document(**job)
+    except TimeoutError:
+        if limit.expired():
+            await record_job_failure(job["session_factory"], job["owner_id"], job["job_id"], TIMED_OUT)
         raise

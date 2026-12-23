@@ -1,7 +1,7 @@
 """Add dynamic domain profiles, layered prompt templates, and document domain metadata with strict RLS.
 
-Revision ID: 0007_dynamic_domain_profiles_and_prompts
-Revises: 0006_rag_v2_kg_and_tabular_analytics
+Revision ID: 0007_domain_profiles
+Revises: 0006_rag_v2_kg
 Create Date: 2026-12-19
 """
 
@@ -12,8 +12,8 @@ import re
 
 from alembic import op
 
-revision = "0007_dynamic_domain_profiles_and_prompts"
-down_revision = "0006_rag_v2_kg_and_tabular_analytics"
+revision = "0007_domain_profiles"
+down_revision = "0006_rag_v2_kg"
 branch_labels = None
 depends_on = None
 

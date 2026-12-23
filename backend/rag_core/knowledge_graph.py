@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from rag_core.unified_chunker import ChildChunk, ChunkSection
@@ -29,10 +29,17 @@ _PERSIAN_ORDINALS: dict[str, str] = {
 }
 _ORDINAL_ALT = "|".join(_PERSIAN_ORDINALS.keys())
 
+# A number ("12", "2.1", "A1", "12b"), a capital letter, a Roman numeral, or a Persian ordinal. Any word
+# would make "Section titles" a reference.
+_REF_NUMBER = (
+    r"[A-Za-z]?[0-9۰-۹٠-٩]+[A-Za-z]?(?:[.\-][0-9۰-۹٠-٩]+)*(?![A-Za-z])|(?-i:[A-Z]|[IVXLC]+)(?![\w])"
+    rf"|(?:{_ORDINAL_ALT})(?![\w])"
+)
+
 _REF_HEADING_NORMALIZE_RE = re.compile(
-    r"(ماده|بند|تبصره|فصل|پیوست|الحاقیه|جدول|نمودار|یادداشت|قضیه|لم|رابطه|فرمول|"
+    r"(?<![\w])(ماده|بند|تبصره|فصل|پیوست|الحاقیه|جدول|نمودار|یادداشت|قضیه|لم|رابطه|فرمول|"
     r"Article|Section|Clause|Appendix|Schedule|Table|Figure|Note|Theorem|Lemma|Equation|Eq\.?)"
-    rf"\s*\(?([0-9۰-۹A-Za-z]+(?:[.\-][0-9۰-۹]+)?|{_ORDINAL_ALT})\)?",
+    rf"\s*\(?({_REF_NUMBER})\)?",
     re.IGNORECASE,
 )
 
@@ -41,8 +48,7 @@ _REF_ANCHOR_LINE_RE = re.compile(
     r"^\s*(?:#{1,4}\s*)?"
     r"(ماده|بند|تبصره|فصل|پیوست|الحاقیه|جدول|نمودار|یادداشت|قضیه|لم|رابطه|فرمول|"
     r"Article|Section|Clause|Appendix|Schedule|Table|Figure|Note|Theorem|Lemma|Equation|Eq\.?)"
-    rf"\s*\(?([0-9۰-۹A-Za-z]+(?:[.\-][0-9۰-۹]+)?|{_ORDINAL_ALT})\)?"
-    r"(?=\s*(?:[:：\-—–.)\n]|$|\S))",
+    rf"\s*\(?({_REF_NUMBER})\)?",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -209,7 +215,8 @@ def build_document_kg_artifacts(
 
     for sec in sections:
         schema = section_schemas.get(sec.section_id) or {}
-        domains = [str(d) for d in (schema.get("domains") or []) if d]
+        # Model output goes into short columns; one long value must not fail the whole document.
+        domains = [str(d)[:64] for d in (schema.get("domains") or []) if d]
         sec_chunks = chunks_by_section.get(sec.section_id) or []
         sec_entity_ids: list[tuple[str, str, set[str]]] = []  # (eid, canonical_name, match_terms)
 
@@ -217,7 +224,7 @@ def build_document_kg_artifacts(
             if not isinstance(ent, dict) or not ent.get("name"):
                 continue
             name = str(ent["name"]).strip()
-            etype = str(ent.get("type") or "concept").strip()
+            etype = str(ent.get("type") or "concept").strip()[:64]
             aliases = [str(a) for a in (ent.get("aliases") or []) if isinstance(a, str)]
             eid = _register_entity(name, etype, aliases, domains)
             if eid:
@@ -283,8 +290,8 @@ def build_document_kg_artifacts(
                 evidence_text=f"{src_name} —[{rel_type}]→ {tgt_name}",
                 chunk_id=best_chk_id,
                 section_id=sec.section_id,
-                valid_from=str(rel["valid_from"]) if rel.get("valid_from") else None,
-                valid_to=str(rel["valid_to"]) if rel.get("valid_to") else None,
+                valid_from=str(rel["valid_from"])[:32] if rel.get("valid_from") else None,
+                valid_to=str(rel["valid_to"])[:32] if rel.get("valid_to") else None,
                 weight=1.0,
             )
             if best_chk_id:
@@ -557,9 +564,13 @@ async def persist_document_kg_pg(
     artifacts: DocumentKgArtifacts,
 ) -> None:
     """Persist KG entities, edges, entity-chunk links, and cross-references to PostgreSQL under active RLS."""
-    from sqlalchemy import delete, exists, or_, select
+    from sqlalchemy import delete, exists, func, or_, select
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     from db.schema import KgCrossRefRow, KgEdgeRow, KgEntityChunkRow, KgEntityRow
+
+    # Documents of one container share entities. Two jobs merging them at once would deadlock, or drop
+    # each other's aliases, so they take turns from here to the commit.
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"kg:{container_type}:{container_id}"))))
 
     # Clean previous document-scoped graph rows before re-inserting (idempotent re-ingestion).
     await session.execute(delete(KgEdgeRow).where(KgEdgeRow.document_id == document_id))

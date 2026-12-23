@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from blob_store.local import LocalBlobStore
 from blob_store.protocol import BlobStore
+
+logger = logging.getLogger(__name__)
 
 
 async def sweep_orphaned_blobs(
@@ -25,6 +28,7 @@ async def sweep_orphaned_blobs(
     revived_blobs = 0
     skipped_locked = 0
 
+    # A file whose driver is not configured keeps its row; without the row nobody would find it again.
     rows = (
         await session.execute(
             text(
@@ -34,12 +38,13 @@ async def sweep_orphaned_blobs(
                 WHERE status = 'orphan_pending'
                   AND orphaned_at IS NOT NULL
                   AND orphaned_at < :cutoff
+                  AND storage_driver = ANY(:drivers)
                 ORDER BY orphaned_at ASC
                 LIMIT :batch_size
                 FOR UPDATE SKIP LOCKED
                 """
             ),
-            {"cutoff": cutoff, "batch_size": batch_size},
+            {"cutoff": cutoff, "batch_size": batch_size, "drivers": list(drivers)},
         )
     ).mappings().all()
 
@@ -80,9 +85,11 @@ async def sweep_orphaned_blobs(
             revived_blobs += 1
             continue
 
-        driver = drivers.get(driver_name)
-        if driver is not None:
-            await driver.delete(key)
+        try:
+            await drivers[driver_name].delete(key)
+        except Exception as exc:
+            logger.warning("Orphaned file could not be deleted and will be tried again: %s", exc)
+            continue
         await session.execute(
             text("DELETE FROM storage_blobs WHERE storage_key = :key"),
             {"key": key},

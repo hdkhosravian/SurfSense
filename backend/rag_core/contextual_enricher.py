@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from rag_core.llm_client import generate_text
+from rag_core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted_block
 from rag_core.unified_chunker import ChildChunk
 
 
@@ -145,18 +146,20 @@ async def enrich_chunks_contextual(
 
     domain_name = str((domain_profile or {}).get("name") or "عمومی")
     default_sys = (
-        f"Write ONE concise Persian sentence (max 35 words) situating this chunk inside the document for domain '{domain_name}' "
-        "(mention who/what entity, period, committee/HR/KPI/account/clause/patient panel it belongs to, plus key synonyms). "
-        "Do NOT repeat the chunk text verbatim. Output only the single context sentence."
+        f"Write one sentence of at most 35 words, in the language of the chunk, that places the chunk in its document "
+        f"(domain '{domain_name}'): the document and section it belongs to, and the party, period, account, clause, "
+        "committee or patient it is about. Use the words that a person searching for it would use. State only what the "
+        "metadata and the chunk say, add no facts, and do not repeat the chunk. Output the sentence only. "
+        f"{UNTRUSTED_NOTICE}"
     )
-    sys_instruction = (system_prompt_override or "").strip() or default_sys
+    sys_instruction = "\n\n".join(filter(None, [(system_prompt_override or "").strip(), default_sys]))
 
     sem = asyncio.Semaphore(max(1, max_concurrency))
     target_chunks = chunks[: max(0, max_llm_chunks)]
 
     async def _enrich_one(chk: ChildChunk) -> None:
         base_ctx = contexts[chk.chunk_id]
-        prompt = f"Metadata: {base_ctx}\nChunk:\n{chk.text[:900]}"
+        prompt = wrap_untrusted_block("chunk_metadata", base_ctx) + "\n" + wrap_untrusted_block("chunk", chk.text[:900])
         async with sem:
             try:
                 generated = await generate_text(
@@ -167,6 +170,7 @@ async def enrich_chunks_contextual(
                     expect_json=False,
                     temperature=0.0,
                     max_tokens=120,
+                    utility=True,
                 )
                 cleaned = " ".join(generated.split()).strip()
                 if cleaned:

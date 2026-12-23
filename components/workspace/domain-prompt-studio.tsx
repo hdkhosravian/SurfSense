@@ -1,5 +1,6 @@
 "use client";
 
+import type { NewDomainProfile } from "@/lib/v2-client";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Briefcase,
@@ -35,6 +36,8 @@ import type {
 interface DomainPromptStudioProps {
   activeWorkspaceId: string;
   activeWorkspaceName: string;
+  /** False for viewers and editors: the domain and prompts steer the answers of every member. */
+  canManageWorkspace: boolean;
   activeDomainProfile: DomainProfileConfig;
   domainProfiles: DomainProfileConfig[];
   resolvedPrompts: ResolvedPromptView[];
@@ -47,7 +50,7 @@ interface DomainPromptStudioProps {
     }
   ) => Promise<void>;
   onCreateCustomDomainProfile: (
-    body: Partial<DomainProfileConfig> & { name: string; baseDomainKey?: string }
+    body: NewDomainProfile
   ) => Promise<DomainProfileConfig | null>;
   onDeleteCustomDomainProfile: (profileId: string) => Promise<void>;
   onSavePromptTemplate: (
@@ -100,6 +103,7 @@ function splitListInput(raw: string): string[] {
 
 export const DomainPromptStudio = React.memo(function DomainPromptStudio({
   activeWorkspaceName,
+  canManageWorkspace,
   activeDomainProfile,
   domainProfiles,
   resolvedPrompts,
@@ -298,6 +302,7 @@ export const DomainPromptStudio = React.memo(function DomainPromptStudio({
             <p className="text-xs text-muted-foreground leading-relaxed">
               تغییر دامنه به‌صورت آنی پرسونا، موجودیت‌های استخراجی، معیارهای بازبینی،
               چک‌لیست پیش‌فرض و هر ۱۰ مرحله پرامپت پایپ‌لاین را منطبق می‌کند.
+              {!canManageWorkspace && " دامنه و پرامپت‌های این فضا را فقط مالک یا مدیر آن تغییر می‌دهد."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -305,7 +310,7 @@ export const DomainPromptStudio = React.memo(function DomainPromptStudio({
               type="button"
               size="sm"
               variant="outline"
-              disabled={isUpdatingDomain}
+              disabled={isUpdatingDomain || !canManageWorkspace}
               onClick={() =>
                 void handleSelectDomain(activeDomainProfile.domainKey, true)
               }
@@ -342,7 +347,7 @@ export const DomainPromptStudio = React.memo(function DomainPromptStudio({
               >
                 <button
                   type="button"
-                  disabled={isUpdatingDomain}
+                  disabled={isUpdatingDomain || !canManageWorkspace}
                   onClick={() => void handleSelectDomain(prof.domainKey, false)}
                   className="text-right space-y-1.5 cursor-pointer w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
                 >
@@ -561,7 +566,7 @@ export const DomainPromptStudio = React.memo(function DomainPromptStudio({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={isUpdatingDomain}
+                  disabled={isUpdatingDomain || !canManageWorkspace}
                   onClick={() => void handleSaveCustomOverrides()}
                 >
                   {isUpdatingDomain ? (
@@ -728,7 +733,7 @@ export const DomainPromptStudio = React.memo(function DomainPromptStudio({
                       <Button
                         type="button"
                         size="sm"
-                        disabled={isSavingPrompt}
+                        disabled={isSavingPrompt || !canManageWorkspace}
                         onClick={() => void handleSavePrompt()}
                         className="min-h-9"
                       >
@@ -759,7 +764,7 @@ export const DomainPromptStudio = React.memo(function DomainPromptStudio({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      disabled={isResettingPrompt}
+                      disabled={isResettingPrompt || !canManageWorkspace}
                       onClick={() => void handleResetPrompt()}
                       className="min-h-9 text-muted-foreground hover:text-foreground"
                     >

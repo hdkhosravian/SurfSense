@@ -4,46 +4,430 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireFreshPreviewUser, requirePreviewUser } from "@/lib/v2-preview-runtime/auth";
 import {
   getPreviewState,
+  isPreviewOffline,
   persistPreviewState,
+  previewAllowedHosts,
   randomId,
   seedNewUserData,
   sha256Hex,
   validatePreviewEgressUrl,
   type PreviewAccessGrant,
   type PreviewShareLink,
+  type PreviewUserSettings,
 } from "@/lib/v2-preview-runtime/store";
-import type { ApiConnection, ModelSlot, PersianRagConfig, ReduceMotionMode } from "@/lib/types";
+import type { McpServer } from "@/lib/v2-client";
+import type {
+  ApiConnection,
+  EffectiveModel,
+  EgressCategory,
+  JobPack,
+  RagSettings,
+  ReduceMotionMode,
+} from "@/lib/types";
+import { AUDIT_GENESIS_HASH, computeAuditEntryHash } from "@/lib/vault-crypto/audit-chain";
+import { compilePreviewWorkspaceGate, isPreviewGrantInForce } from "@/lib/v2-preview-runtime/access-gate";
 import type { SecurityAuditEvent, VaultKeyringRecord } from "@/lib/vault-crypto/types";
 
 const MAX_PACK_ZIP_BYTES = 10 * 1024 * 1024;
 const MAX_PACK_UNCOMPRESSED_BYTES = 25 * 1024 * 1024;
 const MAX_PACK_FILES = 100;
+const MODEL_CATEGORIES: EgressCategory[] = ["local_llm", "cloud_llm", "general"];
+const MCP_CATEGORIES: EgressCategory[] = ["mcp", "general"];
+const CATEGORIES: EgressCategory[] = ["local_llm", "cloud_llm", "web_import", "mcp", "general"];
+const PACK_SCOPES: JobPack["scope"][] = ["redline", "questionnaire", "research", "all"];
+
+function serverCeilingHosts(): string[] {
+  return (process.env.ALLOWED_OUTBOUND_HOSTS || "")
+    .split(",")
+    .map((host) => host.trim())
+    .filter(Boolean);
+}
+
+function settingsAnswer(s: PreviewUserSettings) {
+  return {
+    settings: {
+      selectedModelsBySlot: { text_gen: s.answerModel },
+      modelEndpoints: { text_gen: s.answerEndpoint },
+      airGapped: s.airGapped,
+      searxUrl: s.searxUrl,
+      reduceMotion: s.reduceMotion,
+      ragConfig: s.ragConfig,
+    },
+    egressHosts: s.egressRules,
+    serverCeilingHosts: serverCeilingHosts(),
+  };
+}
+
+/** The same choices as effective_models.py. The preview itself never calls a model, and says so. */
+function previewEffectiveModels(s: PreviewUserSettings, showAddresses: boolean): EffectiveModel[] {
+  const rag = s.ragConfig ?? {};
+  const connection = s.connections.find((c) => c.id === s.answerEndpoint);
+  const describe = (role: EffectiveModel["role"], provider: string, modelId = "", baseUrl = ""): EffectiveModel => ({
+    role,
+    provider,
+    modelId,
+    baseUrl: showAddresses ? baseUrl : "",
+    blockedReason: provider === "none" ? null : "در پیش‌نمایش هیچ مدلی فراخوانی نمی‌شود.",
+  });
+  const answer = (role: EffectiveModel["role"]) => {
+    if (!s.answerEndpoint || !s.answerModel) return describe(role, "none");
+    if (s.answerEndpoint === "gemini") return describe(role, "gemini", s.answerModel);
+    const address = connection?.enabled ? connection.baseUrl : s.answerEndpoint.startsWith("http") ? s.answerEndpoint : "";
+    return address ? describe(role, "openai_compatible", s.answerModel, address) : describe(role, "none");
+  };
+  const helper = (role: EffectiveModel["role"]) =>
+    rag.utilityLlm?.enabled && rag.utilityLlm.modelId
+      ? describe(role, rag.utilityLlm.providerKind, rag.utilityLlm.modelId, rag.utilityLlm.baseUrl)
+      : answer(role);
+  const vision = rag.visionParseLlm;
+  const index = s.embeddingIndexes.find((i) => i.status === "active");
+  return [
+    answer("answer"),
+    helper("helper"),
+    vision?.enabled ? describe("vision", vision.providerKind, vision.modelId, vision.baseUrl) : describe("vision", "none"),
+    index && index.runnerKind !== "local_lexical_fallback"
+      ? describe("embedding", index.runnerKind, index.modelId, index.baseUrl)
+      : describe("embedding", "none"),
+    rag.reranker?.enabled && rag.reranker.providerKind === "external_rerank"
+      ? describe("rerank", "openai_compatible", rag.reranker.modelId, rag.reranker.baseUrl)
+      : rag.reranker?.enabled && rag.reranker.providerKind === "llm_listwise"
+        ? helper("rerank")
+        : describe("rerank", "none"),
+  ];
+}
 
 async function appendAuditEvent(
-  userId: string,
-  eventType: SecurityAuditEvent["eventType"],
-  severity: SecurityAuditEvent["severity"],
-  summary: string
+  event: Pick<SecurityAuditEvent, "ownerId" | "actorUid" | "workspaceId" | "action" | "severity" | "details">
 ): Promise<SecurityAuditEvent> {
   const state = getPreviewState();
-  const list = state.auditEventsByUser[userId] || [];
-  const prevHash = list.length > 0 ? list[list.length - 1].eventHash : "GENESIS";
-  const createdAt = new Date().toISOString();
-  const id = randomId("aud");
-  const eventHash = sha256Hex(`${prevHash}|${id}|${eventType}|${severity}|${summary}|${createdAt}`);
-  const ev: SecurityAuditEvent = {
-    id,
-    ownerId: userId,
-    eventType,
-    severity,
-    summary,
-    clientTimestampIso: createdAt,
-    prevHash,
-    eventHash,
+  const list = state.auditEventsByUser[event.ownerId] ?? [];
+  const last = list.at(-1);
+  const linked = { ...event, prevHash: last?.entryHash ?? AUDIT_GENESIS_HASH };
+  const saved: SecurityAuditEvent = {
+    ...linked,
+    id: randomId("aud"),
+    seq: (last?.seq ?? 0) + 1,
+    entryHash: await computeAuditEntryHash(linked),
+    createdAt: new Date().toISOString(),
   };
-  state.auditEventsByUser[userId] = [...list, ev].slice(-200);
+  state.auditEventsByUser[event.ownerId] = [...list, saved].slice(-200);
   persistPreviewState();
-  return ev;
+  return saved;
+}
+
+async function handlePreviewSettings(
+  request: NextRequest,
+  subPath: string,
+  method: string,
+  user: { uid: string; email: string }
+): Promise<Response | null> {
+  const state = getPreviewState();
+  const s = state.settingsByUser[user.uid];
+  const refuse = (detail: string, status: number) => NextResponse.json({ detail }, { status });
+  const readBody = async () => (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  /** The address when it may be called, else the refusal, in the order that the server checks. */
+  const checkAddress = (
+    url: string,
+    categories: EgressCategory[],
+    serverCeilingEnv: string,
+    body: Record<string, unknown>
+  ): string | Response => {
+    const check = validatePreviewEgressUrl(url, {
+      allowLoopback: true,
+      serverCeilingEnv,
+      userAllowlist: previewAllowedHosts(user.uid, categories),
+    });
+    if (!check.valid || !check.normalized) return refuse(check.error || "نشانی مجاز نیست.", 400);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(check.normalized).hostname);
+    if (!local && isPreviewOffline(user.uid, body.workspaceId, body.airGapped)) {
+      return refuse("حالت آفلاین روشن است؛ تنها سرورهای داخلی در دسترس‌اند.", 403);
+    }
+    return check.normalized.replace(/\/+$/, "");
+  };
+
+  if (subPath === "/settings" && method === "GET") return NextResponse.json(settingsAnswer(s));
+
+  if (subPath === "/settings" && method === "PUT") {
+    const body = await readBody();
+    const models = body.selectedModelsBySlot as { text_gen?: string } | undefined;
+    const endpoints = body.modelEndpoints as { text_gen?: string } | undefined;
+    if ([models, endpoints].some((slots) => slots && Object.keys(slots).some((slot) => slot !== "text_gen"))) {
+      return refuse("تنها مدل پاسخ در این بخش ذخیره می‌شود.", 422);
+    }
+    const endpoint = endpoints?.text_gen ?? s.answerEndpoint;
+    if (endpoint && endpoint !== "gemini" && !endpoint.startsWith("http") && !s.connections.some((c) => c.id === endpoint)) {
+      return refuse("اتصال انتخاب‌شده برای این مدل پیدا نشد.", 400);
+    }
+    s.answerEndpoint = endpoint;
+    s.answerModel = models?.text_gen ?? s.answerModel;
+    if (typeof body.airGapped === "boolean") s.airGapped = body.airGapped;
+    if (typeof body.searxUrl === "string") s.searxUrl = body.searxUrl.trim().slice(0, 500);
+    if (["system", "on", "off"].includes(String(body.reduceMotion))) s.reduceMotion = body.reduceMotion as ReduceMotionMode;
+    if (body.ragConfig && typeof body.ragConfig === "object") s.ragConfig = body.ragConfig as Partial<RagSettings>;
+    persistPreviewState();
+    return NextResponse.json({ saved: true, ...settingsAnswer(s) });
+  }
+
+  if (subPath === "/settings/effective-models" && method === "GET") {
+    const workspaceId = request.nextUrl.searchParams.get("workspaceId");
+    const workspace = workspaceId ? state.workspaces[workspaceId] : undefined;
+    const gate =
+      workspace &&
+      compilePreviewWorkspaceGate({
+        workspace,
+        userId: user.uid,
+        userEmail: user.email,
+        grants: Object.values(state.grants),
+      });
+    if (workspaceId && !gate) return refuse("فضای کاری یافت نشد.", 404);
+    const ownerId = workspace?.ownerId ?? user.uid;
+    return NextResponse.json({
+      airGapped: isPreviewOffline(user.uid, workspaceId, false),
+      models: previewEffectiveModels(state.settingsByUser[ownerId] ?? s, ownerId === user.uid),
+    });
+  }
+
+  // ----------------- network rules -----------------
+  if (subPath === "/settings/egress-hosts" && method === "GET") {
+    return NextResponse.json({ egressHosts: s.egressRules, serverCeilingHosts: serverCeilingHosts() });
+  }
+
+  if (subPath === "/settings/egress-hosts" && method === "POST") {
+    const body = await readBody();
+    const host = String(body.host || "").trim().toLowerCase();
+    const metadataHosts = ["169.254.169.254", "169.254.170.2", "metadata.google.internal", "metadata", "100.100.100.200"];
+    if (!/^(\*\.)?[a-z0-9.-]{2,200}$/.test(host) || host.includes("..") || metadataHosts.includes(host)) {
+      return refuse("الگوی دامنه نامعتبر یا غیرمجاز است (مثال: api.openai.com یا *.example.org).", 400);
+    }
+    const category = CATEGORIES.find((c) => c === body.category) ?? "general";
+    if (s.egressRules.some((rule) => rule.host === host && rule.category === category)) {
+      return refuse("این میزبان با همین نوع پیش‌تر ثبت شده است.", 409);
+    }
+    const rule = {
+      id: randomId("egr"),
+      host,
+      purpose: String(body.purpose || "").slice(0, 200),
+      category,
+      allowed: body.allowed !== false,
+      createdAt: new Date().toISOString(),
+    };
+    s.egressRules = [...s.egressRules, rule];
+    persistPreviewState();
+    return NextResponse.json({ egressHost: rule, egressHosts: s.egressRules }, { status: 201 });
+  }
+
+  const egressMatch = subPath.match(/^\/settings\/egress-hosts\/([^/]+)$/);
+  if (egressMatch) {
+    const target = s.egressRules.find((r) => r.id === decodeURIComponent(egressMatch[1]));
+    if (!target) return refuse("قانون خروج شبکه یافت نشد.", 404);
+    if (method === "PATCH") {
+      const body = await readBody();
+      if (typeof body.allowed === "boolean") target.allowed = body.allowed;
+      if (typeof body.purpose === "string") target.purpose = body.purpose.slice(0, 200);
+      persistPreviewState();
+      return NextResponse.json({ egressHost: target, egressHosts: s.egressRules });
+    }
+    if (method === "DELETE") {
+      s.egressRules = s.egressRules.filter((r) => r !== target);
+      persistPreviewState();
+      return NextResponse.json({ deleted: true, egressHosts: s.egressRules });
+    }
+  }
+
+  // ----------------- job packs -----------------
+  if (subPath === "/job-packs" && method === "GET") return NextResponse.json({ jobPacks: s.jobPacks });
+
+  if (subPath === "/job-packs/install" && method === "POST") {
+    const file = (await request.formData()).get("file");
+    if (!(file instanceof File)) return refuse("فایل ZIP بسته کاری ارسال نشده است.", 400);
+    if (file.size > MAX_PACK_ZIP_BYTES) return refuse("حجم فایل بسته کاری بیش از حد مجاز (۱۰ مگابایت) است.", 413);
+    let manifest: Record<string, unknown> | null = null;
+    try {
+      const entries = Object.values((await JSZip.loadAsync(await file.arrayBuffer())).files);
+      if (entries.length > MAX_PACK_FILES) return refuse("تعداد فایل‌های درون آرشیو بیش از حد مجاز است.", 400);
+      let unpackedBytes = 0;
+      for (const entry of entries) {
+        if (entry.name.includes("..") || entry.name.startsWith("/") || entry.name.includes("\\")) {
+          return refuse("مسیر ناامن در فایل ZIP شناسایی و مسدود شد.", 400);
+        }
+        if (entry.dir) continue;
+        const data = await entry.async("uint8array");
+        unpackedBytes += data.byteLength;
+        if (unpackedBytes > MAX_PACK_UNCOMPRESSED_BYTES) return refuse("حجم بازشده آرشیو از سقف ۲۵ مگابایت بیشتر است.", 400);
+        if (entry.name.endsWith("manifest.json")) manifest ??= JSON.parse(new TextDecoder().decode(data));
+      }
+    } catch {
+      return refuse("فایل ارسالی یک بسته کاری معتبر نیست.", 400);
+    }
+    const name = String(manifest?.name ?? "").trim();
+    if (!manifest || name.length < 2) return refuse("فایل manifest.json با نام بسته در آرشیو یافت نشد.", 400);
+    const texts = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+    const pack: JobPack = {
+      id: randomId("jpk"),
+      name: name.slice(0, 200),
+      scope: PACK_SCOPES.find((scope) => scope === manifest.scope) ?? "redline",
+      version: String(manifest.version || "1.0.0").slice(0, 32),
+      description: String(manifest.description || "").slice(0, 2000),
+      enabled: true,
+      domainKey: typeof manifest.domainKey === "string" ? manifest.domainKey : undefined,
+      domains: texts(manifest.domains),
+      rules: texts(manifest.rules),
+    };
+    s.jobPacks = [...s.jobPacks, pack];
+    persistPreviewState();
+    return NextResponse.json({ jobPack: pack, jobPacks: s.jobPacks }, { status: 201 });
+  }
+
+  const packMatch = subPath.match(/^\/job-packs\/([^/]+)(\/export)?$/);
+  if (packMatch) {
+    const pack = s.jobPacks.find((p) => p.id === decodeURIComponent(packMatch[1]));
+    if (!pack) return refuse("بسته کاری یافت نشد.", 404);
+    if (packMatch[2] && method === "GET") {
+      const { id: _id, enabled: _enabled, ...manifest } = pack;
+      const zip = new JSZip();
+      zip.file("manifest.json", JSON.stringify(manifest, null, 2));
+      return new Response(Buffer.from(await zip.generateAsync({ type: "uint8array" })), {
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": `attachment; filename="${pack.id}.zip"`,
+        },
+      });
+    }
+    if (method === "PATCH") {
+      const body = await readBody();
+      if (typeof body.enabled === "boolean") pack.enabled = body.enabled;
+      persistPreviewState();
+      return NextResponse.json({ jobPack: pack, jobPacks: s.jobPacks });
+    }
+    if (method === "DELETE") {
+      s.jobPacks = s.jobPacks.filter((p) => p !== pack);
+      persistPreviewState();
+      return NextResponse.json({ deleted: true, jobPacks: s.jobPacks });
+    }
+  }
+
+  // ----------------- MCP servers -----------------
+  if (subPath === "/mcp/servers" && method === "GET") return NextResponse.json({ servers: s.mcpServers });
+
+  if (subPath === "/mcp/servers" && method === "POST") {
+    const body = await readBody();
+    const name = String(body.name || "").trim().slice(0, 200);
+    if (name.length < 2 || !body.url) return refuse("نام و نشانی سرور MCP الزامی است.", 422);
+    const url = checkAddress(String(body.url).trim(), MCP_CATEGORIES, "ALLOWED_MCP_HOSTS", body);
+    if (typeof url !== "string") return url;
+    const server: McpServer = {
+      id: randomId("mcp"),
+      name,
+      url,
+      description: String(body.description || "").slice(0, 500),
+      enabled: body.enabled !== false,
+      hasAuthHeader: Boolean(body.authHeader),
+      discoveredTools: [],
+      allowedToolNames: [],
+      healthStatus: "unknown",
+      lastCheckedAt: null,
+      lastError: null,
+    };
+    s.mcpServers = [...s.mcpServers, server];
+    persistPreviewState();
+    return NextResponse.json({ server, servers: s.mcpServers }, { status: 201 });
+  }
+
+  const mcpMatch = subPath.match(/^\/mcp\/servers\/([^/]+)(?:\/(sync-tools|invoke))?$/);
+  if (mcpMatch) {
+    const server = s.mcpServers.find((m) => m.id === decodeURIComponent(mcpMatch[1]));
+    if (!server) return refuse("سرور MCP یافت نشد.", 404);
+    // The preview keeps no secrets and cannot hold an MCP session, so it does not pretend to reach the server.
+    const notCalled = "در پیش‌نمایش، سرور MCP فراخوانی نمی‌شود.";
+    if (mcpMatch[2] === "sync-tools" && method === "POST") {
+      Object.assign(server, { healthStatus: "error", lastError: notCalled, lastCheckedAt: new Date().toISOString() });
+      persistPreviewState();
+      return NextResponse.json({ server, servers: s.mcpServers, ok: false, error: notCalled });
+    }
+    if (mcpMatch[2] === "invoke" && method === "POST") return refuse(notCalled, 503);
+    if (!mcpMatch[2] && method === "PATCH") {
+      const body = await readBody();
+      if (typeof body.enabled === "boolean") server.enabled = body.enabled;
+      if (Array.isArray(body.allowedToolNames)) server.allowedToolNames = body.allowedToolNames.map(String);
+      persistPreviewState();
+      return NextResponse.json({ server, servers: s.mcpServers });
+    }
+    if (!mcpMatch[2] && method === "DELETE") {
+      s.mcpServers = s.mcpServers.filter((m) => m !== server);
+      persistPreviewState();
+      return NextResponse.json({ deleted: true, servers: s.mcpServers });
+    }
+  }
+
+  // ----------------- connections -----------------
+  if (subPath === "/connections" && method === "GET") return NextResponse.json({ connections: s.connections });
+
+  if (subPath === "/connections" && method === "POST") {
+    const body = await readBody();
+    const name = String(body.name || "").trim().slice(0, 200);
+    if (!name) return refuse("نام اتصال الزامی است.", 422);
+    const baseUrl = checkAddress(String(body.baseUrl || ""), MODEL_CATEGORIES, "ALLOWED_LLM_HOSTS", body);
+    if (typeof baseUrl !== "string") return baseUrl;
+    const connection: ApiConnection = {
+      id: randomId("conn"),
+      name,
+      kind: body.kind === "ollama" ? "ollama" : "openai-compatible",
+      baseUrl,
+      status: "untested",
+      enabled: body.enabled !== false,
+      modelsCount: 0,
+    };
+    s.connections = [...s.connections, connection];
+    persistPreviewState();
+    return NextResponse.json({ connection, connections: s.connections }, { status: 201 });
+  }
+
+  if (subPath === "/connections/test" && method === "POST") {
+    const body = await readBody();
+    const baseUrl = checkAddress(String(body.baseUrl || ""), MODEL_CATEGORIES, "ALLOWED_LLM_HOSTS", body);
+    if (typeof baseUrl !== "string") return baseUrl;
+    const endpoint = body.kind === "ollama" ? `${baseUrl.replace(/\/v1$/, "")}/api/tags` : `${baseUrl}/models`;
+    const started = Date.now();
+    const result = { ok: false, endpoint, models: [] as string[], modelsCount: 0 };
+    try {
+      const res = await fetch(endpoint, { redirect: "error", signal: AbortSignal.timeout(8_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { data?: Array<{ id?: string }>; models?: Array<{ name?: string }> };
+      const models = [...(data.models ?? []).map((m) => m.name), ...(data.data ?? []).map((m) => m.id)]
+        .filter((name): name is string => Boolean(name))
+        .slice(0, 50);
+      return NextResponse.json({ ...result, ok: true, latencyMs: Date.now() - started, models, modelsCount: models.length });
+    } catch (err) {
+      const error = err instanceof Error ? err.message : "اتصال به سرور مدل برقرار نشد.";
+      return NextResponse.json({ ...result, latencyMs: Date.now() - started, error });
+    }
+  }
+
+  if (subPath === "/connections/probe-embedding" && method === "POST") {
+    return refuse("پیش‌نمایش به هیچ مدلی وصل نمی‌شود. برای سنجش مدل، بک‌اند را اجرا کنید.", 503);
+  }
+
+  const connectionMatch = subPath.match(/^\/connections\/([^/]+)$/);
+  if (connectionMatch) {
+    const target = s.connections.find((c) => c.id === decodeURIComponent(connectionMatch[1]));
+    if (!target) return refuse("اتصال یافت نشد.", 404);
+    if (method === "PATCH") {
+      const body = await readBody();
+      if (typeof body.enabled === "boolean") target.enabled = body.enabled;
+      if (body.status === "connected" || body.status === "untested" || body.status === "error") target.status = body.status;
+      if (typeof body.modelsCount === "number") target.modelsCount = body.modelsCount;
+      persistPreviewState();
+      return NextResponse.json({ connection: target, connections: s.connections });
+    }
+    if (method === "DELETE") {
+      s.connections = s.connections.filter((c) => c !== target);
+      persistPreviewState();
+      return NextResponse.json({ deleted: true, connections: s.connections });
+    }
+  }
+
+  return null;
 }
 
 export async function handlePreviewSettingsAccessVaultRoute(
@@ -53,1035 +437,375 @@ export async function handlePreviewSettingsAccessVaultRoute(
   const method = request.method.toUpperCase();
   const state = getPreviewState();
 
-  // ================= SETTINGS & 5 MODEL SLOTS =================
-  if (subPath === "/settings" && method === "GET") {
+  // ================= SETTINGS, NETWORK RULES, JOB PACKS, MCP, CONNECTIONS =================
+  if (/^\/(settings|job-packs|mcp|connections)(\/|$)/.test(subPath)) {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const serverCeiling = (process.env.ALLOWED_OUTBOUND_HOSTS || "")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    return NextResponse.json({
-      settings: {
-        airGapped: s.airGapped,
-        selectedModelsBySlot: s.selectedModelsBySlot,
-        searxUrl: s.searxUrl,
-        officeSupportEnabled: s.officeSupportEnabled,
-        reduceMotion: s.reduceMotion,
-        ragConfig: s.ragConfig,
-      },
-      egressHosts: s.egressRules,
-      serverCeilingHosts: serverCeiling,
-    });
-  }
-
-  if (subPath === "/settings" && method === "PUT") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    if (typeof body.airGapped === "boolean") s.airGapped = body.airGapped;
-    if (body.selectedModelsBySlot && typeof body.selectedModelsBySlot === "object") {
-      s.selectedModelsBySlot = {
-        ...s.selectedModelsBySlot,
-        ...(body.selectedModelsBySlot as Record<ModelSlot, string>),
-      };
-    }
-    if (typeof body.searxUrl === "string") s.searxUrl = body.searxUrl.trim().slice(0, 500);
-    if (typeof body.officeSupportEnabled === "boolean") s.officeSupportEnabled = body.officeSupportEnabled;
-    if (body.reduceMotion === "system" || body.reduceMotion === "on" || body.reduceMotion === "off") {
-      s.reduceMotion = body.reduceMotion as ReduceMotionMode;
-    }
-    if (body.ragConfig && typeof body.ragConfig === "object") {
-      s.ragConfig = body.ragConfig as PersianRagConfig;
-    }
-    persistPreviewState();
-    return NextResponse.json({
-      settings: {
-        airGapped: s.airGapped,
-        selectedModelsBySlot: s.selectedModelsBySlot,
-        searxUrl: s.searxUrl,
-        officeSupportEnabled: s.officeSupportEnabled,
-        reduceMotion: s.reduceMotion,
-        ragConfig: s.ragConfig,
-      },
-    });
-  }
-
-  // ================= EGRESS ALLOWLIST =================
-  if (subPath === "/settings/egress-hosts" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const serverCeiling = (process.env.ALLOWED_OUTBOUND_HOSTS || "")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    return NextResponse.json({
-      egressHosts: state.settingsByUser[auth.user.uid].egressRules,
-      serverCeilingHosts: serverCeiling,
-    });
-  }
-
-  if (subPath === "/settings/egress-hosts" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const host = String(body.host || body.hostPattern || "").trim().toLowerCase();
-    const blockedMetadata = new Set([
-      "169.254.169.254",
-      "169.254.170.2",
-      "metadata.google.internal",
-      "metadata",
-      "100.100.100.200",
-    ]);
-    if (
-      !host ||
-      !/^(\*\.)?[a-z0-9.-]{2,200}$/.test(host) ||
-      host.includes("..") ||
-      blockedMetadata.has(host)
-    ) {
-      return NextResponse.json(
-        { detail: "الگوی دامنه نامعتبر یا غیرمجاز است (مثال: api.openai.com یا *.example.org)." },
-        { status: 400 }
-      );
-    }
-    const rule = {
-      id: randomId("egr"),
-      host,
-      purpose: String(body.purpose || "وب و API").slice(0, 120),
-      allowed: body.allowed !== false,
-      createdAt: new Date().toISOString(),
-    };
-    const s = state.settingsByUser[auth.user.uid];
-    s.egressRules = [...s.egressRules, rule];
-    persistPreviewState();
-    return NextResponse.json({ egressHost: rule, egressHosts: s.egressRules }, { status: 201 });
-  }
-
-  const egressMatch = subPath.match(/^\/settings\/egress-hosts\/([^/]+)$/);
-  if (egressMatch) {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const id = decodeURIComponent(egressMatch[1]);
-    const s = state.settingsByUser[auth.user.uid];
-    const target = s.egressRules.find((r) => r.id === id);
-    if (!target) return NextResponse.json({ detail: "قانون خروج شبکه یافت نشد." }, { status: 404 });
-    if (method === "PATCH") {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      if (typeof body.allowed === "boolean") target.allowed = body.allowed;
-      if (typeof body.purpose === "string") target.purpose = body.purpose.slice(0, 120);
-      persistPreviewState();
-      return NextResponse.json({ egressHost: target, egressHosts: s.egressRules });
-    }
-    if (method === "DELETE") {
-      s.egressRules = s.egressRules.filter((r) => r.id !== id);
-      persistPreviewState();
-      return NextResponse.json({ deleted: true, egressHosts: s.egressRules });
-    }
-  }
-
-  // ================= JOB PACKS (REAL ZIP UPLOAD + EXPORT) =================
-  if (subPath === "/job-packs" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    return NextResponse.json({ jobPacks: state.settingsByUser[auth.user.uid].jobPacks });
-  }
-
-  if (subPath === "/job-packs/install" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const contentType = (request.headers.get("content-type") || "").toLowerCase();
-
-    let name = "";
-    let kind: "word-clauses/1" | "workbook-rows/1" = "word-clauses/1";
-    let version = "1.0.0";
-    let description = "";
-    let manifest: Record<string, unknown> = {};
-    let rules: Array<Record<string, unknown>> = [];
-
-    if (contentType.includes("multipart/form-data")) {
-      const form = await request.formData();
-      const file = form.get("file");
-      if (!(file instanceof File)) {
-        return NextResponse.json({ detail: "فایل ZIP بسته کاری ارسال نشده است." }, { status: 400 });
-      }
-      if (file.size > MAX_PACK_ZIP_BYTES) {
-        return NextResponse.json({ detail: "حجم فایل بسته کاری بیش از حد مجاز (۱۰ مگابایت) است." }, { status: 413 });
-      }
-      const ab = await file.arrayBuffer();
-      const zip = await JSZip.loadAsync(ab);
-      const entries = Object.values(zip.files);
-      if (entries.length > MAX_PACK_FILES) {
-        return NextResponse.json({ detail: "تعداد فایل‌های درون آرشیو بیش از حد مجاز است." }, { status: 400 });
-      }
-      let totalUncompressed = 0;
-      for (const entry of entries) {
-        if (entry.name.includes("..") || entry.name.startsWith("/") || entry.name.includes("\\")) {
-          return NextResponse.json({ detail: "مسیر ناامن در فایل ZIP شناسایی و مسدود شد." }, { status: 400 });
-        }
-        if (!entry.dir) {
-          const data = await entry.async("uint8array");
-          totalUncompressed += data.byteLength;
-          if (totalUncompressed > MAX_PACK_UNCOMPRESSED_BYTES) {
-            return NextResponse.json({ detail: "حجم بازشده آرشیو بیش از حد مجاز امنیتی است (Zip-Bomb)." }, { status: 400 });
-          }
-        }
-      }
-      const manifestEntry =
-        zip.file("manifest.json") ||
-        entries.find((e) => !e.dir && e.name.endsWith("/manifest.json"));
-      if (manifestEntry) {
-        manifest = JSON.parse(await manifestEntry.async("string")) as Record<string, unknown>;
-      }
-      const rulesEntry =
-        zip.file("rules.json") || entries.find((e) => !e.dir && e.name.endsWith("/rules.json"));
-      if (rulesEntry) {
-        const parsedRules = JSON.parse(await rulesEntry.async("string"));
-        if (Array.isArray(parsedRules)) rules = parsedRules as Array<Record<string, unknown>>;
-      }
-      name = String(manifest.name || file.name.replace(/\.zip$/i, "")).slice(0, 160);
-      kind = manifest.kind === "workbook-rows/1" ? "workbook-rows/1" : "word-clauses/1";
-      version = String(manifest.version || "1.0.0").slice(0, 32);
-      description = String(manifest.description || `نصب‌شده از بسته ${file.name}`).slice(0, 600);
-    } else {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      name = String(body.name || "").trim().slice(0, 160);
-      if (!name) return NextResponse.json({ detail: "نام بسته کاری الزامی است." }, { status: 400 });
-      kind = body.kind === "workbook-rows/1" ? "workbook-rows/1" : "word-clauses/1";
-      version = String(body.version || "1.0.0").slice(0, 32);
-      description = String(body.description || "بسته کاری سفارشی").slice(0, 600);
-      manifest = { name, kind, version, description };
-      rules = Array.isArray(body.rules)
-        ? (body.rules as Array<Record<string, unknown>>)
-        : [
-            {
-              id: randomId("rule"),
-              title: `قاعده اصلی ${name}`,
-              severity: "متوسط",
-              guidance: description,
-            },
-          ];
-    }
-
-    const pack = {
-      id: randomId("jp"),
-      name,
-      kind,
-      version,
-      description,
-      installedAt: new Date().toISOString(),
-      builtIn: false,
-      enabled: true,
-      manifest,
-      rules,
-    };
-    s.jobPacks = [pack, ...s.jobPacks];
-    persistPreviewState();
-    return NextResponse.json({ jobPack: pack, jobPacks: s.jobPacks }, { status: 201 });
-  }
-
-  const jobPackExportMatch = subPath.match(/^\/job-packs\/([^/]+)\/export$/);
-  if (jobPackExportMatch && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const id = decodeURIComponent(jobPackExportMatch[1]);
-    const pack = state.settingsByUser[auth.user.uid].jobPacks.find((p) => p.id === id);
-    if (!pack) return NextResponse.json({ detail: "بسته کاری یافت نشد." }, { status: 404 });
-    const zip = new JSZip();
-    zip.file("manifest.json", JSON.stringify({ name: pack.name, kind: pack.kind, version: pack.version, description: pack.description }, null, 2));
-    zip.file("rules.json", JSON.stringify(pack.rules, null, 2));
-    const buf = await zip.generateAsync({ type: "uint8array" });
-    return new Response(Buffer.from(buf), {
-      headers: {
-        "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${pack.id}.zip"`,
-        "Cache-Control": "no-store",
-      },
-    });
-  }
-
-  const jobPackMatch = subPath.match(/^\/job-packs\/([^/]+)$/);
-  if (jobPackMatch) {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const id = decodeURIComponent(jobPackMatch[1]);
-    const s = state.settingsByUser[auth.user.uid];
-    const pack = s.jobPacks.find((p) => p.id === id);
-    if (!pack) return NextResponse.json({ detail: "بسته کاری یافت نشد." }, { status: 404 });
-    if (method === "PATCH") {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      if (typeof body.enabled === "boolean") pack.enabled = body.enabled;
-      if (typeof body.name === "string" && body.name.trim()) pack.name = body.name.trim().slice(0, 160);
-      persistPreviewState();
-      return NextResponse.json({ jobPack: pack, jobPacks: s.jobPacks });
-    }
-    if (method === "DELETE") {
-      s.jobPacks = s.jobPacks.filter((p) => p.id !== id);
-      persistPreviewState();
-      return NextResponse.json({ deleted: true, jobPacks: s.jobPacks });
-    }
-  }
-
-  // ================= MCP SERVERS (REAL JSON-RPC 2.0 + SSRF GUARD) =================
-  if (subPath === "/mcp/servers" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    return NextResponse.json({ servers: state.settingsByUser[auth.user.uid].mcpServers });
-  }
-
-  if (subPath === "/mcp/servers" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const name = String(body.name || "").trim().slice(0, 140);
-    const url = String(body.url || "").trim();
-    const description = String(body.description || "").trim().slice(0, 500);
-    if (!name || !url) {
-      return NextResponse.json({ detail: "نام و نشانی سرور MCP الزامی است." }, { status: 400 });
-    }
-    const allowedHosts = s.egressRules.filter((r) => r.allowed).map((r) => r.host);
-    const check = validatePreviewEgressUrl(url, {
-      allowLoopback: true,
-      serverCeilingEnv: "ALLOWED_MCP_HOSTS",
-      userAllowlist: allowedHosts.length > 0 ? allowedHosts : null,
-    });
-    if (!check.valid || !check.normalized) {
-      return NextResponse.json({ detail: check.error || "نشانی MCP توسط گارد SSRF رد شد." }, { status: 400 });
-    }
-    const server = {
-      id: randomId("mcp"),
-      name,
-      description: description || "سرور ابزار خارجی MCP (JSON-RPC 2.0)",
-      transport: "streamable-http",
-      url: check.normalized,
-      enabled: body.enabled !== false,
-      verified: false,
-      status: "untested",
-      discoveredTools: [],
-      lastSyncedAt: null,
-      lastError: null,
-    };
-    s.mcpServers = [...s.mcpServers, server];
-    persistPreviewState();
-    return NextResponse.json({ server, servers: s.mcpServers }, { status: 201 });
-  }
-
-  const mcpActionMatch = subPath.match(/^\/mcp\/servers\/([^/]+)\/(sync-tools|invoke)$/);
-  if (mcpActionMatch && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const id = decodeURIComponent(mcpActionMatch[1]);
-    const action = mcpActionMatch[2];
-    const srv = s.mcpServers.find((m) => m.id === id);
-    if (!srv) return NextResponse.json({ detail: "سرور MCP یافت نشد." }, { status: 404 });
-
-    const allowedHosts = s.egressRules.filter((r) => r.allowed).map((r) => r.host);
-    const check = validatePreviewEgressUrl(srv.url, {
-      allowLoopback: true,
-      serverCeilingEnv: "ALLOWED_MCP_HOSTS",
-      userAllowlist: allowedHosts.length > 0 ? allowedHosts : null,
-    });
-    if (!check.valid || !check.normalized) {
-      return NextResponse.json({ detail: check.error || "نشانی سرور MCP مجاز نیست." }, { status: 403 });
-    }
-
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const rpcMethod = action === "sync-tools" ? "tools/list" : "tools/call";
-    const rpcParams =
-      action === "sync-tools"
-        ? {}
-        : { name: String(body.toolName || body.tool_name || ""), arguments: body.arguments || {} };
-
-    try {
-      const rpcRes = await fetch(check.normalized, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: randomId("rpc"), method: rpcMethod, params: rpcParams }),
-        signal: AbortSignal.timeout(8_000),
-      });
-      if (!rpcRes.ok) throw new Error(`HTTP ${rpcRes.status}`);
-      const json = (await rpcRes.json()) as { result?: Record<string, unknown>; error?: { message?: string } };
-      if (json.error) throw new Error(json.error.message || "MCP JSON-RPC error");
-
-      if (action === "sync-tools") {
-        const tools = Array.isArray(json.result?.tools)
-          ? (json.result?.tools as Array<{ name: string; description?: string; inputSchema?: Record<string, unknown> }>)
-          : [];
-        srv.discoveredTools = tools;
-        srv.verified = true;
-        srv.status = "connected";
-        srv.lastSyncedAt = new Date().toISOString();
-        srv.lastError = null;
-        persistPreviewState();
-        await appendAuditEvent(auth.user.uid, "access_granted", "info", `همگام‌سازی ابزارهای MCP «${srv.name}» (${tools.length} ابزار).`);
-        return NextResponse.json({ server: srv, tools });
-      }
-      await appendAuditEvent(auth.user.uid, "access_granted", "info", `فراخوانی ابزار MCP «${rpcParams.name}» روی «${srv.name}».`);
-      return NextResponse.json({ ok: true, result: json.result });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "خطای اتصال به سرور MCP";
-      srv.status = "error";
-      srv.lastError = msg;
-      persistPreviewState();
-      return NextResponse.json(
-        {
-          detail: `اتصال واقعی JSON-RPC به «${srv.url}» برقرار نشد: ${msg}`,
-          server: srv,
-        },
-        { status: 502 }
-      );
-    }
-  }
-
-  const mcpMatch = subPath.match(/^\/mcp\/servers\/([^/]+)$/);
-  if (mcpMatch) {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const id = decodeURIComponent(mcpMatch[1]);
-    const srv = s.mcpServers.find((m) => m.id === id);
-    if (!srv) return NextResponse.json({ detail: "سرور MCP یافت نشد." }, { status: 404 });
-    if (method === "PATCH") {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      if (typeof body.enabled === "boolean") srv.enabled = body.enabled;
-      if (typeof body.name === "string" && body.name.trim()) srv.name = body.name.trim().slice(0, 140);
-      persistPreviewState();
-      return NextResponse.json({ server: srv, servers: s.mcpServers });
-    }
-    if (method === "DELETE") {
-      s.mcpServers = s.mcpServers.filter((m) => m.id !== id);
-      persistPreviewState();
-      return NextResponse.json({ deleted: true, servers: s.mcpServers });
-    }
-  }
-
-  // ================= CONNECTIONS & EMBED PROBE =================
-  if (subPath === "/connections" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    return NextResponse.json({ connections: state.settingsByUser[auth.user.uid].connections });
-  }
-
-  if (subPath === "/connections" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const conn: ApiConnection = {
-      id: randomId("conn"),
-      name: String(body.name || "اتصال جدید").slice(0, 120),
-      kind: (body.kind as ApiConnection["kind"]) || "openai-compatible",
-      baseUrl: String(body.baseUrl || body.base_url || "").trim(),
-      status: "untested",
-      enabled: body.enabled !== false,
-      modelsCount: Number(body.modelsCount || 0),
-    };
-    const s = state.settingsByUser[auth.user.uid];
-    s.connections = [...s.connections, conn];
-    persistPreviewState();
-    return NextResponse.json({ connection: conn, connections: s.connections }, { status: 201 });
-  }
-
-  if (subPath === "/connections/test" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const baseUrl = String(body.baseUrl || body.base_url || "").trim().replace(/\/+$/, "");
-    const kind = String(body.kind || "openai-compatible").toLowerCase();
-    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
-    const airGapped = Boolean(body.airGapped ?? body.air_gapped ?? s?.airGapped);
-
-    if (!baseUrl) {
-      return NextResponse.json({ ok: false, status: "error", modelsCount: 0, latencyMs: 0, error: "نشانی نقطه پایانی وارد نشده است." }, { status: 400 });
-    }
-
-    const allowedHosts = s?.egressRules.filter((r) => r.allowed).map((r) => r.host) || null;
-    const check = validatePreviewEgressUrl(baseUrl, {
-      allowLoopback: true,
-      serverCeilingEnv: "ALLOWED_OUTBOUND_HOSTS",
-      userAllowlist: airGapped ? null : allowedHosts,
-    });
-    if (!check.valid || !check.normalized) {
-      return NextResponse.json({ ok: false, status: "error", modelsCount: 0, latencyMs: 0, error: check.error || "نشانی غیرمجاز است." }, { status: 400 });
-    }
-
-    let parsedHost = "";
-    try {
-      parsedHost = new URL(check.normalized).hostname.toLowerCase();
-    } catch {
-      return NextResponse.json({ ok: false, status: "error", modelsCount: 0, latencyMs: 0, error: "نشانی نامعتبر است." }, { status: 400 });
-    }
-    const isLocalHost = parsedHost === "localhost" || parsedHost === "127.0.0.1" || parsedHost === "::1";
-    if (airGapped && !isLocalHost) {
-      return NextResponse.json(
-        { ok: false, status: "error", modelsCount: 0, latencyMs: 0, error: "در حالت ایزوله (Air-Gapped) فقط نقاط پایانی محلی (localhost) مجاز هستند." },
-        { status: 403 }
-      );
-    }
-
-    const probeUrl = kind.includes("ollama")
-      ? `${check.normalized.replace(/\/v1$/, "")}/api/tags`
-      : check.normalized.endsWith("/models")
-        ? check.normalized
-        : `${check.normalized}/models`;
-    const headers: Record<string, string> = { Accept: "application/json" };
-    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-
-    const started = Date.now();
-    try {
-      const res = await fetch(probeUrl, {
-        method: "GET",
-        headers,
-        signal: AbortSignal.timeout(8_000),
-      });
-      const latencyMs = Date.now() - started;
-      if (!res.ok) {
-        return NextResponse.json({
-          ok: false,
-          status: "error",
-          modelsCount: 0,
-          latencyMs,
-          error: `پاسخ ناموفق از سرور مدل (HTTP ${res.status}).`,
-        });
-      }
-      const data = (await res.json().catch(() => ({}))) as {
-        data?: unknown[];
-        models?: unknown[];
-      };
-      const models = Array.isArray(data.data)
-        ? data.data
-        : Array.isArray(data.models)
-          ? data.models
-          : [];
-      return NextResponse.json({
-        ok: true,
-        status: "connected",
-        modelsCount: models.length,
-        latencyMs,
-      });
-    } catch (err) {
-      const latencyMs = Date.now() - started;
-      const msg = err instanceof Error ? err.message : "اتصال به سرور مدل برقرار نشد.";
-      return NextResponse.json({
-        ok: false,
-        status: "error",
-        modelsCount: 0,
-        latencyMs,
-        error: `خطای اتصال واقعی به ${probeUrl}: ${msg}`,
-      });
-    }
-  }
-
-  const connMatch = subPath.match(/^\/connections\/([^/]+)$/);
-  if (connMatch) {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const id = decodeURIComponent(connMatch[1]);
-    const s = state.settingsByUser[auth.user.uid];
-    if (method === "PATCH") {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      const target = s.connections.find((c) => c.id === id);
-      if (!target) return NextResponse.json({ detail: "اتصال یافت نشد." }, { status: 404 });
-      if (typeof body.enabled === "boolean") target.enabled = body.enabled;
-      if (body.status === "connected" || body.status === "untested" || body.status === "error") {
-        target.status = body.status;
-      }
-      persistPreviewState();
-      return NextResponse.json({ connection: target, connections: s.connections });
-    }
-    if (method === "DELETE") {
-      s.connections = s.connections.filter((c) => c.id !== id);
-      persistPreviewState();
-      return NextResponse.json({ deleted: true, connections: s.connections });
-    }
-  }
-
-  if (subPath === "/connections/probe-embedding" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    seedNewUserData(auth.user.uid);
-    const s = state.settingsByUser[auth.user.uid];
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const baseUrl = String(body.baseUrl || body.base_url || "").trim().replace(/\/+$/, "");
-    const modelId = String(body.modelId || body.model || "bge-m3").trim();
-    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
-    const kind = String(body.kind || "").toLowerCase();
-    const airGapped = Boolean(body.airGapped ?? body.air_gapped ?? s?.airGapped);
-
-    if (!baseUrl) {
-      return NextResponse.json(
-        { ok: false, error: "نشانی نقطه پایانی برداری‌سازی (Embedding Base URL) الزامی است." },
-        { status: 400 }
-      );
-    }
-
-    const allowedHosts = s?.egressRules.filter((r) => r.allowed).map((r) => r.host) || null;
-    const check = validatePreviewEgressUrl(baseUrl, {
-      allowLoopback: true,
-      serverCeilingEnv: "ALLOWED_OUTBOUND_HOSTS",
-      userAllowlist: airGapped ? null : allowedHosts,
-    });
-    if (!check.valid || !check.normalized) {
-      return NextResponse.json({ ok: false, error: check.error || "نشانی غیرمجاز است." }, { status: 400 });
-    }
-
-    let parsedHost = "";
-    try {
-      parsedHost = new URL(check.normalized).hostname.toLowerCase();
-    } catch {
-      return NextResponse.json({ ok: false, error: "نشانی نامعتبر است." }, { status: 400 });
-    }
-    const isLocalHost = parsedHost === "localhost" || parsedHost === "127.0.0.1" || parsedHost === "::1";
-    if (airGapped && !isLocalHost) {
-      return NextResponse.json(
-        { ok: false, error: "در حالت ایزوله (Air-Gapped) فقط نقاط پایانی محلی (localhost) مجاز هستند." },
-        { status: 403 }
-      );
-    }
-
-    const isOllama = kind.includes("ollama") || check.normalized.includes(":11434");
-    const probeUrl = isOllama
-      ? `${check.normalized.replace(/\/v1$/, "")}/api/embed`
-      : check.normalized.endsWith("/embeddings")
-        ? check.normalized
-        : `${check.normalized}/embeddings`;
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    };
-    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-
-    const sampleInputs = [
-      "تحلیل قرارداد و ارزیابی ریسک حقوقی اسناد سازمانی",
-      "بررسی بندهای حقوقی و ریسک قراردادهای تجاری",
-    ];
-    const started = Date.now();
-    try {
-      const res = await fetch(probeUrl, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ model: modelId, input: sampleInputs }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const latencyMs = Date.now() - started;
-      if (!res.ok) {
-        return NextResponse.json(
-          { ok: false, latencyMs, error: `سرور برداری‌سازی خطای HTTP ${res.status} برگرداند.` },
-          { status: 502 }
-        );
-      }
-      const data = (await res.json()) as {
-        data?: Array<{ embedding?: number[] }>;
-        embeddings?: number[][];
-        embedding?: number[];
-      };
-      const vectors: number[][] = Array.isArray(data.data)
-        ? data.data.map((item) => item.embedding || []).filter((v) => v.length > 0)
-        : Array.isArray(data.embeddings)
-          ? data.embeddings.filter((v) => Array.isArray(v) && v.length > 0)
-          : Array.isArray(data.embedding)
-            ? [data.embedding]
-            : [];
-      if (vectors.length === 0) {
-        return NextResponse.json(
-          { ok: false, latencyMs, error: "پاسخ نقطه پایانی فاقد بردار عددی معتبر بود." },
-          { status: 502 }
-        );
-      }
-      const dims = vectors[0].length;
-      let cosineSimilarity: number | undefined;
-      if (vectors.length >= 2 && vectors[0].length === vectors[1].length) {
-        let dot = 0;
-        let normA = 0;
-        let normB = 0;
-        for (let i = 0; i < dims; i++) {
-          dot += vectors[0][i] * vectors[1][i];
-          normA += vectors[0][i] * vectors[0][i];
-          normB += vectors[1][i] * vectors[1][i];
-        }
-        if (normA > 0 && normB > 0) {
-          cosineSimilarity = Number((dot / (Math.sqrt(normA) * Math.sqrt(normB))).toFixed(4));
-        }
-      }
-      return NextResponse.json({
-        ok: true,
-        dimensions: dims,
-        actualDimensions: dims,
-        latencyMs,
-        cosineSimilarity,
-        modelId,
-        message: `نقطه پایانی برداری‌سازی با ابعاد واقعی ${dims} و تأخیر ${latencyMs}ms تأیید شد.`,
-      });
-    } catch (err) {
-      const latencyMs = Date.now() - started;
-      const msg = err instanceof Error ? err.message : "خطا در برقراری ارتباط با سرویس برداری‌سازی";
-      return NextResponse.json(
-        { ok: false, latencyMs, error: `اتصال واقعی به ${probeUrl} ناموفق بود: ${msg}` },
-        { status: 502 }
-      );
-    }
+    return handlePreviewSettings(request, subPath, method, auth.user);
   }
 
   // ================= VAULT KEYRING & AUDIT CHAIN =================
   if (subPath === "/vault/keyring" && method === "GET") {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
-    return NextResponse.json({ keyring: state.keyringsByUser[auth.user.uid] || null });
+    const saved = state.keyringsByUser[auth.user.uid];
+    return NextResponse.json({ keyring: saved?.keyring ?? null, version: saved?.version ?? 0 });
   }
 
   if (subPath === "/vault/keyring" && method === "PUT") {
-    const hasExisting = Boolean(state.keyringsByUser[requirePreviewUser(request) instanceof Object ? "" : ""]);
-    void hasExisting;
-    const baseAuth = requirePreviewUser(request);
-    if ("error" in baseAuth) return baseAuth.error;
-    const existing = state.keyringsByUser[baseAuth.user.uid];
-    if (existing) {
+    const auth = requirePreviewUser(request);
+    if ("error" in auth) return auth.error;
+    const { uid } = auth.user;
+    const body = (await request.json().catch(() => ({}))) as {
+      keyring: VaultKeyringRecord;
+      expectedVersion?: number;
+      rotate?: boolean;
+    };
+    const saved = state.keyringsByUser[uid];
+    const conflict = NextResponse.json(
+      { detail: "کلیددان گاوصندوق در دستگاه دیگری تغییر کرده است. صفحه را تازه کنید و دوباره تلاش کنید." },
+      { status: 409 }
+    );
+    if (saved) {
+      if (body.expectedVersion !== saved.version) return conflict;
       const fresh = requireFreshPreviewUser(request);
       if ("error" in fresh) return fresh.error;
+      if (saved.keyring.keyVersion !== body.keyring.keyVersion && !body.rotate) return conflict;
     }
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const keyring = (body.keyring || body) as VaultKeyringRecord;
-    state.keyringsByUser[baseAuth.user.uid] = keyring;
-    persistPreviewState();
-    return NextResponse.json({ keyring });
+    const next = { keyring: body.keyring, version: (saved?.version ?? 0) + 1 };
+    state.keyringsByUser[uid] = next;
+    await appendAuditEvent({
+      ownerId: uid,
+      actorUid: uid,
+      workspaceId: null,
+      action: !saved ? "vault.keyring.created" : body.rotate ? "vault.keyring.rotated" : "vault.keyring.updated",
+      severity: body.rotate ? "warning" : "info",
+      details: { kdfIterations: body.keyring.iterations, version: next.version },
+    });
+    return NextResponse.json(next);
   }
 
   if (subPath === "/vault/audit-events" && method === "GET") {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
-    return NextResponse.json({ events: state.auditEventsByUser[auth.user.uid] || [] });
+    return NextResponse.json({ events: [...(state.auditEventsByUser[auth.user.uid] ?? [])].reverse() });
   }
 
   if (subPath === "/vault/audit-events" && method === "POST") {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const ev = await appendAuditEvent(
-      auth.user.uid,
-      (body.eventType || body.event_type || "sign_in") as SecurityAuditEvent["eventType"],
-      (body.severity || "info") as SecurityAuditEvent["severity"],
-      String(body.summary || "رویداد امنیتی ثبت شد.").slice(0, 500)
-    );
-    return NextResponse.json({ event: ev }, { status: 201 });
+    const event = await appendAuditEvent({
+      ownerId: auth.user.uid,
+      actorUid: auth.user.uid,
+      workspaceId: typeof body.workspaceId === "string" ? body.workspaceId : null,
+      action: `client.${String(body.eventType)}`,
+      severity: (body.severity || "info") as SecurityAuditEvent["severity"],
+      details: { summary: String(body.summary ?? "").slice(0, 600) },
+    });
+    return NextResponse.json({ event }, { status: 201 });
   }
 
   const vaultPolicyMatch = subPath.match(/^\/vault\/workspaces\/([^/]+)\/indexing-policy$/);
   if (vaultPolicyMatch && method === "PUT") {
     const fresh = requireFreshPreviewUser(request);
     if ("error" in fresh) return fresh.error;
-    const wsId = decodeURIComponent(vaultPolicyMatch[1]);
-    const ws = state.workspaces[wsId];
+    const ws = state.workspaces[decodeURIComponent(vaultPolicyMatch[1])];
     if (!ws || ws.ownerId !== fresh.user.uid) {
       return NextResponse.json({ detail: "فضای کاری یافت نشد." }, { status: 404 });
     }
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    if (typeof body.vaultServerIndexingOptIn === "boolean") {
-      ws.vaultServerIndexingOptIn = body.vaultServerIndexingOptIn;
-    }
-    if (typeof body.piiRedactionMode === "string") {
-      ws.piiRedactionMode = body.piiRedactionMode;
-    }
-    persistPreviewState();
-    await appendAuditEvent(
-      fresh.user.uid,
-      "access_role_changed",
-      "warning",
-      `به‌روزرسانی سیاست نمایه‌سازی سرور برای «${ws.name}».`
-    );
-    return NextResponse.json({ workspace: ws });
+    if (typeof body.vaultEnabled === "boolean") ws.vaultEnabled = body.vaultEnabled;
+    ws.vaultServerIndexingOptIn = body.vaultServerIndexingOptIn === true;
+    const policy = {
+      vaultEnabled: ws.vaultEnabled === true,
+      vaultServerIndexingOptIn: ws.vaultServerIndexingOptIn,
+    };
+    await appendAuditEvent({
+      ownerId: fresh.user.uid,
+      actorUid: fresh.user.uid,
+      workspaceId: ws.id,
+      action: "vault.indexing_policy.updated",
+      severity: "warning",
+      details: { ...policy, qdrantPurgeQueued: false },
+    });
+    // The preview has no vector store, so there is nothing to purge.
+    return NextResponse.json({ workspaceId: ws.id, ...policy, qdrantPurged: false, qdrantPurgeQueued: false });
   }
 
   // ================= ACCESS CONTROL (RBAC + INCOMING + SHARE LINKS) =================
+  if (!subPath.startsWith("/access/")) return null;
+  const auth = requirePreviewUser(request);
+  if ("error" in auth) return auth.error;
+  const me = auth.user;
+  const refuse = (detail: string, status: number) => NextResponse.json({ detail }, { status });
+  const body = (
+    method === "POST" || method === "PATCH" ? await request.json().catch(() => ({})) : {}
+  ) as Record<string, unknown>;
+
+  /** The caller's right to manage sharing: the owner, or an admin of the whole workspace. */
+  const manageRole = (workspaceId: string): "owner" | "admin" | null => {
+    if (state.workspaces[workspaceId]?.ownerId === me.uid) return "owner";
+    const isAdmin = Object.values(state.grants).some(
+      (g) =>
+        g.workspaceId === workspaceId &&
+        g.memberUid === me.uid &&
+        g.targetType === "workspace" &&
+        g.role === "admin" &&
+        isPreviewGrantInForce(g)
+    );
+    return isAdmin ? "admin" : null;
+  };
+  const isMember = (workspaceId: string, uid: string) =>
+    Object.values(state.grants).some(
+      (g) =>
+        g.workspaceId === workspaceId && g.memberUid === uid && g.effect === "allow" && isPreviewGrantInForce(g)
+    );
+  const targetLabel = (workspaceId: string, type: unknown, id: unknown): string | null => {
+    const ws = state.workspaces[workspaceId];
+    if (type === "folder") return ws.folders.find((f) => f.id === id)?.name ?? null;
+    if (type === "document") return ws.documents.find((d) => d.id === id)?.title ?? null;
+    return id === ws.id ? ws.name : null;
+  };
+  const expiresIn = (hours: unknown) =>
+    typeof hours === "number" && hours > 0 ? new Date(Date.now() + hours * 3_600_000).toISOString() : null;
+  const audit = (workspaceId: string, action: string, details: Record<string, unknown>, severity: "info" | "warning" = "info") =>
+    appendAuditEvent({
+      ownerId: state.workspaces[workspaceId].ownerId,
+      actorUid: me.uid,
+      workspaceId,
+      action,
+      severity,
+      details,
+    });
+  const newGrant = (
+    workspaceId: string,
+    member: { uid: string; email: string; displayName: string },
+    fields: Pick<PreviewAccessGrant, "targetType" | "targetId" | "targetLabel" | "role" | "effect" | "status" | "expiresAt">
+  ): PreviewAccessGrant => {
+    const ws = state.workspaces[workspaceId];
+    const owner = state.users[ws.ownerId];
+    const previous = Object.values(state.grants).find(
+      (g) =>
+        g.workspaceId === workspaceId &&
+        g.memberUid === member.uid &&
+        g.targetType === fields.targetType &&
+        g.targetId === fields.targetId
+    );
+    const grant: PreviewAccessGrant = {
+      id: previous?.id ?? randomId("grt"),
+      ownerId: ws.ownerId,
+      ownerEmail: owner?.email ?? "",
+      ownerName: owner?.displayName ?? "",
+      invitedByUid: me.uid,
+      workspaceId,
+      workspaceName: ws.name,
+      memberUid: member.uid,
+      memberEmail: member.email,
+      memberName: member.displayName,
+      createdAt: previous?.createdAt ?? new Date().toISOString(),
+      ...fields,
+    };
+    state.grants[grant.id] = grant;
+    return grant;
+  };
+  const publicLink = ({ ownerId: _owner, passwordHash: _hash, ...link }: PreviewShareLink) => link;
+
   if (subPath === "/access/grants" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const grants = Object.values(state.grants).filter((g) => g.ownerId === auth.user.uid);
+    const grants = Object.values(state.grants).filter((g) => g.memberUid !== me.uid && manageRole(g.workspaceId));
     return NextResponse.json({ grants });
   }
 
   if (subPath === "/access/grants/incoming" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const emailLower = auth.user.email.toLowerCase();
-    const incoming = Object.values(state.grants).filter(
-      (g) =>
-        g.status !== "revoked" &&
-        (g.memberUid === auth.user.uid || g.memberEmail.toLowerCase() === emailLower)
+    const grants = Object.values(state.grants).filter(
+      (g) => g.memberUid === me.uid && g.effect === "allow" && g.status !== "declined"
     );
-    return NextResponse.json({ grants: incoming });
-  }
-
-  if (subPath === "/access/grants/resolve-member" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const email = (request.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
-    const found = Object.values(state.users).find((u) => u.email.toLowerCase() === email);
-    return NextResponse.json({
-      found: Boolean(found),
-      user: found ? { uid: found.id, email: found.email, displayName: found.displayName } : null,
-    });
+    return NextResponse.json({ grants });
   }
 
   if (subPath === "/access/grants" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const memberEmail = String(body.memberEmail || body.member_email || "").trim().toLowerCase();
-    if (!memberEmail.includes("@")) {
-      return NextResponse.json({ detail: "ایمیل همکار نامعتبر است." }, { status: 400 });
+    const workspaceId = String(body.workspaceId);
+    const role = manageRole(workspaceId);
+    if (!role) return refuse("تنها مالک یا مدیر فضای کاری مجاز به مدیریت دسترسی‌هاست.", 403);
+    const email = String(body.memberEmail ?? "").trim().toLowerCase();
+    const member = Object.values(state.users).find((u) => u.email.toLowerCase() === email);
+    if (!member) return refuse("کاربر مورد نظر با این ایمیل در سامانه ثبت نشده است.", 404);
+    if (member.id === state.workspaces[workspaceId].ownerId) {
+      return refuse("امکان ثبت مجوز برای مالک فضای کاری وجود ندارد.", 400);
     }
-    const targetWsId = (body.workspaceId || body.workspace_id || null) as string | null;
-    if (targetWsId) {
-      const ws = state.workspaces[targetWsId];
-      if (!ws) {
-        return NextResponse.json({ detail: "فضای کاری یافت نشد." }, { status: 404 });
-      }
-      const isAdmin =
-        ws.ownerId === auth.user.uid ||
-        Object.values(state.grants).some(
-          (g) =>
-            g.status === "accepted" &&
-            g.effect === "allow" &&
-            g.role === "admin" &&
-            g.workspaceId === targetWsId &&
-            (g.memberUid === auth.user.uid ||
-              g.memberEmail.toLowerCase() === auth.user.email.toLowerCase())
-        );
-      if (!isAdmin) {
-        return NextResponse.json(
-          { detail: "تنها مالک یا مدیر فضای کاری مجاز به مدیریت دسترسی‌هاست." },
-          { status: 403 }
-        );
-      }
+    if (role !== "owner" && (member.id === me.uid || body.role === "admin")) {
+      return refuse("تنها مالک فضا می‌تواند نقش مدیر را بدهد، تغییر دهد یا لغو کند.", 403);
     }
-    const existingMember = Object.values(state.users).find((u) => u.email.toLowerCase() === memberEmail);
-    const now = new Date().toISOString();
+    const label = targetLabel(workspaceId, body.targetType, body.targetId);
+    if (label === null) return refuse("مورد انتخاب‌شده در این فضای کاری یافت نشد.", 404);
     const effect = body.effect === "deny" ? "deny" : "allow";
-    const grant: PreviewAccessGrant = {
-      id: randomId("grt"),
-      ownerId: auth.user.uid,
-      ownerEmail: auth.user.email,
-      ownerName: auth.user.displayName,
-      invitedByUid: auth.user.uid,
-      memberUid: existingMember?.id || null,
-      memberEmail,
-      memberName: String(body.memberName || existingMember?.displayName || memberEmail.split("@")[0]),
-      containerType: body.containerType === "global_library" ? "global_library" : "workspace",
-      workspaceId: targetWsId,
-      targetType: (body.targetType || body.target_type || "workspace") as PreviewAccessGrant["targetType"],
-      targetId: String(body.targetId || body.target_id || targetWsId || "main"),
-      targetLabel: String(body.targetLabel || body.target_label || "منبع اشتراکی"),
-      role: (body.role === "admin" || body.role === "editor" ? body.role : "viewer"),
-      effect,
-      status: effect === "deny" ? "accepted" : "pending",
-      wrappedSharedDek: (body.wrappedSharedDek as string | null) || null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    state.grants[grant.id] = grant;
-    persistPreviewState();
-    await appendAuditEvent(
-      auth.user.uid,
-      "access_granted",
-      "info",
-      `اعطای دسترسی «${grant.role}» به ${memberEmail} برای «${grant.targetLabel}».`
+    const grant = newGrant(
+      workspaceId,
+      { uid: member.id, email: member.email, displayName: member.displayName },
+      {
+        targetType: body.targetType as PreviewAccessGrant["targetType"],
+        targetId: String(body.targetId),
+        targetLabel: label,
+        role: body.role as PreviewAccessGrant["role"],
+        effect,
+        status: effect === "deny" || isMember(workspaceId, member.id) ? "accepted" : "pending",
+        expiresAt: expiresIn(body.expiresInHours),
+      }
     );
+    await audit(workspaceId, "access.grant.created", {
+      grantId: grant.id,
+      memberUid: member.id,
+      targetType: grant.targetType,
+      targetId: grant.targetId,
+      role: grant.role,
+      effect,
+    });
     return NextResponse.json({ grant }, { status: 201 });
   }
 
   const grantRespondMatch = subPath.match(/^\/access\/grants\/([^/]+)\/(accept|decline)$/);
   if (grantRespondMatch && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const id = decodeURIComponent(grantRespondMatch[1]);
-    const action = grantRespondMatch[2];
-    const grant = state.grants[id];
-    if (!grant) return NextResponse.json({ detail: "دعوت‌نامه یافت نشد." }, { status: 404 });
-    if (grant.memberUid !== auth.user.uid && grant.memberEmail.toLowerCase() !== auth.user.email.toLowerCase()) {
-      return NextResponse.json({ detail: "این دعوت‌نامه متعلق به حساب شما نیست." }, { status: 403 });
+    const grant = state.grants[decodeURIComponent(grantRespondMatch[1])];
+    if (!grant || grant.memberUid !== me.uid || grant.effect === "deny") return refuse("دعوت‌نامه یافت نشد.", 404);
+    if (grant.expiresAt && Date.parse(grant.expiresAt) <= Date.now()) {
+      return refuse("مهلت این دعوت‌نامه به پایان رسیده است.", 410);
     }
-    grant.memberUid = auth.user.uid;
-    grant.status = action === "accept" ? "accepted" : "declined";
-    grant.updatedAt = new Date().toISOString();
-    persistPreviewState();
+    grant.status = grantRespondMatch[2] === "accept" ? "accepted" : "declined";
+    await audit(grant.workspaceId, `access.grant.${grant.status}`, { grantId: grant.id, role: grant.role });
     return NextResponse.json({ grant });
   }
 
   const grantMatch = subPath.match(/^\/access\/grants\/([^/]+)$/);
-  if (grantMatch) {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const id = decodeURIComponent(grantMatch[1]);
-    const grant = state.grants[id];
-    if (!grant || grant.ownerId !== auth.user.uid) {
-      return NextResponse.json({ detail: "دسترسی یافت نشد." }, { status: 404 });
-    }
-    if (method === "PATCH") {
-      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-      if (body.role === "viewer" || body.role === "editor" || body.role === "admin") {
-        grant.role = body.role;
-      }
-      grant.updatedAt = new Date().toISOString();
-      persistPreviewState();
-      return NextResponse.json({ grant });
+  if (grantMatch && (method === "PATCH" || method === "DELETE")) {
+    const grant = state.grants[decodeURIComponent(grantMatch[1])];
+    const role = grant ? manageRole(grant.workspaceId) : null;
+    if (!grant || !role) return refuse("مجوز دسترسی یافت نشد.", 404);
+    if (role !== "owner" && (grant.memberUid === me.uid || grant.role === "admin" || body.role === "admin")) {
+      return refuse("تنها مالک فضا می‌تواند نقش مدیر را بدهد، تغییر دهد یا لغو کند.", 403);
     }
     if (method === "DELETE") {
-      delete state.grants[id];
-      persistPreviewState();
-      await appendAuditEvent(
-        auth.user.uid,
-        "access_revoked",
-        "warning",
-        `لغو دسترسی ${grant.memberEmail} از «${grant.targetLabel}».`
-      );
-      return NextResponse.json({ revoked: true, grantId: id });
+      delete state.grants[grant.id];
+      await audit(grant.workspaceId, "access.grant.revoked", { grantId: grant.id, memberUid: grant.memberUid }, "warning");
+      return NextResponse.json({ revoked: true, grantId: grant.id });
     }
+    if (body.role) grant.role = body.role as PreviewAccessGrant["role"];
+    if (body.effect && body.effect !== grant.effect) {
+      const joined = isMember(grant.workspaceId, grant.memberUid);
+      grant.effect = body.effect as PreviewAccessGrant["effect"];
+      grant.status = grant.effect === "deny" || joined ? "accepted" : "pending";
+    }
+    if (typeof body.expiresInHours === "number") grant.expiresAt = expiresIn(body.expiresInHours);
+    await audit(grant.workspaceId, "access.grant.updated", {
+      grantId: grant.id,
+      memberUid: grant.memberUid,
+      role: grant.role,
+      effect: grant.effect,
+    });
+    return NextResponse.json({ grant });
   }
 
   if (subPath === "/access/share-links" && method === "GET") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const links = Object.values(state.shareLinks).filter((l) => l.ownerId === auth.user.uid);
-    return NextResponse.json({ shareLinks: links });
+    const links = Object.values(state.shareLinks).filter((l) => !l.revoked && manageRole(l.workspaceId));
+    return NextResponse.json({ shareLinks: links.map(publicLink) });
   }
 
   if (subPath === "/access/share-links" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const targetWsId = (body.workspaceId || body.workspace_id || null) as string | null;
-    if (targetWsId) {
-      const ws = state.workspaces[targetWsId];
-      if (!ws) {
-        return NextResponse.json({ detail: "فضای کاری یافت نشد." }, { status: 404 });
-      }
-      const isAdmin =
-        ws.ownerId === auth.user.uid ||
-        Object.values(state.grants).some(
-          (g) =>
-            g.status === "accepted" &&
-            g.effect === "allow" &&
-            g.role === "admin" &&
-            g.workspaceId === targetWsId &&
-            (g.memberUid === auth.user.uid ||
-              g.memberEmail.toLowerCase() === auth.user.email.toLowerCase())
-        );
-      if (!isAdmin) {
-        return NextResponse.json(
-          { detail: "تنها مالک یا مدیر فضای کاری مجاز به ایجاد لینک اشتراک است." },
-          { status: 403 }
-        );
-      }
+    const workspaceId = String(body.workspaceId);
+    if (!manageRole(workspaceId)) return refuse("تنها مالک یا مدیر فضای کاری مجاز به ایجاد لینک اشتراک است.", 403);
+    const targetId = String(body.targetId ?? workspaceId);
+    if (targetLabel(workspaceId, body.targetType, targetId) === null) {
+      return refuse("مورد انتخاب‌شده در این فضای کاری یافت نشد.", 404);
     }
-    const rawToken = `lnz_${crypto.randomBytes(18).toString("base64url")}`;
-    const password = typeof body.password === "string" && body.password.trim() ? body.password.trim() : null;
+    const token = crypto.randomBytes(32).toString("base64url");
+    const tokenHash = sha256Hex(token);
+    const password = typeof body.password === "string" ? body.password.trim() : "";
     const link: PreviewShareLink = {
       id: randomId("lnk"),
-      ownerId: auth.user.uid,
-      ownerName: auth.user.displayName,
-      ownerEmail: auth.user.email,
-      containerType: body.containerType === "global_library" ? "global_library" : "workspace",
-      workspaceId: targetWsId,
-      targetType: (body.targetType || body.target_type || "workspace") as PreviewShareLink["targetType"],
-      targetId: String(body.targetId || body.target_id || targetWsId || "main"),
-      targetLabel: String(body.targetLabel || body.target_label || "لینک اشتراکی"),
+      ownerId: state.workspaces[workspaceId].ownerId,
+      workspaceId,
+      targetType: body.targetType as PreviewShareLink["targetType"],
+      targetId,
+      targetLabel: String(body.targetLabel ?? "لینک اشتراکی"),
       role: body.role === "editor" ? "editor" : "viewer",
-      tokenHash: sha256Hex(rawToken),
-      tokenPreview: `${rawToken.slice(0, 10)}...`,
+      tokenHash,
+      tokenPreview: `${token.slice(0, 8)}…`,
       hasPassword: Boolean(password),
-      passwordHash: password ? sha256Hex(password) : null,
-      maxUses: typeof body.maxUses === "number" ? body.maxUses : null,
-      useCount: 0,
-      expiresAt: typeof body.expiresAt === "string" ? body.expiresAt : null,
-      isRevoked: false,
+      passwordHash: password ? sha256Hex(`${tokenHash}:${password}`) : null,
+      maxUses: typeof body.maxUses === "number" ? body.maxUses : 1,
+      usedCount: 0,
+      expiresAt: expiresIn(body.expiresInHours),
+      revoked: false,
       createdAt: new Date().toISOString(),
     };
     state.shareLinks[link.id] = link;
-    persistPreviewState();
-    return NextResponse.json({ shareLink: link, rawToken }, { status: 201 });
+    await audit(workspaceId, "access.link.created", {
+      linkId: link.id,
+      targetType: link.targetType,
+      targetId: link.targetId,
+      role: link.role,
+    });
+    return NextResponse.json({ token, shareLink: publicLink(link) }, { status: 201 });
   }
 
   if (subPath === "/access/share-links/redeem" && method === "POST") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const token = String(body.token || "").trim();
-    const password = String(body.password || "").trim();
-    const hash = sha256Hex(token);
-    const link = Object.values(state.shareLinks).find((l) => l.tokenHash === hash);
-    if (!link || link.isRevoked) {
-      return NextResponse.json({ detail: "لینک اشتراک‌گذاری نامعتبر یا باطل شده است." }, { status: 404 });
+    const tokenHash = sha256Hex(String(body.token ?? "").trim());
+    const link = Object.values(state.shareLinks).find((l) => l.tokenHash === tokenHash);
+    const isDead =
+      !link ||
+      link.revoked ||
+      link.usedCount >= link.maxUses ||
+      (link.expiresAt !== null && Date.parse(link.expiresAt) <= Date.now());
+    if (isDead) return refuse("لینک اشتراک‌گذاری نامعتبر، منقضی یا قبلاً استفاده شده است.", 410);
+    if (link.passwordHash && link.passwordHash !== sha256Hex(`${tokenHash}:${String(body.password ?? "").trim()}`)) {
+      return refuse("INVALID_SHARE_PASSWORD: رمز عبور لینک اشتراک‌گذاری لازم یا نادرست است.", 403);
     }
-    if (link.expiresAt && new Date(link.expiresAt).getTime() < Date.now()) {
-      return NextResponse.json({ detail: "مهلت استفاده از این لینک به پایان رسیده است." }, { status: 410 });
+    const held = Object.values(state.grants).find(
+      (g) =>
+        g.workspaceId === link.workspaceId &&
+        g.memberUid === me.uid &&
+        g.effect === "allow" &&
+        isPreviewGrantInForce(g) &&
+        (g.targetType === "workspace" || g.targetId === link.targetId)
+    );
+    const alreadyMember = link.ownerId === me.uid || held !== undefined;
+    let grant = held ?? null;
+    if (!alreadyMember) {
+      link.usedCount += 1;
+      grant = newGrant(link.workspaceId, me, {
+        targetType: link.targetType,
+        targetId: link.targetId,
+        targetLabel: targetLabel(link.workspaceId, link.targetType, link.targetId) ?? link.targetLabel,
+        role: link.role,
+        effect: "allow",
+        status: "accepted",
+        expiresAt: null,
+      });
+      await audit(link.workspaceId, "access.link.redeemed", {
+        grantId: grant.id,
+        targetType: link.targetType,
+        targetId: link.targetId,
+        role: link.role,
+      });
     }
-    if (link.maxUses !== null && link.useCount >= link.maxUses) {
-      return NextResponse.json({ detail: "سقف تعداد استفاده این لینک تکمیل شده است." }, { status: 410 });
-    }
-    if (link.hasPassword && link.passwordHash !== sha256Hex(password)) {
-      return NextResponse.json({ detail: "گذرواژه لینک اشتراک نادرست است." }, { status: 403 });
-    }
-    link.useCount += 1;
-    const now = new Date().toISOString();
-    const grant: PreviewAccessGrant = {
-      id: randomId("grt"),
-      ownerId: link.ownerId,
-      ownerEmail: link.ownerEmail,
-      ownerName: link.ownerName,
-      invitedByUid: link.ownerId,
-      memberUid: auth.user.uid,
-      memberEmail: auth.user.email,
-      memberName: auth.user.displayName,
-      containerType: link.containerType,
+    return NextResponse.json({
+      redeemed: true,
       workspaceId: link.workspaceId,
       targetType: link.targetType,
       targetId: link.targetId,
-      targetLabel: link.targetLabel,
-      role: link.role,
-      effect: "allow",
-      status: "accepted",
-      wrappedSharedDek: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    state.grants[grant.id] = grant;
-    persistPreviewState();
-    return NextResponse.json({ grant, redeemed: true });
+      role: grant?.role ?? link.role,
+      alreadyMember,
+      grant,
+    });
   }
 
   const linkMatch = subPath.match(/^\/access\/share-links\/([^/]+)$/);
   if (linkMatch && method === "DELETE") {
-    const auth = requirePreviewUser(request);
-    if ("error" in auth) return auth.error;
-    const id = decodeURIComponent(linkMatch[1]);
-    const link = state.shareLinks[id];
-    if (!link || link.ownerId !== auth.user.uid) {
-      return NextResponse.json({ detail: "لینک یافت نشد." }, { status: 404 });
-    }
-    link.isRevoked = true;
-    persistPreviewState();
-    return NextResponse.json({ revoked: true, linkId: id });
+    const link = state.shareLinks[decodeURIComponent(linkMatch[1])];
+    if (!link || !manageRole(link.workspaceId)) return refuse("لینک اشتراک‌گذاری یافت نشد.", 404);
+    link.revoked = true;
+    await audit(link.workspaceId, "access.link.revoked", { linkId: link.id }, "warning");
+    return NextResponse.json({ revoked: true, shareLink: publicLink(link) });
   }
 
   return null;

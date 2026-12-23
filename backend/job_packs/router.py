@@ -6,19 +6,21 @@ import io
 import json
 import uuid
 import zipfile
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
-from pydantic import Field
+from pydantic import Field, StringConstraints
 from sqlalchemy import select, text
 
 from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
+from blob_store.commit import store_blob
 from db.rls import tenant_session
 from db.schema import JobPackRow
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
+from settings_store.router import load_or_create_settings
 from vault.router import append_hash_chained_audit
 
 router = APIRouter(prefix="/job-packs", tags=["job-packs"])
@@ -26,6 +28,9 @@ router = APIRouter(prefix="/job-packs", tags=["job-packs"])
 _MAX_ZIP_BYTES = 10 * 1024 * 1024
 _MAX_UNCOMPRESSED_BYTES = 25 * 1024 * 1024
 _MAX_ZIP_FILES = 64
+
+# Longer text is refused. Cutting a rule in the middle can reverse its meaning.
+PackText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 _DEFAULT_PACKS: tuple[dict[str, Any], ...] = (
     {
@@ -138,8 +143,8 @@ class JobPackManifest(ApiModel):
     scope: Literal["redline", "questionnaire", "research", "all"] = "redline"
     domain_key: str | None = None
     domains: list[str] = Field(default_factory=list, max_length=16)
-    rules: list[str] = Field(default_factory=list, max_length=100)
-    prompts: list[str] = Field(default_factory=list, max_length=50)
+    rules: list[PackText] = Field(default_factory=list, max_length=100)
+    prompts: list[PackText] = Field(default_factory=list, max_length=50)
 
 
 class CreateJobPackBody(ApiModel):
@@ -151,8 +156,8 @@ class CreateJobPackBody(ApiModel):
     domain_key: str | None = None
     domains: list[str] = Field(default_factory=list, max_length=16)
     enabled: bool = True
-    rules: list[str] = Field(default_factory=list, max_length=100)
-    prompts: list[str] = Field(default_factory=list, max_length=50)
+    rules: list[PackText] = Field(default_factory=list, max_length=100)
+    prompts: list[PackText] = Field(default_factory=list, max_length=50)
 
 
 class UpdateJobPackBody(ApiModel):
@@ -163,8 +168,8 @@ class UpdateJobPackBody(ApiModel):
     domain_key: str | None = None
     domains: list[str] | None = None
     enabled: bool | None = None
-    rules: list[str] | None = None
-    prompts: list[str] | None = None
+    rules: list[PackText] | None = Field(default=None, max_length=100)
+    prompts: list[PackText] | None = Field(default=None, max_length=50)
 
 
 def _serialize_pack(row: JobPackRow) -> dict[str, Any]:
@@ -229,14 +234,20 @@ def parse_and_validate_job_pack_zip(raw_bytes: bytes) -> JobPackManifest:
 
 
 async def _ensure_packs_seeded(session: Any, owner_id: str) -> list[JobPackRow]:
+    """Give a new person the default packs, once. Packs that they delete must stay deleted."""
+    settings = await load_or_create_settings(session, owner_id)
+    await session.refresh(settings, with_for_update=True)
+    first_time = not (settings.preferences or {}).get("jobPacksSeeded")
+    if first_time:
+        settings.preferences = {**(settings.preferences or {}), "jobPacksSeeded": True}
     rows = (
         await session.execute(
             select(JobPackRow)
             .where(JobPackRow.owner_id == owner_id)
-            .order_by(JobPackRow.created_at.asc())
+            .order_by(JobPackRow.created_at, JobPackRow.id)
         )
     ).scalars().all()
-    if rows:
+    if rows or not first_time:
         return list(rows)
     seeded: list[JobPackRow] = []
     for item in _DEFAULT_PACKS:
@@ -263,7 +274,7 @@ async def list_job_packs(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     async with tenant_session(pool.session_factory, user.uid) as session:
         rows = await _ensure_packs_seeded(session, user.uid)
         return {"jobPacks": [_serialize_pack(r) for r in rows]}
@@ -277,7 +288,7 @@ async def create_job_pack(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     resolved_scope = body.scope or body.kind or "redline"
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = JobPackRow(
@@ -291,8 +302,8 @@ async def create_job_pack(
             manifest_json={
                 "domainKey": (body.domain_key or "").strip().lower() or None,
                 "domains": [str(d).strip().lower() for d in body.domains if str(d).strip()],
-                "rules": [sanitize_bounded_text(r, 400) for r in body.rules if r.strip()],
-                "prompts": [sanitize_bounded_text(p, 600) for p in body.prompts if p.strip()],
+                "rules": body.rules,
+                "prompts": body.prompts,
             },
         )
         session.add(row)
@@ -301,7 +312,7 @@ async def create_job_pack(
             await session.execute(
                 select(JobPackRow)
                 .where(JobPackRow.owner_id == user.uid)
-                .order_by(JobPackRow.created_at.asc())
+                .order_by(JobPackRow.created_at, JobPackRow.id)
             )
         ).scalars().all()
         return {
@@ -319,7 +330,7 @@ async def install_job_pack_zip(
     """Validate and install an uploaded Job Pack ZIP archive into BlobStore + PostgreSQL."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     raw_bytes = await file.read(_MAX_ZIP_BYTES + 1)
     if len(raw_bytes) > _MAX_ZIP_BYTES:
         raise HTTPException(status_code=413, detail="حجم فایل ZIP بیش از سقف ۱۰ مگابایت است.")
@@ -328,41 +339,13 @@ async def install_job_pack_zip(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    blob_meta = None
-    storage_key: str | None = None
     blob_store = getattr(request.app.state, "blob_store", None)
-    if blob_store is not None:
-        blob_meta = await blob_store.put_bytes(owner_id=user.uid, data=raw_bytes, mime_type="application/zip")
-        storage_key = blob_meta.storage_key
 
     async with tenant_session(pool.session_factory, user.uid) as session:
-        if blob_meta is not None:
-            await session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-                {"key": blob_meta.storage_key},
-            )
-            await session.execute(
-                text(
-                    """
-                    INSERT INTO storage_blobs (
-                        storage_key, owner_id, storage_driver, content_sha256,
-                        byte_size, mime_type, is_encrypted_blob, status, orphaned_at
-                    )
-                    VALUES (:key, :owner, :driver, :sha, :size, :mime, FALSE, 'active', NULL)
-                    ON CONFLICT (storage_key) DO UPDATE SET
-                        status = 'active',
-                        orphaned_at = NULL
-                    """
-                ),
-                {
-                    "key": blob_meta.storage_key,
-                    "owner": user.uid,
-                    "driver": blob_meta.storage_driver,
-                    "sha": blob_meta.content_sha256,
-                    "size": blob_meta.byte_size,
-                    "mime": blob_meta.mime_type,
-                },
-            )
+        storage_key: str | None = None
+        if blob_store is not None:
+            blob = await store_blob(session, blob_store, owner_id=user.uid, data=raw_bytes, mime_type="application/zip")
+            storage_key = blob.storage_key
         row = JobPackRow(
             id=f"jpk_{uuid.uuid4().hex[:14]}",
             owner_id=user.uid,
@@ -374,8 +357,8 @@ async def install_job_pack_zip(
             manifest_json={
                 "domainKey": (manifest.domain_key or "").strip().lower() or None,
                 "domains": [str(d).strip().lower() for d in manifest.domains if str(d).strip()],
-                "rules": [sanitize_bounded_text(r, 400) for r in manifest.rules if r.strip()],
-                "prompts": [sanitize_bounded_text(p, 600) for p in manifest.prompts if p.strip()],
+                "rules": manifest.rules,
+                "prompts": manifest.prompts,
             },
             storage_key=storage_key,
         )
@@ -394,7 +377,7 @@ async def install_job_pack_zip(
             await session.execute(
                 select(JobPackRow)
                 .where(JobPackRow.owner_id == user.uid)
-                .order_by(JobPackRow.created_at.asc())
+                .order_by(JobPackRow.created_at, JobPackRow.id)
             )
         ).scalars().all()
         return {
@@ -412,7 +395,7 @@ async def update_job_pack(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     pid = validate_safe_id(pack_id, "pack_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(JobPackRow, pid)
@@ -433,16 +416,16 @@ async def update_job_pack(
             if body.domains is not None:
                 m["domains"] = [str(d).strip().lower() for d in body.domains if str(d).strip()]
             if body.rules is not None:
-                m["rules"] = [sanitize_bounded_text(r, 400) for r in body.rules if r.strip()]
+                m["rules"] = body.rules
             if body.prompts is not None:
-                m["prompts"] = [sanitize_bounded_text(p, 600) for p in body.prompts if p.strip()]
+                m["prompts"] = body.prompts
             row.manifest_json = m
         await session.flush()
         all_rows = (
             await session.execute(
                 select(JobPackRow)
                 .where(JobPackRow.owner_id == user.uid)
-                .order_by(JobPackRow.created_at.asc())
+                .order_by(JobPackRow.created_at, JobPackRow.id)
             )
         ).scalars().all()
         return {
@@ -459,7 +442,7 @@ async def delete_job_pack(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     pid = validate_safe_id(pack_id, "pack_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(JobPackRow, pid)
@@ -477,7 +460,7 @@ async def delete_job_pack(
             await session.execute(
                 select(JobPackRow)
                 .where(JobPackRow.owner_id == user.uid)
-                .order_by(JobPackRow.created_at.asc())
+                .order_by(JobPackRow.created_at, JobPackRow.id)
             )
         ).scalars().all()
         return {
@@ -496,7 +479,7 @@ async def export_job_pack_zip(
     """Export a Job Pack as a clean portable ZIP archive containing manifest.json."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     pid = validate_safe_id(pack_id, "pack_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(JobPackRow, pid)
@@ -507,6 +490,8 @@ async def export_job_pack_zip(
             "description": row.description,
             "version": row.version,
             "scope": row.scope,
+            "domainKey": (row.manifest_json or {}).get("domainKey"),
+            "domains": (row.manifest_json or {}).get("domains", []),
             "rules": (row.manifest_json or {}).get("rules", []),
             "prompts": (row.manifest_json or {}).get("prompts", []),
         }

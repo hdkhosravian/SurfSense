@@ -331,31 +331,7 @@ export async function decryptJsonWithDek<T>(
     ct
   );
   return JSON.parse(decoder.decode(plainBuf)) as T;
-}
-
-export function isEncryptedEnvelope(value: unknown): value is EncryptedEnvelope {
-  if (!value || typeof value !== "object") return false;
-  const v = value as Record<string, unknown>;
-  return (
-    v.v === 1 &&
-    typeof v.iv === "string" &&
-    v.iv.length >= 12 &&
-    typeof v.ct === "string" &&
-    v.ct.length >= 16 &&
-    typeof v.keyVersion === "number"
-  );
-}
-
-export function buildRecordAad(
-  uid: string,
-  workspaceId: string,
-  collection: string,
-  docId: string
-): string {
-  return `lenz:v1:${uid}:${workspaceId}:${collection}:${docId}`;
-}
-
-export function buildDekWrapAad(uid: string, workspaceId: string): string {
+}export function buildDekWrapAad(uid: string, workspaceId: string): string {
   return `lenz:dek:v1:${uid}:${workspaceId}`;
 }
 
@@ -632,37 +608,6 @@ export async function rotateWorkspaceDek(params: {
   return {
     newDek,
     newDekVersion,
-    keyring: {
-      ...params.keyring,
-      wrappedWorkspaceDeks: {
-        ...params.keyring.wrappedWorkspaceDeks,
-        [params.workspaceId]: wrapped,
-      },
-    },
-  };
-}
-
-/** Generates and wraps a fresh DEK for a newly created workspace without rotating existing keys. */
-export async function provisionWorkspaceDek(params: {
-  uid: string;
-  keyring: VaultKeyringRecord;
-  workspaceId: string;
-  kek: CryptoKey;
-  recoveryKek: CryptoKey;
-}): Promise<{
-  dek: CryptoKey;
-  keyring: VaultKeyringRecord;
-}> {
-  const dek = await generateWorkspaceDek();
-  const wrapped = await wrapWorkspaceDek(
-    dek,
-    params.kek,
-    params.recoveryKek,
-    buildDekWrapAad(params.uid, params.workspaceId),
-    1
-  );
-  return {
-    dek,
     keyring: {
       ...params.keyring,
       wrappedWorkspaceDeks: {

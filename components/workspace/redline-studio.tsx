@@ -34,6 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { buildDocxBlob, buildXlsxBlob } from "@/lib/export-builders";
 import {
+  clauseLabel,
   compileCleanDocument,
   toPersianDigits,
 } from "@/lib/research-engine";
@@ -50,7 +51,7 @@ import type {
 interface RedlineStudioProps {
   clauses: RedlineClause[];
   onDecideClause: (clauseId: string, decision: RedlineDecision) => void;
-  onResetAll: () => void;
+  onResetAll: (clauseIds: string[]) => void;
   documents?: SourceDocument[];
   onAnalyzeRedline?: (docId: string, playbook: string) => Promise<void>;
   isAnalyzingRedline?: boolean;
@@ -74,8 +75,20 @@ const DECISION_LABELS: Record<RedlineDecision, string> = {
   rejected: "رد شده (متن اصلی)",
 };
 
+const PACK_SCOPE_LABELS: Record<JobPack["scope"], string> = {
+  redline: "بازبینی سند",
+  questionnaire: "چک‌لیست",
+  research: "پژوهش",
+  all: "همه وظایف",
+};
+
+function rowStatus(row: QuestionnaireRow): string {
+  if (row.confirmed) return "تأییدشده";
+  return row.needsReview ? "نیاز به بررسی" : "پیشنهادی";
+}
+
 export const RedlineStudio = React.memo(function RedlineStudio({
-  clauses,
+  clauses: allClauses,
   onDecideClause,
   onResetAll,
   documents = [],
@@ -97,25 +110,36 @@ export const RedlineStudio = React.memo(function RedlineStudio({
   const reviewTabTitle = domainProfile?.uiLabels.reviewTabTitle || "بازبینی تخصصی سند";
   const checklistTabTitle = domainProfile?.uiLabels.checklistTabTitle || "چک‌لیست انطباق و ممیزی";
   const reviewButtonLabel = domainProfile?.uiLabels.reviewButtonLabel || "تحلیل و بازبینی سند";
-  const checklistExportBase =
-    domainProfile?.uiLabels.checklistExportFilename || "domain-checklist-filled";
+  // Some profiles hold the name with its extension.
+  const checklistExportBase = (domainProfile?.uiLabels.checklistExportFilename || "domain-checklist-filled").replace(/\.xlsx$/i, "");
   const reviewDocLabel = domainProfile?.uiLabels.reviewDocumentLabel || "سند منتخب برای بازبینی";
   const [activeTab, setActiveTab] = useState("redline");
   const [showCleanPreview, setShowCleanPreview] = useState(false);
   const [qFilter, setQFilter] = useState<"all" | "confirmed" | "review">("all");
   const [jobSettingsOpen, setJobSettingsOpen] = useState(false);
-  const [checkerModel, setCheckerModel] = useState("Qwen3 8B (بازبین محلی)");
   const readyDocs = useMemo(
     () => documents.filter((d) => d.status === "ready" && !d.deletedAt),
     [documents]
   );
-  const [selectedDocId, setSelectedDocId] = useState<string>(readyDocs[0]?.id ?? "");
+  const [selectedDocId, setSelectedDocId] = useState<string>("");
   const [playbookHint, setPlaybookHint] = useState("");
   const packInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeDocForRedline = useMemo(
-    () => readyDocs.find((d) => d.id === selectedDocId) ?? readyDocs[0] ?? null,
-    [readyDocs, selectedDocId]
+    () =>
+      readyDocs.find((d) => d.id === selectedDocId) ??
+      readyDocs.find((d) => allClauses.some((c) => c.documentId === d.id)) ??
+      readyDocs[0] ??
+      null,
+    [allClauses, readyDocs, selectedDocId]
+  );
+  // One list and one Word file hold the clauses of one document.
+  const clauses = useMemo(
+    () =>
+      allClauses.filter(
+        (c) => !c.documentId || !activeDocForRedline || c.documentId === activeDocForRedline.id
+      ),
+    [activeDocForRedline, allClauses]
   );
 
   const redlineStats = useMemo(() => {
@@ -146,8 +170,8 @@ export const RedlineStudio = React.memo(function RedlineStudio({
   const handleDownloadCopy = async () => {
     try {
       const docTitle = activeDocForRedline?.title
-        ? `${activeDocForRedline.title.replace(/\.[^.]+$/, "")} (نسخه اصلاحی)`
-        : "نسخه اصلاح‌شده قرارداد";
+        ? `${activeDocForRedline.title.replace(/\.[^.]+$/, "")} (بندهای بازبینی‌شده)`
+        : "بندهای بازبینی‌شده";
       const blob = await buildDocxBlob(docTitle, compiledText.split(/\n{2,}/));
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -157,7 +181,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success("نسخه Word (DOCX) اصلاح‌شده با حفظ فایل اصلی ذخیره شد.");
+      toast.success("فایل Word بندهای بازبینی‌شده ذخیره شد. فایل اصلی تغییر نکرد.");
     } catch {
       toast.error("تولید فایل Word اصلاح‌شده ناموفق بود.");
     }
@@ -173,7 +197,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
         r.answer,
         r.detail,
         r.sourceTitle,
-        r.confirmed ? "تأییدشده" : "پیشنهادی",
+        rowStatus(r),
       ]);
       const blob = await buildXlsxBlob(checklistTabTitle, headers, rows);
       const url = URL.createObjectURL(blob);
@@ -199,7 +223,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
           escapeCsvCell(r.answer),
           escapeCsvCell(r.detail),
           escapeCsvCell(r.sourceTitle),
-          escapeCsvCell(r.confirmed ? "تأییدشده" : "پیشنهادی"),
+          escapeCsvCell(rowStatus(r)),
         ].join(",")
       )
       .join("\n");
@@ -290,7 +314,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
               onClick={() => setJobSettingsOpen(true)}
             >
               <Settings2 className="h-4 w-4" />
-              <span>تنظیمات بسته‌ها</span>
+              <span>بسته‌های نصب‌شده</span>
             </Button>
           </div>
         </div>
@@ -388,10 +412,8 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   variant="outline"
                   size="sm"
                   className="min-h-9"
-                  onClick={() => {
-                    onResetAll();
-                    toast.info("وضعیت تمام بندها بازنشانی شد.");
-                  }}
+                  disabled={clauses.length === 0}
+                  onClick={() => onResetAll(clauses.map((c) => c.id))}
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>بازنشانی</span>
@@ -400,6 +422,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   type="button"
                   size="sm"
                   className="min-h-9"
+                  disabled={clauses.length === 0}
                   onClick={() => void handleDownloadCopy()}
                 >
                   <Download className="h-4 w-4" />
@@ -409,6 +432,13 @@ export const RedlineStudio = React.memo(function RedlineStudio({
             </div>
 
             <Separator />
+
+            {allClauses.length > clauses.length && (
+              <p className="text-xs text-muted-foreground persian-nums">
+                {toPersianDigits(allClauses.length - clauses.length)} بند دیگر به سندهای دیگر این فضای
+                کاری تعلق دارد. برای دیدن آن‌ها سند را عوض کنید.
+              </p>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm persian-nums">
               <div>
@@ -442,7 +472,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
             <div className="p-4 sm:p-6">
               {clauses.length === 0 ? (
                 <div className="py-12 text-center text-sm text-muted-foreground">
-                  در این فضای کاری بند قراردادی برای بازبینی ثبت نشده است.
+                  برای این سند هنوز بندی ثبت نشده است.
                 </div>
               ) : showCleanPreview ? (
                 <div className="mx-auto max-w-3xl space-y-4">
@@ -478,7 +508,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                         <div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <span className="font-semibold text-primary">
-                              ماده {clause.clauseNumber}
+                              {clauseLabel(clause.clauseNumber)}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>ریسک: {clause.riskLevel}</span>
@@ -510,10 +540,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                             variant={
                               clause.decision === "accepted" ? "default" : "outline"
                             }
-                            onClick={() => {
-                              onDecideClause(clause.id, "accepted");
-                              toast.success(`اصلاح ماده ${clause.clauseNumber} تأیید شد.`);
-                            }}
+                            onClick={() => onDecideClause(clause.id, "accepted")}
                           >
                             <Check className="h-3.5 w-3.5" />
                             <span>تأیید اصلاح</span>
@@ -525,10 +552,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                             variant={
                               clause.decision === "rejected" ? "secondary" : "outline"
                             }
-                            onClick={() => {
-                              onDecideClause(clause.id, "rejected");
-                              toast.info(`متن اصلی ماده ${clause.clauseNumber} حفظ شد.`);
-                            }}
+                            onClick={() => onDecideClause(clause.id, "rejected")}
                           >
                             <X className="h-3.5 w-3.5" />
                             <span>حفظ اصلی</span>
@@ -564,13 +588,15 @@ export const RedlineStudio = React.memo(function RedlineStudio({
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1 text-xs">
                         <div className="rounded-lg bg-card border border-border/70 p-3 text-muted-foreground leading-relaxed">
-                          <strong className="text-foreground">حاشیه طرف مقابل: </strong>
+                          <strong className="text-foreground">دلیل پیشنهاد: </strong>
                           {clause.comment}
                         </div>
-                        <div className="rounded-lg bg-accent/55 border border-saffron/25 p-3 text-foreground/90 leading-relaxed">
-                          <strong className="text-saffron">یادداشت داخلی (محرمانه): </strong>
-                          {clause.internalNote}
-                        </div>
+                        {clause.internalNote && (
+                          <div className="rounded-lg bg-accent/55 border border-saffron/25 p-3 text-foreground/90 leading-relaxed">
+                            <strong className="text-saffron">یادداشت داخلی: </strong>
+                            {clause.internalNote}
+                          </div>
+                        )}
                       </div>
                     </article>
                   ))}
@@ -588,7 +614,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-foreground">
-                  پرسش‌نامه ارزیابی امنیت و حریم خصوصی تأمین‌کنندگان (Excel)
+                  {checklistTabTitle}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5 persian-nums">
                   {toPersianDigits(qStats.confirmed)} تأییدشده ·{" "}
@@ -604,26 +630,21 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   variant="outline"
                   className="min-h-10 sm:min-h-9"
                   disabled={isRunningQuestionnaire}
-                  onClick={async () => {
-                    await onRunQuestionnaire();
-                    toast.success("پرسش‌نامه بر پایه اسناد فعال مجدداً استخراج شد.");
-                  }}
+                  onClick={() => void onRunQuestionnaire()}
                 >
                   {isRunningQuestionnaire ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Play className="h-3.5 w-3.5" />
                   )}
-                  <span>اجرای مجدد روی اسناد</span>
+                  <span>{qStats.total > 0 ? "اجرای مجدد روی اسناد" : "اجرا روی اسناد"}</span>
                 </Button>
                 <Button
                   type="button"
                   size="sm"
                   className="min-h-10 sm:min-h-9"
-                  onClick={() => {
-                    onConfirmAllSuggestions();
-                    toast.success("تمام پاسخ‌های پیشنهادی معتبر یکجا تأیید شدند.");
-                  }}
+                  disabled={qStats.suggestions === 0}
+                  onClick={onConfirmAllSuggestions}
                 >
                   <CheckCheck className="h-4 w-4" />
                   <span>تأیید یکجای پیشنهادها</span>
@@ -706,11 +727,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                                   : "font-semibold text-saffron"
                             }
                           >
-                            {row.confirmed
-                              ? "تأییدشده"
-                              : row.needsReview
-                                ? "نیاز به بررسی"
-                                : "پیشنهادی"}
+                            {rowStatus(row)}
                           </span>
                         </div>
                         <h3 className="text-sm sm:text-base font-bold text-foreground">
@@ -737,13 +754,15 @@ export const RedlineStudio = React.memo(function RedlineStudio({
 
                     <p className="text-sm leading-7 text-foreground/90">{row.detail}</p>
 
-                    <blockquote className="rounded-lg border border-saffron/25 bg-accent/55 p-3 text-xs leading-6 text-foreground/90">
-                      <span className="block font-semibold text-primary mb-1">
-                        نقل‌قول مستقیم از:{" "}
-                        <FilenameLabel title={row.sourceTitle} showExtension={false} />
-                      </span>
-                      «{row.quote}»
-                    </blockquote>
+                    {row.quote && (
+                      <blockquote className="rounded-lg border border-saffron/25 bg-accent/55 p-3 text-xs leading-6 text-foreground/90">
+                        <span className="block font-semibold text-primary mb-1">
+                          نقل‌قول مستقیم از:{" "}
+                          <FilenameLabel title={row.sourceTitle} showExtension={false} />
+                        </span>
+                        «{row.quote}»
+                      </blockquote>
+                    )}
                   </article>
                 ))
               )}
@@ -756,16 +775,15 @@ export const RedlineStudio = React.memo(function RedlineStudio({
       <Dialog open={jobSettingsOpen} onOpenChange={setJobSettingsOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>بسته‌های وظیفه نصب‌شده و مدل بازبین</DialogTitle>
+            <DialogTitle>بسته‌های وظیفه نصب‌شده</DialogTitle>
             <DialogDescription>
-              مدیریت بسته‌های {reviewTabTitle} و {checklistTabTitle} و انتخاب مدل
-              راستی‌آزمایی پیش از ذخیره خروجی.
+              بسته‌هایی که در {reviewTabTitle} و {checklistTabTitle} به کار می‌روند.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">
-                بسته‌های فعال ({toPersianDigits(jobPacks.length)})
+                بسته‌ها ({toPersianDigits(jobPacks.length)})
               </p>
               {jobPacks.map((pack) => (
                 <div
@@ -779,46 +797,16 @@ export const RedlineStudio = React.memo(function RedlineStudio({
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {pack.description}
                   </p>
-                  <p dir="ltr" className="text-[11px] font-mono text-muted-foreground">
-                    {pack.kind} · {pack.installedAt}
+                  <p className="text-[11px] text-muted-foreground">
+                    {PACK_SCOPE_LABELS[pack.scope]} · {pack.enabled ? "فعال" : "غیرفعال"}
                   </p>
                 </div>
               ))}
             </div>
-
-            <Separator />
-
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-foreground">
-                مدل بازبین خودکار (Checker Model)
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {["Qwen3 8B (بازبین محلی)", "Gemma 3 12B (دقت بالاتر)"].map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setCheckerModel(opt)}
-                    className={`rounded-xl border p-3 text-right text-xs font-medium cursor-pointer ${
-                      checkerModel === opt
-                        ? "border-primary bg-primary/8 text-foreground"
-                        : "border-border bg-background text-muted-foreground"
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
           <DialogFooter>
-            <Button
-              type="button"
-              onClick={() => {
-                setJobSettingsOpen(false);
-                toast.success(`تنظیمات بسته‌ها با مدل «${checkerModel}» ذخیره شد.`);
-              }}
-            >
-              ذخیره تنظیمات
+            <Button type="button" onClick={() => setJobSettingsOpen(false)}>
+              بستن
             </Button>
           </DialogFooter>
         </DialogContent>

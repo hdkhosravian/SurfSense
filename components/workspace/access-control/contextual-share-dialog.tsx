@@ -6,12 +6,8 @@ import {
   Copy,
   FileText,
   Folder,
-  Globe,
-  KeyRound,
   Layers,
   Link2,
-  Lock,
-  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -36,33 +32,24 @@ import {
 import type {
   GrantRole,
   ResourceAccessEntry,
-  ShareDekWrapMode,
   ShareLinkRecord,
   ShareLinkRole,
   ShareTargetContext,
 } from "@/lib/access-control/types";
-import { generateRandomSharePassphrase } from "@/components/workspace/access-control/use-access-control";
 import { toPersianDigits } from "@/lib/research-engine";
-import type { VaultStatus } from "@/lib/vault-crypto/types";
 
 interface ContextualShareDialogProps {
   target: ShareTargetContext | null;
   onClose: () => void;
-  ownerName: string;
-  ownerEmail: string;
-  vaultStatus: VaultStatus;
+  owner: { name: string; email: string };
   isBusy: boolean;
   accessEntries: ResourceAccessEntry[];
   resourceLinks: ShareLinkRecord[];
   onUpsertUserAccess: (input: {
     target: ShareTargetContext;
     email: string;
-    displayName?: string;
     role: GrantRole;
     expiryPreset: "never" | "24h" | "7d" | "30d";
-    sharePassphrase?: string;
-    reuseExistingWrappedDek?: boolean;
-    existingGranteeUid?: string | null;
   }) => Promise<unknown>;
   onUpdateGrantRole: (grantId: string, role: GrantRole) => Promise<void>;
   onRevokeGrant: (grantId: string) => Promise<void>;
@@ -70,9 +57,8 @@ interface ContextualShareDialogProps {
     target: ShareTargetContext;
     role: ShareLinkRole;
     expiryPreset: "24h" | "7d" | "30d";
-    maxUses: number | null;
-    vaultWrapMode?: ShareDekWrapMode;
-    sharePassphrase?: string;
+    maxUses: number;
+    password?: string;
   }) => Promise<ShareLinkRecord | null>;
   onRevokeShareLink: (linkId: string) => Promise<void>;
 }
@@ -82,12 +68,8 @@ function getResourceIcon(type: ShareTargetContext["resourceType"]) {
     case "workspace":
       return Layers;
     case "folder":
-    case "global_folder":
       return Folder;
-    case "global_library":
-      return Globe;
     case "document":
-    case "global_document":
     default:
       return FileText;
   }
@@ -107,9 +89,7 @@ function formatShortExpiry(iso?: string | null): string {
 export function ContextualShareDialog({
   target,
   onClose,
-  ownerName,
-  ownerEmail,
-  vaultStatus,
+  owner,
   isBusy,
   accessEntries,
   resourceLinks,
@@ -123,47 +103,31 @@ export function ContextualShareDialog({
 
   // Invite form state
   const [emailInput, setEmailInput] = useState("");
-  const [displayNameInput, setDisplayNameInput] = useState("");
   const [roleInput, setRoleInput] = useState<GrantRole>("viewer");
   const [expiryPreset, setExpiryPreset] = useState<"never" | "24h" | "7d" | "30d">(
     "never"
   );
-  const [invitePassphrase, setInvitePassphrase] = useState("");
-  const [copiedPassphrase, setCopiedPassphrase] = useState(false);
 
   // Share link form state
   const [linkRole, setLinkRole] = useState<ShareLinkRole>("viewer");
   const [linkExpiry, setLinkExpiry] = useState<"24h" | "7d" | "30d">("7d");
   const [linkMaxUses, setLinkMaxUses] = useState<string>("5");
-  const [linkVaultMode, setLinkVaultMode] = useState<ShareDekWrapMode>("link_key");
-  const [linkPassphrase, setLinkPassphrase] = useState("");
+  const [linkPassword, setLinkPassword] = useState("");
   const [latestCreatedLink, setLatestCreatedLink] =
     useState<ShareLinkRecord | null>(null);
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
-  const isSubResource =
-    target !== null &&
-    target.resourceType !== "workspace" &&
-    target.resourceType !== "global_library";
-
-  const isVaultActive = vaultStatus === "unlocked" || Boolean(target?.isVaultEncrypted);
+  const isSubResource = target !== null && target.resourceType !== "workspace";
 
   useEffect(() => {
     if (!target) return;
     setActiveTab("people");
     setEmailInput("");
-    setDisplayNameInput("");
     setRoleInput("viewer");
     setExpiryPreset("never");
     setLatestCreatedLink(null);
-    if (vaultStatus === "unlocked") {
-      setInvitePassphrase(generateRandomSharePassphrase());
-      setLinkPassphrase(generateRandomSharePassphrase());
-    } else {
-      setInvitePassphrase("");
-      setLinkPassphrase("");
-    }
-  }, [target, vaultStatus]);
+    setLinkPassword("");
+  }, [target]);
 
   const activeLinks = useMemo(
     () => resourceLinks.filter((l) => l.status === "active"),
@@ -177,13 +141,8 @@ export function ContextualShareDialog({
   const handleCopyText = async (text: string, marker: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      if (marker === "passphrase") {
-        setCopiedPassphrase(true);
-        setTimeout(() => setCopiedPassphrase(false), 1800);
-      } else {
-        setCopiedLinkId(marker);
-        setTimeout(() => setCopiedLinkId(null), 1800);
-      }
+      setCopiedLinkId(marker);
+      setTimeout(() => setCopiedLinkId(null), 1800);
       toast.success("در حافظه کپی شد.");
     } catch {
       toast.error("کپی خودکار در این مرورگر مجاز نیست؛ لطفاً متن را دستی انتخاب کنید.");
@@ -196,35 +155,26 @@ export function ContextualShareDialog({
     const result = await onUpsertUserAccess({
       target,
       email: emailInput,
-      displayName: displayNameInput,
       role: roleInput,
       expiryPreset,
-      sharePassphrase:
-        isVaultActive && roleInput !== "deny" ? invitePassphrase : undefined,
     });
     if (result) {
       setEmailInput("");
-      setDisplayNameInput("");
     }
   };
 
   const handleCreateLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    const maxUsesNum =
-      linkMaxUses === "unlimited" ? null : Math.max(1, Number(linkMaxUses) || 5);
     const created = await onCreateShareLink({
       target,
       role: linkRole,
       expiryPreset: linkExpiry,
-      maxUses: maxUsesNum,
-      vaultWrapMode: isVaultActive ? linkVaultMode : undefined,
-      sharePassphrase:
-        isVaultActive && linkVaultMode === "passphrase"
-          ? linkPassphrase
-          : undefined,
+      maxUses: Number(linkMaxUses),
+      password: linkPassword,
     });
     if (created) {
       setLatestCreatedLink(created);
+      setLinkPassword("");
     }
   };
 
@@ -236,21 +186,12 @@ export function ContextualShareDialog({
       await onUpdateGrantRole(entry.directGrant.id, nextRole);
       return;
     }
-    // Changing an inherited user's role on a folder/file creates an explicit override at this node.
-    // Reuse their existing container Vault wrappedSharedDek so we never clobber their working passphrase.
-    const hasExistingVaultKey = Boolean(entry.inheritedGrant?.wrappedSharedDek);
+    // The inherited rule belongs to a folder or workspace above, so a change here is a new rule on this item.
     await onUpsertUserAccess({
       target,
       email: entry.granteeEmailNormalized,
-      displayName: entry.granteeDisplayName,
       role: nextRole,
       expiryPreset: "never",
-      reuseExistingWrappedDek: hasExistingVaultKey,
-      sharePassphrase:
-        isVaultActive && nextRole !== "deny" && !hasExistingVaultKey
-          ? invitePassphrase
-          : undefined,
-      existingGranteeUid: entry.granteeUid,
     });
   };
 
@@ -278,15 +219,6 @@ export function ContextualShareDialog({
                     <span aria-hidden="true">·</span>
                     <span className="truncate max-w-[180px]">
                       {target.containerName}
-                    </span>
-                  </>
-                )}
-                {isVaultActive && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 text-primary font-medium">
-                      <Lock className="h-3 w-3" />
-                      رمزنگاری گاوصندوق فعال
                     </span>
                   </>
                 )}
@@ -342,12 +274,12 @@ export function ContextualShareDialog({
           <div className="p-5 space-y-5">
             <form onSubmit={handleSubmitInvite} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                <div className="sm:col-span-5 space-y-1">
+                <div className="sm:col-span-6 space-y-1">
                   <label
                     htmlFor="share-user-email"
                     className="text-[11px] font-medium text-muted-foreground"
                   >
-                    ایمیل کاربر (حساب گوگل)
+                    ایمیل حساب کاربر
                   </label>
                   <Input
                     id="share-user-email"
@@ -361,22 +293,6 @@ export function ContextualShareDialog({
                   />
                 </div>
                 <div className="sm:col-span-3 space-y-1">
-                  <label
-                    htmlFor="share-user-name"
-                    className="text-[11px] font-medium text-muted-foreground"
-                  >
-                    نام نمایشی (اختیاری)
-                  </label>
-                  <Input
-                    id="share-user-name"
-                    type="text"
-                    value={displayNameInput}
-                    onChange={(e) => setDisplayNameInput(e.target.value)}
-                    placeholder="سارا احمدی"
-                    className="h-9 text-xs"
-                  />
-                </div>
-                <div className="sm:col-span-2 space-y-1">
                   <label
                     htmlFor="share-user-role"
                     className="text-[11px] font-medium text-muted-foreground"
@@ -398,7 +314,7 @@ export function ContextualShareDialog({
                     )}
                   </select>
                 </div>
-                <div className="sm:col-span-2 space-y-1">
+                <div className="sm:col-span-3 space-y-1">
                   <label
                     htmlFor="share-user-expiry"
                     className="text-[11px] font-medium text-muted-foreground"
@@ -423,60 +339,6 @@ export function ContextualShareDialog({
                   </select>
                 </div>
               </div>
-
-              {isVaultActive && roleInput !== "deny" && (
-                <div className="rounded-xl border border-border bg-muted/35 p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                      <KeyRound className="h-3.5 w-3.5 text-primary" />
-                      <span>عبارت عبور اشتراکی گاوصندوق (برای بازگشایی کلید)</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-[11px]"
-                        onClick={() =>
-                          setInvitePassphrase(generateRandomSharePassphrase())
-                        }
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                        <span>رمز تازه</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-[11px]"
-                        onClick={() =>
-                          void handleCopyText(invitePassphrase, "passphrase")
-                        }
-                      >
-                        {copiedPassphrase ? (
-                          <Check className="h-3 w-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        <span>کپی</span>
-                      </Button>
-                    </div>
-                  </div>
-                  <Input
-                    aria-label="عبارت عبور اشتراکی گاوصندوق"
-                    dir="ltr"
-                    value={invitePassphrase}
-                    onChange={(e) => setInvitePassphrase(e.target.value)}
-                    placeholder="حداقل ۶ کاراکتر"
-                    className="h-8 font-mono text-xs text-left bg-background"
-                  />
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    کلید رمزنگاری این منبع در مرورگر شما با این عبارت عبور بسته‌بندی
-                    می‌شود. این کد را از کانال امن (مثل پیام‌رسان) در اختیار همکار
-                    قرار دهید.
-                  </p>
-                </div>
-              )}
 
               <div className="flex items-center justify-between gap-3 pt-1">
                 <p className="text-[11px] text-muted-foreground">
@@ -512,13 +374,13 @@ export function ContextualShareDialog({
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-foreground truncate">
-                      {ownerName} (شما)
+                      {owner.name}
                     </p>
                     <p
                       dir="ltr"
                       className="text-[11px] text-muted-foreground font-mono truncate text-right"
                     >
-                      {ownerEmail}
+                      {owner.email}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 text-xs">
@@ -559,7 +421,7 @@ export function ContextualShareDialog({
                             {isDenied && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-destructive shrink-0">
                                 <ShieldAlert className="h-3 w-3" />
-                                مسدود در این سطح
+                                مسدود
                               </span>
                             )}
                           </div>
@@ -573,8 +435,10 @@ export function ContextualShareDialog({
                                 ? `ارث‌بری از «${entry.inheritedFromLabel ?? target.containerName}»`
                                 : entry.provenance === "overridden"
                                   ? "استثنای اختصاصی این سطح"
-                                  : entry.provenance === "denied"
-                                    ? "محدودشده (قطع ارث‌بری)"
+                                  : entry.deniedFromAbove
+                                    ? `بسته‌شده در «${entry.inheritedFromLabel ?? target.containerName}»؛ فقط همان‌جا باز می‌شود`
+                                    : isDenied
+                                    ? "بسته‌شده در همین سطح"
                                     : "دسترسی مستقیم"}
                             </span>
                             <span aria-hidden="true">·</span>
@@ -593,7 +457,7 @@ export function ContextualShareDialog({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <select
                             aria-label={`تغییر نقش ${entry.granteeDisplayName}`}
-                            disabled={isBusy}
+                            disabled={isBusy || entry.deniedFromAbove}
                             value={currentSelectValue}
                             onChange={(e) =>
                               void handleEntryRoleChange(
@@ -631,7 +495,7 @@ export function ContextualShareDialog({
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           ) : (
-                            isSubResource && (
+                            isSubResource && !isDenied && (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -718,55 +582,34 @@ export function ContextualShareDialog({
                     <option value="1">یک‌بار مصرف (۱ نفر)</option>
                     <option value="5">حداکثر ۵ نفر</option>
                     <option value="25">حداکثر ۲۵ نفر</option>
-                    <option value="unlimited">نامحدود تا زمان انقضا</option>
+                    <option value="100">حداکثر ۱۰۰ نفر</option>
                   </select>
                 </div>
               </div>
 
-              {isVaultActive && (
-                <div className="rounded-xl border border-border bg-muted/35 p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                      <Lock className="h-3.5 w-3.5 text-primary" />
-                      حالت انتقال کلید گاوصندوق
-                    </span>
-                    <div className="flex items-center gap-2 text-xs">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="vault-link-mode"
-                          checked={linkVaultMode === "link_key"}
-                          onChange={() => setLinkVaultMode("link_key")}
-                        />
-                        <span>کلید امن درون لینک (#k)</span>
-                      </label>
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="vault-link-mode"
-                          checked={linkVaultMode === "passphrase"}
-                          onChange={() => setLinkVaultMode("passphrase")}
-                        />
-                        <span>عبارت عبور جداگانه</span>
-                      </label>
-                    </div>
-                  </div>
-                  {linkVaultMode === "passphrase" && (
-                    <Input
-                      aria-label="عبارت عبور لینک اشتراک‌گذاری"
-                      dir="ltr"
-                      value={linkPassphrase}
-                      onChange={(e) => setLinkPassphrase(e.target.value)}
-                      placeholder="عبارت عبور جداگانه"
-                      className="h-8 font-mono text-xs text-left bg-background"
-                    />
-                  )}
-                </div>
-              )}
+              <div className="space-y-1">
+                <label htmlFor="link-password" className="text-[11px] font-medium text-muted-foreground">
+                  گذرواژه لینک (اختیاری)
+                </label>
+                <Input
+                  id="link-password"
+                  type="text"
+                  dir="ltr"
+                  autoComplete="off"
+                  minLength={6}
+                  maxLength={128}
+                  value={linkPassword}
+                  onChange={(e) => setLinkPassword(e.target.value)}
+                  className="h-9 text-xs text-left"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  دریافت‌کننده هنگام فعال‌سازی باید همین گذرواژه را وارد کند. آن را از راهی جدا از لینک بفرستید.
+                </p>
+              </div>
 
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[11px] text-muted-foreground">
-                  توکن لینک به‌صورت هش‌شده ذخیره می‌شود و هر زمان قابل لغو فوری است.
+                  مهلت و لغو لینک فقط جلوی فعال‌سازی تازه را می‌گیرد. دسترسی کسی که لینک را فعال کرده است از فهرست افراد لغو می‌شود.
                 </p>
                 <Button
                   type="submit"
@@ -845,10 +688,11 @@ export function ContextualShareDialog({
                             <span className="text-muted-foreground persian-nums">
                               استفاده:{" "}
                               {toPersianDigits(link.usedCount)}
-                              {link.maxUses !== null
-                                ? ` از ${toPersianDigits(link.maxUses)}`
-                                : " (نامحدود)"}
+                              {` از ${toPersianDigits(link.maxUses)}`}
                             </span>
+                            {link.hasPassword && (
+                              <span className="text-muted-foreground">· دارای گذرواژه</span>
+                            )}
                             <span aria-hidden="true" className="text-muted-foreground">
                               ·
                             </span>

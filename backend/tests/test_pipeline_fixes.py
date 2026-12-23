@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import unittest
+import unittest.mock
 from decimal import Decimal
 
 from qdrant_store.filters import SearchScopeFilter, build_filter_spec
@@ -40,6 +41,7 @@ from security_guard.ssrf import validate_safe_http_url
 
 
 class SecurityGuardFixesTest(unittest.TestCase):
+    @unittest.mock.patch.dict(os.environ, {"ALLOW_PRIVATE_NETWORK_ENDPOINTS": "false"})
     def test_ssrf_blocks_ipv4_mapped_ipv6_private_and_metadata(self) -> None:
         res_meta = asyncio.run(validate_safe_http_url("http://[::ffff:169.254.169.254]/latest"))
         self.assertFalse(res_meta.valid)
@@ -129,9 +131,9 @@ class PersianNlpAndPlannerFixesTest(unittest.TestCase):
         self.assertEqual(set(markers["jalali_years"]), {1399, 1401, 1403})
 
     def test_expand_token_variants_preserves_original_first_and_sparse_weight(self) -> None:
-        variants = expand_token_variants("مي‌شود")
-        self.assertEqual(variants[0], "مي‌شود")
-        vec = encode_sparse_query("مي‌شود")
+        variants = expand_token_variants("آيين‌نامه")
+        self.assertEqual(variants[0], "آيين‌نامه")
+        vec = encode_sparse_query("آيين‌نامه")
         self.assertGreater(len(vec.indices), 0)
         self.assertGreater(max(vec.values), min(vec.values))
 

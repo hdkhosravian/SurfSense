@@ -1,4 +1,4 @@
-"""Persistent user settings (all 5 model slots) and dynamic egress allowlist rules with server ceiling."""
+"""A person's saved settings: the answer model, preferences and the hosts that the server may call for them."""
 
 from __future__ import annotations
 
@@ -7,57 +7,39 @@ import re
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
+from access_control.workspace_guard import require_workspace_read_access
 from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
 from db.rls import tenant_session
-from db.schema import EgressHostRuleRow, UserSettingsRow
+from db.schema import EgressHostRuleRow, UserConnectionRow, UserSettingsRow
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text, validate_safe_id
+from settings_store.effective_models import describe_effective_models
+from settings_store.egress_rules import default_egress_rules
+from settings_store.model_resolution import GEMINI_CHOICE, resolve_model_config
 from vault.router import append_hash_chained_audit
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
-DEFAULT_MODELS_BY_SLOT: dict[str, str] = {
-    "text_gen": "qwen2.5:14b-instruct",
-    "vision_ocr": "qwen2.5vl:7b",
-    "transcription": "whisper-large-v3-turbo",
-    "embeddings": "qwen3-embedding:0.6b",
-    "reranker": "bge-reranker-v2-m3",
-}
-
-DEFAULT_EGRESS_SEEDS: tuple[tuple[str, str, str, bool], ...] = (
-    ("localhost", "مدل‌های محلی Ollama / vLLM", "local_llm", True),
-    ("127.0.0.1", "سرویس محلی Loopback", "local_llm", True),
-    ("generativelanguage.googleapis.com", "درگاه مدل Gemini (در حالت آنلاین)", "cloud_llm", False),
-)
+# The helper, vision and rerank models are saved inside ragConfig, and the embedding model with its index.
+_ANSWER_SLOT = "text_gen"
 
 _HOST_PATTERN = re.compile(r"^(\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$|^(\d{1,3}\.){3}\d{1,3}$")
 
 
-class UpdateModelsBody(ApiModel):
-    selected_models_by_slot: dict[str, str]
-    model_endpoints: dict[str, str] = Field(default_factory=dict)
-    preferences: dict[str, Any] = Field(default_factory=dict)
-
-
 class UpdateSettingsBody(ApiModel):
-    selected_models_by_slot: dict[str, str] | None = None
-    model_endpoints: dict[str, str] | None = None
-    preferences: dict[str, Any] | None = None
+    # The endpoint is a saved connection's id, "gemini" or a server address.
+    selected_models_by_slot: dict[Literal["text_gen"], str] | None = None
+    model_endpoints: dict[Literal["text_gen"], str] | None = None
     rag_config: dict[str, Any] | None = None
     air_gapped: bool | None = None
-    searx_url: str | None = None
-    office_support_enabled: bool | None = None
-    reduce_motion: bool | None = None
-    locale: str | None = None
-    theme: str | None = None
-    density: str | None = None
-    auto_citation_check: bool | None = None
-    active_embedding_index_id: str | None = None
+    searx_url: str | None = Field(default=None, max_length=500)
+    reduce_motion: Literal["system", "on", "off"] | None = None
 
 
 class CreateEgressHostBody(ApiModel):
@@ -100,68 +82,59 @@ def _serialize_egress(row: EgressHostRuleRow) -> dict[str, Any]:
     }
 
 
-async def load_user_active_egress_hosts(session: Any, owner_id: str) -> set[str]:
-    """Return enabled egress host patterns configured by this tenant."""
-    rows = (
-        await session.execute(
-            select(EgressHostRuleRow.host).where(
-                EgressHostRuleRow.owner_id == owner_id,
-                EgressHostRuleRow.enabled.is_(True),
-            )
-        )
-    ).all()
-    return {str(r[0]).lower() for r in rows if r[0]}
-
-
 async def _ensure_egress_seeded(session: Any, owner_id: str) -> list[EgressHostRuleRow]:
     rows = (
         await session.execute(
             select(EgressHostRuleRow)
             .where(EgressHostRuleRow.owner_id == owner_id)
-            .order_by(EgressHostRuleRow.created_at.asc())
+            .order_by(EgressHostRuleRow.created_at, EgressHostRuleRow.id)
         )
     ).scalars().all()
     if rows:
         return list(rows)
     seeded: list[EgressHostRuleRow] = []
-    for host, label, category, enabled in DEFAULT_EGRESS_SEEDS:
-        r = EgressHostRuleRow(
-            id=f"egr_{uuid.uuid4().hex[:14]}",
-            owner_id=owner_id,
-            host=host,
-            label=label,
-            category=category,
-            enabled=enabled,
-        )
+    for rule in default_egress_rules():
+        r = EgressHostRuleRow(id=f"egr_{uuid.uuid4().hex[:14]}", owner_id=owner_id, **rule)
         session.add(r)
         seeded.append(r)
     await session.flush()
     return seeded
 
 
+def _saved_motion(value: Any) -> str:
+    # It used to be stored as a boolean.
+    return {True: "on", False: "off"}.get(value, value) if value in (True, False, "on", "off") else "system"
+
+
 def _build_settings_response(
     row: UserSettingsRow,
     egress_rows: list[EgressHostRuleRow],
 ) -> dict[str, Any]:
-    merged_slots = {**DEFAULT_MODELS_BY_SLOT, **(row.selected_models_by_slot or {})}
     prefs = dict(row.preferences or {})
-    ceiling = _server_egress_ceiling()
-    egress_payload = [_serialize_egress(r) for r in egress_rows]
-    settings_obj: dict[str, Any] = {
-        **prefs,
-        "selectedModelsBySlot": merged_slots,
-        "modelEndpoints": row.model_endpoints or {},
-        "preferences": prefs,
-    }
+    endpoint = (row.model_endpoints or {}).get(_ANSWER_SLOT) or ""
+    # A name without a server was saved by an older version and selects nothing.
+    model_id = (row.selected_models_by_slot or {}).get(_ANSWER_SLOT) if endpoint else ""
     return {
-        "settings": settings_obj,
-        "selectedModelsBySlot": merged_slots,
-        "modelEndpoints": row.model_endpoints or {},
-        "preferences": prefs,
-        "egressHosts": egress_payload,
-        "serverCeilingHosts": ceiling,
-        "serverEnforcedEgressCeiling": ceiling,
+        "settings": {
+            "selectedModelsBySlot": {_ANSWER_SLOT: model_id or ""},
+            "modelEndpoints": {_ANSWER_SLOT: endpoint},
+            "airGapped": prefs.get("airGapped") is not False,
+            "searxUrl": prefs.get("searxUrl") or "",
+            "reduceMotion": _saved_motion(prefs.get("reduceMotion")),
+            "ragConfig": prefs.get("ragConfig"),
+        },
+        "egressHosts": [_serialize_egress(r) for r in egress_rows],
+        "serverCeilingHosts": _server_egress_ceiling(),
     }
+
+
+async def load_or_create_settings(session: Any, uid: str) -> UserSettingsRow:
+    row = await session.get(UserSettingsRow, uid)
+    if row is None:
+        # Two first requests can arrive together.
+        await session.execute(insert(UserSettingsRow).values(owner_id=uid).on_conflict_do_nothing())
+        row = await session.get(UserSettingsRow, uid)
+    return row
 
 
 @router.get("")
@@ -171,18 +144,9 @@ async def get_settings(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     async with tenant_session(pool.session_factory, user.uid) as session:
-        row = await session.get(UserSettingsRow, user.uid)
-        if row is None:
-            row = UserSettingsRow(
-                owner_id=user.uid,
-                selected_models_by_slot=dict(DEFAULT_MODELS_BY_SLOT),
-                model_endpoints={},
-                preferences={},
-            )
-            session.add(row)
-            await session.flush()
+        row = await load_or_create_settings(session, user.uid)
         egress_rows = await _ensure_egress_seeded(session, user.uid)
         return _build_settings_response(row, egress_rows)
 
@@ -195,110 +159,78 @@ async def update_settings(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    allowed_slots = set(DEFAULT_MODELS_BY_SLOT.keys())
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     async with tenant_session(pool.session_factory, user.uid) as session:
-        row = await session.get(UserSettingsRow, user.uid)
-        if row is None:
-            row = UserSettingsRow(
-                owner_id=user.uid,
-                selected_models_by_slot=dict(DEFAULT_MODELS_BY_SLOT),
-                model_endpoints={},
-                preferences={},
-            )
-            session.add(row)
+        row = await load_or_create_settings(session, user.uid)
+        await session.refresh(row, with_for_update=True)
+        audited: dict[str, Any] = {}
 
-        if body.selected_models_by_slot is not None:
-            clean_slots = {**DEFAULT_MODELS_BY_SLOT, **(row.selected_models_by_slot or {})}
-            for k, v in body.selected_models_by_slot.items():
-                if k in allowed_slots and isinstance(v, str) and v.strip():
-                    clean_slots[k] = sanitize_bounded_text(v, 180)
-            row.selected_models_by_slot = clean_slots
-
-        if body.model_endpoints is not None:
-            clean_endpoints = {
-                k: sanitize_bounded_text(v, 500)
-                for k, v in body.model_endpoints.items()
-                if k in allowed_slots and isinstance(v, str)
-            }
-            row.model_endpoints = {**(row.model_endpoints or {}), **clean_endpoints}
+        if body.selected_models_by_slot is not None or body.model_endpoints is not None:
+            models = {**(row.selected_models_by_slot or {}), **(body.selected_models_by_slot or {})}
+            endpoints = {**(row.model_endpoints or {}), **(body.model_endpoints or {})}
+            model_id = sanitize_bounded_text(models.get(_ANSWER_SLOT) or "", 180)
+            endpoint = sanitize_bounded_text(endpoints.get(_ANSWER_SLOT) or "", 500)
+            await _require_usable_endpoint(session, user.uid, endpoint)
+            row.selected_models_by_slot = {_ANSWER_SLOT: model_id}
+            row.model_endpoints = {_ANSWER_SLOT: endpoint}
+            audited["answerModel"] = model_id
 
         prefs = dict(row.preferences or {})
-        if body.preferences:
-            prefs.update(body.preferences)
         if body.rag_config is not None:
             prefs["ragConfig"] = body.rag_config
         if body.air_gapped is not None:
-            prefs["airGapped"] = body.air_gapped
+            prefs["airGapped"] = audited["airGapped"] = body.air_gapped
         if body.searx_url is not None:
             prefs["searxUrl"] = sanitize_bounded_text(body.searx_url, 500)
-        if body.office_support_enabled is not None:
-            prefs["officeSupportEnabled"] = body.office_support_enabled
         if body.reduce_motion is not None:
             prefs["reduceMotion"] = body.reduce_motion
-        if body.locale is not None:
-            prefs["locale"] = sanitize_bounded_text(body.locale, 16)
-        if body.theme is not None:
-            prefs["theme"] = sanitize_bounded_text(body.theme, 32)
-        if body.density is not None:
-            prefs["density"] = sanitize_bounded_text(body.density, 32)
-        if body.auto_citation_check is not None:
-            prefs["autoCitationCheck"] = body.auto_citation_check
-        if body.active_embedding_index_id is not None:
-            prefs["activeEmbeddingIndexId"] = sanitize_bounded_text(body.active_embedding_index_id, 128)
         row.preferences = prefs
 
         await session.flush()
+        if audited:
+            await append_hash_chained_audit(
+                session,
+                owner_id=user.uid,
+                actor_uid=user.uid,
+                workspace_id=None,
+                action="settings.updated",
+                severity="info",
+                details=audited,
+            )
         egress_rows = await _ensure_egress_seeded(session, user.uid)
         return {"saved": True, **_build_settings_response(row, egress_rows)}
 
 
-@router.put("/models")
-async def update_models(
-    body: UpdateModelsBody,
+async def _require_usable_endpoint(session: Any, uid: str, endpoint: str) -> None:
+    if not endpoint or endpoint == GEMINI_CHOICE or endpoint.startswith(("http://", "https://")):
+        return
+    connection = await session.get(UserConnectionRow, endpoint)
+    if connection is None or connection.owner_id != uid:
+        raise HTTPException(status_code=400, detail="اتصال انتخاب‌شده برای این مدل پیدا نشد.")
+
+
+@router.get("/effective-models")
+async def get_effective_models(
     request: Request,
+    workspace_id: str | None = Query(default=None, alias="workspaceId"),
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
+    """The model that each feature would call now, in a workspace or in the caller's own library."""
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
-    allowed_slots = set(DEFAULT_MODELS_BY_SLOT.keys())
-    clean_slots: dict[str, str] = dict(DEFAULT_MODELS_BY_SLOT)
-    for k, v in body.selected_models_by_slot.items():
-        if k in allowed_slots and isinstance(v, str) and v.strip():
-            clean_slots[k] = sanitize_bounded_text(v, 180)
-    clean_endpoints = {
-        k: sanitize_bounded_text(v, 500)
-        for k, v in body.model_endpoints.items()
-        if k in allowed_slots and isinstance(v, str)
-    }
-
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     async with tenant_session(pool.session_factory, user.uid) as session:
-        row = await session.get(UserSettingsRow, user.uid)
-        if row is None:
-            row = UserSettingsRow(
-                owner_id=user.uid,
-                selected_models_by_slot=clean_slots,
-                model_endpoints=clean_endpoints,
-                preferences=body.preferences,
+        workspace = None
+        if workspace_id:
+            workspace, _, _ = await require_workspace_read_access(
+                session, validate_safe_id(workspace_id, "workspace_id"), user.uid
             )
-            session.add(row)
-        else:
-            row.selected_models_by_slot = clean_slots
-            if clean_endpoints:
-                row.model_endpoints = {**(row.model_endpoints or {}), **clean_endpoints}
-            if body.preferences:
-                row.preferences = {**(row.preferences or {}), **body.preferences}
-        await append_hash_chained_audit(
-            session,
-            owner_id=user.uid,
-            actor_uid=user.uid,
-            workspace_id=None,
-            action="settings.models.updated",
-            severity="info",
-            details={"slots": clean_slots},
-        )
-    return {"saved": True, "selectedModelsBySlot": clean_slots, "modelEndpoints": clean_endpoints}
+        owner_id = workspace.owner_id if workspace is not None else user.uid
+        resolved = await resolve_model_config(session, owner_id=owner_id, workspace=workspace)
+    return {
+        "airGapped": resolved.air_gapped,
+        "models": await describe_effective_models(resolved, show_addresses=owner_id == user.uid),
+    }
 
 
 @router.get("/egress-hosts")
@@ -308,7 +240,7 @@ async def list_egress_hosts(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     async with tenant_session(pool.session_factory, user.uid) as session:
         rows = await _ensure_egress_seeded(session, user.uid)
         ceiling = _server_egress_ceiling()
@@ -327,7 +259,7 @@ async def create_egress_host(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     raw_host = (body.host or body.host_pattern or "").strip().lower().rstrip(".")
     if not raw_host or not _HOST_PATTERN.match(raw_host):
         raise HTTPException(status_code=400, detail="فرمت دامنه یا نشانی میزبان معتبر نیست.")
@@ -338,6 +270,14 @@ async def create_egress_host(
     resolved_enabled = body.enabled if body.enabled is not None else (True if body.allowed is None else body.allowed)
 
     async with tenant_session(pool.session_factory, user.uid) as session:
+        # One rule off and a copy of it on would leave the host allowed.
+        twin = select(EgressHostRuleRow.id).where(
+            EgressHostRuleRow.owner_id == user.uid,
+            EgressHostRuleRow.host == raw_host,
+            EgressHostRuleRow.category == body.category,
+        )
+        if (await session.execute(twin)).first():
+            raise HTTPException(status_code=409, detail="برای این میزبان و این کاربرد قبلاً قانونی ثبت شده است.")
         row = EgressHostRuleRow(
             id=f"egr_{uuid.uuid4().hex[:14]}",
             owner_id=user.uid,
@@ -361,7 +301,7 @@ async def create_egress_host(
             await session.execute(
                 select(EgressHostRuleRow)
                 .where(EgressHostRuleRow.owner_id == user.uid)
-                .order_by(EgressHostRuleRow.created_at.asc())
+                .order_by(EgressHostRuleRow.created_at, EgressHostRuleRow.id)
             )
         ).scalars().all()
         return {
@@ -379,7 +319,7 @@ async def update_egress_host(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     rid = validate_safe_id(rule_id, "rule_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(EgressHostRuleRow, rid)
@@ -407,7 +347,7 @@ async def update_egress_host(
             await session.execute(
                 select(EgressHostRuleRow)
                 .where(EgressHostRuleRow.owner_id == user.uid)
-                .order_by(EgressHostRuleRow.created_at.asc())
+                .order_by(EgressHostRuleRow.created_at, EgressHostRuleRow.id)
             )
         ).scalars().all()
         return {
@@ -424,7 +364,7 @@ async def delete_egress_host(
 ) -> dict[str, Any]:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     rid = validate_safe_id(rule_id, "rule_id")
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(EgressHostRuleRow, rid)
@@ -446,7 +386,7 @@ async def delete_egress_host(
             await session.execute(
                 select(EgressHostRuleRow)
                 .where(EgressHostRuleRow.owner_id == user.uid)
-                .order_by(EgressHostRuleRow.created_at.asc())
+                .order_by(EgressHostRuleRow.created_at, EgressHostRuleRow.id)
             )
         ).scalars().all()
         return {

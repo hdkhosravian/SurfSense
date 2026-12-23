@@ -107,6 +107,8 @@ def build_base_variables(
         "safety_notice": str(profile.get("safetyNotice") or ""),
         "active_rules": rules_lines,
         "language": ctx.language or "فارسی",
+        # The atelier names the output it makes; a preview of the prompt shows this.
+        "artifact_label": "خروجی کارگاه",
     }
 
     if runtime_vars:

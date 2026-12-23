@@ -2,12 +2,30 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
 MAX_FOLDER_DEPTH = 6
 MAX_FOLDERS_PER_WORKSPACE = 100
 SYSTEM_MAX_SINGLE_FILE_MB = 50
+
+_FOLDER_ID = re.compile(r"[A-Za-z0-9_\-]{1,128}")
+# File extensions under the name the interface and the folder policies use. Rows keep the
+# extension itself, because the parsers need it.
+_FORMAT_BY_EXTENSION = {
+    **{ext: "markdown" for ext in ("md", "txt", "json", "yaml", "yml", "xml", "log", "tsv")},
+    **{ext: "image" for ext in ("png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff")},
+    **{ext: "audio" for ext in ("mp3", "wav", "m4a", "ogg")},
+    **{"doc": "docx", "xls": "xlsx", "ppt": "pptx", "html": "web", "htm": "web"},
+}
+_FORMATS = {"pdf", "docx", "xlsx", "pptx", "csv", "epub", "note", "web", *_FORMAT_BY_EXTENSION.values()}
+
+
+def canonical_format(fmt: str | None) -> str:
+    """Return the interface's name for a stored format or file extension."""
+    key = (fmt or "").strip().lower()
+    return key if key in _FORMATS else _FORMAT_BY_EXTENSION.get(key, "markdown")
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +95,33 @@ def folder_ancestors(folders: list[dict[str, Any]], folder_id: str | None) -> tu
     ancestors = [str(node["id"]) for node in reversed(chain[:-1])]
     names = [str(node.get("name") or node["id"]) for node in chain]
     return ancestors, (" / ".join(names) if names else None)
+
+
+def folder_tree_error(folders: list[Any]) -> str | None:
+    """Return why a whole replacement folder list cannot be stored, or None when it is sound."""
+    if len(folders) > MAX_FOLDERS_PER_WORKSPACE:
+        return f"سقف مجاز تعداد پوشه‌ها ({MAX_FOLDERS_PER_WORKSPACE} پوشه) رعایت نشده است."
+    ids: set[str] = set()
+    for folder in folders:
+        if not isinstance(folder, dict) or not _FOLDER_ID.fullmatch(str(folder.get("id") or "")):
+            return "شناسه یکی از پوشه‌ها نامعتبر است."
+        if folder["id"] in ids:
+            return "شناسه پوشه تکراری است."
+        ids.add(folder["id"])
+        if not str(folder.get("name") or "").strip() or len(str(folder["name"])) > 120:
+            return "نام یکی از پوشه‌ها نامعتبر است."
+        if not isinstance(folder.get("policy") or {}, dict):
+            return "سیاست یکی از پوشه‌ها نامعتبر است."
+    for folder in folders:
+        chain = _folder_breadcrumbs(folders, folder["id"])
+        top_parent = _parent_id(chain[0])
+        if top_parent in {f["id"] for f in chain}:
+            return "ساختار پوشه‌ها حلقه دارد."
+        if top_parent is not None:
+            return "پوشه والد یکی از پوشه‌ها وجود ندارد."
+        if len(chain) > MAX_FOLDER_DEPTH:
+            return f"حداکثر عمق مجاز پوشه‌بندی ({MAX_FOLDER_DEPTH} سطح) رعایت نشده است."
+    return None
 
 
 def folder_depth(folders: list[dict[str, Any]], folder_id: str | None) -> int:
@@ -367,8 +412,10 @@ def evaluate_upload_policy(
             effective_policy=effective,
         )
 
-    norm_fmt = (fmt or "").strip().lower()
-    if effective.allowed_formats is not None and norm_fmt not in effective.allowed_formats:
+    norm_fmt = canonical_format(fmt)
+    if effective.allowed_formats is not None and norm_fmt not in {
+        canonical_format(allowed) for allowed in effective.allowed_formats
+    }:
         allowed_label = "، ".join(f.upper() for f in effective.allowed_formats) if effective.allowed_formats else "هیچ قالبی"
         return UploadPolicyDecision(
             allowed=False,

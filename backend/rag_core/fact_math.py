@@ -9,14 +9,22 @@ from typing import Any
 
 from rag_core.zero_norm import to_ascii_digits
 
-# Support optional negative sign or accounting parentheses while avoiding matching numbers inside words.
-_NUMBER_RE = re.compile(r"(?<![a-zA-Z0-9\u0600-\u06FF])(\(?[-−]?[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.]*-?\)?)(?![a-zA-Z])")
+# A number may carry a sign or accounting brackets, and must not sit inside a word. Only letters and digits
+# count as "inside a word": the Persian comma and other marks of the Arabic block do not. A hyphen after the
+# number belongs to it only when no digit follows, so the parts of a date or a range are not read as negative.
+_WORD_CHAR = "a-zA-Z0-9\u0621-\u064A\u0660-\u0669\u066E-\u06D3\u06F0-\u06F9"
+_NUMBER_RE = re.compile(
+    rf"(?<![{_WORD_CHAR}])(\(?[-−]?[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.]*(?:-(?![0-9۰-۹٠-٩]))?\)?)(?![a-zA-Z])"
+)
+# A full stop or comma that ends the sentence, not the number: "۱۲.۵." and "۱۰۰،".
+_TRAILING_MARK = re.compile(r"[.,٬٫]+(?=[-)]*$)")
 _CITATION_BRACKET_RE = re.compile(r"\[\s*[0-9۰-۹٠-٩]{1,3}\s*\]")
 
 # Column role guards preventing IDs, invoice numbers, and clinical reference ranges from being summed as financial facts.
 ID_COL_RE = re.compile(
-    r"^(?:ردیف|شماره(?:\s*(?:ردیف|فاکتور|سند|حساب|قرارداد|ملی|پرسنلی|پیگیری))?|کد(?:\s*(?:حساب|کالا|ملی|پستی|مشتری|پرسنلی))?|شناسه|"
-    r"row|no\.?|#|id|code|sku|serial|invoice\s*no\.?|account\s*(?:no|code)|ref(?:erence)?\s*id)$",
+    r"^(?:ردیف|(?:شماره|کد|شناسه|تلفن|موبایل|همراه|فکس|شبا|کارت|سریال)(?:[\s\u200c]+\S+){0,3}|کدپستی|کدملی|"
+    r"row|no\.?|#|id|code|sku|serial(?:\s*(?:no\.?|number))?|(?:invoice|account|card|phone|contract)\s*(?:no\.?|number|code)|"
+    r"phone|mobile|tel|fax|iban|ref(?:erence)?\s*id)$",
     re.IGNORECASE,
 )
 REF_RANGE_COL_RE = re.compile(
@@ -45,10 +53,10 @@ _INLINE_CURRENCY_RE: tuple[tuple[re.Pattern[str], str], ...] = (
 
 # Prose fact pattern: handles verbs, inequalities (<=, >=, <, >), Persian negative word ("منفی"), and direct metric+number+unit/percent phrases.
 _PROSE_FACT_RE = re.compile(
-    r"([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z0-9\u200c\s\-]{1,42}?)"
+    r"([\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z0-9\u200c \t\u00a0\-]{1,42}?)"
     r"\s*(?:(?:برابر(?:\s+با)?|معادل|مبلغ|به\s+میزان|حدود|کمتر\s+از|بیشتر\s+از|حداکثر|حداقل|<=|>=|≤|≥|<|>|:|=|was|is|of)\s*|\s+)"
     r"(منفی\s+)?"
-    r"(\(?[-−]?[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.]*-?\)?)"
+    r"(\(?[-−]?[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.]*(?:/[0-9۰-۹٠-٩]{1,3}(?=\s*(?:درصد|%|٪)))?-?\)?)"
     r"\s*(میلیارد|میلیون|هزار)?\s*(ریال|تومان|دلار|یورو|درهم|درصد|%|٪|mg/dL|mg/L|mmol/L|mmHg|kg|g|mL|U/L|USD|IRR|EUR)?",
     re.IGNORECASE,
 )
@@ -189,6 +197,9 @@ def parse_decimal_safe(raw: object) -> Decimal | None:
     if not s:
         return None
 
+    # "۱۲/۵ درصد" is a decimal written with a slash; without a percent sign it could be a date or a ratio.
+    s = re.sub(r"^([-−+]?\d+)/(\d{1,3})(?=\s*(?:%|٪|درصد))", r"\1.\2", s)
+
     # Reject ranges like "70 - 110" or "3.5-5.0" (clinical reference intervals) or dates "1403/05/12".
     if "/" in s or re.match(r"^\d[\d.,]*\s*[-–—~]\s*\d[\d.,]*$", s):
         return None
@@ -305,7 +316,8 @@ def extract_prose_facts(
         # Skip legal article numbers like "ماده 12" or "تبصره 2"
         if re.match(r"^(?:ماده|بند|تبصره|فصل|صفحه|جدول|قضیه|لم|Article|Section|Clause|Page|Table|Theorem)\b", metric, re.IGNORECASE):
             continue
-        val = parse_decimal_safe(raw_num)
+        # The pattern takes a slash only in front of a percent sign, where it is a decimal mark.
+        val = parse_decimal_safe(raw_num.replace("/", "."))
         if val is None:
             continue
         if neg_word and val > 0:
@@ -351,12 +363,11 @@ def extract_prose_facts(
     return out
 
 
-def _strip_scale_prefix(unit: str, currency: str) -> str:
+def base_unit(unit: str, currency: str) -> str:
     """Remove magnitude prefixes ('میلیون', 'میلیارد', 'هزار') when values are already normalized to base scale."""
-    cleaned = _SCALE_WORD_STRIP_RE.sub("", unit or "").strip()
-    if cleaned:
-        return cleaned
-    return {"IRR": "ریال", "IRT": "تومان", "USD": "دلار", "EUR": "یورو", "GBP": "پوند", "AED": "درهم"}.get(currency, "")
+    names = {"IRR": "ریال", "IRT": "تومان", "USD": "دلار", "EUR": "یورو", "GBP": "پوند", "AED": "درهم"}
+    cleaned = _SCALE_WORD_STRIP_RE.sub("", unit or "").strip() or currency
+    return names.get(cleaned, cleaned)
 
 
 def compute_fact_math(
@@ -388,7 +399,7 @@ def compute_fact_math(
         cur_k = fact.currency.strip()
         mixed_scale = len(scales_by_mc.get((metric_k, cur_k), set())) > 1
         eff_norm = use_normalized_scale or mixed_scale
-        unit_k = _strip_scale_prefix(fact.unit.strip(), cur_k) if eff_norm else fact.unit.strip()
+        unit_k = base_unit(fact.unit.strip(), cur_k) if eff_norm else fact.unit.strip()
         key = (metric_k, unit_k, cur_k, eff_norm)
         grouped.setdefault(key, []).append(fact)
 
@@ -523,15 +534,21 @@ def compute_fact_math(
     return results
 
 
-def _extract_numeric_tokens(text: str) -> list[str]:
-    """Extract numeric claims after stripping inline citation markers like [1] or [۲] so small legal/clinical integers are audited."""
-    cleaned = _CITATION_BRACKET_RE.sub(" ", text or "")
-    found: list[str] = []
+_LIST_NUMBER_RE = re.compile(r"(?m)^[ \t]*(?:[-*>][ \t]+)?[0-9۰-۹٠-٩]{1,3}[.)\-][ \t]+")
+
+
+def extract_numbers(text: str) -> list[tuple[Decimal, ...]]:
+    """Read each number after removing citation marks and list numbers.
+
+    "(25,000)" is a minus or plain brackets, and "۱۰-" is a minus or a clause number with a dash: keep both.
+    """
+    cleaned = _LIST_NUMBER_RE.sub(" ", _CITATION_BRACKET_RE.sub(" ", text or ""))
+    found: list[tuple[Decimal, ...]] = []
     for match in _NUMBER_RE.findall(cleaned):
+        match = _TRAILING_MARK.sub("", match)
         dec = parse_decimal_safe(match)
-        if dec is None:
-            continue
-        found.append(format_decimal_plain(dec))
+        if dec is not None:
+            found.append((dec, -dec) if match.startswith("(") or match.endswith("-") else (dec,))
     return found
 
 
@@ -548,7 +565,7 @@ def audit_numeric_grounding(
     math_results: list[MathResult] | None = None,
 ) -> NumericAuditResult:
     """Verify every quantitative claim matches evidence, scaled equivalents (هزار/میلیون/میلیارد), derived ratios, or deterministic math."""
-    answer_nums = _extract_numeric_tokens(answer_text)
+    answer_nums = extract_numbers(answer_text)
     if not answer_nums:
         return NumericAuditResult(
             passed=True,
@@ -568,12 +585,10 @@ def audit_numeric_grounding(
         "billion": Decimal("1000000000"),
     }
     for ev in evidence_texts:
-        for num_str in _extract_numeric_tokens(ev):
-            dec = parse_decimal_safe(num_str)
-            if dec is not None:
-                allowed.add(dec)
-                if len(base_evidence_nums) < 24 and dec not in base_evidence_nums:
-                    base_evidence_nums.append(dec)
+        for readings in extract_numbers(ev):
+            allowed.update(readings)
+            if len(base_evidence_nums) < 24 and readings[0] not in base_evidence_nums:
+                base_evidence_nums.append(readings[0])
         # Also allow scaled forms (e.g., "2,500 میلیارد" -> 2,500,000,000,000 and 2,500,000 میلیون).
         for raw_n, sc_word in _SCALED_EVIDENCE_RE.findall(ev or ""):
             dec = parse_decimal_safe(raw_n)
@@ -611,22 +626,27 @@ def audit_numeric_grounding(
             if abs(mr.result) >= Decimal("1000000000"):
                 allowed.add((mr.result / Decimal("1000000000")).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP))
 
-    ungrounded: list[str] = []
-    for num_str in answer_nums:
-        dec = parse_decimal_safe(num_str)
-        if dec is None:
-            continue
-        matched = any(
-            abs(dec - ref) <= max(Decimal("0.01"), abs(ref) * Decimal("0.0005"))
-            for ref in allowed
+    def grounded(readings: tuple[Decimal, ...] | list[Decimal]) -> bool:
+        return any(
+            abs(dec - ref) <= max(Decimal("0.01"), abs(ref) * Decimal("0.0005")) for dec in readings for ref in allowed
         )
-        if not matched:
-            ungrounded.append(num_str)
+
+    # An answer may shorten a long amount: «۴۸۰ میلیارد» for 480,000,000,000 in the document.
+    for raw_n, sc_word in _SCALED_EVIDENCE_RE.findall(answer_text):
+        dec = parse_decimal_safe(raw_n)
+        mult = scale_map.get(sc_word.lower())
+        if dec is not None and mult is not None and grounded([dec * mult]):
+            allowed.add(dec)
+
+    ungrounded: list[str] = []
+    for readings in answer_nums:
+        if not grounded(readings):
+            ungrounded.append(format_decimal_plain(readings[-1]))
 
     ratio = round((len(answer_nums) - len(ungrounded)) / len(answer_nums), 4)
     return NumericAuditResult(
         passed=len(ungrounded) == 0,
-        checked_numbers=tuple(answer_nums),
+        checked_numbers=tuple(format_decimal_plain(readings[-1]) for readings in answer_nums),
         ungrounded_numbers=tuple(ungrounded),
         grounded_ratio=ratio,
     )

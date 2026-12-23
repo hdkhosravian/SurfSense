@@ -1,6 +1,6 @@
 """Native PostgreSQL offline auth, auth_sessions, collaborator RBAC extensions, user_settings, egress_host_rules, job_packs, and mcp_servers.
 
-Revision ID: 0003_native_auth_rbac_settings_mcp
+Revision ID: 0003_native_auth
 Revises: 0002_fix_rls_and_indexes
 Create Date: 2026-12-18
 """
@@ -12,7 +12,7 @@ import re
 
 from alembic import op
 
-revision = "0003_native_auth_rbac_settings_mcp"
+revision = "0003_native_auth"
 down_revision = "0002_fix_rls_and_indexes"
 branch_labels = None
 depends_on = None
@@ -364,12 +364,12 @@ def upgrade() -> None:
 
     # 5. Create user_settings, egress_host_rules, job_packs, and mcp_servers tables with FORCE RLS.
     op.execute(
-        f"""
+        """
         CREATE TABLE IF NOT EXISTS user_settings (
             owner_id VARCHAR(128) PRIMARY KEY,
-            selected_models_by_slot JSONB NOT NULL DEFAULT '{{}}'::jsonb,
-            model_endpoints JSONB NOT NULL DEFAULT '{{}}'::jsonb,
-            preferences JSONB NOT NULL DEFAULT '{{}}'::jsonb,
+            selected_models_by_slot JSONB NOT NULL DEFAULT '{}'::jsonb,
+            model_endpoints JSONB NOT NULL DEFAULT '{}'::jsonb,
+            preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
 
@@ -393,7 +393,7 @@ def upgrade() -> None:
             version VARCHAR(32) NOT NULL DEFAULT '1.0.0',
             scope VARCHAR(32) NOT NULL DEFAULT 'redline',
             enabled BOOLEAN NOT NULL DEFAULT true,
-            manifest_json JSONB NOT NULL DEFAULT '{{}}'::jsonb,
+            manifest_json JSONB NOT NULL DEFAULT '{}'::jsonb,
             storage_key VARCHAR(512),
             created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()

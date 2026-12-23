@@ -9,7 +9,6 @@ from dataclasses import dataclass
 _PRESENTATION_FORM_RE = re.compile(r"[\uFB50-\uFDFF\uFE70-\uFEFF]")
 _PUA_GLYPH_RE = re.compile(r"[\uE000-\uF8FF]")
 _CID_ARTIFACT_RE = re.compile(r"\(cid:\d+\)", re.IGNORECASE)
-_PERSIAN_LETTER_RE = re.compile(r"[\u0621-\u06CC]")
 _ISOLATED_GLYPH_RE = re.compile(r"(?:^|\s)[\u0621-\u06CC](?:\s+[\u0621-\u06CC]){3,}(?:\s|$)")
 
 # Math/scientific symbols and broken multi-line equation patterns.
@@ -17,8 +16,8 @@ _MATH_SYMBOL_RE = re.compile(r"[∑∏∫∬∮√∂∇∞≈≠≤≥∈∉⊂
 _LATEX_CMD_RE = re.compile(r"\\(?:frac|sum|int|prod|sqrt|lim|begin|end|alpha|beta|gamma|theta|sigma|partial|nabla|infty)\b")
 _BROKEN_FORMULA_LINES_RE = re.compile(r"(?:^|\n)[a-zA-Z0-9∑∫√∂=+\-*/()]{1,4}\n[a-zA-Z0-9∑∫√∂=+\-*/()]{1,4}\n[a-zA-Z0-9∑∫√∂=+\-*/()]{1,4}(?:\n|$)")
 
-# Reversed Jalali years next to Persian date nouns (e.g., "سال 3041" instead of "سال 1403").
-_REVERSED_JALALI_RE = re.compile(r"(?:سال|تاریخ|مورخ|دوره)\s+[0-9۰-۹][0-9۰-۹][34۳۴][1۱]\b")
+# Reversed Jalali years next to Persian date nouns ("سال 3041" for "سال 1403"). A year that already starts with 13 or 14 is not reversed.
+_REVERSED_JALALI_RE = re.compile(r"(?:سال|تاریخ|مورخ|دوره)\s+(?![1۱][34۳۴])[0-9۰-۹][0-9۰-۹][34۳۴][1۱]\b")
 
 # Borderless tabular density: lines with >= 3 wide multi-space column gaps containing numbers.
 _BORDERLESS_TABLE_LINE_RE = re.compile(r"(?:\S+\s{3,}\S+){2,}")

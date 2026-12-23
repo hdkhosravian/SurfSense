@@ -1,4 +1,4 @@
-/** Authenticated AES-256-GCM ciphertext envelope persisted to Firestore or localStorage. */
+/** Authenticated AES-256-GCM ciphertext envelope. */
 export interface EncryptedEnvelope {
   v: 1;
   iv: string;
@@ -15,7 +15,7 @@ export interface WrappedWorkspaceDek {
   keyVersion: number;
 }
 
-/** Zero-knowledge keyring stored at /users/{uid}/vault/keyring (contains zero plaintext secrets). */
+/** Zero-knowledge keyring stored in `vault_keyrings` (contains zero plaintext secrets). */
 export interface VaultKeyringRecord {
   kdf: "PBKDF2-SHA256";
   iterations: number;
@@ -29,53 +29,41 @@ export interface VaultKeyringRecord {
   idleTimeoutMinutes: number;
 }
 
-export type VaultStatus = "uninitialized" | "locked" | "unlocked";
+/** `load_failed`: keys may exist on the server, so nothing may create or replace them. */
+export type VaultStatus = "uninitialized" | "load_failed" | "locked" | "unlocked";
 
-export type SecurityAuditEventType =
-  | "sign_in"
-  | "sign_out"
+/** Things that happen only in the browser. The server records the rest itself. */
+export type ClientAuditEventType =
   | "vault_setup"
   | "vault_unlock"
   | "vault_unlock_failed"
   | "vault_locked"
   | "passphrase_rotated"
   | "dek_rotated"
-  | "recovery_exported"
-  | "step_up_verified"
-  | "workspace_deleted"
-  | "local_cache_wiped"
-  | "global_folder_policy_changed"
-  | "global_file_uploaded"
-  | "global_file_trashed"
-  | "global_file_restored"
-  | "global_file_purged"
   | "global_dek_rotated"
-  | "workspace_global_toggle"
-  | "access_granted"
-  | "access_role_changed"
-  | "access_override_set"
-  | "access_revoked"
-  | "share_link_created"
-  | "share_link_redeemed"
-  | "share_link_revoked";
+  | "recovery_exported"
+  | "step_up_verified";
 
 export type SecurityAuditSeverity = "info" | "warning" | "critical";
 
 export interface SecurityAuditEvent {
   id: string;
+  seq: number;
   ownerId: string;
-  eventType: SecurityAuditEventType;
+  workspaceId: string | null;
+  actorUid: string;
+  /** `client.<ClientAuditEventType>` for the browser's own events. */
+  action: string;
   severity: SecurityAuditSeverity;
-  summary: string;
+  details: Record<string, unknown>;
   prevHash: string;
-  eventHash: string;
-  clientTimestampIso: string;
+  entryHash: string;
+  createdAt: string;
 }
 
 export interface AuditChainVerificationResult {
   valid: boolean;
   checkedCount: number;
-  brokenAtIndex?: number;
   brokenEventId?: string;
   reason?: string;
 }

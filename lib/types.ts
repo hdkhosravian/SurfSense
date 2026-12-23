@@ -289,6 +289,7 @@ export interface SourceDocument {
   originLabel?: string;
   contentSha256?: string;
   preventDelete?: boolean;
+  isDeleted?: boolean;
   deletedAt?: string;
   originalFolderId?: string | null;
   originalFolderPath?: string;
@@ -325,6 +326,11 @@ export interface SourceDocument {
   sensitivitySummary?: SensitivityFlag[];
   extractionStatus?: "complete" | "partial" | "fallback";
   supersedesDocId?: string;
+  isSuperseded?: boolean;
+  /** Lists carry the count only. The text and the chunks come with the details of one document. */
+  chunkCount?: number;
+  detailLoaded?: boolean;
+  rawText?: string;
   sections?: DocumentSection[];
   extractedTables?: ExtractedTable[];
   extractedFacts?: ExtractedFact[];
@@ -412,21 +418,7 @@ export interface CitationHit {
   parentDomains?: string[];
   boundDefinitions?: DefinedTermEntry[];
   sensitivityFlags?: SensitivityFlag[];
-}
-
-export type ResearchMode = "grounded" | "agentic";
-
-export type AgentStepStatus = "done" | "running" | "needs-approval" | "rejected";
-
-export interface AgentStep {
-  id: string;
-  toolName: string;
-  summary: string;
-  targetLabel?: string;
-  status: AgentStepStatus;
-}
-
-export type RagProfile = "fast" | "balanced" | "max_precision";
+}export type RagProfile = "fast" | "balanced" | "max_precision";
 
 export type QueryIntent =
   | "exact_lookup"
@@ -504,48 +496,35 @@ export interface NumericAuditReport {
   groundedCount: number;
   ungroundedIssues: NumericAuditIssue[];
 }
-
-export interface MultiHopTraceStep {
-  stepNumber: number;
-  label: string;
-  detail: string;
-  hitsCount?: number;
-}
-
 export interface ResearchMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   createdAt: string;
-  mode?: ResearchMode;
-  thinkingEnabled?: boolean;
   thinkingSummary?: string;
-  attachedImageName?: string;
-  attachedImageDataUrl?: string;
+  /** Only on this screen: the answer failed or was stopped, so it was not saved. */
+  failed?: boolean;
   mentionedDocIds?: string[];
   mentionedDocTitles?: string[];
   mentionedFolderIds?: string[];
   mentionedFolderPaths?: string[];
   citations?: CitationHit[];
-  agentSteps?: AgentStep[];
   engineLabel?: string;
   ragProfile?: RagProfile;
   queryPlan?: QueryPlanResult;
   abstained?: boolean;
   abstentionReason?: string;
-  mathComputations?: MathComputationResult[];
+  mathComputations?: Omit<MathComputationResult, "totalScanned" | "breakdown">[];
   numericAudit?: NumericAuditReport;
   numericWarning?: string;
   graphPaths?: string[];
   hopCount?: number;
-  multiHopTrace?: MultiHopTraceStep[];
 }
 
 export interface ResearchThread {
   id: string;
   title: string;
   updatedAt: string;
-  mode: ResearchMode;
   /** Optional per-chat override; undefined inherits workspace policy, false excludes Global Library in this thread. */
   includeGlobalLibrary?: boolean;
   messages: ResearchMessage[];
@@ -628,6 +607,8 @@ export interface StudioArtifact {
   createdAt: string;
   sourceCount: number;
   summary: string;
+  /** The model gave no usable reply, so this is only a list of extracts. */
+  fallbackUsed?: boolean;
   mindmap?: {
     root: string;
     branches: MindMapBranch[];
@@ -636,7 +617,6 @@ export interface StudioArtifact {
   quiz?: QuizQuestion[];
   podcast?: {
     duration: string;
-    voiceModel?: string;
     lines: PodcastLine[];
   };
   slides?: SlideItem[];
@@ -652,6 +632,8 @@ export type RedlineDecision = "pending" | "accepted" | "rejected";
 
 export interface RedlineClause {
   id: string;
+  /** The reviewed document. Sample data has none. */
+  documentId?: string;
   clauseNumber: string;
   heading: string;
   originalText: string;
@@ -688,43 +670,20 @@ export interface QuestionnaireRow {
 export interface JobPack {
   id: string;
   name: string;
-  kind: "word-clauses/1" | "workbook-rows/1";
+  /** Which work the rules apply to. */
+  scope: "redline" | "questionnaire" | "research" | "all";
   version: string;
   description: string;
-  installedAt: string;
-  builtIn?: boolean;
-  domainKey?: DomainKey;
+  enabled: boolean;
+  domainKey?: DomainKey | null;
   domains?: DomainKey[];
-}
-
-export type ModelSlot =
-  | "text_gen"
-  | "image_gen"
-  | "audio_gen"
-  | "speech_to_text"
-  | "embedder";
-
-export interface ModelOption {
-  id: string;
-  slot: ModelSlot;
-  name: string;
-  provider: "محلی (llama.cpp)" | "محلی (ONNX / Whisper)" | "دور (API امن)";
-  quantization: string;
-  ramRequirement: string;
-  contextWindow: string;
-  isLocal: boolean;
-  recommended?: boolean;
+  rules: string[];
 }
 
 export interface ApiConnection {
   id: string;
   name: string;
-  kind:
-    | "openai-compatible"
-    | "ollama"
-    | "chatgpt-subscription"
-    | "claude-plan"
-    | "gemini";
+  kind: "openai-compatible" | "ollama";
   baseUrl: string;
   status: "connected" | "untested" | "error";
   enabled: boolean;
@@ -735,17 +694,51 @@ export interface EgressHost {
   id: string;
   host: string;
   purpose: string;
+  category: EgressCategory;
   allowed: boolean;
 }
 
-export interface PluginServer {
+/** The kind of request that a network rule is about. */
+export type EgressCategory = "local_llm" | "cloud_llm" | "web_import" | "mcp" | "general";
+
+/** One row of the answer to "which model really does this work now?". */
+export interface EffectiveModel {
+  role: "answer" | "helper" | "vision" | "embedding" | "rerank";
+  provider: string;
+  modelId: string;
+  /** Empty for anyone but the owner. */
+  baseUrl: string;
+  /** Why a call would be refused now, or null. */
+  blockedReason: string | null;
+}
+
+/** An embedding index of the owner, as the server keeps it. */
+export interface EmbeddingIndex {
   id: string;
-  name: string;
-  description: string;
-  transport: string;
-  url?: string;
-  enabled: boolean;
-  verified: boolean;
+  label: string;
+  modelId: string;
+  runnerKind: EmbeddingRunnerKind;
+  baseUrl: string;
+  dimensions: number;
+  sendDimensionsParam: boolean;
+  queryPrefix: string;
+  documentPrefix: string;
+  cosineFloor: number;
+  status: "building" | "active" | "inactive" | "failed";
+  documentsDone: number;
+  documentsTotal: number;
+  error: string | null;
+  createdAt: string | null;
+}
+
+/** Result of the fixed code checks for Persian text. It does not measure the answers of a model. */
+export interface QualityReport {
+  id: string;
+  overallScore: number;
+  passed: boolean;
+  threshold: number;
+  sliceCount: number;
+  slices: Array<{ id: string; title: string; passed: boolean; score: number; details: string }>;
 }
 
 export type ReduceMotionMode = "system" | "on" | "off";
@@ -767,6 +760,10 @@ export interface WorkspaceRecord {
   domainProfile?: Partial<DomainProfileConfig>;
   promptConfig?: WorkspacePromptConfig;
   airGapped?: boolean;
+  accessRole?: string;
+  /** With the vault on, the server indexes this workspace only after an opt-in. */
+  vaultEnabled?: boolean;
+  vaultServerIndexingOptIn?: boolean;
   folders: FolderItem[];
   documents: SourceDocument[];
   scope: SourceScope;
@@ -852,51 +849,20 @@ export interface PersianRagConfig {
   privacyCloudGate?: PrivacyCloudGateMode;
 }
 
-export interface PersianTriageReport {
-  passed: boolean;
-  recommendedStrategy: "text_layer" | "docx_native" | "vlm_markdown";
-  score: number;
-  reasons: string[];
-  presentationFormsRatio: number;
-  replacementCharCount: number;
-  isolatedCharRatio: number;
-  hasMarkdownTable: boolean;
-}
-
-export type PersianEvalSliceId =
-  | "medical"
-  | "legal"
-  | "bidi_triage"
-  | "bilingual_tech"
-  | "colloquial_zwnj"
-  | "multi_turn"
-  | "distractor_needle"
-  | "exact_math"
-  | "abstention"
-  | "amendment_versioning";
-
-export interface PersianEvalSliceResult {
-  id: PersianEvalSliceId;
-  label: string;
-  casesTotal: number;
-  top1Hits: number;
-  top5Hits: number;
-  mrr: number;
-  scoreOutOf100: number;
-  notes: string;
-}
-
-export interface PersianEvalReport {
-  ranAt: string;
-  profile: RagProfile;
-  overallScore: number;
-  passedTarget80: boolean;
-  avgLatencyMs: number;
-  usedLiveLlm: boolean;
-  slices: PersianEvalSliceResult[];
-}
-
-export type NavSection =
+/** The search settings that the screen saves. A helper model that is left out keeps the server's own choice. */
+export type RagSettings = Pick<
+  PersianRagConfig,
+  "profile" | "topK" | "enableContextualChunking" | "enableNeighborExpansion"
+> &
+  Required<
+    Pick<
+      PersianRagConfig,
+      "parentMaxTokens" | "childMaxTokens" | "enableSemanticBoundarySplit" | "enableFullSchemaExtraction"
+    >
+  > &
+  Partial<Pick<PersianRagConfig, "utilityLlm" | "visionParseLlm">> & {
+    reranker?: Omit<RerankerConfig, "candidatePool">;
+  };export type NavSection =
   | "research"
   | "global-library"
   | "vault"

@@ -9,7 +9,7 @@ from qdrant_store.collections import (
 )
 from qdrant_store.filters import SearchScopeFilter, build_filter_spec
 from qdrant_store.point_id import deterministic_point_id
-from qdrant_store.protocol import HybridHit, SparseVectorData, VectorStore
+from qdrant_store.protocol import HybridHit, SparseVectorData
 from qdrant_store.settings import QdrantSettings
 
 __all__ = [
@@ -21,7 +21,6 @@ __all__ = [
     "SearchScopeFilter",
     "SparseVectorData",
     "TABLES_ALIAS",
-    "VectorStore",
     "build_filter_spec",
     "deterministic_point_id",
     "physical_collection_name",

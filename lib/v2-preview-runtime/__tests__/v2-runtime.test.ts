@@ -6,7 +6,9 @@ import { NextRequest } from "next/server";
 import { handlePreviewV2Request } from "../router";
 import { resetPreviewStateForTests } from "../store";
 
-const STATE_FILE = "/tmp/lenz-v2-preview-state.json";
+const STATE_FILE = `/tmp/lenz-preview-runtime-${process.pid}.json`;
+process.env.LENZ_PREVIEW_STATE_FILE = STATE_FILE;
+test.after(() => fs.rmSync(STATE_FILE, { force: true }));
 
 function makeReq(
   subPath: string,
@@ -128,7 +130,7 @@ test("V2 native auth lifecycle: bootstrap, login, rotating refresh cookie, reaut
     }),
     "/auth/reauth"
   );
-  assert.equal(badReauth.status, 401);
+  assert.equal(badReauth.status, 403);
 
   const okReauth = await handlePreviewV2Request(
     makeReq("/auth/reauth", {
@@ -155,7 +157,7 @@ test("V2 native auth lifecycle: bootstrap, login, rotating refresh cookie, reaut
   assert.equal(afterLogoutRefresh.status, 401);
 });
 
-test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validation, and MCP SSRF guard", async () => {
+test("V2 settings: answer model, egress allowlist ceiling, job pack ZIP validation, and MCP SSRF guard", async () => {
   try {
     fs.unlinkSync(STATE_FILE);
   } catch {
@@ -181,13 +183,8 @@ test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validat
       method: "PUT",
       token: accessToken,
       body: {
-        selectedModelsBySlot: {
-          text_gen: "gemma3-12b-local",
-          image_gen: "flux-schnell-local",
-          audio_gen: "kokoro-82m-local",
-          speech_to_text: "whisper-v3-turbo",
-          embedder: "bge-m3-embedder",
-        },
+        selectedModelsBySlot: { text_gen: "gemma3-12b-local" },
+        modelEndpoints: { text_gen: "conn-ollama" },
       },
     }),
     "/settings"
@@ -201,7 +198,37 @@ test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validat
   assert.equal(getSettings.status, 200);
   const settingsBody = await getSettings.json();
   assert.equal(settingsBody.settings.selectedModelsBySlot.text_gen, "gemma3-12b-local");
-  assert.equal(settingsBody.settings.selectedModelsBySlot.embedder, "bge-m3-embedder");
+  assert.equal(settingsBody.settings.modelEndpoints.text_gen, "conn-ollama");
+
+  const deadSlot = await handlePreviewV2Request(
+    makeReq("/settings", {
+      method: "PUT",
+      token: accessToken,
+      body: { selectedModelsBySlot: { image_gen: "flux-schnell-local" } },
+    }),
+    "/settings"
+  );
+  assert.equal(deadSlot.status, 422, "no model kind is accepted and then ignored");
+
+  const effective = await handlePreviewV2Request(
+    makeReq("/settings/effective-models", { token: accessToken }),
+    "/settings/effective-models"
+  );
+  const { models } = await effective.json();
+  assert.equal(models[0].modelId, "gemma3-12b-local");
+  assert.ok(models[0].blockedReason, "the preview must not claim that it calls a model");
+
+  const built = await handlePreviewV2Request(
+    makeReq("/ingestion/indexes/activate", {
+      method: "POST",
+      token: accessToken,
+      body: { label: "", modelId: "bge-m3", runnerKind: "openai_compatible", baseUrl: "http://127.0.0.1:11434/v1" },
+    }),
+    "/ingestion/indexes/activate"
+  );
+  assert.equal(built.status, 202);
+  const builtBody = await built.json();
+  assert.equal(builtBody.activeIndexId, builtBody.indexId);
 
   const badEgress = await handlePreviewV2Request(
     makeReq("/settings/egress-hosts", {
@@ -242,20 +269,10 @@ test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validat
     JSON.stringify({
       name: "پک بررسی NDA داخلی",
       version: "1.2.0",
-      kind: "word-clauses/1",
+      scope: "redline",
       description: "قوانین بررسی محرمانگی",
+      rules: ["حداکثر جریمه افشا باید مشخص باشد."],
     })
-  );
-  goodZip.file(
-    "rules.json",
-    JSON.stringify([
-      {
-        id: "nda-1",
-        title: "سقف جریمه افشا",
-        severity: "بالا",
-        guidance: "حداکثر جریمه باید مشخص باشد",
-      },
-    ])
   );
   const goodBuf = await goodZip.generateAsync({ type: "uint8array" });
   const goodForm = new FormData();
@@ -267,6 +284,7 @@ test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validat
   assert.equal(goodUpload.status, 201);
   const uploadedBody = await goodUpload.json();
   assert.equal(uploadedBody.jobPack.name, "پک بررسی NDA داخلی");
+  assert.deepEqual(uploadedBody.jobPack.rules, ["حداکثر جریمه افشا باید مشخص باشد."]);
 
   const badMcp = await handlePreviewV2Request(
     makeReq("/mcp/servers", {
@@ -282,12 +300,12 @@ test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validat
     makeReq("/settings/egress-hosts", {
       method: "POST",
       token: accessToken,
-      body: { host: "mcp.trusted.example", purpose: "MCP", allowed: true },
+      body: { host: "mcp.trusted.example", purpose: "MCP", category: "mcp", allowed: true },
     }),
     "/settings/egress-hosts"
   );
 
-  const okMcp = await handlePreviewV2Request(
+  const addMcp = () => handlePreviewV2Request(
     makeReq("/mcp/servers", {
       method: "POST",
       token: accessToken,
@@ -295,6 +313,12 @@ test("V2 settings: 5 model slots, egress allowlist ceiling, job pack ZIP validat
     }),
     "/mcp/servers"
   );
+  assert.equal((await addMcp()).status, 403, "the personal library starts offline");
+  await handlePreviewV2Request(
+    makeReq("/settings", { method: "PUT", token: accessToken, body: { airGapped: false } }),
+    "/settings"
+  );
+  const okMcp = await addMcp();
   assert.equal(okMcp.status, 201);
   const mcpBody = await okMcp.json();
   assert.equal(mcpBody.server.name, "Legal MCP");

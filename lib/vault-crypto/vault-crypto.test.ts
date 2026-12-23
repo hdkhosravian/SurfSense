@@ -2,26 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   AUDIT_GENESIS_HASH,
-  computeAuditEventHash,
+  computeAuditEntryHash,
   verifyAuditChain,
 } from "./audit-chain";
 import {
-  decryptLocalCachePayload,
-  encryptLocalCachePayload,
-  isEncryptedLocalCacheString,
-} from "./encrypted-local-cache";
-import {
-  buildRecordAad,
   createVaultKeyring,
   decryptJsonWithDek,
   encryptJsonWithDek,
   evaluatePassphraseStrength,
   LOCAL_CACHE_DEK_ID,
   PBKDF2_ITERATIONS,
-  provisionWorkspaceDek,
   rotateVaultPassphrase,
   rotateWorkspaceDek,
   unlockVaultKeyring,
+  generateRecoveryKey,
+  generateWorkspaceDek,
 } from "./envelope";
 import type { SecurityAuditEvent } from "./types";
 
@@ -66,7 +61,7 @@ test("createVaultKeyring + unlockVaultKeyring round-trips with both passphrase a
   assert.equal(created.recoveryKey.split("-").length, 8);
 
   const financeDek = created.workspaceDeks.get("ws-finance")!;
-  const aad = buildRecordAad(uid, "ws-finance", "documents", "doc-1");
+  const aad = `lenz:v1:${uid}:ws-finance:documents:doc-1`;
   const secretDoc = {
     title: "گزارش مالی محرمانه سه‌ماهه چهارم",
     amount: 1450000000,
@@ -114,12 +109,12 @@ test("AES-256-GCM rejects tampered ciphertext, swapped AAD, and wrong passphrase
   });
 
   const dek = created.workspaceDeks.get("ws-1")!;
-  const aad = buildRecordAad(uid, "ws-1", "chunks", "ch-1");
+  const aad = `lenz:v1:${uid}:ws-1:chunks:ch-1`;
   const envelope = await encryptJsonWithDek(dek, { text: "بند محرمانه قرارداد" }, aad, 1);
 
   // Wrong AAD (document swap attack) must fail authentication
   await assert.rejects(
-    decryptJsonWithDek(dek, envelope, buildRecordAad(uid, "ws-1", "chunks", "ch-2"))
+    decryptJsonWithDek(dek, envelope, `lenz:v1:${uid}:ws-1:chunks:ch-2`)
   );
 
   // Tampered ciphertext byte must fail GCM tag verification
@@ -158,7 +153,7 @@ test("rotateVaultPassphrase invalidates old passphrase while preserving existing
     iterations: FAST_TEST_ITERATIONS,
   });
 
-  const aad = buildRecordAad(uid, "ws-audit", "threads", "th-1");
+  const aad = `lenz:v1:${uid}:ws-audit:threads:th-1`;
   const encryptedThread = await encryptJsonWithDek(
     created.workspaceDeks.get("ws-audit")!,
     { title: "بررسی حقوقی قرارداد", messages: [{ text: "محرمانه" }] },
@@ -202,27 +197,18 @@ test("rotateVaultPassphrase invalidates old passphrase while preserving existing
   assert.equal(decrypted.title, "بررسی حقوقی قرارداد");
 });
 
-test("rotateWorkspaceDek and provisionWorkspaceDek create independent 256-bit workspace keys", async () => {
+test("rotateWorkspaceDek replaces one workspace key and leaves the others alone", async () => {
   const uid = "user_dek_1";
   const created = await createVaultKeyring({
     uid,
     passphrase: "Workspace-Dek-Pass!2026",
-    workspaceIds: ["ws-a"],
+    workspaceIds: ["ws-a", "ws-b"],
     iterations: FAST_TEST_ITERATIONS,
   });
 
-  const provisioned = await provisionWorkspaceDek({
-    uid,
-    keyring: created.keyring,
-    workspaceId: "ws-b",
-    kek: created.kek,
-    recoveryKek: created.recoveryKek,
-  });
-  assert.ok(provisioned.keyring.wrappedWorkspaceDeks["ws-b"]);
-
   const rotated = await rotateWorkspaceDek({
     uid,
-    keyring: provisioned.keyring,
+    keyring: created.keyring,
     workspaceId: "ws-a",
     kek: created.kek,
     recoveryKek: created.recoveryKek,
@@ -231,7 +217,7 @@ test("rotateWorkspaceDek and provisionWorkspaceDek create independent 256-bit wo
   assert.equal(rotated.keyring.wrappedWorkspaceDeks["ws-a"].keyVersion, 2);
 
   // Old ciphertext encrypted under ws-a v1 DEK cannot be decrypted by new v2 DEK
-  const aad = buildRecordAad(uid, "ws-a", "documents", "doc-9");
+  const aad = `lenz:v1:${uid}:ws-a:documents:doc-9`;
   const envV1 = await encryptJsonWithDek(
     created.workspaceDeks.get("ws-a")!,
     { title: "سند نسخه ۱" },
@@ -241,120 +227,62 @@ test("rotateWorkspaceDek and provisionWorkspaceDek create independent 256-bit wo
   await assert.rejects(decryptJsonWithDek(rotated.newDek, envV1, aad));
 });
 
-test("encrypted localStorage cache binds ciphertext to owner UID and rejects cross-user or tampered payloads", async () => {
-  const created = await createVaultKeyring({
-    uid: "user_cache_1",
-    passphrase: "Cache-Vault-Pass!2026",
-    workspaceIds: ["ws-1"],
-    iterations: FAST_TEST_ITERATIONS,
-  });
-  const cacheDek = created.workspaceDeks.get(LOCAL_CACHE_DEK_ID)!;
+/** Hashes written by `compute_audit_entry_hash` in backend/vault/router.py for the same two events. */
+const SERVER_EVENTS: SecurityAuditEvent[] = [
+  {
+    id: "aud_2",
+    seq: 2,
+    ownerId: "usr_1",
+    workspaceId: null,
+    actorUid: "usr_1",
+    action: "vault.keyring.created",
+    severity: "info",
+    details: { version: 1, kdfIterations: 600000 },
+    prevHash: "a9634584bd59d0659f9422c6d48acbea2fa2f9fe0d6804a946543f4c27408df4",
+    entryHash: "a019ea9c2b04893f17db63d464cd58617ead921d04418905296c1cc12692657b",
+    createdAt: "2026-12-13T10:15:00Z",
+  },
+  {
+    id: "aud_1",
+    seq: 1,
+    ownerId: "usr_1",
+    workspaceId: "ws_1",
+    actorUid: "usr_2",
+    action: "access.grant.created",
+    severity: "info",
+    details: { grantId: "grt_1", nested: { b: 2, a: "پوشه «مالی»/۱" }, role: "viewer", targetType: "folder" },
+    prevHash: AUDIT_GENESIS_HASH,
+    entryHash: "a9634584bd59d0659f9422c6d48acbea2fa2f9fe0d6804a946543f4c27408df4",
+    createdAt: "2026-12-13T10:00:00Z",
+  },
+];
 
-  const payload = { workspaces: [{ id: "ws-1", name: "فضای کاری محرمانه" }] };
-  const serialized = await encryptLocalCachePayload({
-    cacheDek,
-    uid: "user_cache_1",
-    storageKey: "lenz-research-state-v1",
-    payload,
-    keyVersion: 1,
-  });
-
-  assert.equal(isEncryptedLocalCacheString(serialized), true);
-  assert.equal(serialized.includes("فضای کاری محرمانه"), false);
-
-  const decrypted = await decryptLocalCachePayload<typeof payload>({
-    cacheDek,
-    uid: "user_cache_1",
-    storageKey: "lenz-research-state-v1",
-    raw: serialized,
-  });
-  assert.deepEqual(decrypted, payload);
-
-  // Different UID binding must return null
-  const wrongUidRes = await decryptLocalCachePayload({
-    cacheDek,
-    uid: "user_attacker_2",
-    storageKey: "lenz-research-state-v1",
-    raw: serialized,
-  });
-  assert.equal(wrongUidRes, null);
-
-  // Tampered ciphertext must return null
-  const parsed = JSON.parse(serialized) as { envelope: { ct: string } };
-  const rawCt = Buffer.from(parsed.envelope.ct, "base64");
-  rawCt[0] ^= 0xff;
-  parsed.envelope.ct = rawCt.toString("base64");
-  const tamperedRes = await decryptLocalCachePayload({
-    cacheDek,
-    uid: "user_cache_1",
-    storageKey: "lenz-research-state-v1",
-    raw: JSON.stringify(parsed),
-  });
-  assert.equal(tamperedRes, null);
+test("the audit chain of the server verifies, newest first, also when older events are missing", async () => {
+  assert.equal(await computeAuditEntryHash(SERVER_EVENTS[1]), SERVER_EVENTS[1].entryHash);
+  assert.deepEqual(await verifyAuditChain(SERVER_EVENTS), { valid: true, checkedCount: 2 });
+  assert.equal((await verifyAuditChain(SERVER_EVENTS.slice(0, 1))).valid, true);
 });
 
-test("SHA-256 security audit log chain verifies intact sequence and detects tampering or deletion", async () => {
-  const ownerId = "user_audit_1";
-  const events: SecurityAuditEvent[] = [];
+test("a changed or removed audit event breaks the chain", async () => {
+  const [second, first] = SERVER_EVENTS;
+  const changed = await verifyAuditChain([second, { ...first, details: { role: "admin" } }]);
+  assert.equal(changed.valid, false);
+  assert.equal(changed.brokenEventId, "aud_1");
 
-  const specs = [
-    {
-      id: "ev_1",
-      eventType: "vault_setup" as const,
-      severity: "info" as const,
-      summary: "راه‌اندازی گاوصندوق",
-      clientTimestampIso: "2026-12-13T10:00:00.000Z",
-    },
-    {
-      id: "ev_2",
-      eventType: "vault_locked" as const,
-      severity: "warning" as const,
-      summary: "قفل خودکار عدم فعالیت",
-      clientTimestampIso: "2026-12-13T10:15:00.000Z",
-    },
-    {
-      id: "ev_3",
-      eventType: "passphrase_rotated" as const,
-      severity: "warning" as const,
-      summary: "چرخش عبارت عبور",
-      clientTimestampIso: "2026-12-13T10:30:00.000Z",
-    },
-  ];
+  const unlinked = await verifyAuditChain([second, { ...first, entryHash: "f".repeat(64) }]);
+  assert.equal(unlinked.valid, false);
+});
 
-  let prevHash = AUDIT_GENESIS_HASH;
-  for (const s of specs) {
-    const eventHash = await computeAuditEventHash({
-      ownerId,
-      prevHash,
-      eventType: s.eventType,
-      severity: s.severity,
-      summary: s.summary,
-      clientTimestampIso: s.clientTimestampIso,
-    });
-    events.push({
-      ...s,
-      ownerId,
-      prevHash,
-      eventHash,
-    });
-    prevHash = eventHash;
-  }
+test("cryptographic hardening: strict 12-byte GCM IVs and unbiased recovery keys", async () => {
+  const recKey = generateRecoveryKey();
+  assert.equal(recKey.split("-").length, 8);
+  assert.match(recKey, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ-]+$/);
 
-  const intact = await verifyAuditChain(events);
-  assert.equal(intact.valid, true);
-  assert.equal(intact.checkedCount, 3);
+  const dek = await generateWorkspaceDek();
+  const aad = "lenz:v1:u1:ws1:documents:d1";
+  const env = await encryptJsonWithDek(dek, { secret: "ok" }, aad, 1);
 
-  // Tamper summary on middle event
-  const tamperedContent = events.map((e, idx) =>
-    idx === 1 ? { ...e, summary: "تغییر غیرمجاز" } : e
-  );
-  const contentCheck = await verifyAuditChain(tamperedContent);
-  assert.equal(contentCheck.valid, false);
-  assert.equal(contentCheck.brokenAtIndex, 1);
-
-  // Delete middle event (breaks prevHash linkage on event 3)
-  const deletedMiddle = [events[0], events[2]];
-  const deletionCheck = await verifyAuditChain(deletedMiddle);
-  assert.equal(deletionCheck.valid, false);
-  assert.equal(deletionCheck.brokenEventId, "ev_3");
+  // Non-12-byte IV must be rejected before calling Web Crypto
+  const shortIvEnv = { ...env, iv: Buffer.from([1, 2, 3, 4]).toString("base64") };
+  await assert.rejects(() => decryptJsonWithDek(dek, shortIvEnv, aad));
 });

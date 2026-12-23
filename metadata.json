@@ -1,8 +1,0 @@
-{
-  "name": "لنز | میز پژوهش خصوصی اسناد",
-  "description": "بازطراحی کامل و منحصربه‌فرد رابط کاربری فارسی لنز با shadcn/ui؛ میز کار پژوهش مستند، کتابخانه اسناد محرمانه، کارگاه تولید خروجی‌های تعاملی و اتاق ویرایش قرارداد با معماری راست‌به‌چپ.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}

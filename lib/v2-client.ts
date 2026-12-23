@@ -2,17 +2,18 @@ import type {
   ApiConnection,
   ArtifactKind,
   DomainProfileConfig,
+  EffectiveModel,
+  EgressCategory,
   EgressHost,
+  EmbeddingIndex,
   EmbeddingRunnerKind,
   GlobalLibraryState,
   JobPack,
-  ModelSlot,
-  PersianEvalReport,
-  PersianRagConfig,
-  PluginServer,
   PromptStage,
   PromptStageDefinition,
+  QualityReport,
   QuestionnaireRow,
+  RagSettings,
   RedlineClause,
   RedlineDecision,
   ReduceMotionMode,
@@ -24,8 +25,8 @@ import type {
   WorkspaceRecord,
 } from "@/lib/types";
 import type {
+  ClientAuditEventType,
   SecurityAuditEvent,
-  SecurityAuditEventType,
   SecurityAuditSeverity,
   VaultKeyringRecord,
 } from "@/lib/vault-crypto/types";
@@ -57,20 +58,27 @@ export interface SystemStatusResponse {
   status: string;
   version: string;
   appVersion: string;
-  channel: string;
   backendMode?: string;
   backendConnected: boolean;
-  serviceCount: number;
   backendStatus?: {
     postgresConnected?: boolean;
     qdrantConnected?: boolean;
     redisConnected?: boolean;
     blobDriver?: string;
   };
-  updateAvailable: boolean;
-  latestVersion: string;
-  checkedAt: string;
-  notes: string;
+}
+
+/** What a person fills in for a new embedding index. */
+export interface EmbeddingIndexDraft {
+  label: string;
+  runnerKind: EmbeddingRunnerKind;
+  baseUrl: string;
+  modelId: string;
+  dimensions: number;
+  sendDimensionsParam: boolean;
+  cosineFloor: number;
+  queryPrefix: string;
+  documentPrefix: string;
 }
 
 export interface EmbedProbeApiResponse {
@@ -92,36 +100,40 @@ export interface ResearchApiResponse {
   abstained?: boolean;
   abstentionReason?: string;
   engineLabel?: string;
-  agentSteps?: ResearchMessage["agentSteps"];
   numericAudit?: ResearchMessage["numericAudit"];
   mathComputations?: ResearchMessage["mathComputations"];
 }
 
-export interface PersistedJobPack extends JobPack {
-  enabled: boolean;
-  rules?: Array<Record<string, unknown>>;
-}
-
-export interface PersistedMcpServer extends PluginServer {
+export interface McpServer {
+  id: string;
+  name: string;
   url: string;
-  status: string;
+  description: string;
+  enabled: boolean;
+  hasAuthHeader: boolean;
   discoveredTools: Array<{
     name: string;
     description?: string;
     inputSchema?: Record<string, unknown>;
   }>;
-  lastSyncedAt: string | null;
+  /** Only these tools may run. An empty list allows none. */
+  allowedToolNames: string[];
+  healthStatus: string;
+  lastCheckedAt: string | null;
   lastError: string | null;
 }
 
 export interface UserSettingsPayload {
   settings: {
+    /** Offline mode of the personal library. Every workspace has its own. */
     airGapped: boolean;
-    selectedModelsBySlot: Record<ModelSlot, string>;
+    selectedModelsBySlot: { text_gen: string };
+    /** A connection id, "gemini", or empty for the server's own choice. */
+    modelEndpoints: { text_gen: string };
     searxUrl: string;
-    officeSupportEnabled: boolean;
     reduceMotion: ReduceMotionMode;
-    ragConfig: PersianRagConfig;
+    /** Null until the person saves something, and possibly in the shape of an older version. */
+    ragConfig: Partial<RagSettings> | null;
   };
   egressHosts: EgressHost[];
   serverCeilingHosts: string[];
@@ -133,39 +145,35 @@ export interface V2AccessGrant {
   ownerEmail: string;
   ownerName: string;
   invitedByUid: string;
-  memberUid: string | null;
+  workspaceId: string;
+  workspaceName: string;
+  memberUid: string;
   memberEmail: string;
   memberName: string;
-  containerType: "workspace" | "global_library";
-  workspaceId: string | null;
-  targetType: "workspace" | "global_library" | "folder" | "document";
+  targetType: "workspace" | "folder" | "document";
   targetId: string;
   targetLabel: string;
   role: "viewer" | "editor" | "admin";
   effect: "allow" | "deny";
-  status: "pending" | "accepted" | "declined" | "revoked";
-  wrappedSharedDek: string | null;
+  status: "pending" | "accepted" | "declined";
+  expiresAt: string | null;
   createdAt: string;
-  updatedAt: string;
 }
 
 export interface V2ShareLink {
   id: string;
-  ownerId: string;
-  ownerName: string;
-  ownerEmail: string;
-  containerType: "workspace" | "global_library";
-  workspaceId: string | null;
-  targetType: "workspace" | "global_library" | "folder" | "document";
+  tokenHash: string;
+  workspaceId: string;
+  targetType: "workspace" | "folder" | "document";
   targetId: string;
   targetLabel: string;
   role: "viewer" | "editor";
   tokenPreview: string;
   hasPassword: boolean;
-  maxUses: number | null;
-  useCount: number;
+  maxUses: number;
+  usedCount: number;
   expiresAt: string | null;
-  isRevoked: boolean;
+  revoked: boolean;
   createdAt: string;
 }
 
@@ -173,10 +181,12 @@ export class V2ApiError extends Error {
   status: number;
   code?: string;
   constructor(message: string, status: number, code?: string) {
-    super(message);
+    // The backend writes some codes before the sentence: "INVALID_SHARE_PASSWORD: …".
+    const [, leadingCode, text] = message.match(/^([A-Z][A-Z_]{4,}): ([\s\S]+)$/) ?? [];
+    super(text ?? message);
     this.name = "V2ApiError";
     this.status = status;
-    this.code = code;
+    this.code = code ?? leadingCode;
   }
 }
 
@@ -188,17 +198,13 @@ let onSessionUpdatedListener: ((session: AuthSessionResponse | null) => void) | 
 export function setV2AccessToken(token: string | null): void {
   memoryAccessToken = token;
 }
-
-export function getV2AccessToken(): string | null {
-  return memoryAccessToken;
-}
-
 export function registerV2SessionListener(
   listener: ((session: AuthSessionResponse | null) => void) | null
 ): void {
   onSessionUpdatedListener = listener;
 }
 
+/** Null means that the server ended the session. An outage throws, and the session stays. */
 export async function refreshV2Session(): Promise<AuthSessionResponse | null> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
@@ -207,18 +213,19 @@ export async function refreshV2Session(): Promise<AuthSessionResponse | null> {
         method: "POST",
         credentials: "include",
         cache: "no-store",
-      });
-      if (!res.ok) {
+      }).catch(() => null);
+      if (res?.status === 401) {
         memoryAccessToken = null;
         onSessionUpdatedListener?.(null);
         return null;
+      }
+      if (!res?.ok) {
+        throw new V2ApiError("ارتباط با سرور برقرار نشد. کمی بعد دوباره تلاش کنید.", res?.status ?? 503);
       }
       const data = (await res.json()) as AuthSessionResponse;
       memoryAccessToken = data.accessToken;
       onSessionUpdatedListener?.(data);
       return data;
-    } catch {
-      return null;
     } finally {
       refreshPromise = null;
     }
@@ -232,6 +239,8 @@ interface RequestOptions {
   formData?: FormData;
   signal?: AbortSignal;
   skipAutoRefresh?: boolean;
+  /** Return a File with the name that the server gives. Without it a stored JSON file would come back parsed. */
+  asFile?: boolean;
 }
 
 export async function v2Fetch<T = Record<string, unknown>>(
@@ -264,7 +273,7 @@ export async function v2Fetch<T = Record<string, unknown>>(
   };
 
   let res = await runAttempt();
-  if (res.status === 401 && !options.skipAutoRefresh && !url.includes("/auth/")) {
+  if (res.status === 401 && !options.skipAutoRefresh) {
     const refreshed = await refreshV2Session();
     if (refreshed?.accessToken) {
       res = await runAttempt();
@@ -284,6 +293,11 @@ export async function v2Fetch<T = Record<string, unknown>>(
           ? payload.error
           : `درخواست ناموفق بود (HTTP ${res.status})`;
     throw new V2ApiError(msg, res.status, payload.code);
+  }
+
+  if (options.asFile) {
+    const name = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") || "")?.[1];
+    return new File([await res.blob()], name ? decodeURIComponent(name) : "document") as unknown as T;
   }
 
   const contentType = res.headers.get("content-type") || "";
@@ -386,7 +400,7 @@ export async function v2StreamSse(
   };
 
   let res = await runAttempt();
-  if (res.status === 401 && !url.includes("/auth/")) {
+  if (res.status === 401) {
     const refreshed = await refreshV2Session();
     if (refreshed?.accessToken) {
       res = await runAttempt();
@@ -394,12 +408,17 @@ export async function v2StreamSse(
   }
   if (!res.ok) {
     const payload = (await res.json().catch(() => ({}))) as { detail?: string; code?: string };
-    throw new V2ApiError(payload.detail || `خطای جریان داده (HTTP ${res.status})`, res.status, payload.code);
+    // A validation error carries a list here, not a sentence.
+    const detail = typeof payload.detail === "string" ? payload.detail : "";
+    throw new V2ApiError(detail || `خطای جریان داده (HTTP ${res.status})`, res.status, payload.code);
   }
   await consumeSseResponse(res, options.onEvent);
 }
 
 // ==================== TYPED V2 ENDPOINTS ====================
+
+export type NewDomainProfile = Pick<DomainProfileConfig, "name"> &
+  Partial<Pick<DomainProfileConfig, "persona" | "terminology" | "safetyNotice">> & { baseDomainKey?: string };
 
 export const v2Client = {
   // System
@@ -455,16 +474,22 @@ export const v2Client = {
       method: "DELETE",
     }),
   directoryAction: (body: Record<string, unknown>) =>
-    v2Fetch<{ folder?: unknown; folders?: WorkspaceRecord["folders"]; allowed?: boolean; folderPath?: string }>(
+    v2Fetch<{
+      folder?: WorkspaceRecord["folders"][number];
+      folders: WorkspaceRecord["folders"];
+      removedFolderIds?: string[];
+    }>(
       "/workspaces/directories/action",
       { method: "POST", body }
     ),
 
   // Documents & Ingestion
-  listDocuments: (workspaceId: string) =>
-    v2Fetch<{ documents: SourceDocument[] }>(`/workspaces/${encodeURIComponent(workspaceId)}/documents`),
+  listDocuments: (workspaceId: string, options: { includeDeleted?: boolean } = {}) =>
+    v2Fetch<{ documents: SourceDocument[] }>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/documents${options.includeDeleted ? "?include_deleted=true" : ""}`
+    ),
   getDocumentDetail: (workspaceId: string, docId: string) =>
-    v2Fetch<{ document: SourceDocument & { rawText?: string } }>(
+    v2Fetch<{ document: SourceDocument }>(
       `/workspaces/${encodeURIComponent(workspaceId)}/documents/${encodeURIComponent(docId)}`
     ),
   patchDocument: (workspaceId: string, docId: string, body: Record<string, unknown>) =>
@@ -476,45 +501,52 @@ export const v2Client = {
     v2Fetch(`/workspaces/${encodeURIComponent(workspaceId)}/documents/${encodeURIComponent(docId)}/trash`, {
       method: "POST",
     }),
+  restoreDocument: (workspaceId: string, docId: string) =>
+    v2Fetch<{ document: SourceDocument }>(
+      `/workspaces/${encodeURIComponent(workspaceId)}/documents/${encodeURIComponent(docId)}/restore`,
+      { method: "POST" }
+    ),
+  purgeDocument: (workspaceId: string, docId: string) =>
+    v2Fetch(`/workspaces/${encodeURIComponent(workspaceId)}/documents/${encodeURIComponent(docId)}/purge`, {
+      method: "DELETE",
+    }),
+  downloadDocument: (docId: string) =>
+    v2Fetch<File>(`/ingestion/documents/${encodeURIComponent(docId)}/download`, { asFile: true }),
   uploadDocumentForm: (formData: FormData) =>
-    v2Fetch<{ jobId: string; documentId: string; document?: SourceDocument }>("/ingestion/upload", {
+    v2Fetch<{ jobId: string; documentId: string; document: SourceDocument }>("/ingestion/upload", {
       method: "POST",
       formData,
     }),
   uploadNoteJson: (body: Record<string, unknown>) =>
-    v2Fetch<{ jobId: string; documentId: string; document?: SourceDocument }>("/ingestion/text", {
+    v2Fetch<{ jobId: string; documentId: string; document: SourceDocument }>("/ingestion/text", {
       method: "POST",
       body,
     }),
   reindexDocument: (docId: string) =>
     v2Fetch<{ jobId?: string; documentId: string; status: string; document?: SourceDocument }>(
       `/ingestion/documents/${encodeURIComponent(docId)}/reindex`,
-      { method: "POST", body: {} }
+      { method: "POST" }
     ),
   retryFailedSections: (docId: string) =>
     v2Fetch<{ jobId?: string; documentId: string; status: string; document?: SourceDocument }>(
       `/ingestion/documents/${encodeURIComponent(docId)}/retry-sections`,
-      { method: "POST", body: {} }
+      { method: "POST" }
     ),
   listEmbeddingIndexes: () =>
-    v2Fetch<{ activeIndexId: string; indexes: PersianRagConfig["embeddingIndexes"] }>("/ingestion/indexes"),
-  activateEmbeddingIndex: (body: Record<string, unknown>) =>
-    v2Fetch<{ activeIndexId: string; indexes: PersianRagConfig["embeddingIndexes"] }>("/ingestion/indexes/activate", {
+    v2Fetch<{ activeIndexId: string; indexes: EmbeddingIndex[] }>("/ingestion/indexes"),
+  /** Give `indexId` alone to fill an earlier index again, or describe a new one. */
+  activateEmbeddingIndex: (body: { indexId: string } | EmbeddingIndexDraft) =>
+    v2Fetch<{ indexId: string; activeIndexId: string; indexes: EmbeddingIndex[] }>("/ingestion/indexes/activate", {
       method: "POST",
       body,
     }),
-  streamIngestionJob: (jobId: string, onEvent: (msg: SseEventMessage) => void, signal?: AbortSignal) =>
-    v2StreamSse(`/ingestion/jobs/${encodeURIComponent(jobId)}/events`, {
-      method: "GET",
-      onEvent,
-      signal,
-    }),
-  fetchWebImport: (body: { url: string; airGapped: boolean }) =>
+  /** Without a workspace, the offline switch of the personal library decides. */
+  fetchWebImport: (body: { url: string; workspaceId?: string }) =>
     v2Fetch<{ sourceType: string; url: string; title: string; content: string; format: string }>(
       "/web-import/fetch",
       { method: "POST", body }
     ),
-  searchWeb: (body: { query: string; airGapped: boolean; limit?: number }) =>
+  searchWeb: (body: { query: string; workspaceId?: string; limit?: number }) =>
     v2Fetch<{
       results: Array<{ title: string; url: string; snippet: string; engine?: string }>;
       sourceNode?: string;
@@ -524,12 +556,30 @@ export const v2Client = {
     operation: TransformOperation;
     documentIds: string[];
     outputTitle?: string;
-  }) => v2Fetch<{ document: SourceDocument; output?: SourceDocument }>("/transforms/run", { method: "POST", body }),
+    /** For pdf-split: pages count from 1 and the last page is included. */
+    pageStart?: number;
+    pageEnd?: number;
+    /** For pdf-watermark. */
+    watermarkText?: string;
+  }) => v2Fetch<{ document: SourceDocument }>("/transforms/run", { method: "POST", body }),
 
   // Global Library
   getGlobalLibrary: () => v2Fetch<{ globalLibrary: GlobalLibraryState }>("/global-library"),
-  updateGlobalLibrary: (body: Partial<GlobalLibraryState>) =>
-    v2Fetch<{ globalLibrary: GlobalLibraryState }>("/global-library", { method: "PATCH", body }),
+  getGlobalDocumentDetail: (docId: string) =>
+    v2Fetch<{ document: SourceDocument }>(`/global-library/documents/${encodeURIComponent(docId)}`),
+  patchGlobalDocument: (
+    docId: string,
+    body: { title?: string; folderId?: string | null; preventDelete?: boolean }
+  ) =>
+    v2Fetch<{ globalLibrary: GlobalLibraryState }>(`/global-library/documents/${encodeURIComponent(docId)}`, {
+      method: "PATCH",
+      body,
+    }),
+  restoreGlobalFolder: (folderId: string) =>
+    v2Fetch<{ globalLibrary: GlobalLibraryState }>(
+      `/global-library/folders/${encodeURIComponent(folderId)}/restore`,
+      { method: "POST" }
+    ),
   promoteDocToGlobal: (workspaceId: string, documentId: string, targetFolderId: string | null) =>
     v2Fetch<{ document: SourceDocument; globalLibrary: GlobalLibraryState }>("/global-library/promote", {
       method: "POST",
@@ -551,7 +601,9 @@ export const v2Client = {
       { method: "DELETE" }
     ),
   emptyGlobalTrash: () =>
-    v2Fetch<{ globalLibrary: GlobalLibraryState }>("/global-library/trash/empty", { method: "POST" }),
+    v2Fetch<{ globalLibrary: GlobalLibraryState; heldCount: number }>("/global-library/trash/empty", {
+      method: "POST",
+    }),
 
   // Research
   queryResearch: (body: Record<string, unknown>) =>
@@ -563,7 +615,7 @@ export const v2Client = {
   ) => v2StreamSse("/research/stream", { method: "POST", body, onEvent, signal }),
   listThreads: (workspaceId: string) =>
     v2Fetch<{ threads: WorkspaceRecord["threads"] }>(`/research/threads/${encodeURIComponent(workspaceId)}`),
-  upsertThread: (body: Record<string, unknown>) =>
+  upsertThread: (body: { id: string; workspaceId: string; title: string; includeGlobalLibrary?: boolean }) =>
     v2Fetch<{ thread: unknown }>("/research/threads", { method: "PUT", body }),
   deleteThread: (threadId: string) =>
     v2Fetch<{ deleted: boolean }>(`/research/threads/${encodeURIComponent(threadId)}`, { method: "DELETE" }),
@@ -571,8 +623,13 @@ export const v2Client = {
   // Studio
   listStudioArtifacts: (workspaceId: string) =>
     v2Fetch<{ artifacts: StudioArtifact[] }>(`/studio/workspaces/${encodeURIComponent(workspaceId)}`),
-  generateArtifact: (body: { workspaceId: string; kind: ArtifactKind; title: string; airGapped?: boolean }) =>
-    v2Fetch<{ artifact: StudioArtifact }>("/studio/generate", { method: "POST", body }),
+  generateArtifact: (body: {
+    workspaceId: string;
+    kind: ArtifactKind;
+    title?: string;
+    sourceDocIds?: string[];
+  }) =>
+    v2Fetch<{ artifact: StudioArtifact; omittedSources: number }>("/studio/generate", { method: "POST", body }),
   renameArtifact: (artifactId: string, title: string) =>
     v2Fetch<{ artifact: StudioArtifact }>(`/studio/${encodeURIComponent(artifactId)}`, {
       method: "PATCH",
@@ -586,37 +643,28 @@ export const v2Client = {
     v2Fetch<{ clauses: RedlineClause[] }>(`/redline/workspaces/${encodeURIComponent(workspaceId)}`),
   analyzeRedline: (body: {
     workspaceId: string;
-    contractDocId?: string;
-    playbookDocId?: string;
-    airGapped?: boolean;
+    contractDocId: string;
+    playbookGuidance?: string;
   }) =>
-    v2Fetch<{ clauses: RedlineClause[]; appliedJobPacks?: Array<{ id: string; name: string; version: string }> }>(
-      "/redline/analyze",
-      { method: "POST", body }
-    ),
+    v2Fetch<{
+      documentId: string;
+      clauses: RedlineClause[];
+      appliedJobPacks: string[];
+      fallbackUsed: boolean;
+      complete: boolean;
+    }>("/redline/analyze", { method: "POST", body }),
   updateRedlineClause: (clauseId: string, body: { decision?: RedlineDecision; comment?: string; internalNote?: string }) =>
     v2Fetch<{ clause: RedlineClause }>(`/redline/${encodeURIComponent(clauseId)}`, {
       method: "PATCH",
       body,
     }),
-  exportRedlineMarkdown: async (workspaceId: string): Promise<string> => {
-    const res = await v2Fetch<string | { markdown?: string }>(
-      `/redline/workspaces/${encodeURIComponent(workspaceId)}/export`
-    );
-    if (typeof res === "string") return res;
-    if (res && typeof res === "object" && typeof res.markdown === "string") {
-      return res.markdown;
-    }
-    return JSON.stringify(res, null, 2);
-  },
   listQuestionnaireRows: (workspaceId: string) =>
     v2Fetch<{ rows: QuestionnaireRow[] }>(`/questionnaires/workspaces/${encodeURIComponent(workspaceId)}`),
   runQuestionnaire: (body: {
     workspaceId: string;
     questions?: Array<{ category?: string; question: string }>;
-    airGapped?: boolean;
   }) =>
-    v2Fetch<{ rows: QuestionnaireRow[] }>("/questionnaires/run", { method: "POST", body }),
+    v2Fetch<{ rows: QuestionnaireRow[]; unansweredCount: number }>("/questionnaires/run", { method: "POST", body }),
   updateQuestionnaireRow: (rowId: string, body: { confirmed?: boolean; needsReview?: boolean }) =>
     v2Fetch<{ row: QuestionnaireRow }>(`/questionnaires/${encodeURIComponent(rowId)}`, {
       method: "PATCH",
@@ -624,17 +672,17 @@ export const v2Client = {
     }),
 
   // Eval
-  runEval: (profile: string) =>
-    v2Fetch<{ id: string; report: PersianEvalReport }>("/eval/run", {
-      method: "POST",
-      body: { profile },
-    }),
+  runEval: () => v2Fetch<{ id: string; report: QualityReport }>("/eval/run", { method: "POST" }),
 
-  // Settings, 5 Model Slots & Egress Allowlist
+  // Settings and network rules
   getSettings: () => v2Fetch<UserSettingsPayload>("/settings"),
   updateSettings: (body: Partial<UserSettingsPayload["settings"]>) =>
     v2Fetch<{ settings: UserSettingsPayload["settings"] }>("/settings", { method: "PUT", body }),
-  addEgressHost: (body: { host: string; purpose: string; allowed?: boolean }) =>
+  getEffectiveModels: (workspaceId?: string) =>
+    v2Fetch<{ airGapped: boolean; models: EffectiveModel[] }>(
+      `/settings/effective-models${workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ""}`
+    ),
+  addEgressHost: (body: { host: string; purpose: string; category: EgressCategory; allowed?: boolean }) =>
     v2Fetch<{ egressHost: EgressHost; egressHosts: EgressHost[] }>("/settings/egress-hosts", {
       method: "POST",
       body,
@@ -651,66 +699,61 @@ export const v2Client = {
     ),
 
   // Job Packs
-  listJobPacks: () => v2Fetch<{ jobPacks: PersistedJobPack[] }>("/job-packs"),
-  installJobPackJson: (body: { name: string; kind: JobPack["kind"]; version?: string; description: string }) =>
-    v2Fetch<{ jobPack: PersistedJobPack; jobPacks: PersistedJobPack[] }>("/job-packs/install", {
-      method: "POST",
-      body,
-    }),
+  listJobPacks: () => v2Fetch<{ jobPacks: JobPack[] }>("/job-packs"),
   installJobPackZip: (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
-    return v2Fetch<{ jobPack: PersistedJobPack; jobPacks: PersistedJobPack[] }>("/job-packs/install", {
+    return v2Fetch<{ jobPack: JobPack; jobPacks: JobPack[] }>("/job-packs/install", {
       method: "POST",
       formData: fd,
     });
   },
   toggleJobPack: (id: string, enabled: boolean) =>
-    v2Fetch<{ jobPack: PersistedJobPack; jobPacks: PersistedJobPack[] }>(
+    v2Fetch<{ jobPack: JobPack; jobPacks: JobPack[] }>(
       `/job-packs/${encodeURIComponent(id)}`,
       { method: "PATCH", body: { enabled } }
     ),
+  exportJobPack: (id: string) =>
+    v2Fetch<File>(`/job-packs/${encodeURIComponent(id)}/export`, { asFile: true }),
   deleteJobPack: (id: string) =>
-    v2Fetch<{ deleted: boolean; jobPacks: PersistedJobPack[] }>(`/job-packs/${encodeURIComponent(id)}`, {
+    v2Fetch<{ deleted: boolean; jobPacks: JobPack[] }>(`/job-packs/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
 
   // MCP Servers
-  listMcpServers: () => v2Fetch<{ servers: PersistedMcpServer[] }>("/mcp/servers"),
-  addMcpServer: (body: { name: string; url: string; description: string }) =>
-    v2Fetch<{ server: PersistedMcpServer; servers: PersistedMcpServer[] }>("/mcp/servers", {
-      method: "POST",
+  listMcpServers: () => v2Fetch<{ servers: McpServer[] }>("/mcp/servers"),
+  addMcpServer: (body: { name: string; url: string; description: string; authHeader?: string; workspaceId?: string }) =>
+    v2Fetch<{ server: McpServer; servers: McpServer[] }>("/mcp/servers", { method: "POST", body }),
+  updateMcpServer: (id: string, body: { enabled?: boolean; allowedToolNames?: string[] }) =>
+    v2Fetch<{ server: McpServer; servers: McpServer[] }>(`/mcp/servers/${encodeURIComponent(id)}`, {
+      method: "PATCH",
       body,
     }),
-  toggleMcpServer: (id: string, enabled: boolean) =>
-    v2Fetch<{ server: PersistedMcpServer; servers: PersistedMcpServer[] }>(
-      `/mcp/servers/${encodeURIComponent(id)}`,
-      { method: "PATCH", body: { enabled } }
-    ),
   deleteMcpServer: (id: string) =>
-    v2Fetch<{ deleted: boolean; servers: PersistedMcpServer[] }>(`/mcp/servers/${encodeURIComponent(id)}`, {
+    v2Fetch<{ deleted: boolean; servers: McpServer[] }>(`/mcp/servers/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
-  syncMcpServerTools: (id: string) =>
-    v2Fetch<{ server: PersistedMcpServer; tools: PersistedMcpServer["discoveredTools"] }>(
+  /** A server that cannot be reached answers `ok: false` with the reason. */
+  syncMcpServerTools: (id: string, workspaceId?: string) =>
+    v2Fetch<{ server: McpServer; servers: McpServer[]; ok: boolean; error: string | null }>(
       `/mcp/servers/${encodeURIComponent(id)}/sync-tools`,
-      { method: "POST", body: {} }
+      { method: "POST", body: { workspaceId } }
     ),
-  invokeMcpTool: (id: string, toolName: string, args: Record<string, unknown>) =>
+  invokeMcpTool: (id: string, body: { toolName: string; arguments: Record<string, unknown>; workspaceId?: string }) =>
     v2Fetch<{ ok: boolean; result: unknown }>(`/mcp/servers/${encodeURIComponent(id)}/invoke`, {
       method: "POST",
-      body: { toolName, arguments: args },
+      body,
     }),
 
   // Connections & Embedding Probe
   listConnections: () => v2Fetch<{ connections: ApiConnection[] }>("/connections"),
-  addConnection: (body: Omit<ApiConnection, "id" | "status">) =>
+  addConnection: (body: Pick<ApiConnection, "name" | "kind" | "baseUrl"> & { workspaceId?: string }) =>
     v2Fetch<{ connection: ApiConnection; connections: ApiConnection[] }>("/connections", {
       method: "POST",
       body,
     }),
-  testConnection: (body: { baseUrl: string; kind: string; airGapped?: boolean }) =>
-    v2Fetch<{ ok: boolean; status: string; modelsCount?: number; latencyMs?: number; error?: string }>(
+  testConnection: (body: { baseUrl: string; kind: ApiConnection["kind"]; workspaceId?: string }) =>
+    v2Fetch<{ ok: boolean; models: string[]; modelsCount: number; latencyMs: number; error?: string }>(
       "/connections/test",
       {
         method: "POST",
@@ -726,32 +769,31 @@ export const v2Client = {
     v2Fetch<{ deleted: boolean; connections: ApiConnection[] }>(`/connections/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
-  probeEmbedding: (body: {
-    runnerKind: EmbeddingRunnerKind;
-    baseUrl: string;
-    modelId: string;
-    dimensions: number;
-    sendDimensionsParam: boolean;
-    queryPrefix?: string;
-    documentPrefix?: string;
-    airGapped?: boolean;
-  }) => v2Fetch<EmbedProbeApiResponse>("/connections/probe-embedding", { method: "POST", body }),
+  probeEmbedding: (body: Omit<EmbeddingIndexDraft, "label" | "cosineFloor"> & { workspaceId?: string }) => v2Fetch<EmbedProbeApiResponse>("/connections/probe-embedding", { method: "POST", body }),
 
   // Vault
-  getVaultKeyring: () => v2Fetch<{ keyring: VaultKeyringRecord | null }>("/vault/keyring"),
-  saveVaultKeyring: (keyring: VaultKeyringRecord) =>
-    v2Fetch<{ keyring: VaultKeyringRecord }>("/vault/keyring", { method: "PUT", body: { keyring } }),
+  getVaultKeyring: () =>
+    v2Fetch<{ keyring: VaultKeyringRecord | null; version: number | null }>("/vault/keyring"),
+  /** The server refuses to replace keys unless `expectedVersion` is current and `rotate` says it is meant. */
+  saveVaultKeyring: (body: { keyring: VaultKeyringRecord; expectedVersion?: number; rotate?: boolean }) =>
+    v2Fetch<{ keyring: VaultKeyringRecord; version: number }>("/vault/keyring", { method: "PUT", body }),
   listAuditEvents: () => v2Fetch<{ events: SecurityAuditEvent[] }>("/vault/audit-events"),
   appendAuditEvent: (body: {
-    eventType: SecurityAuditEventType;
+    eventType: ClientAuditEventType;
     severity: SecurityAuditSeverity;
     summary: string;
   }) => v2Fetch<{ event: SecurityAuditEvent }>("/vault/audit-events", { method: "POST", body }),
   updateVaultIndexingPolicy: (
     workspaceId: string,
-    body: { vaultServerIndexingOptIn: boolean; piiRedactionMode: string }
+    body: { vaultEnabled: boolean; vaultServerIndexingOptIn: boolean }
   ) =>
-    v2Fetch<{ workspace: WorkspaceRecord }>(
+    v2Fetch<{
+      workspaceId: string;
+      vaultEnabled: boolean;
+      vaultServerIndexingOptIn: boolean;
+      qdrantPurged: boolean;
+      qdrantPurgeQueued: boolean;
+    }>(
       `/vault/workspaces/${encodeURIComponent(workspaceId)}/indexing-policy`,
       { method: "PUT", body }
     ),
@@ -759,13 +801,19 @@ export const v2Client = {
   // Access Control
   listAccessGrants: () => v2Fetch<{ grants: V2AccessGrant[] }>("/access/grants"),
   listIncomingGrants: () => v2Fetch<{ grants: V2AccessGrant[] }>("/access/grants/incoming"),
-  resolveMemberByEmail: (email: string) =>
-    v2Fetch<{ found: boolean; user: { uid: string; email: string; displayName: string } | null }>(
-      `/access/grants/resolve-member?email=${encodeURIComponent(email)}`
-    ),
-  createAccessGrant: (body: Record<string, unknown>) =>
-    v2Fetch<{ grant: V2AccessGrant }>("/access/grants", { method: "POST", body }),
-  updateAccessGrant: (grantId: string, body: { role: "viewer" | "editor" | "admin" }) =>
+  createAccessGrant: (body: {
+    workspaceId: string;
+    targetType: V2AccessGrant["targetType"];
+    targetId: string;
+    memberEmail: string;
+    role: V2AccessGrant["role"];
+    effect: V2AccessGrant["effect"];
+    expiresInHours?: number;
+  }) => v2Fetch<{ grant: V2AccessGrant }>("/access/grants", { method: "POST", body }),
+  updateAccessGrant: (
+    grantId: string,
+    body: { role?: V2AccessGrant["role"]; effect?: V2AccessGrant["effect"]; expiresInHours?: number }
+  ) =>
     v2Fetch<{ grant: V2AccessGrant }>(`/access/grants/${encodeURIComponent(grantId)}`, {
       method: "PATCH",
       body,
@@ -777,11 +825,20 @@ export const v2Client = {
   respondIncomingGrant: (grantId: string, decision: "accept" | "decline") =>
     v2Fetch<{ grant: V2AccessGrant }>(
       `/access/grants/${encodeURIComponent(grantId)}/${decision}`,
-      { method: "POST", body: {} }
+      { method: "POST" }
     ),
   listShareLinks: () => v2Fetch<{ shareLinks: V2ShareLink[] }>("/access/share-links"),
-  createShareLink: (body: Record<string, unknown>) =>
-    v2Fetch<{ shareLink: V2ShareLink; rawToken: string }>("/access/share-links", {
+  createShareLink: (body: {
+    workspaceId: string;
+    targetType: V2ShareLink["targetType"];
+    targetId: string;
+    targetLabel: string;
+    role: V2ShareLink["role"];
+    maxUses: number;
+    expiresInHours: number;
+    password?: string;
+  }) =>
+    v2Fetch<{ shareLink: V2ShareLink; token: string }>("/access/share-links", {
       method: "POST",
       body,
     }),
@@ -790,26 +847,21 @@ export const v2Client = {
       method: "DELETE",
     }),
   redeemShareLink: (token: string, password?: string) =>
-    v2Fetch<{ grant: V2AccessGrant; redeemed: boolean }>("/access/share-links/redeem", {
-      method: "POST",
-      body: { token, password: password || "" },
-    }),
+    v2Fetch<{ redeemed: boolean; alreadyMember: boolean; workspaceId: string; grant: V2AccessGrant | null }>(
+      "/access/share-links/redeem",
+      { method: "POST", body: { token, password: password || undefined } }
+    ),
 
   // Dynamic Domain Profiles & Layered Prompt Templates
   listDomainProfiles: () =>
     v2Fetch<{ profiles: DomainProfileConfig[]; stages: PromptStageDefinition[] }>(
       "/domains/profiles"
     ),
-  createDomainProfile: (body: Partial<DomainProfileConfig> & { name: string; baseDomainKey?: string }) =>
+  createDomainProfile: (body: NewDomainProfile) =>
     v2Fetch<{ profile: DomainProfileConfig }>("/domains/profiles", {
       method: "POST",
       body,
     }),
-  updateDomainProfile: (profileId: string, body: Partial<DomainProfileConfig>) =>
-    v2Fetch<{ profile: DomainProfileConfig }>(
-      `/domains/profiles/${encodeURIComponent(profileId)}`,
-      { method: "PATCH", body }
-    ),
   deleteDomainProfile: (profileId: string) =>
     v2Fetch<{ deleted: boolean; id: string }>(
       `/domains/profiles/${encodeURIComponent(profileId)}`,

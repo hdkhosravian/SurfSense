@@ -325,7 +325,7 @@ export const NavigationRail = React.memo(function NavigationRail({
               {user?.displayName || "میز کار محرمانه"}
             </p>
             <p className="text-[11px] text-muted-foreground truncate">
-              {airGapped ? "حساب بومی · حالت آفلاین" : "حساب بومی · درگاه مجاز"}
+              {airGapped ? "حساب بومی · فضای آفلاین" : "حساب بومی · اتصال بیرونی مجاز"}
             </p>
           </div>
         </div>

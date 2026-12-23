@@ -148,12 +148,6 @@ export function isCloudMetadataHost(hostname: string): boolean {
 
   return false;
 }
-
-/** Returns true if a property key could trigger JavaScript prototype pollution. */
-export function isDangerousObjectKey(key: string): boolean {
-  return key === "__proto__" || key === "constructor" || key === "prototype";
-}
-
 /** Checks whether a hostname targets strictly local loopback (localhost, 127.0.0.0/8, ::1). */
 export function isLoopbackHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
@@ -301,60 +295,4 @@ export function validateSafeHttpUrl(
     hostname: parsed.hostname,
     isInternal,
   };
-}
-
-/** Neutralizes XML prompt-delimiter tags inside untrusted document or history text. */
-export function escapePromptBoundaryTags(input: string): string {
-  return String(input).replace(
-    /<\/?(retrieved_context|deterministic_math_results|recent_history|amendment_warnings|system|assistant|user)\b[^>]*>/gi,
-    (match) => match.replace(/</g, "&lt;").replace(/>/g, "&gt;")
-  );
-}
-
-/** Validates that a URL is strictly https:// (for safe image/avatar/external href usage). */
-export function isSafeHttpsUrl(rawUrl: unknown): rawUrl is string {
-  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
-  } catch {
-    return false;
-  }
-}
-
-/** Clamps and trims plain text to safe bounded length. */
-export function sanitizeBoundedText(input: unknown, maxLen: number): string {
-  if (typeof input !== "string") return "";
-  return input
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .trim()
-    .slice(0, maxLen)
-    .trim();
-}
-
-const SAFE_RASTER_IMAGE_MIMES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/jpg",
-  "image/webp",
-  "image/gif",
-]);
-
-/** Allows only safe raster image MIME types (blocks image/svg+xml and active content). */
-export function isSafeRasterImageMimeType(mimeType: unknown): mimeType is string {
-  if (typeof mimeType !== "string") return false;
-  return SAFE_RASTER_IMAGE_MIMES.has(mimeType.trim().toLowerCase());
-}
-
-/** Validates a base64 raster image data URL strictly against safe raster MIME types. */
-export function isSafeRasterImageDataUrl(
-  rawUrl: unknown,
-  maxLength = 4_500_000
-): rawUrl is string {
-  if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > maxLength) {
-    return false;
-  }
-  const match = rawUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
-  if (!match) return false;
-  return isSafeRasterImageMimeType(match[1]);
 }

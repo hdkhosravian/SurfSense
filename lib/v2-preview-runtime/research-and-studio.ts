@@ -18,7 +18,7 @@ import { resolveStagePrompt } from "@/lib/domain-profiles/prompt-resolver";
 import type {
   ArtifactKind,
   DomainProfileConfig,
-  PersianEvalReport,
+  QualityReport,
   QuestionnaireRow,
   RedlineClause,
   ResearchMessage,
@@ -131,16 +131,12 @@ export function auditNumericGroundingPreview(
 function buildGroundedAnswer(
   query: string,
   docs: SourceDocument[],
-  mcpServerNames: string[],
-  modelName: string,
   options?: {
-    mode?: string;
     history?: Array<{ role?: string; content?: string }>;
     profile?: DomainProfileConfig;
     promptSource?: string;
   }
 ) {
-  const mode = options?.mode === "agentic" ? "agentic" : "grounded";
   const profile = options?.profile;
   const history = Array.isArray(options?.history) ? options!.history : [];
   let effectiveQuery = query;
@@ -163,9 +159,7 @@ function buildGroundedAnswer(
     lines.push("پیشنهاد: دامنه اسناد یا کتابخانه سراسری را بررسی کرده یا سند مرتبط را بارگذاری کنید.");
   } else {
     lines.push(
-      mode === "agentic"
-        ? `گزارش تحلیل عاملی در دامنه «${domainLabel}» بر پایه ${citations.length} بخش مرتبط از اسناد منتخب:`
-        : `بر اساس تحلیل مستند در دامنه «${domainLabel}» (${citations.length} بخش مرتبط از اسناد منتخب):`
+      `بر اساس تحلیل مستند در دامنه «${domainLabel}» (${citations.length} بخش مرتبط از اسناد منتخب):`
     );
     lines.push("");
     citations.slice(0, 4).forEach((hit, idx) => {
@@ -175,7 +169,7 @@ function buildGroundedAnswer(
     });
     lines.push("");
     lines.push(
-      `جمع‌بندی: تمام نکات بالا مستقیماً به بخش‌های بازیابی‌شده مستند شده‌اند و از مدل فعال «${modelName}» استفاده شده است.`
+      "این حالت پیش‌نمایش است و مدلی صدا نمی‌زند؛ موارد بالا عین متن سندها است."
     );
   }
 
@@ -186,38 +180,30 @@ function buildGroundedAnswer(
 
   const content = lines.join("\n");
   const numericAudit = auditNumericGroundingPreview(content, citations);
-  const agentSteps = [
-    ...(mode === "agentic"
-      ? [
-          {
-            id: "agent_plan_1",
-            toolName: "HybridRetriever",
-            summary: `بازیابی و رتبه‌بندی ${citations.length} شاهد مستند برای دامنه «${domainLabel}»`,
-            status: "done" as const,
-          },
-        ]
-      : []),
-    ...mcpServerNames.slice(0, 2).map((name, i) => ({
-      id: `mcp_step_${i + 1}`,
-      toolName: `MCP:${name}`,
-      summary: `بررسی ابزار متصل «${name}» برای تکمیل شواهد پژوهشی`,
-      status: "done" as const,
-    })),
-  ];
-
   return {
     content,
     citations,
     abstained: !hasHits,
     abstentionReason: hasHits ? undefined : "شواهد مستقیم کافی در اسناد منتخب یافت نشد.",
-    engineLabel: `Lenz V2 Hybrid RAG · ${profile?.uiLabels.workspaceBadge || "عمومی"} (${mode === "agentic" ? "Agentic" : "Grounded"}) · ${modelName}`,
+    engineLabel: `دستیار پژوهش لنز · ${profile?.uiLabels.workspaceBadge || "عمومی"} · پیش‌نمایش بدون مدل`,
     domainKey: profile?.domainKey || "general",
     domainName: domainLabel,
     promptSource: options?.promptSource || "domain_preset",
-    agentSteps,
     numericAudit,
   };
 }
+
+const ARTIFACT_LABELS: Record<ArtifactKind, string> = {
+  mindmap: "نقشه ذهنی",
+  podcast: "پادکست صوتی دو نفره",
+  summary: "خلاصه مدیریتی",
+  quiz: "آزمون ارزیابی",
+  slides: "اسلایدهای ارائه",
+  flashcards: "فلش‌کارت مرور",
+  webpage: "گزارش تعاملی وب",
+  infographic: "اینفوگرافیک و ماتریس داده",
+  document: "سند تحلیلی جامع",
+};
 
 function buildStudioArtifact(
   kind: ArtifactKind,
@@ -231,7 +217,7 @@ function buildStudioArtifact(
   const base: StudioArtifact = {
     id,
     kind,
-    title: title || `خروجی ${kind}`,
+    title,
     createdAt,
     sourceCount: docs.length,
     summary: `تولیدشده از ${docs.length} سند فعال فضای کاری.`,
@@ -277,7 +263,6 @@ function buildStudioArtifact(
   } else if (kind === "podcast") {
     base.podcast = {
       duration: "۰۳:۴۰",
-      voiceModel: "Lenz Persian Dual-Host",
       lines: [
         {
           id: "p1",
@@ -333,7 +318,6 @@ function buildStudioArtifact(
       kpis: [
         { label: "اسناد تحلیل‌شده", value: String(docs.length) },
         { label: "بخش‌های مستند", value: String(docs.reduce((s, d) => s + d.chunks.length, 0)) },
-        { label: "وضعیت ممیزی", value: "تأییدشده" },
       ],
       sections: topDocs.slice(0, 3).map((d) => ({
         heading: d.title,
@@ -411,13 +395,6 @@ export async function handlePreviewResearchAndStudioRoute(
       mentionedFolderIds
     );
 
-    const settings = state.settingsByUser[auth.user.uid];
-    const activeModel = settings?.selectedModelsBySlot.text_gen || "qwen3-14b-q4";
-    const enabledMcps = (settings?.mcpServers || [])
-      .filter((m) => m.enabled)
-      .map((m) => m.name);
-
-    const mode = typeof body.mode === "string" ? body.mode : "grounded";
     const history = Array.isArray(body.history)
       ? (body.history as Array<{ role?: string; content?: string }>)
       : [];
@@ -425,23 +402,31 @@ export async function handlePreviewResearchAndStudioRoute(
     const resolvedPrompt = resolveStagePrompt("research_synthesis", domainCtx.promptInput, {
       question: query,
     });
-    const result = buildGroundedAnswer(query, docs, enabledMcps, activeModel, {
-      mode,
+    const result = buildGroundedAnswer(query, docs, {
       history,
       profile: domainCtx.profile,
       promptSource: resolvedPrompt.source,
     });
 
-    const appendToThread = () => {
-      if (!threadId) return;
-      const thread = ws.threads.find((t) => t.id === threadId);
-      if (!thread) return;
+    // Like the server: a viewer gets the answer but cannot save it, and the first answer creates the conversation.
+    const saveExchange = (): boolean => {
+      if (!threadId || gate.role === "viewer") return false;
       const now = new Date().toISOString();
+      let thread = ws.threads.find((t) => t.id === threadId);
+      if (!thread) {
+        thread = { id: threadId, title: query.slice(0, 48), updatedAt: now, messages: [] };
+        ws.threads = [thread, ...ws.threads];
+      }
+      const names = (value: unknown) => (Array.isArray(value) ? value.map(String) : undefined);
       const userMsg: ResearchMessage = {
         id: randomId("msg"),
         role: "user",
         content: query,
         createdAt: now,
+        mentionedDocIds,
+        mentionedDocTitles: names(body.mentionedDocTitles),
+        mentionedFolderIds,
+        mentionedFolderPaths: names(body.mentionedFolderPaths),
       };
       const assistantMsg: ResearchMessage = {
         id: randomId("msg"),
@@ -449,21 +434,21 @@ export async function handlePreviewResearchAndStudioRoute(
         content: result.content,
         createdAt: now,
         citations: result.citations,
-        agentSteps: result.agentSteps,
         engineLabel: result.engineLabel,
         abstained: result.abstained,
         abstentionReason: result.abstentionReason,
         numericAudit: result.numericAudit,
       };
-      thread.messages = [...thread.messages, userMsg, assistantMsg];
+      const kept = body.replaceLast ? thread.messages.slice(0, -2) : thread.messages;
+      thread.messages = [...kept, userMsg, assistantMsg];
       thread.updatedAt = now;
       ws.updatedAt = now;
       persistPreviewState();
+      return true;
     };
 
     if (subPath === "/research/query") {
-      appendToThread();
-      return NextResponse.json(result);
+      return NextResponse.json({ ...result, saved: saveExchange() });
     }
 
     // Live SSE stream with stage events + token deltas + final result
@@ -472,7 +457,7 @@ export async function handlePreviewResearchAndStudioRoute(
       async start(controller) {
         const stages = [
           { stage: "planned", label: "تحلیل پرسش و دامنه امنیتی" },
-          { stage: "recalling", label: "جست‌وجوی ترکیبی ۳-لایه Qdrant" },
+          { stage: "recalling", label: "جست‌وجو در قطعات، بخش‌ها و جدول‌ها" },
           { stage: "scoring", label: "امتیازدهی ترکیبی و دروازه مستندسازی" },
           { stage: "synthesizing", label: "تولید پاسخ مستند و ممیزی عددی" },
         ];
@@ -488,8 +473,8 @@ export async function handlePreviewResearchAndStudioRoute(
           controller.enqueue(encoder.encode(`event: token\ndata: ${JSON.stringify({ delta, text: acc })}\n\n`));
           await new Promise((r) => setTimeout(r, 25));
         }
-        appendToThread();
-        controller.enqueue(encoder.encode(`event: result\ndata: ${JSON.stringify(result)}\n\n`));
+        const answer = { ...result, saved: saveExchange() };
+        controller.enqueue(encoder.encode(`event: result\ndata: ${JSON.stringify(answer)}\n\n`));
         controller.enqueue(encoder.encode(`event: done\ndata: {}\n\n`));
         controller.close();
       },
@@ -550,8 +535,6 @@ export async function handlePreviewResearchAndStudioRoute(
     const existing = ws.threads.find((t) => t.id === id);
     if (existing) {
       if (typeof body.title === "string") existing.title = body.title.slice(0, 240);
-      if (Array.isArray(body.messages)) existing.messages = body.messages as ResearchMessage[];
-      if (body.mode === "grounded" || body.mode === "agentic") existing.mode = body.mode;
       if (body.includeGlobalLibrary !== undefined) {
         existing.includeGlobalLibrary = Boolean(body.includeGlobalLibrary);
       }
@@ -561,10 +544,9 @@ export async function handlePreviewResearchAndStudioRoute(
         id,
         title: String(body.title || "پژوهش جدید").slice(0, 240),
         updatedAt: now,
-        mode: body.mode === "agentic" ? "agentic" : "grounded",
         includeGlobalLibrary:
           body.includeGlobalLibrary !== undefined ? Boolean(body.includeGlobalLibrary) : undefined,
-        messages: Array.isArray(body.messages) ? (body.messages as ResearchMessage[]) : [],
+        messages: [],
       };
       ws.threads = [created, ...ws.threads];
     }
@@ -586,13 +568,24 @@ export async function handlePreviewResearchAndStudioRoute(
       return NextResponse.json({ detail: "دسترسی تولید خروجی کارگاه در این فضای کاری را ندارید." }, { status: 403 });
     }
     const kind = (body.kind as ArtifactKind) || "summary";
-    const title = String(body.title || "").trim();
-    const docs = collectWorkspaceDocs(auth.user.uid, auth.user.email, wsId, true);
+    const title = String(body.title || "").trim() || `${ARTIFACT_LABELS[kind]} — ${ws.name}`;
+    const readable = collectWorkspaceDocs(auth.user.uid, auth.user.email, wsId, true);
+    const wanted = Array.isArray(body.sourceDocIds) ? new Set(body.sourceDocIds as string[]) : new Set<string>();
+    const docs = wanted.size > 0 ? readable.filter((d) => wanted.has(d.id)) : readable;
+    if (docs.length < wanted.size) {
+      return NextResponse.json(
+        { detail: "یکی از سندهای انتخاب‌شده در دسترس شما نیست. فهرست سندها را تازه کنید." },
+        { status: 403 }
+      );
+    }
+    if (docs.length === 0) {
+      return NextResponse.json({ detail: "هیچ سند آماده‌ای برای تولید خروجی یافت نشد." }, { status: 400 });
+    }
     const artifact = buildStudioArtifact(kind, title, docs);
     ws.artifacts = [artifact, ...ws.artifacts];
     ws.updatedAt = new Date().toISOString();
     persistPreviewState();
-    return NextResponse.json({ artifact }, { status: 201 });
+    return NextResponse.json({ artifact, omittedSources: 0 }, { status: 201 });
   }
 
   const studioWsMatch = subPath.match(/^\/studio\/workspaces\/([^/]+)$/);
@@ -653,49 +646,27 @@ export async function handlePreviewResearchAndStudioRoute(
       isPreviewDocumentAccessible(gate, d.id, d.folderId, ws.folders)
     );
     const contractDocId = String(body.contractDocId || body.contract_doc_id || "");
-    const contractDoc = accessibleDocs.find((d) => d.id === contractDocId) || accessibleDocs[0];
+    const contractDoc = accessibleDocs.find((d) => d.id === contractDocId);
+    if (!contractDoc) return NextResponse.json({ detail: "سند مورد نظر یافت نشد." }, { status: 404 });
+    if (!contractDoc.chunks?.length) {
+      return NextResponse.json({ detail: "متن این سند هنوز آماده نیست یا سند متنی ندارد." }, { status: 409 });
+    }
+    const guidance = typeof body.playbookGuidance === "string" ? body.playbookGuidance.trim() : "";
     const settings = state.settingsByUser[auth.user.uid];
     const domainCtx = resolvePreviewWorkspaceContext(auth.user.uid, wsId);
     const domainProfile = domainCtx.profile;
     const activePacks = (settings?.jobPacks || []).filter((jp) => {
-      if (!jp.enabled || jp.kind !== "word-clauses/1") return false;
+      if (!jp.enabled || jp.scope === "questionnaire" || jp.scope === "research") return false;
       const domains = jp.domains || (jp.domainKey ? [jp.domainKey] : []);
       if (domains.length === 0) return true;
       return domains.includes(domainProfile.domainKey) || domains.includes("general");
     });
 
     const clauses: RedlineClause[] = [];
-    const docChunks =
-      contractDoc?.chunks && contractDoc.chunks.length > 0
-        ? contractDoc.chunks
-        : [
-            {
-              id: "fallback_c1",
-              section: "بخش ۱",
-              pageLabel: "صفحه ۱",
-              text:
-                domainProfile.domainKey === "clinical_patient"
-                  ? "در پرونده بیمار خلاصه آزمایش‌ها و داروهای مصرفی ثبت شده و نیازمند بررسی تداخل و پیگیری دوره‌ای است."
-                  : domainProfile.domainKey === "financial"
-                    ? "انحراف هزینه عملیاتی نسبت به بودجه مصوب نیازمند مستندسازی و تطبیق در یادداشت‌های صورت مالی است."
-                    : domainProfile.domainKey === "management"
-                      ? "شاخص کلیدی عملکرد واحد عملیاتی بدون مالک مشخص و تاریخ بازبینی فصلی ثبت شده است."
-                      : "بندهای کلیدی سند نیازمند انطباق با معیارهای حاکمیتی و استانداردهای سازمان است.",
-            },
-          ];
+    const docChunks = contractDoc.chunks;
 
-    const findMatchingChunk = (rule: Record<string, unknown>, fallbackIdx: number) => {
-      const pattern = typeof rule.pattern === "string" ? rule.pattern.trim() : "";
-      if (pattern) {
-        try {
-          const re = new RegExp(pattern, "i");
-          const matched = docChunks.find((c) => re.test(c.text) || re.test(c.section || ""));
-          if (matched) return matched;
-        } catch {
-          // Ignore malformed regex patterns in custom packs.
-        }
-      }
-      const keywords = `${String(rule.title || "")} ${String(rule.guidance || "")}`
+    const findMatchingChunk = (rule: string, fallbackIdx: number) => {
+      const keywords = rule
         .split(/[\s،,.:؛\-]+/)
         .map((w) => w.trim())
         .filter((w) => w.length >= 3);
@@ -716,39 +687,36 @@ export async function handlePreviewResearchAndStudioRoute(
     };
 
     activePacks.forEach((pack, pIdx) => {
-      const rules =
-        pack.rules.length > 0
-          ? pack.rules
-          : [{ title: pack.name, severity: "متوسط", guidance: pack.description }];
+      const rules = pack.rules.length > 0 ? pack.rules : [pack.description || pack.name];
       rules.slice(0, 3).forEach((rule, rIdx) => {
         const matchedChunk = findMatchingChunk(rule, pIdx * 3 + rIdx);
         const excerpt = matchedChunk.text.trim();
         clauses.push({
           id: randomId("rl"),
+          documentId: contractDoc.id,
           clauseNumber: matchedChunk.section || `بخش ${pIdx * 3 + rIdx + 1}`,
-          heading: String(rule.title || domainProfile.uiLabels.reviewTabTitle),
+          heading: rule.slice(0, 96),
           originalText: excerpt.slice(0, 260),
-          proposedText: `${excerpt.slice(0, 140)} — اقدام پیشنهادی: ${String(rule.guidance || `تطبیق با معیارهای دامنه ${domainProfile.name}.`)}`,
-          rationale: String(rule.guidance || `پیشنهاد اصلاح بر اساس بسته کاری فعال (${domainProfile.name}).`),
+          proposedText: `${excerpt.slice(0, 140)} — اقدام پیشنهادی: ${rule}`,
+          rationale: rule,
           playbookRef: `${pack.name} (v${pack.version})`,
-          riskLevel: rule.severity === "بالا" ? "بالا" : rule.severity === "کم" ? "کم" : "متوسط",
+          riskLevel: "متوسط",
           comment: `تولیدشده از قوانین فعال پک «${pack.name}» در دامنه ${domainProfile.name}`,
-          internalNote: contractDoc
-            ? `سند مبنا: ${contractDoc.title} (${matchedChunk.pageLabel || "صفحه ۱"})`
-            : "",
+          internalNote: "",
           decision: "pending",
         });
       });
     });
 
-    if (clauses.length === 0) {
-      const criteria = domainProfile.reviewCriteria.length > 0
+    if (guidance || clauses.length === 0) {
+      const criteria = guidance ? [guidance] : domainProfile.reviewCriteria.length > 0
         ? domainProfile.reviewCriteria.slice(0, 2)
         : [`انطباق با معیارهای کلیدی ${domainProfile.name}`];
       criteria.forEach((criterion, idx) => {
         const chunk = docChunks[idx % docChunks.length];
         clauses.push({
           id: randomId("rl"),
+          documentId: contractDoc.id,
           clauseNumber: chunk.section || `بخش ${idx + 1}`,
           heading: criterion.slice(0, 96),
           originalText: chunk.text.slice(0, 260),
@@ -757,19 +725,27 @@ export async function handlePreviewResearchAndStudioRoute(
           playbookRef: `معیارهای دامنه ${domainProfile.name}`,
           riskLevel: idx === 0 ? "بالا" : "متوسط",
           comment: domainProfile.safetyNotice || `توصیه می‌شود پیش از نهایی‌سازی توسط مسئول دامنه ${domainProfile.name} تایید شود.`,
-          internalNote: contractDoc ? `سند مبنا: ${contractDoc.title}` : "",
+          internalNote: "",
           decision: "pending",
         });
       });
     }
 
-    ws.redlines = clauses;
+    // Like the server: decided clauses of this document stay, and undecided ones are replaced.
+    const decided = ws.redlines.filter((c) => c.documentId === contractDoc.id && c.decision !== "pending");
+    const current = [
+      ...clauses.filter((c) => !decided.some((d) => d.originalText === c.originalText)),
+      ...decided,
+    ];
+    ws.redlines = [...current, ...ws.redlines.filter((c) => c.documentId !== contractDoc.id)];
     ws.updatedAt = new Date().toISOString();
     persistPreviewState();
     return NextResponse.json({
-      clauses,
-      domainKey: domainProfile.domainKey,
-      appliedJobPacks: activePacks.map((p) => ({ id: p.id, name: p.name, version: p.version })),
+      documentId: contractDoc.id,
+      clauses: current,
+      appliedJobPacks: activePacks.map((p) => p.name),
+      fallbackUsed: false,
+      complete: true,
     });
   }
 
@@ -854,35 +830,35 @@ export async function handlePreviewResearchAndStudioRoute(
     const rawQuestions =
       Array.isArray(body.questions) && body.questions.length > 0
         ? (body.questions as Array<{ category?: string; question: string }>)
-        : ws.questionnaireRows.length > 0
-          ? ws.questionnaireRows.map((r) => ({ category: r.category, question: r.question }))
-          : domainProfile.defaultChecklistQuestions.map((q) => ({
+        : domainProfile.defaultChecklistQuestions.map((q) => ({
               category: domainProfile.uiLabels.workspaceBadge,
               question: q,
             }));
     const docs = collectWorkspaceDocs(auth.user.uid, auth.user.email, wsId, true);
 
-    const rows: QuestionnaireRow[] = rawQuestions.map((item, idx) => {
-      const hits = retrievePassages(item.question, docs, 2);
-      const top = hits[0];
-      return {
+    // The preview has no model, so like the server without one it adds extracts and never answers by itself.
+    const rows: QuestionnaireRow[] = [...ws.questionnaireRows];
+    for (const item of rawQuestions) {
+      if (rows.some((r) => r.question === item.question)) continue;
+      const top = retrievePassages(item.question, docs, 1)[0];
+      rows.push({
         id: randomId("qrow"),
-        rowNumber: idx + 1,
-        category: item.category || domainProfile.uiLabels.workspaceBadge,
+        rowNumber: Math.max(0, ...rows.map((r) => r.rowNumber)) + 1,
+        category: item.category || "عمومی",
         question: item.question,
-        answer: top ? "بله" : "نیاز به بررسی",
+        answer: "نیاز به بررسی",
         detail: top ? top.excerpt.slice(0, 220) : "شاهد مستقیمی در اسناد فعلی یافت نشد.",
         quote: top ? top.excerpt.slice(0, 140) : "",
-        sourceTitle: top ? top.documentTitle : "نامشخص",
-        confidence: top ? "بالا" : "نیاز به بازبینی",
+        sourceTitle: top ? top.documentTitle : "",
+        confidence: "نیاز به بازبینی",
         confirmed: false,
-        needsReview: !top,
-      };
-    });
+        needsReview: true,
+      });
+    }
     ws.questionnaireRows = rows;
     ws.updatedAt = new Date().toISOString();
     persistPreviewState();
-    return NextResponse.json({ rows, domainKey: domainProfile.domainKey });
+    return NextResponse.json({ rows, unansweredCount: rawQuestions.length }, { status: 201 });
   }
 
   const qWsMatch = subPath.match(/^\/questionnaires\/workspaces\/([^/]+)$/);
@@ -921,8 +897,6 @@ export async function handlePreviewResearchAndStudioRoute(
   if (subPath === "/eval/run" && method === "POST") {
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
-    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const profile = (body.profile as PersianEvalReport["profile"]) || "balanced";
 
     const evalCorpus: SourceDocument[] = [
       {
@@ -1006,7 +980,7 @@ export async function handlePreviewResearchAndStudioRoute(
     ];
 
     const sliceSpecs: Array<{
-      id: PersianEvalReport["slices"][number]["id"];
+      id: string;
       label: string;
       notes: string;
       cases: Array<{ query: string; expectedDocId: string | null }>;
@@ -1062,14 +1036,11 @@ export async function handlePreviewResearchAndStudioRoute(
       },
     ];
 
-    const t0 = performance.now();
-    let totalCases = 0;
-    const slices: PersianEvalReport["slices"] = sliceSpecs.map((spec) => {
+    const slices: QualityReport["slices"] = sliceSpecs.map((spec) => {
       let top1Hits = 0;
       let top5Hits = 0;
       let rrSum = 0;
       for (const tc of spec.cases) {
-        totalCases += 1;
         const hits = retrievePassages(tc.query, evalCorpus, 5);
         if (tc.expectedDocId === null) {
           const abstainedCorrectly = hits.length === 0;
@@ -1096,33 +1067,25 @@ export async function handlePreviewResearchAndStudioRoute(
       );
       return {
         id: spec.id,
-        label: spec.label,
-        casesTotal: spec.cases.length,
-        top1Hits,
-        top5Hits,
-        mrr,
-        scoreOutOf100,
-        notes: spec.notes,
+        title: spec.label,
+        passed: scoreOutOf100 >= 80,
+        score: scoreOutOf100,
+        details: spec.notes,
       };
     });
-    const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
-    const overallScore = Math.round(
-      slices.reduce((sum, s) => sum + s.scoreOutOf100, 0) / Math.max(1, slices.length)
-    );
-
-    const report: PersianEvalReport = {
-      ranAt: new Date().toISOString(),
-      profile,
+    const overallScore = Math.round(slices.reduce((sum, s) => sum + s.score, 0) / slices.length);
+    const report: QualityReport = {
+      id: randomId("eval"),
       overallScore,
-      passedTarget80: overallScore >= 80,
-      avgLatencyMs: Math.max(1, Math.round(elapsedMs / Math.max(1, totalCases))),
-      usedLiveLlm: false,
+      passed: overallScore >= 80,
+      threshold: 80,
+      sliceCount: slices.length,
       slices,
     };
     const list = state.evalReportsByUser[auth.user.uid] || [];
     state.evalReportsByUser[auth.user.uid] = [report, ...list].slice(0, 10);
     persistPreviewState();
-    return NextResponse.json({ id: randomId("eval"), report });
+    return NextResponse.json({ id: report.id, report });
   }
 
   if (subPath === "/eval/reports" && method === "GET") {

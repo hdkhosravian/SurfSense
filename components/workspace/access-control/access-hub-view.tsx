@@ -6,13 +6,9 @@ import {
   Copy,
   ExternalLink,
   Folder,
-  Globe,
   History,
-  KeyRound,
   Layers,
   Link2,
-  Lock,
-  LogIn,
   Search,
   Share2,
   ShieldAlert,
@@ -39,16 +35,13 @@ import type {
   ShareTargetContext,
 } from "@/lib/access-control/types";
 import type {
-  PendingDekRotationPrompt,
   PendingHashShareRedemption,
 } from "@/components/workspace/access-control/use-access-control";
 import { toPersianDigits } from "@/lib/research-engine";
+import { auditEventLabel, auditEventSummary } from "@/lib/vault-crypto/audit-labels";
 import type { SecurityAuditEvent } from "@/lib/vault-crypto/types";
 
 interface AccessHubViewProps {
-  isCloudMode: boolean;
-  authBusy: boolean;
-  onSignIn: () => void;
   isBusy: boolean;
   collaborators: CollaboratorSummary[];
   issuedGrants: AccessGrant[];
@@ -56,10 +49,6 @@ interface AccessHubViewProps {
   incomingGrants: AccessGrant[];
   auditEvents: SecurityAuditEvent[];
   activeWorkspaceTarget: ShareTargetContext;
-  globalLibraryTarget: ShareTargetContext;
-  pendingDekRotationPrompt: PendingDekRotationPrompt | null;
-  onDismissDekRotationPrompt: () => void;
-  onRotateContainerDek: (prompt: PendingDekRotationPrompt) => Promise<void>;
   pendingHashShare: PendingHashShareRedemption | null;
   onDismissPendingHashShare: () => void;
   onOpenShareModal: (target: ShareTargetContext) => void;
@@ -72,20 +61,8 @@ interface AccessHubViewProps {
     decision: "accept" | "decline"
   ) => Promise<void>;
   onOpenSharedGrant: (grant: AccessGrant) => Promise<void>;
-  onRedeemShareLinkInput: (rawInput: string) => Promise<unknown>;
+  onRedeemShareLinkInput: (rawInput: string, password?: string) => Promise<boolean>;
 }
-
-const ACCESS_AUDIT_LABELS: Record<string, string> = {
-  access_granted: "اعطای دسترسی جدید",
-  access_role_changed: "تغییر نقش همکار",
-  access_override_set: "استثنای سطح پوشه یا سند",
-  access_revoked: "لغو دسترسی همکار",
-  share_link_created: "ایجاد لینک زمان‌دار",
-  share_link_redeemed: "فعال‌سازی لینک اشتراک‌گذاری",
-  share_link_revoked: "لغو لینک اشتراک‌گذاری",
-};
-
-const ACCESS_AUDIT_TYPES = new Set(Object.keys(ACCESS_AUDIT_LABELS));
 
 function formatShortDate(iso?: string | null): string {
   if (!iso) return "دائمی";
@@ -102,9 +79,6 @@ function formatShortDate(iso?: string | null): string {
 }
 
 export function AccessHubView({
-  isCloudMode,
-  authBusy,
-  onSignIn,
   isBusy,
   collaborators,
   issuedGrants,
@@ -112,10 +86,6 @@ export function AccessHubView({
   incomingGrants,
   auditEvents,
   activeWorkspaceTarget,
-  globalLibraryTarget,
-  pendingDekRotationPrompt,
-  onDismissDekRotationPrompt,
-  onRotateContainerDek,
   pendingHashShare,
   onDismissPendingHashShare,
   onOpenShareModal,
@@ -139,6 +109,7 @@ export function AccessHubView({
   const [redeemInput, setRedeemInput] = useState(
     pendingHashShare?.rawInput ?? ""
   );
+  const [redeemPassword, setRedeemPassword] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -198,7 +169,7 @@ export function AccessHubView({
   );
 
   const accessAuditTrail = useMemo(
-    () => auditEvents.filter((ev) => ACCESS_AUDIT_TYPES.has(ev.eventType)),
+    () => auditEvents.filter((ev) => ev.action.startsWith("access.")),
     [auditEvents]
   );
 
@@ -229,72 +200,15 @@ export function AccessHubView({
   const handleRedeemSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!redeemInput.trim()) return;
-    const res = await onRedeemShareLinkInput(redeemInput);
-    if (res) {
+    const redeemed = await onRedeemShareLinkInput(redeemInput, redeemPassword || undefined);
+    if (redeemed) {
       setRedeemInput("");
+      setRedeemPassword("");
     }
   };
 
   return (
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
-      {/* Unauthenticated Cloud Sync Notice */}
-      {!isCloudMode && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Users className="h-4 w-4 text-primary shrink-0" />
-            <span>
-              حالت پیش‌نمایش محلی فعال است. برای دعوت واقعی همکاران، اعتبارسنجی
-              ایمیل گوگل و همگام‌سازی ابری دسترسی‌ها وارد شوید.
-            </span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={authBusy}
-            onClick={onSignIn}
-            className="h-8 px-3 text-xs shrink-0"
-          >
-            <LogIn className="h-3.5 w-3.5" />
-            <span>ورود با حساب گوگل</span>
-          </Button>
-        </div>
-      )}
-
-      {/* Post-Revocation Zero-Knowledge DEK Rotation Prompt */}
-      {pendingDekRotationPrompt && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/8 px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-foreground">
-            <KeyRound className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span>
-              دسترسی <strong>{pendingDekRotationPrompt.revokedGranteeLabel}</strong>{" "}
-              از منبع رمزنگاری‌شده «{pendingDekRotationPrompt.containerName}» لغو
-              شد. برای امنیت حداکثری، چرخش کلید رمزنگاری توصیه می‌شود.
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              size="sm"
-              disabled={isBusy}
-              onClick={() => void onRotateContainerDek(pendingDekRotationPrompt)}
-              className="h-8 px-3 text-xs"
-            >
-              چرخش کلید رمزنگاری
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={onDismissDekRotationPrompt}
-              className="h-8 px-2.5 text-xs"
-            >
-              بعداً
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* Top Header + Segmented Controls + Hairline KPI Strip */}
       <section className="rounded-2xl border border-border bg-card p-4 space-y-4 shrink-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -303,22 +217,12 @@ export function AccessHubView({
               مدیریت کاربران، نقش‌ها و اشتراک‌گذاری
             </h1>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              کنترل سلسله‌مراتبی دسترسی فضاهای کاری، پوشه‌ها، اسناد و مخزن سراسری
+              کنترل سلسله‌مراتبی دسترسی فضاهای کاری، پوشه‌ها و اسناد
               با ارث‌بری و استثنای سطح پوشه
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onOpenShareModal(globalLibraryTarget)}
-              className="h-8 px-3 text-xs"
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>اشتراک‌گذاری مخزن سراسری</span>
-            </Button>
             <Button
               type="button"
               size="sm"
@@ -457,11 +361,8 @@ export function AccessHubView({
               >
                 <option value="all">همه سطوح</option>
                 <option value="workspace">فضای کاری</option>
-                <option value="folder">پوشه فضای کاری</option>
-                <option value="document">سند فضای کاری</option>
-                <option value="global_library">مخزن سراسری</option>
-                <option value="global_folder">پوشه سراسری</option>
-                <option value="global_document">سند سراسری</option>
+                <option value="folder">پوشه</option>
+                <option value="document">سند</option>
               </select>
             </div>
 
@@ -579,9 +480,7 @@ export function AccessHubView({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                            {g.containerType === "global_library" ? (
-                              <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
-                            ) : g.resourceType === "folder" ? (
+                            {g.resourceType === "folder" ? (
                               <Folder className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                             ) : (
                               <Layers className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -599,15 +498,6 @@ export function AccessHubView({
                                 <span aria-hidden="true">·</span>
                                 <span className="text-amber-600 dark:text-amber-400 font-medium">
                                   استثنای سطح
-                                </span>
-                              </>
-                            )}
-                            {g.isVaultEncrypted && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="inline-flex items-center gap-0.5 text-primary">
-                                  <Lock className="h-3 w-3" />
-                                  رمزنگاری‌شده
                                 </span>
                               </>
                             )}
@@ -630,10 +520,9 @@ export function AccessHubView({
                             <option value="viewer">مشاهده‌گر</option>
                             <option value="editor">ویرایشگر</option>
                             <option value="admin">مدیر دسترسی</option>
-                            {g.resourceType !== "workspace" &&
-                              g.resourceType !== "global_library" && (
-                                <option value="deny">محدود / مسدود</option>
-                              )}
+                            {(g.resourceType !== "workspace" || g.role === "deny") && (
+                              <option value="deny">محدود / مسدود</option>
+                            )}
                           </select>
                           <Button
                             type="button"
@@ -702,13 +591,23 @@ export function AccessHubView({
                 placeholder="https://.../#share=... یا توکن لینک اشتراک‌گذاری"
                 className="h-9 flex-1 font-mono text-xs text-left"
               />
+              <Input
+                aria-label="گذرواژه لینک، اگر دارد"
+                type="password"
+                autoComplete="off"
+                dir="ltr"
+                value={redeemPassword}
+                onChange={(e) => setRedeemPassword(e.target.value)}
+                placeholder="گذرواژه (اگر دارد)"
+                className="h-9 sm:w-44 text-xs text-left"
+              />
               <Button
                 type="submit"
                 size="sm"
                 disabled={isBusy || !redeemInput.trim()}
                 className="h-9 px-4 shrink-0"
               >
-                فعال‌سازی و ورود
+                فعال‌سازی لینک
               </Button>
             </form>
           </section>
@@ -751,15 +650,6 @@ export function AccessHubView({
                           <span className="text-foreground font-medium">
                             نقش: {ROLE_LABELS_FA[grant.role]}
                           </span>
-                          {grant.isVaultEncrypted && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-0.5 text-primary">
-                                <Lock className="h-3 w-3" />
-                                گاوصندوق
-                              </span>
-                            </>
-                          )}
                         </div>
                       </div>
 
@@ -829,12 +719,6 @@ export function AccessHubView({
                           {expired && (
                             <span className="text-[11px] font-medium text-destructive">
                               منقضی‌شده
-                            </span>
-                          )}
-                          {grant.isVaultEncrypted && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-primary">
-                              <Lock className="h-3 w-3" />
-                              رمزنگاری‌شده
                             </span>
                           )}
                         </div>
@@ -912,9 +796,7 @@ export function AccessHubView({
                           <span aria-hidden="true">·</span>
                           <span>
                             استفاده: {toPersianDigits(link.usedCount)}
-                            {link.maxUses !== null
-                              ? `/${toPersianDigits(link.maxUses)}`
-                              : ""}
+                            {`/${toPersianDigits(link.maxUses)}`}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span
@@ -1004,14 +886,14 @@ export function AccessHubView({
                         ) : (
                           <ShieldCheck className="h-3 w-3" />
                         )}
-                        {ACCESS_AUDIT_LABELS[ev.eventType] ?? ev.eventType}
+                        {auditEventLabel(ev)}
                       </span>
                       <span className="text-muted-foreground persian-nums">
-                        {formatShortDate(ev.clientTimestampIso)}
+                        {formatShortDate(ev.createdAt)}
                       </span>
                     </div>
                     <p className="text-xs text-foreground leading-relaxed">
-                      {ev.summary}
+                      {auditEventSummary(ev)}
                     </p>
                   </div>
                 ))

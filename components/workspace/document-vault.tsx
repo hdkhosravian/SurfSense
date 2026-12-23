@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ChevronLeft,
+  Download,
   Folder,
   FolderInput,
   FolderLock,
@@ -16,7 +17,6 @@ import {
   Lock,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Share2,
   StickyNote,
@@ -49,8 +49,12 @@ import {
 } from "@/components/workspace/directory-dialogs";
 import { DirectoryTreeSidebar } from "@/components/workspace/directory-tree-sidebar";
 import { DocumentStructureInspector } from "@/components/workspace/document-structure-inspector";
+import { DocumentTransformDialog } from "@/components/workspace/document-transform-dialog";
+import { DocumentTrashDialog } from "@/components/workspace/document-trash-dialog";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { FormatIcon } from "@/components/workspace/format-icon";
+import { useDocumentDetail } from "@/components/workspace/hooks/use-document-detail";
+import type { ActionResult, TransformInput } from "@/components/workspace/hooks/use-documents-slice";
 import {
   buildFolderTree,
   canUploadToFolder,
@@ -62,7 +66,6 @@ import {
   MAX_FOLDER_DEPTH,
   type DeleteDirectoryMode,
 } from "@/lib/directory-tree";
-import { reconstructDocumentFullText } from "@/lib/persian-rag/document-id-rebinder";
 import {
   filterVaultDocuments,
   formatBytesPersian,
@@ -75,7 +78,6 @@ import type {
   FolderItem,
   SourceDocument,
   SourceScope,
-  TransformOperation,
 } from "@/lib/types";
 
 interface DocumentVaultProps {
@@ -89,14 +91,15 @@ interface DocumentVaultProps {
     title: string,
     content: string,
     folderId: string | null
-  ) => { ok: boolean; error?: string };
-  onEditNote: (docId: string, title: string, content: string) => void;
-  onRenameDocument: (docId: string, newTitle: string) => void;
-  onMoveDocumentToFolder: (
-    docId: string,
-    folderId: string | null
-  ) => { ok: boolean; error?: string };
-  onRetryOrCompleteDocument: (docId: string) => void;
+  ) => Promise<ActionResult>;
+  onEditNote: (docId: string, title: string, content: string) => Promise<ActionResult>;
+  onRenameDocument: (docId: string, newTitle: string) => Promise<ActionResult>;
+  onMoveDocumentToFolder: (docId: string, folderId: string | null) => Promise<ActionResult>;
+  onLoadDocumentDetail: (docId: string) => Promise<void>;
+  onDownloadDocument: (doc: SourceDocument) => Promise<void>;
+  onListTrash: () => Promise<SourceDocument[]>;
+  onRestoreDocument: (docId: string) => Promise<ActionResult>;
+  onPurgeDocument: (docId: string) => Promise<ActionResult>;
   onImportWebLink: (
     url: string,
     customTitle?: string,
@@ -104,7 +107,7 @@ interface DocumentVaultProps {
   ) => Promise<{ ok: boolean; error?: string }>;
   onSearchSearx: (query: string) => Promise<{
     results: { title: string; url: string; snippet: string }[];
-    sourceNode: string;
+    sourceNode?: string;
   }>;
   onAddFolder: (input: {
     name: string;
@@ -129,14 +132,9 @@ interface DocumentVaultProps {
     ok: boolean;
     error?: string;
     removedFolderIds?: string[];
-    removedDocumentIds?: string[];
   }>;
   onUploadFiles: (files: FileList, targetFolderId?: string | null) => void;
-  onRunTransform: (
-    operation: TransformOperation,
-    docIds: string[],
-    customTitle?: string
-  ) => Promise<boolean>;
+  onRunTransform: (input: TransformInput) => Promise<boolean>;
   isTransforming: boolean;
   onDeleteDocument: (docId: string) => void;
   onAskAboutDocument: (doc: SourceDocument) => void;
@@ -184,58 +182,6 @@ const FORMAT_LABELS: Record<DocumentFormat, string> = {
   markdown: "متن Markdown",
 };
 
-const TRANSFORM_TOOLS: {
-  id: TransformOperation;
-  title: string;
-  description: string;
-}[] = [
-  {
-    id: "pdf-merge",
-    title: "ادغام اسناد در یک PDF واحد",
-    description: "ترکیب اسناد منتخب به یک نسخه جدید بدون تغییر در فایل‌های اصلی",
-  },
-  {
-    id: "pdf-split",
-    title: "تفکیک صفحات کلیدی PDF",
-    description: "استخراج فصل یا صفحات برگزیده به یک فایل جداگانه",
-  },
-  {
-    id: "pdf-watermark",
-    title: "افزودن مهر محرمانگی (Watermark)",
-    description: "درج عبارت «محرمانه — استفاده داخلی» روی صفحات نسخه کپی",
-  },
-  {
-    id: "pdf-page-numbers",
-    title: "شماره‌گذاری فارسی صفحات",
-    description: "افزودن شماره صفحه خوانا به پاورقی تمام صفحات",
-  },
-  {
-    id: "office-to-pdf",
-    title: "تبدیل Word / PowerPoint به PDF",
-    description: "تبدیل کاملاً آفلاین از طریق موتور LibreOffice داخلی",
-  },
-  {
-    id: "spreadsheet-analysis",
-    title: "تحلیل داده‌های Excel / CSV و جدول خلاصه",
-    description: "تولید کاربرگ تحلیلی جدید با شاخص‌های کلیدی و درصد رشد",
-  },
-];
-
-const SEARX_SAMPLE_RESULTS = [
-  {
-    title: "استاندارد امنیت اطلاعات ISO/IEC 27001 در محیط‌های آفلاین",
-    url: "https://standards.local-privacy.org/iso-27001-airgap",
-    snippet:
-      "الزامات کنترل دسترسی، جداسازی شبکه و نگهداری لاگ‌های ممیزی بدون خروج داده.",
-  },
-  {
-    title: "راهنمای نگارش بندهای محرمانگی و مالکیت فکری در قراردادهای هوش مصنوعی",
-    url: "https://legal-tech.local/ai-nda-playbook",
-    snippet:
-      "نمونه بندهای پیشنهادی برای پردازش درون‌سازمانی و تفکیک کد متن‌باز از مالکیت اختصاصی.",
-  },
-];
-
 export const DocumentVault = React.memo(function DocumentVault({
   documents,
   folders,
@@ -247,7 +193,11 @@ export const DocumentVault = React.memo(function DocumentVault({
   onEditNote,
   onRenameDocument,
   onMoveDocumentToFolder,
-  onRetryOrCompleteDocument,
+  onLoadDocumentDetail,
+  onDownloadDocument,
+  onListTrash,
+  onRestoreDocument,
+  onPurgeDocument,
   onImportWebLink,
   onSearchSearx,
   onAddFolder,
@@ -306,6 +256,7 @@ export const DocumentVault = React.memo(function DocumentVault({
   const [noteBody, setNoteBody] = useState("");
   const [noteTargetFolderId, setNoteTargetFolderId] = useState<string>("");
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [isSavingNote, setIsSavingNote] = useState(false);
 
   // Web & SearXNG dialog
   const [webDialogOpen, setWebDialogOpen] = useState(false);
@@ -315,7 +266,7 @@ export const DocumentVault = React.memo(function DocumentVault({
   const [webError, setWebError] = useState<string | null>(null);
   const [isImportingWeb, setIsImportingWeb] = useState(false);
   const [searxQuery, setSearxQuery] = useState("");
-  const [searxResults, setSearxResults] = useState(SEARX_SAMPLE_RESULTS);
+  const [searxResults, setSearxResults] = useState<{ title: string; url: string; snippet: string }[]>([]);
   const [searxSourceNode, setSearxSourceNode] = useState<string | null>(null);
   const [isSearchingSearx, setIsSearchingSearx] = useState(false);
 
@@ -336,9 +287,7 @@ export const DocumentVault = React.memo(function DocumentVault({
 
   // PDF / Office Transform Studio dialog
   const [transformDialogOpen, setTransformDialogOpen] = useState(false);
-  const [selectedTransform, setSelectedTransform] =
-    useState<TransformOperation>("pdf-merge");
-  const [transformTitle, setTransformTitle] = useState("");
+  const [trashOpen, setTrashOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -438,6 +387,8 @@ export const DocumentVault = React.memo(function DocumentVault({
     [documents, selectedDocId, filteredDocs]
   );
 
+  useDocumentDetail(inspectedDoc, onLoadDocumentDetail);
+
   const openCreateFolderModal = (parentId: string | null) => {
     setDirFormMode("create");
     setEditingFolder(null);
@@ -462,8 +413,6 @@ export const DocumentVault = React.memo(function DocumentVault({
             setActiveFolderId(folder.parentId ?? null);
           }
           toast.success(`پوشه خالی «${folder.name}» حذف شد.`);
-        } else if (res.error) {
-          toast.error(res.error);
         }
       });
       return;
@@ -509,26 +458,23 @@ export const DocumentVault = React.memo(function DocumentVault({
     return res;
   };
 
-  const handleSaveNote = (e: React.FormEvent) => {
+  const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!noteTitle.trim() || !noteBody.trim()) {
       setNoteError("عنوان و متن یادداشت هر دو الزامی هستند.");
       return;
     }
-    if (editingNoteDocId) {
-      onEditNote(editingNoteDocId, noteTitle.trim(), noteBody.trim());
-      toast.success("یادداشت ویرایش و مجدداً نمایه‌سازی شد.");
-    } else {
-      const targetId = noteTargetFolderId || null;
-      const res = onAddNote(noteTitle.trim(), noteBody.trim(), targetId);
-      if (!res.ok) {
-        setNoteError(
-          res.error ?? "ثبت یادداشت در این پوشه مجاز نیست."
-        );
-        return;
-      }
-      toast.success("یادداشت جدید در کتابخانه ذخیره و نمایه‌سازی شد.");
+    setIsSavingNote(true);
+    const res = editingNoteDocId
+      ? await onEditNote(editingNoteDocId, noteTitle, noteBody)
+      : await onAddNote(noteTitle, noteBody, noteTargetFolderId || null);
+    setIsSavingNote(false);
+    // Keep the dialog open on a failure, so that the text is not lost.
+    if (!res.ok) {
+      setNoteError(res.error ?? "ذخیره یادداشت ناموفق بود.");
+      return;
     }
+    toast.success("یادداشت ذخیره شد و در حال نمایه‌سازی است.");
     setEditingNoteDocId(null);
     setNoteTitle("");
     setNoteBody("");
@@ -561,7 +507,7 @@ export const DocumentVault = React.memo(function DocumentVault({
       setWebUrl("");
       setWebTitle("");
       setWebDialogOpen(false);
-      toast.success("منبع وب/ویدیو پس از بررسی امنیتی به مخزن محلی اضافه شد.");
+      toast.success("صفحه وب ذخیره شد و در حال نمایه‌سازی است.");
     } finally {
       setIsImportingWeb(false);
     }
@@ -574,9 +520,11 @@ export const DocumentVault = React.memo(function DocumentVault({
     try {
       const res = await onSearchSearx(q);
       setSearxResults(res.results);
-      setSearxSourceNode(res.sourceNode);
-    } catch {
-      toast.error("جست‌وجو در SearXNG با خطا مواجه شد.");
+      setSearxSourceNode(res.sourceNode ?? null);
+    } catch (err) {
+      setSearxResults([]);
+      setSearxSourceNode(null);
+      toast.error(err instanceof Error ? err.message : "جست‌وجو در SearXNG با خطا مواجه شد.");
     } finally {
       setIsSearchingSearx(false);
     }
@@ -636,7 +584,7 @@ export const DocumentVault = React.memo(function DocumentVault({
             <span aria-hidden="true">·</span>
             <span>{formatBytesPersian(doc.sizeBytes)}</span>
             <span aria-hidden="true">·</span>
-            <span>{toPersianDigits(doc.chunks.length)} قطعه استنادپذیر</span>
+            <span>{toPersianDigits(doc.chunkCount ?? doc.chunks.length)} قطعه استنادپذیر</span>
           </div>
           {doc.durationLabel && (
             <p className="text-xs text-primary">{doc.durationLabel}</p>
@@ -651,28 +599,21 @@ export const DocumentVault = React.memo(function DocumentVault({
                   ? "در حال استخراج متن (OCR / Whisper)…"
                   : "در حال نمایه‌سازی…"}
               </span>
-              <span>{toPersianDigits(doc.progressPercent ?? 65)}٪</span>
+              <span>{toPersianDigits(doc.progressPercent ?? 0)}٪</span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-border overflow-hidden">
               <div
                 className="h-full bg-primary transition-all"
-                style={{ width: `${doc.progressPercent ?? 65}%` }}
+                style={{ width: `${doc.progressPercent ?? 0}%` }}
               />
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                onRetryOrCompleteDocument(doc.id);
-                toast.success("پردازش سند تکمیل و آماده استناد شد.");
-              }}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>تکمیل فوری نمایه‌سازی</span>
-            </Button>
           </div>
         ) : null}
+        {doc.status === "failed" && (
+          <p role="alert" className="text-xs text-destructive leading-relaxed">
+            {doc.errorReason || "پردازش سند ناموفق بود."}
+          </p>
+        )}
 
         <p className="text-sm leading-7 text-foreground/90">{doc.summary}</p>
 
@@ -692,10 +633,7 @@ export const DocumentVault = React.memo(function DocumentVault({
             type="button"
             variant="outline"
             className="w-full min-h-10"
-            onClick={() => {
-              setTransformTitle("");
-              setTransformDialogOpen(true);
-            }}
+            onClick={() => setTransformDialogOpen(true)}
           >
             <Wand2 className="h-4 w-4" />
             <span>تبدیل / ابزار PDF</span>
@@ -716,15 +654,27 @@ export const DocumentVault = React.memo(function DocumentVault({
             <Pencil className="h-3.5 w-3.5" />
             <span>تغییر نام</span>
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void onDownloadDocument(doc)}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>دریافت فایل</span>
+          </Button>
           {doc.format === "note" && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              // Without the full text the form would open empty and could replace the note.
+              disabled={!doc.detailLoaded}
               onClick={() => {
                 setEditingNoteDocId(doc.id);
                 setNoteTitle(doc.title);
-                setNoteBody(reconstructDocumentFullText(doc));
+                setNoteBody(doc.rawText ?? "");
+                setNoteError(null);
                 setNoteTargetFolderId(doc.folderId ?? "");
                 setNoteDialogOpen(true);
               }}
@@ -912,8 +862,9 @@ export const DocumentVault = React.memo(function DocumentVault({
               size="sm"
               variant="outline"
               className="min-h-11 sm:min-h-10 shrink-0"
+              disabled={isActiveLocked}
               onClick={() => folderInputRef.current?.click()}
-              title="ساختار پوشه محلی به‌صورت خودکار به‌عنوان زیرپوشه آینه می‌شود"
+              title="همه فایل‌های پوشه محلی و زیرپوشه‌هایش مستقیم در پوشه فعال قرار می‌گیرند"
             >
               <FolderUp className="h-4 w-4" />
               <span className="hidden sm:inline">بارگذاری پوشه محلی</span>
@@ -959,6 +910,16 @@ export const DocumentVault = React.memo(function DocumentVault({
             >
               <Wand2 className="h-4 w-4" />
               <span>ابزار PDF</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11 sm:min-h-10 shrink-0"
+              onClick={() => setTrashOpen(true)}
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>سطل بازیافت</span>
             </Button>
             <Button
               type="button"
@@ -1238,7 +1199,7 @@ export const DocumentVault = React.memo(function DocumentVault({
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جست‌وجو در عنوان، پوشه یا متن اسناد…"
+                placeholder="جست‌وجو در عنوان، پوشه یا خلاصه اسناد…"
                 aria-label="جست‌وجو در کتابخانه اسناد"
                 className="pr-9 bg-background h-9 text-xs w-full"
               />
@@ -1409,7 +1370,7 @@ export const DocumentVault = React.memo(function DocumentVault({
                               {doc.status === "ready"
                                 ? "آماده استناد"
                                 : doc.status === "transcribing"
-                                  ? `پیاده‌سازی · ${toPersianDigits(doc.progressPercent ?? 65)}٪`
+                                  ? `پیاده‌سازی · ${toPersianDigits(doc.progressPercent ?? 0)}٪`
                                   : doc.status === "indexing"
                                     ? "در حال نمایه‌سازی"
                                     : "خطا در پردازش"}
@@ -1563,8 +1524,7 @@ export const DocumentVault = React.memo(function DocumentVault({
                 : "ایجاد یادداشت پژوهشی جدید"}
             </DialogTitle>
             <DialogDescription>
-              یادداشت شما به‌صورت مستقیم در مخزن محلی ذخیره و بلافاصله برای
-              استناد در میز پژوهش آماده می‌شود.
+              یادداشت پس از ذخیره نمایه می‌شود و سپس در میز پژوهش قابل استناد است.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveNote} className="space-y-4">
@@ -1650,7 +1610,10 @@ export const DocumentVault = React.memo(function DocumentVault({
               >
                 انصراف
               </Button>
-              <Button type="submit">ذخیره و نمایه‌سازی</Button>
+              <Button type="submit" disabled={isSavingNote}>
+                {isSavingNote && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>ذخیره و نمایه‌سازی</span>
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1824,11 +1787,7 @@ export const DocumentVault = React.memo(function DocumentVault({
                             if (imported.ok) {
                               setWebDialogOpen(false);
                               toast.success(
-                                `صفحه «${res.title}» ذخیره و نمایه شد.`
-                              );
-                            } else {
-                              toast.error(
-                                imported.error ?? "ذخیره صفحه انجام نشد."
+                                `صفحه «${res.title}» ذخیره شد و در حال نمایه‌سازی است.`
                               );
                             }
                           } finally {
@@ -1853,93 +1812,22 @@ export const DocumentVault = React.memo(function DocumentVault({
         </DialogContent>
       </Dialog>
 
-      {/* PDF & Format Transformation Studio Dialog */}
-      <Dialog open={transformDialogOpen} onOpenChange={setTransformDialogOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>ابزارهای تبدیل قالب و پردازش PDF محلی</DialogTitle>
-            <DialogDescription>
-              تمامی عملیات تبدیل روی یک نسخه کپی تازه ذخیره می‌شوند و فایل‌های
-              اصلی شما دست‌نخورده باقی می‌مانند.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const ids = inspectedDoc
-                ? [inspectedDoc.id, ...documents.slice(0, 1).map((d) => d.id)]
-                : documents.slice(0, 2).map((d) => d.id);
-              const ok = await onRunTransform(
-                selectedTransform,
-                Array.from(new Set(ids)),
-                transformTitle
-              );
-              if (ok) {
-                setTransformTitle("");
-                setTransformDialogOpen(false);
-                toast.success(
-                  "نسخه تبدیل‌شده جدید با حفظ اسناد اصلی ساخته شد."
-                );
-              }
-            }}
-            className="space-y-4"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {TRANSFORM_TOOLS.map((tool) => {
-                const active = selectedTransform === tool.id;
-                return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    onClick={() => setSelectedTransform(tool.id)}
-                    className={`rounded-xl border p-3 text-right transition-colors cursor-pointer ${
-                      active
-                        ? "border-primary bg-primary/8"
-                        : "border-border bg-background hover:bg-muted/60"
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-foreground">
-                      {tool.title}
-                    </p>
-                    <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">
-                      {tool.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+      <DocumentTransformDialog
+        open={transformDialogOpen}
+        onOpenChange={setTransformDialogOpen}
+        documents={documents}
+        initialDocId={inspectedDoc?.id ?? null}
+        isTransforming={isTransforming}
+        onRunTransform={onRunTransform}
+      />
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="transform-title"
-                className="text-xs font-medium text-foreground"
-              >
-                نام فایل خروجی (اختیاری)
-              </label>
-              <Input
-                id="transform-title"
-                value={transformTitle}
-                onChange={(e) => setTransformTitle(e.target.value)}
-                placeholder="مثلاً: بسته جامع قرارداد و ممیزی ۱۴۰۵.pdf"
-              />
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setTransformDialogOpen(false)}
-              >
-                انصراف
-              </Button>
-              <Button type="submit" disabled={isTransforming}>
-                {isTransforming && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>اجرای تبدیل و ساخت نسخه جدید</span>
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <DocumentTrashDialog
+        open={trashOpen}
+        onOpenChange={setTrashOpen}
+        onListTrash={onListTrash}
+        onRestore={onRestoreDocument}
+        onPurge={onPurgeDocument}
+      />
 
       {/* Rename Document Dialog */}
       <Dialog
@@ -1951,10 +1839,11 @@ export const DocumentVault = React.memo(function DocumentVault({
             <DialogTitle>تغییر نام سند</DialogTitle>
           </DialogHeader>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (renameDoc && renameTitle.trim()) {
-                onRenameDocument(renameDoc.id, renameTitle.trim());
+              if (!renameDoc || !renameTitle.trim()) return;
+              const res = await onRenameDocument(renameDoc.id, renameTitle);
+              if (res.ok) {
                 setRenameDoc(null);
                 toast.success("نام سند با موفقیت تغییر یافت.");
               }
@@ -1997,9 +1886,9 @@ export const DocumentVault = React.memo(function DocumentVault({
             <div className="space-y-1.5 pl-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (moveDoc) {
-                    const res = onMoveDocumentToFolder(moveDoc.id, null);
+                    const res = await onMoveDocumentToFolder(moveDoc.id, null);
                     if (res.ok) {
                       setMoveDoc(null);
                       toast.success("سند به ریشه کتابخانه منتقل شد.");
@@ -2020,9 +1909,9 @@ export const DocumentVault = React.memo(function DocumentVault({
                     key={item.folder.id}
                     type="button"
                     disabled={locked}
-                    onClick={() => {
+                    onClick={async () => {
                       if (moveDoc && !locked) {
-                        const res = onMoveDocumentToFolder(
+                        const res = await onMoveDocumentToFolder(
                           moveDoc.id,
                           item.folder.id
                         );

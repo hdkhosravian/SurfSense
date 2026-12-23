@@ -76,7 +76,6 @@ async def _enforce_revocation_and_session(request: Request, user: AuthenticatedU
                 email_verified=row.email_verified,
                 auth_time=effective_auth_time,
                 display_name=row.display_name,
-                photo_url=row.photo_url,
                 session_id=user.session_id,
                 system_role=row.system_role,
             )
@@ -133,13 +132,4 @@ async def require_fresh_user(
             status_code=401,
             detail="STEP_UP_REQUIRED: برای تغییر کلید خزانه یا تنظیمات حساس، تأیید مجدد رمز عبور لازم است.",
         )
-    return user
-
-
-async def require_system_admin(
-    user: AuthenticatedUser = Depends(require_user),
-) -> AuthenticatedUser:
-    """Require system-level administrator role."""
-    if user.system_role != "admin":
-        raise HTTPException(status_code=403, detail="این عملیات نیازمند سطح دسترسی مدیر سامانه است.")
     return user

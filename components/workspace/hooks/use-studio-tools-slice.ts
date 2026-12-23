@@ -2,192 +2,254 @@
 
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { toPersianDigits } from "@/lib/research-engine";
 import { v2Client } from "@/lib/v2-client";
 import type { ArtifactKind, RedlineDecision, StudioArtifact, WorkspaceRecord } from "@/lib/types";
 
 interface UseStudioToolsSliceParams {
   activeWorkspace: WorkspaceRecord;
-  airGapped: boolean;
+  /** The documents that the person selected, their own library included. */
+  sourceDocIds: string[];
   updateActiveWorkspaceLocal: (updater: (ws: WorkspaceRecord) => WorkspaceRecord) => void;
+}
+
+// The server accepts at most this many ids, and uses the newest 40 of them.
+const MAX_SOURCE_IDS = 1000;
+
+/** Send one request for each row, and return the ids that the server refused. */
+async function refusedIds(ids: string[], send: (id: string) => Promise<unknown>): Promise<Set<string>> {
+  const results = await Promise.allSettled(ids.map(send));
+  return new Set(ids.filter((_, i) => results[i].status === "rejected"));
 }
 
 export function useStudioToolsSlice({
   activeWorkspace,
-  airGapped,
+  sourceDocIds,
   updateActiveWorkspaceLocal,
 }: UseStudioToolsSliceParams) {
   const [isGeneratingArtifact, setIsGeneratingArtifact] = useState(false);
   const [isAnalyzingRedline, setIsAnalyzingRedline] = useState(false);
   const [isRunningQuestionnaire, setIsRunningQuestionnaire] = useState(false);
 
+  /** Returns null after a failure, which is already on screen. */
   const generateArtifact = useCallback(
-    async (kind: ArtifactKind, title: string): Promise<StudioArtifact> => {
+    async (kind: ArtifactKind, title: string): Promise<StudioArtifact | null> => {
+      if (sourceDocIds.length === 0) {
+        toast.error("هیچ سند آماده‌ای در محدوده فعال نیست. دست‌کم یک سند را انتخاب کنید.");
+        return null;
+      }
       setIsGeneratingArtifact(true);
       try {
         const res = await v2Client.generateArtifact({
           workspaceId: activeWorkspace.id,
           kind,
-          title: title.trim() || `خروجی ${kind}`,
-          airGapped,
+          title: title.trim() || undefined,
+          sourceDocIds: sourceDocIds.slice(0, MAX_SOURCE_IDS),
         });
         updateActiveWorkspaceLocal((ws) => ({
           ...ws,
           artifacts: [res.artifact, ...ws.artifacts],
         }));
-        toast.success(`خروجی «${res.artifact.title}» در کارگاه تولید ساخته شد.`);
+        if (res.artifact.fallbackUsed) {
+          toast.warning(res.artifact.summary);
+        } else {
+          toast.success(`خروجی «${res.artifact.title}» ساخته شد.`);
+        }
+        if (res.omittedSources > 0) {
+          toast.info(
+            `فقط ${toPersianDigits(res.artifact.sourceCount)} سند تازه‌تر به کار رفت و ${toPersianDigits(res.omittedSources)} سند کنار ماند.`
+          );
+        }
         return res.artifact;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "تولید خروجی کارگاه ناموفق بود.";
-        toast.error(msg);
-        throw err;
+        toast.error(err instanceof Error ? err.message : "تولید خروجی کارگاه ناموفق بود.");
+        return null;
       } finally {
         setIsGeneratingArtifact(false);
       }
     },
-    [activeWorkspace.id, airGapped, updateActiveWorkspaceLocal]
+    [activeWorkspace.id, sourceDocIds, updateActiveWorkspaceLocal]
   );
 
   const regenerateArtifact = useCallback(
-    async (artifact: StudioArtifact): Promise<StudioArtifact> => {
-      return generateArtifact(artifact.kind, artifact.title);
-    },
+    (artifact: StudioArtifact) => generateArtifact(artifact.kind, artifact.title),
     [generateArtifact]
   );
 
   const renameArtifact = useCallback(
-    (artifactId: string, newTitle: string) => {
-      const clean = newTitle.trim();
-      if (!clean) return;
-      updateActiveWorkspaceLocal((ws) => ({
-        ...ws,
-        artifacts: ws.artifacts.map((a) => (a.id === artifactId ? { ...a, title: clean } : a)),
-      }));
-      void v2Client.renameArtifact(artifactId, clean).catch(() => {});
+    async (artifactId: string, newTitle: string) => {
+      const title = newTitle.trim();
+      const before = activeWorkspace.artifacts.find((a) => a.id === artifactId);
+      if (!title || !before) return;
+      const setTitle = (next: string) =>
+        updateActiveWorkspaceLocal((ws) => ({
+          ...ws,
+          artifacts: ws.artifacts.map((a) => (a.id === artifactId ? { ...a, title: next } : a)),
+        }));
+      setTitle(title);
+      try {
+        await v2Client.renameArtifact(artifactId, title);
+        toast.success("عنوان خروجی به‌روزرسانی شد.");
+      } catch (err) {
+        setTitle(before.title);
+        toast.error(err instanceof Error ? err.message : "عنوان خروجی ذخیره نشد.");
+      }
     },
-    [updateActiveWorkspaceLocal]
+    [activeWorkspace.artifacts, updateActiveWorkspaceLocal]
   );
 
   const deleteArtifact = useCallback(
-    (artifactId: string) => {
-      updateActiveWorkspaceLocal((ws) => ({
-        ...ws,
-        artifacts: ws.artifacts.filter((a) => a.id !== artifactId),
-      }));
-      void v2Client
-        .deleteArtifact(artifactId)
-        .then(() => toast.info("خروجی کارگاه حذف شد."))
-        .catch(() => {});
+    async (artifactId: string) => {
+      try {
+        await v2Client.deleteArtifact(artifactId);
+        updateActiveWorkspaceLocal((ws) => ({
+          ...ws,
+          artifacts: ws.artifacts.filter((a) => a.id !== artifactId),
+        }));
+        toast.info("خروجی کارگاه حذف شد.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "خروجی حذف نشد.");
+      }
     },
     [updateActiveWorkspaceLocal]
   );
 
   const analyzeRedline = useCallback(
-    async (contractDocId?: string, playbookDocId?: string) => {
+    async (contractDocId: string, playbookGuidance: string) => {
       setIsAnalyzingRedline(true);
       try {
         const res = await v2Client.analyzeRedline({
           workspaceId: activeWorkspace.id,
           contractDocId,
-          playbookDocId,
-          airGapped,
+          playbookGuidance: playbookGuidance.trim(),
         });
-        updateActiveWorkspaceLocal((ws) => ({ ...ws, redlines: res.clauses }));
-        const packCount = res.appliedJobPacks?.length ?? 0;
-        toast.success(
-          packCount > 0
-            ? `بازبینی سند با اعمال ${packCount} بسته کاری فعال تکمیل شد.`
-            : "بازبینی و پیشنهاد اصلاح بخش‌های سند تکمیل شد."
-        );
+        updateActiveWorkspaceLocal((ws) => ({
+          ...ws,
+          redlines: [
+            ...res.clauses,
+            ...ws.redlines.filter((c) => c.documentId && c.documentId !== res.documentId),
+          ],
+        }));
+        if (res.fallbackUsed) {
+          toast.warning(
+            res.clauses.length > 0
+              ? "مدل زبانی پاسخ نداد. این فهرست فقط بندهایی است که واژه‌های حساس دارند."
+              : "مدل زبانی پاسخ نداد و این سند بررسی نشد."
+          );
+        } else if (!res.complete) {
+          toast.warning("بخشی از این سند بررسی نشد. فهرست بندها کامل نیست.");
+        } else if (res.clauses.length === 0) {
+          toast.success("بازبینی کامل شد و بند پرخطری پیدا نشد.");
+        } else {
+          const packs = res.appliedJobPacks.length;
+          toast.success(
+            packs > 0
+              ? `بازبینی سند با ${toPersianDigits(packs)} بسته کاری فعال کامل شد.`
+              : "بازبینی سند کامل شد."
+          );
+        }
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "بازبینی سند ناموفق بود.");
       } finally {
         setIsAnalyzingRedline(false);
       }
     },
-    [activeWorkspace.id, airGapped, updateActiveWorkspaceLocal]
+    [activeWorkspace.id, updateActiveWorkspaceLocal]
   );
 
-  const decideClause = useCallback(
-    (clauseId: string, decision: RedlineDecision, comment?: string, internalNote?: string) => {
+  const saveDecisions = useCallback(
+    async (clauseIds: string[], decision: RedlineDecision): Promise<boolean> => {
+      const before = new Map(activeWorkspace.redlines.map((c) => [c.id, c.decision]));
+      const changing = new Set(clauseIds);
+      updateActiveWorkspaceLocal((ws) => ({
+        ...ws,
+        redlines: ws.redlines.map((c) => (changing.has(c.id) ? { ...c, decision } : c)),
+      }));
+      const refused = await refusedIds(clauseIds, (id) => v2Client.updateRedlineClause(id, { decision }));
+      if (refused.size === 0) return true;
       updateActiveWorkspaceLocal((ws) => ({
         ...ws,
         redlines: ws.redlines.map((c) =>
-          c.id === clauseId
-            ? {
-                ...c,
-                decision,
-                comment: comment !== undefined ? comment : c.comment,
-                internalNote: internalNote !== undefined ? internalNote : c.internalNote,
-              }
-            : c
+          refused.has(c.id) ? { ...c, decision: before.get(c.id) ?? c.decision } : c
         ),
       }));
-      void v2Client.updateRedlineClause(clauseId, { decision, comment, internalNote }).catch(() => {});
+      toast.error("تصمیم شما ذخیره نشد. دسترسی ویرایش یا اتصال را بررسی کنید.");
+      return false;
     },
-    [updateActiveWorkspaceLocal]
+    [activeWorkspace.redlines, updateActiveWorkspaceLocal]
   );
 
-  const resetRedlines = useCallback(() => {
-    updateActiveWorkspaceLocal((ws) => ({
-      ...ws,
-      redlines: ws.redlines.map((c) => ({ ...c, decision: "pending" })),
-    }));
-    for (const c of activeWorkspace.redlines) {
-      void v2Client.updateRedlineClause(c.id, { decision: "pending" }).catch(() => {});
-    }
-    toast.info("وضعیت تمام موارد بازبینی به «در انتظار» بازنشانی شد.");
-  }, [activeWorkspace.redlines, updateActiveWorkspaceLocal]);
+  const decideClause = useCallback(
+    (clauseId: string, decision: RedlineDecision) => void saveDecisions([clauseId], decision),
+    [saveDecisions]
+  );
 
-  const runQuestionnaire = useCallback(
-    async (questions?: Array<{ category?: string; question: string }>) => {
-      setIsRunningQuestionnaire(true);
-      try {
-        const res = await v2Client.runQuestionnaire({
-          workspaceId: activeWorkspace.id,
-          questions,
-          airGapped,
-        });
-        updateActiveWorkspaceLocal((ws) => ({ ...ws, questionnaireRows: res.rows }));
-        toast.success("پاسخ‌گویی مستند به چک‌لیست و پرسش‌نامه تکمیل شد.");
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "اجرای چک‌لیست ناموفق بود.");
-      } finally {
-        setIsRunningQuestionnaire(false);
+  const resetRedlines = useCallback(
+    async (clauseIds: string[]) => {
+      if (await saveDecisions(clauseIds, "pending")) {
+        toast.info("همه بندهای این سند به «در انتظار بررسی» برگشت.");
       }
     },
-    [activeWorkspace.id, airGapped, updateActiveWorkspaceLocal]
+    [saveDecisions]
+  );
+
+  const runQuestionnaire = useCallback(async () => {
+    setIsRunningQuestionnaire(true);
+    try {
+      const res = await v2Client.runQuestionnaire({ workspaceId: activeWorkspace.id });
+      updateActiveWorkspaceLocal((ws) => ({ ...ws, questionnaireRows: res.rows }));
+      if (res.unansweredCount > 0) {
+        toast.warning(
+          `مدل زبانی به ${toPersianDigits(res.unansweredCount)} پرسش پاسخ نداد. پاسخ‌های پیشین حفظ شد.`
+        );
+      } else {
+        toast.success("پاسخ‌گویی به پرسش‌ها کامل شد. ردیف‌های تأییدشده تغییر نکرد.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "اجرای چک‌لیست ناموفق بود.");
+    } finally {
+      setIsRunningQuestionnaire(false);
+    }
+  }, [activeWorkspace.id, updateActiveWorkspaceLocal]);
+
+  const saveConfirmed = useCallback(
+    async (rowIds: string[], confirmed: boolean): Promise<boolean> => {
+      const before = new Map(activeWorkspace.questionnaireRows.map((r) => [r.id, r]));
+      const changing = new Set(rowIds);
+      updateActiveWorkspaceLocal((ws) => ({
+        ...ws,
+        questionnaireRows: ws.questionnaireRows.map((r) =>
+          changing.has(r.id) ? { ...r, confirmed, needsReview: !confirmed } : r
+        ),
+      }));
+      const refused = await refusedIds(rowIds, (id) =>
+        v2Client.updateQuestionnaireRow(id, { confirmed, needsReview: !confirmed })
+      );
+      if (refused.size === 0) return true;
+      updateActiveWorkspaceLocal((ws) => ({
+        ...ws,
+        questionnaireRows: ws.questionnaireRows.map((r) => (refused.has(r.id) ? before.get(r.id) ?? r : r)),
+      }));
+      toast.error("تأیید پاسخ ذخیره نشد. دسترسی ویرایش یا اتصال را بررسی کنید.");
+      return false;
+    },
+    [activeWorkspace.questionnaireRows, updateActiveWorkspaceLocal]
   );
 
   const toggleConfirmRow = useCallback(
     (rowId: string) => {
       const target = activeWorkspace.questionnaireRows.find((r) => r.id === rowId);
-      if (!target) return;
-      const next = !target.confirmed;
-      updateActiveWorkspaceLocal((ws) => ({
-        ...ws,
-        questionnaireRows: ws.questionnaireRows.map((r) =>
-          r.id === rowId ? { ...r, confirmed: next, needsReview: !next } : r
-        ),
-      }));
-      void v2Client.updateQuestionnaireRow(rowId, { confirmed: next, needsReview: !next }).catch(() => {});
+      if (target) void saveConfirmed([rowId], !target.confirmed);
     },
-    [activeWorkspace.questionnaireRows, updateActiveWorkspaceLocal]
+    [activeWorkspace.questionnaireRows, saveConfirmed]
   );
 
-  const confirmAllSuggestions = useCallback(() => {
-    updateActiveWorkspaceLocal((ws) => ({
-      ...ws,
-      questionnaireRows: ws.questionnaireRows.map((r) => ({
-        ...r,
-        confirmed: true,
-        needsReview: false,
-      })),
-    }));
-    for (const r of activeWorkspace.questionnaireRows) {
-      void v2Client.updateQuestionnaireRow(r.id, { confirmed: true, needsReview: false }).catch(() => {});
+  const confirmAllSuggestions = useCallback(async () => {
+    const ready = activeWorkspace.questionnaireRows.filter((r) => !r.confirmed && !r.needsReview);
+    if (await saveConfirmed(ready.map((r) => r.id), true)) {
+      toast.success(`${toPersianDigits(ready.length)} پاسخ پیشنهادی تأیید شد.`);
     }
-    toast.success("تمام پاسخ‌های پیشنهادی پرسشنامه تأیید شدند.");
-  }, [activeWorkspace.questionnaireRows, updateActiveWorkspaceLocal]);
+  }, [activeWorkspace.questionnaireRows, saveConfirmed]);
 
   return {
     isGeneratingArtifact,

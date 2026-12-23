@@ -20,6 +20,9 @@ import {
 interface AuthContextValue {
   user: AuthUser | null;
   authReady: boolean;
+  /** The server did not answer, so it is not known whether a session exists. */
+  authUnavailable: boolean;
+  retryAuth: () => void;
   authBusy: boolean;
   needsBootstrap: boolean;
   allowSelfRegistration: boolean;
@@ -38,6 +41,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authUnavailable, setAuthUnavailable] = useState(false);
+  const [initAttempt, setInitAttempt] = useState(0);
   const [authBusy, setAuthBusy] = useState(false);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [allowSelfRegistration, setAllowSelfRegistration] = useState(true);
@@ -79,8 +84,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(refreshed.user);
           }
         }
+        if (!cancelled) setAuthUnavailable(false);
       } catch {
-        // Keep unauthenticated state if backend is momentarily unreachable.
+        if (!cancelled) setAuthUnavailable(true);
       } finally {
         if (!cancelled) setAuthReady(true);
       }
@@ -89,6 +95,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
+  }, [initAttempt]);
+
+  const retryAuth = useCallback(() => {
+    setAuthReady(false);
+    setInitAttempt((n) => n + 1);
   }, []);
 
   const bootstrapAdmin = useCallback(
@@ -133,11 +144,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     setAuthBusy(true);
     try {
+      // On failure the cookie still works, so a reload would sign in again: do not look signed out.
       await v2Client.logout();
-    } catch {
-      // Clear local session regardless of network outcome.
-    } finally {
       applySession(null);
+    } finally {
       setAuthBusy(false);
     }
   }, [applySession]);
@@ -146,8 +156,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthBusy(true);
     try {
       await v2Client.logoutAll();
-    } finally {
       applySession(null);
+    } finally {
       setAuthBusy(false);
     }
   }, [applySession]);
@@ -182,6 +192,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       authReady,
+      authUnavailable,
+      retryAuth,
       authBusy,
       needsBootstrap,
       allowSelfRegistration,
@@ -197,6 +209,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       user,
       authReady,
+      authUnavailable,
+      retryAuth,
       authBusy,
       needsBootstrap,
       allowSelfRegistration,

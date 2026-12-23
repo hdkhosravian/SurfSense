@@ -18,7 +18,6 @@ import {
   RotateCcw,
   Search,
   Settings2,
-  Share2,
   ShieldAlert,
   ShieldCheck,
   StickyNote,
@@ -40,6 +39,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { FilenameLabel } from "@/components/workspace/filename-label";
+import { useDocumentDetail } from "@/components/workspace/hooks/use-document-detail";
+import type { ActionResult } from "@/components/workspace/hooks/use-documents-slice";
 import { FormatIcon } from "@/components/workspace/format-icon";
 import { DuplicateResolutionDialog } from "@/components/workspace/global-library/duplicate-resolution-dialog";
 import { FolderPolicyDialog } from "@/components/workspace/global-library/folder-policy-dialog";
@@ -102,8 +103,8 @@ interface GlobalLibraryViewProps {
   onTrashGlobalFolder: (
     folderId: string,
     mode?: DeleteDirectoryMode
-  ) => { ok: boolean; error?: string };
-  onRestoreGlobalFolder: (folderId: string) => { ok: boolean; error?: string };
+  ) => Promise<ActionResult>;
+  onRestoreGlobalFolder: (folderId: string) => Promise<ActionResult>;
   onUploadGlobalFiles: (files: FileList | File[], targetFolderId?: string | null) => Promise<void>;
   onResolveDuplicate: (choice: DuplicateResolutionChoice) => Promise<void>;
   onCancelDuplicate: () => void;
@@ -120,26 +121,26 @@ interface GlobalLibraryViewProps {
   onRenameGlobalDocument: (
     docId: string,
     newTitle: string
-  ) => { ok: boolean; error?: string };
+  ) => Promise<ActionResult>;
   onMoveGlobalDocument: (
     docId: string,
     targetFolderId: string | null
-  ) => { ok: boolean; error?: string };
+  ) => Promise<ActionResult>;
   onBulkMoveGlobalDocuments: (
     docIds: string[],
     targetFolderId: string | null
-  ) => { moved: number; failed: number };
+  ) => Promise<void>;
   onToggleGlobalDocumentLegalHold: (docId: string) => Promise<boolean>;
-  onTrashGlobalDocument: (docId: string) => { ok: boolean; error?: string };
-  onBulkTrashGlobalDocuments: (docIds: string[]) => { trashed: number; blocked: number };
-  onRestoreGlobalDocument: (docId: string) => { ok: boolean; error?: string };
+  onTrashGlobalDocument: (docId: string) => Promise<ActionResult>;
+  onBulkTrashGlobalDocuments: (docIds: string[]) => Promise<void>;
+  onRestoreGlobalDocument: (docId: string) => Promise<ActionResult>;
+  onLoadGlobalDocumentDetail: (docId: string) => Promise<void>;
+  onDownloadDocument: (doc: SourceDocument) => Promise<void>;
+  onReindexGlobalDocument: (docId: string) => Promise<void>;
   onPurgeGlobalDocument: (docId: string) => Promise<boolean>;
   onEmptyGlobalTrash: () => Promise<boolean>;
   onRotateGlobalDek: () => Promise<boolean>;
   onToggleWorkspaceGlobalLibrary?: (enabled: boolean) => void;
-  onShareGlobalLibrary?: () => void;
-  onShareGlobalFolder?: (folder: FolderItem) => void;
-  onShareGlobalDocument?: (doc: SourceDocument) => void;
 }
 
 /** Dedicated Global Library & Enterprise Safe Directory Management Console ("مخزن سراسری"). */
@@ -167,18 +168,16 @@ export function GlobalLibraryView({
   onTrashGlobalDocument,
   onBulkTrashGlobalDocuments,
   onRestoreGlobalDocument,
+  onLoadGlobalDocumentDetail,
+  onDownloadDocument,
+  onReindexGlobalDocument,
   onPurgeGlobalDocument,
   onEmptyGlobalTrash,
   onRotateGlobalDek,
-  onShareGlobalLibrary,
-  onShareGlobalFolder,
-  onShareGlobalDocument,
 }: GlobalLibraryViewProps) {
   const [selection, setSelection] = useState<SidebarSelection>("__all__");
   const [mobilePane, setMobilePane] = useState<"files" | "folders" | "inspector">("files");
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({
-    "gfolder-policies": true,
-  });
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [formatFilter, setFormatFilter] = useState<DocumentFormat | "all">("all");
   const [checkedDocIds, setCheckedDocIds] = useState<string[]>([]);
@@ -311,6 +310,7 @@ export function GlobalLibraryView({
     () => globalLibrary.documents.find((d) => d.id === selectedDocId) ?? null,
     [globalLibrary.documents, selectedDocId]
   );
+  useDocumentDetail(selectedDoc, onLoadGlobalDocumentDetail);
 
   const uploadAllowedInActiveFolder =
     !isSpecialView &&
@@ -402,8 +402,8 @@ export function GlobalLibraryView({
     setQuickAddBusy(true);
     try {
       const res = await onAddGlobalNote(
-        noteTitle.trim(),
-        noteContent.trim(),
+        noteTitle,
+        noteContent,
         activeUploadTargetFolderId
       );
       if (res.ok) {
@@ -525,17 +525,6 @@ export function GlobalLibraryView({
             >
               <FolderPlus className="h-3 w-3" />
             </button>
-            {onShareGlobalFolder && (
-              <button
-                type="button"
-                onClick={() => onShareGlobalFolder(folder)}
-                className="rounded p-1 text-muted-foreground hover:bg-background hover:text-primary"
-                aria-label={`اشتراک‌گذاری پوشه سراسری ${folder.name}`}
-                title="اشتراک‌گذاری و مدیریت دسترسی پوشه"
-              >
-                <Share2 className="h-3 w-3" />
-              </button>
-            )}
             <button
               type="button"
               onClick={() => openEditFolderDialog(folder)}
@@ -548,8 +537,8 @@ export function GlobalLibraryView({
             {!ownPolicy.preventDelete && !ownPolicy.readOnly && (
               <button
                 type="button"
-                onClick={() => {
-                  const res = onTrashGlobalFolder(folder.id, "move_up");
+                onClick={async () => {
+                  const res = await onTrashGlobalFolder(folder.id, "move_up");
                   if (res.ok && selection === folder.id) setSelection("__all__");
                 }}
                 className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive"
@@ -614,18 +603,6 @@ export function GlobalLibraryView({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {onShareGlobalLibrary && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={onShareGlobalLibrary}
-                className="h-8 gap-1.5 px-2.5 text-xs whitespace-nowrap sm:h-9 sm:px-3"
-              >
-                <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary" />
-                اشتراک‌گذاری مخزن
-              </Button>
-            )}
             <Button
               type="button"
               size="sm"
@@ -709,8 +686,8 @@ export function GlobalLibraryView({
           <span className="hidden items-center gap-1 md:inline-flex">
             <KeyRound className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             {vaultStatus === "unlocked"
-              ? "کلید اختصاصی Global DEK فعال (E2E)"
-              : "آماده رمزنگاری با کلید Global DEK"}
+              ? "کلید Global DEK باز است"
+              : "کلید Global DEK قفل است"}
           </span>
         </div>
       </header>
@@ -989,7 +966,7 @@ export function GlobalLibraryView({
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => onRestoreGlobalFolder(tf.id)}
+                                onClick={() => void onRestoreGlobalFolder(tf.id)}
                                 className="h-7 gap-1.5 text-xs whitespace-nowrap"
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
@@ -1032,7 +1009,7 @@ export function GlobalLibraryView({
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  onClick={() => onRestoreGlobalDocument(td.id)}
+                                  onClick={() => void onRestoreGlobalDocument(td.id)}
                                   className="h-7 gap-1 text-xs whitespace-nowrap"
                                 >
                                   <RotateCcw className="h-3 w-3" />
@@ -1063,7 +1040,7 @@ export function GlobalLibraryView({
               <div className="space-y-6">
                 <div>
                   <h2 className="text-sm font-semibold text-foreground">
-                    حاکمیت، سهمیه فضا و رمزنگاری مخزن سراسری
+                    حاکمیت، سهمیه فضا و کلید مخزن سراسری
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     مدیریت کلید اختصاصی Global DEK، توزیع فضای ذخیره‌سازی پوشه‌ها و وضعیت اتصال فضاهای کاری.
@@ -1078,7 +1055,7 @@ export function GlobalLibraryView({
                       کلید رمزنگاری اختصاصی مخزن سراسری (Global DEK)
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      تمام اسناد، قطعات متنی و پوشه‌های مخزن سراسری با کلید AES-256-GCM مستقل از فضاهای کاری در پایگاه داده بومی رمزنگاری می‌شوند.
+                      این کلید مستقل از کلید فضاهای کاری است و سندها را رمزنگاری نمی‌کند؛ متن سندها در پایگاه داده خوانا است.
                     </p>
                   </div>
                   <Button
@@ -1362,7 +1339,7 @@ export function GlobalLibraryView({
                         variant="outline"
                         className="h-7 gap-1 text-xs whitespace-nowrap"
                         onClick={() => {
-                          onBulkMoveGlobalDocuments(
+                          void onBulkMoveGlobalDocuments(
                             checkedDocIds,
                             bulkMoveTarget === "__root__" ? null : bulkMoveTarget
                           );
@@ -1378,7 +1355,7 @@ export function GlobalLibraryView({
                         variant="outline"
                         className="h-7 gap-1 text-xs text-destructive hover:text-destructive whitespace-nowrap"
                         onClick={() => {
-                          onBulkTrashGlobalDocuments(checkedDocIds);
+                          void onBulkTrashGlobalDocuments(checkedDocIds);
                           setCheckedDocIds([]);
                         }}
                       >
@@ -1537,7 +1514,7 @@ export function GlobalLibraryView({
                             {!docHold && !docEffPolicy.readOnly && (
                               <button
                                 type="button"
-                                onClick={() => onTrashGlobalDocument(doc.id)}
+                                onClick={() => void onTrashGlobalDocument(doc.id)}
                                 className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive group-hover:opacity-100 focus:opacity-100"
                                 aria-label={`انتقال ${doc.title} به سطل بازیافت`}
                                 title="انتقال به سطل بازیافت"
@@ -1570,7 +1547,8 @@ export function GlobalLibraryView({
             onMoveDocument={onMoveGlobalDocument}
             onToggleLegalHold={onToggleGlobalDocumentLegalHold}
             onTrashDocument={onTrashGlobalDocument}
-            onShareDocument={onShareGlobalDocument}
+            onDownloadDocument={onDownloadDocument}
+            onReindexDocument={onReindexGlobalDocument}
           />
         </aside>
       </div>

@@ -7,11 +7,11 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import and_, select
 
 from access_control.workspace_guard import (
     require_workspace_read_access,
-    require_workspace_write_access,
+    require_workspace_settings_access,
 )
 from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
@@ -36,11 +36,13 @@ router = APIRouter(prefix="/domains", tags=["domains"])
 
 
 class CreateDomainProfileRequest(ApiModel):
-    domain_key: str = Field(min_length=2, max_length=64)
     name: str = Field(min_length=1, max_length=160)
     english_name: str = Field(default="", max_length=160)
     description: str = Field(default="", max_length=2000)
-    base_preset: str = Field(default="general", max_length=64)
+    base_domain_key: str = Field(default="general", max_length=64)
+    persona: str | None = Field(default=None, max_length=4000)
+    terminology: list[str] | None = Field(default=None, max_length=200)
+    safety_notice: str | None = Field(default=None, max_length=2000)
     config: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -69,10 +71,25 @@ class PreviewPromptRequest(ApiModel):
     sample_variables: dict[str, Any] = Field(default_factory=dict)
 
 
+def _template_scope(workspace_id: str | None, domain_key: str) -> Any:
+    """A workspace has one template per stage, whatever its domain. Your own templates have one per domain."""
+    if workspace_id:
+        return PromptTemplateRow.workspace_id == workspace_id
+    return and_(PromptTemplateRow.workspace_id.is_(None), PromptTemplateRow.domain_key == domain_key)
+
+
+async def _workspace_with_open_prompts(session: Any, workspace_id: str, caller_uid: str) -> WorkspaceRow:
+    """A workspace prompt steers the answers of every member, so it is a setting for the owner and admins."""
+    ws, role, _ = await require_workspace_settings_access(session, workspace_id, caller_uid)
+    if role not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="تنها مالک یا مدیر کل فضای کاری می‌تواند پرامپت‌ها را تغییر دهد.")
+    return ws
+
+
 def _db_pool(request: Request) -> Any:
     pool = getattr(request.app.state, "db_pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="Database is not configured.")
+        raise HTTPException(status_code=503, detail="پایگاه داده در دسترس نیست.")
     return pool
 
 
@@ -93,6 +110,22 @@ def _serialize_custom_profile(row: DomainProfileRow) -> dict[str, Any]:
     return merged
 
 
+async def load_domain_profile(
+    session: Any, *, owner_id: str, domain_key: str | None, override: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """The complete profile: the built-in one, or the owner's own, with the workspace's changes on top."""
+    key = (domain_key or "general").strip().lower()
+    custom = (
+        await session.execute(
+            select(DomainProfileRow)
+            .where(DomainProfileRow.owner_id == owner_id, DomainProfileRow.domain_key == key)
+            .order_by(DomainProfileRow.created_at)
+        )
+    ).scalars().first()
+    own = _serialize_custom_profile(custom) if custom is not None else {}
+    return merge_domain_profile(key, {**own, **(override or {})})
+
+
 async def load_workspace_prompt_context(
     session: Any,
     *,
@@ -107,22 +140,12 @@ async def load_workspace_prompt_context(
         ws = await session.get(WorkspaceRow, workspace_id)
 
     resolved_domain = (domain_key or (ws.domain_key if ws else "general") or "general").strip().lower()
-    ws_profile = dict(ws.domain_profile or {}) if ws else {}
     ws_prompt_cfg = dict(ws.prompt_config or {}) if ws else {}
 
-    custom_profile_stmt = select(DomainProfileRow).where(
-        DomainProfileRow.owner_id == owner_id,
-        DomainProfileRow.domain_key == resolved_domain,
+    # The features read terminology, criteria and the safety notice straight from here.
+    profile = await load_domain_profile(
+        session, owner_id=owner_id, domain_key=resolved_domain, override=ws.domain_profile if ws else None
     )
-    custom_profile = (await session.execute(custom_profile_stmt)).scalars().first()
-    merged_override: dict[str, Any] = {}
-    if custom_profile and isinstance(custom_profile.config_json, dict):
-        merged_override.update(custom_profile.config_json)
-        merged_override["name"] = custom_profile.name
-        if custom_profile.description:
-            merged_override["description"] = custom_profile.description
-    if ws_profile:
-        merged_override.update(ws_profile)
 
     db_templates: dict[str, dict[str, Any]] = {}
     tpl_stmt = select(PromptTemplateRow).where(
@@ -154,7 +177,7 @@ async def load_workspace_prompt_context(
     return PromptResolutionContext(
         workspace_name=ws.name if ws else "فضای کاری",
         domain_key=resolved_domain,
-        domain_profile=merged_override,
+        domain_profile=profile,
         workspace_prompt_config=ws_prompt_cfg,
         db_templates=db_templates,
         active_pack_rules=active_pack_rules or [],
@@ -191,14 +214,18 @@ async def create_domain_profile(
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     pool = _db_pool(request)
-    normalized_key = sanitize_bounded_text(body.domain_key, 64).lower().replace(" ", "_")
-    base_cfg = merge_domain_profile(body.base_preset, body.config)
+    # Made here: two owners' domains must never share a key, because members see both.
+    normalized_key = f"custom_{uuid.uuid4().hex[:12]}"
+    chosen = {
+        "persona": body.persona,
+        "terminology": body.terminology,
+        "safetyNotice": body.safety_notice,
+        "englishName": sanitize_bounded_text(body.english_name, 160) or None,
+        "description": sanitize_bounded_text(body.description, 2000) or None,
+    }
+    base_cfg = merge_domain_profile(body.base_domain_key, {**body.config, **{k: v for k, v in chosen.items() if v is not None}})
     base_cfg["domainKey"] = normalized_key
     base_cfg["name"] = sanitize_bounded_text(body.name, 160)
-    if body.english_name:
-        base_cfg["englishName"] = sanitize_bounded_text(body.english_name, 160)
-    if body.description:
-        base_cfg["description"] = sanitize_bounded_text(body.description, 2000)
 
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = DomainProfileRow(
@@ -227,7 +254,7 @@ async def update_domain_profile(
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(DomainProfileRow, safe_id)
         if row is None or row.owner_id != user.uid:
-            raise HTTPException(status_code=404, detail="Domain profile not found.")
+            raise HTTPException(status_code=404, detail="پروفایل حوزه پیدا نشد.")
         if body.name is not None:
             row.name = sanitize_bounded_text(body.name, 160)
         if body.english_name is not None:
@@ -253,7 +280,19 @@ async def delete_domain_profile(
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(DomainProfileRow, safe_id)
         if row is None or row.owner_id != user.uid:
-            raise HTTPException(status_code=404, detail="Domain profile not found.")
+            raise HTTPException(status_code=404, detail="پروفایل حوزه پیدا نشد.")
+        used_by = (
+            await session.execute(
+                select(WorkspaceRow.name).where(
+                    WorkspaceRow.owner_id == user.uid, WorkspaceRow.domain_key == row.domain_key
+                )
+            )
+        ).scalars().all()
+        if used_by:
+            raise HTTPException(
+                status_code=409,
+                detail="این دامنه در این فضاهای کاری استفاده می‌شود؛ ابتدا دامنه آن‌ها را عوض کنید: " + "، ".join(used_by),
+            )
         await session.delete(row)
         await session.flush()
         return {"deleted": True, "id": safe_id}
@@ -273,6 +312,10 @@ async def list_resolved_prompts(
         if ws_id:
             ws, _, _ = await require_workspace_read_access(session, ws_id, user.uid)
             owner_id = ws.owner_id
+            # A member reads the prompts of the workspace's own domain only. Another key would show the
+            # owner's own prompts for a domain that this workspace does not use.
+            if ws.owner_id != user.uid:
+                domainKey = ws.domain_key or "general"
         ctx = await load_workspace_prompt_context(
             session,
             owner_id=owner_id,
@@ -282,7 +325,10 @@ async def list_resolved_prompts(
         return {
             "workspaceId": ws_id,
             "domainKey": ctx.domain_key,
+            # A member cannot list the owner's own domains, so the profile comes with the prompts.
+            "profile": ctx.domain_profile,
             "prompts": resolve_workspace_prompts(ctx),
+            "stages": PROMPT_STAGE_DEFINITIONS,
         }
 
 
@@ -295,7 +341,7 @@ async def upsert_prompt_template(
 ) -> dict[str, Any]:
     stage_key = stage.strip().lower()
     if stage_key not in VALID_PROMPT_STAGES:
-        raise HTTPException(status_code=400, detail=f"Unsupported prompt stage: {stage}")
+        raise HTTPException(status_code=400, detail=f"مرحلهٔ پرامپت ناشناخته است: {stage}")
 
     pool = _db_pool(request)
     ws_id = validate_safe_id(body.workspace_id, "workspace_id") if body.workspace_id else None
@@ -304,17 +350,14 @@ async def upsert_prompt_template(
         domain_key = (body.domain_key or "general").strip().lower()
         ws: WorkspaceRow | None = None
         if ws_id:
-            ws = await require_workspace_write_access(session, ws_id, user.uid)
+            ws = await _workspace_with_open_prompts(session, ws_id, user.uid)
             owner_id = ws.owner_id
             domain_key = ws.domain_key or domain_key
 
         stmt = select(PromptTemplateRow).where(
             PromptTemplateRow.owner_id == owner_id,
             PromptTemplateRow.stage == stage_key,
-            PromptTemplateRow.workspace_id == ws_id
-            if ws_id
-            else PromptTemplateRow.workspace_id.is_(None),
-            PromptTemplateRow.domain_key == domain_key,
+            _template_scope(ws_id, domain_key),
         )
         existing = (await session.execute(stmt)).scalars().first()
         if existing is not None:
@@ -338,13 +381,8 @@ async def upsert_prompt_template(
             session.add(row)
 
         if ws is not None:
-            cfg = dict(ws.prompt_config or {})
-            cfg[stage_key] = {
-                "systemPrompt": body.system_prompt,
-                "userTemplate": body.user_template,
-                "version": row.version,
-            }
-            ws.prompt_config = cfg
+            # The saved template is the only copy. An older one here would win over it, active or not.
+            ws.prompt_config = {k: v for k, v in (ws.prompt_config or {}).items() if k != stage_key}
 
         await session.flush()
 
@@ -378,7 +416,7 @@ async def reset_prompt_template(
 ) -> dict[str, Any]:
     stage_key = stage.strip().lower()
     if stage_key not in VALID_PROMPT_STAGES:
-        raise HTTPException(status_code=400, detail=f"Unsupported prompt stage: {stage}")
+        raise HTTPException(status_code=400, detail=f"مرحلهٔ پرامپت ناشناخته است: {stage}")
 
     pool = _db_pool(request)
     ws_id = validate_safe_id(workspaceId, "workspace_id") if workspaceId else None
@@ -386,7 +424,7 @@ async def reset_prompt_template(
         owner_id = user.uid
         resolved_domain = domainKey.strip().lower() or "general"
         if ws_id:
-            ws = await require_workspace_write_access(session, ws_id, user.uid)
+            ws = await _workspace_with_open_prompts(session, ws_id, user.uid)
             owner_id = ws.owner_id
             resolved_domain = ws.domain_key or resolved_domain
             cfg = dict(ws.prompt_config or {})
@@ -397,9 +435,7 @@ async def reset_prompt_template(
         stmt = select(PromptTemplateRow).where(
             PromptTemplateRow.owner_id == owner_id,
             PromptTemplateRow.stage == stage_key,
-            PromptTemplateRow.workspace_id == ws_id
-            if ws_id
-            else PromptTemplateRow.workspace_id.is_(None),
+            _template_scope(ws_id, resolved_domain),
         )
         rows = (await session.execute(stmt)).scalars().all()
         for row in rows:
@@ -438,6 +474,9 @@ async def preview_prompt_template(
         if ws_id:
             ws, _, _ = await require_workspace_read_access(session, ws_id, user.uid)
             owner_id = ws.owner_id
+            # As in the list above: a member previews the workspace's own domain only.
+            if ws.owner_id != user.uid:
+                body.domain_key = ws.domain_key or "general"
         ctx = await load_workspace_prompt_context(
             session,
             owner_id=owner_id,

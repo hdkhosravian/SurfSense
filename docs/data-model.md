@@ -1,6 +1,6 @@
 # Data model
 
-Postgres 17 is the source of truth. The models are in [`backend/db/schema.py`](../backend/db/schema.py) and the migrations in `backend/db/migrations/versions/`.
+Postgres 19 is the source of truth. The models are in [`backend/db/schema.py`](../backend/db/schema.py) and the migrations in `backend/db/migrations/versions/`.
 
 ## Tables
 
@@ -16,7 +16,7 @@ Postgres 17 is the source of truth. The models are in [`backend/db/schema.py`](.
 | Files and indexing | `storage_blobs`, `embedding_indexes`, `ingestion_jobs`, `vector_sync_outbox` |
 | Settings | `user_settings`, `user_connections`, `egress_host_rules`, `job_packs`, `mcp_servers`, `domain_profiles`, `prompt_templates` |
 
-A document belongs to a container: a workspace or the owner's global library (`container_type`, `container_id`). Folders are not a table. They are a JSON list on the workspace or library row, at most 100 folders and 6 levels deep.
+A document belongs to a container: a workspace or the owner's global library (`container_type`, `container_id`). Folders are not a table. They are a JSON list on the workspace or library row, at most 100 folders and 6 levels deep. Each change locks the row and raises `folders_version`, so two people who save at once do not lose folders.
 
 ## Roles
 
@@ -35,6 +35,8 @@ Tenant tables use `FORCE ROW LEVEL SECURITY`. A row is visible when `owner_id` m
 Always open sessions through `tenant_session(session_factory, uid)` in the API, or `worker_session` in the worker. `tenant_session` sets the user with `SET LOCAL` semantics, so the value ends with the transaction and cannot leak through the connection pool.
 
 A few steps must see rows that the user cannot see yet, such as signing in or accepting an invitation. Each one is a `SECURITY DEFINER` function with a narrow job, for example `lookup_user_for_login`, `rotate_auth_session` and `redeem_share_link_atomic`.
+
+Conversations, outputs, clauses and questionnaire rows also have `source_doc_ids`. A restrictive policy hides such a row from a member with limited access unless every document in the list still exists and is open to that member. Questionnaire rows from before migration `0009` have no list, so limited members do not see them.
 
 ## Vector index
 
@@ -59,6 +61,16 @@ The real collection name includes the index id and vector size, such as `lenz_ch
 | `0005` | Sharing a single folder or file |
 | `0006` | The knowledge graph and table analytics |
 | `0007` | Domain profiles and prompt templates |
+| `0008` | Sharing rules per folder and document, keyring versions, the audit chain, and fixes to session rotation |
+| `0009` | The source documents of saved conversations, reviews and questionnaire rows, and the policy that hides such a row from a member who cannot open every source |
+| `0010` | Folder list versions, legal hold, source address, and where a binned document came from |
+| `0011` | Progress of an index build, and `model_settings_for`, which gives a member the model settings of the workspace owner |
+| `0012` | The search-index queue: retries with growing pauses, in order per document |
+| `0013` | Removes the redaction setting of a workspace, which nothing read |
+| `0014` | An index on review clauses by document |
+| `0015` | Removes the columns meant for browser-encrypted content, which nothing wrote |
+| `0016` | Removes an old share-link function that asked for no password, and takes the right to run functions away from `PUBLIC`, for the functions that exist and, through the default of the migration role, for later ones |
+| `0017` | Hides the name of a closed folder or document in `describe_access_grants`, and adds `folders_of_documents_closed_to_caller` |
 
 The backend container runs `alembic upgrade head` on start when `RUN_DB_MIGRATIONS=true`. To run it by hand:
 

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
-from rag_core.fact_math import FactRecord, MathResult, _period_sort_key, format_decimal_plain
+from rag_core.fact_math import FactRecord, MathResult, _period_sort_key, base_unit, format_decimal_plain
 from rag_core.zero_norm import to_ascii_digits
 
 ALLOWED_OPERATIONS = frozenset(
@@ -296,6 +296,11 @@ class AnalyticsExecutionResult:
     audit_summary: str = ""
 
 
+def _mentions(text: str, *words: str) -> bool:
+    """Match whole words, so "مشکل" does not count as "کل" and "account" does not count as "count"."""
+    return re.search(rf"(?<![\w\u200c])(?:{'|'.join(map(re.escape, words))})(?![\w\u200c])", text) is not None
+
+
 def infer_analytics_spec_from_query(
     query: str,
     *,
@@ -339,11 +344,11 @@ def infer_analytics_spec_from_query(
 
     # 3. Top-N / Bottom-N ranking queries
     top_n_match = _TOP_N_BEFORE_RE.search(q) or _TOP_N_RE.search(q)
-    if top_n_match and any(k in low for k in ("بیشترین", "بالاترین", "کمترین", "پایین‌ترین", "برترین", "بزرگ‌ترین", "top", "bottom")):
+    if top_n_match and _mentions(low, "بیشترین", "بالاترین", "کمترین", "پایین‌ترین", "برترین", "بزرگ‌ترین", "top", "bottom"):
         raw_n = top_n_match.group(1) if top_n_match.lastindex else None
         limit = int(to_ascii_digits(raw_n)) if raw_n else 10
         limit = max(1, min(limit, 100))
-        order_desc = not any(k in low for k in ("کمترین", "پایین‌ترین", "bottom"))
+        order_desc = not _mentions(low, "کمترین", "پایین‌ترین", "bottom")
         return AnalyticsQuerySpec(
             operation="top_n",
             metric_keyword=eff_metric,
@@ -359,15 +364,15 @@ def infer_analytics_spec_from_query(
 
     # 4. Compound / Single Statistical / Growth / Aggregation queries
     requested_stats: list[str] = []
-    if any(k in low for k in ("میانه", "median")):
+    if _mentions(low, "میانه", "median"):
         requested_stats.append("median")
-    if any(k in low for k in ("انحراف معیار", "واریانس", "stddev", "standard deviation")):
+    if _mentions(low, "انحراف معیار", "واریانس", "stddev", "standard deviation"):
         requested_stats.append("stddev")
-    if any(k in low for k in ("میانگین", "متوسط", "average", "avg", "mean")):
+    if _mentions(low, "میانگین", "متوسط", "average", "avg", "mean"):
         requested_stats.append("avg")
-    if any(k in low for k in ("حداکثر", "بیشینه", "max")) and max_val is None:
+    if _mentions(low, "حداکثر", "بیشینه", "max") and max_val is None:
         requested_stats.append("max")
-    if any(k in low for k in ("حداقل", "کمینه", "min")) and min_val is None:
+    if _mentions(low, "حداقل", "کمینه", "min") and min_val is None:
         requested_stats.append("min")
 
     if "median" in requested_stats or "stddev" in requested_stats:
@@ -384,7 +389,7 @@ def infer_analytics_spec_from_query(
             secondary_operations=secondaries,
         )
 
-    if any(k in low for k in ("رشد", "درصد تغییر", "تغییر نسبت به", "growth", "yoy", "qoq")):
+    if _mentions(low, "رشد", "درصد تغییر", "تغییر نسبت به", "growth", "yoy", "qoq"):
         return AnalyticsQuerySpec(
             operation="growth_pct",
             metric_keyword=eff_metric,
@@ -396,13 +401,13 @@ def infer_analytics_spec_from_query(
         )
 
     agg = "sum"
-    if any(k in low for k in ("میانگین", "متوسط", "average", "avg", "mean")):
+    if _mentions(low, "میانگین", "متوسط", "average", "avg", "mean"):
         agg = "avg"
-    elif any(k in low for k in ("حداکثر", "بیشینه", "max")) and max_val is None:
+    elif _mentions(low, "حداکثر", "بیشینه", "max") and max_val is None:
         agg = "max"
-    elif any(k in low for k in ("حداقل", "کمینه", "min")) and min_val is None:
+    elif _mentions(low, "حداقل", "کمینه", "min") and min_val is None:
         agg = "min"
-    elif any(k in low for k in ("تعداد", "چند مورد", "چند ردیف", "count")):
+    elif _mentions(low, "تعداد", "چند مورد", "چند ردیف", "count"):
         agg = "count"
 
     if group_by is not None:
@@ -418,9 +423,7 @@ def infer_analytics_spec_from_query(
             max_value=max_val,
         )
 
-    has_explicit_agg = any(
-        k in low for k in ("جمع", "مجموع", "کل ", "میانگین", "متوسط", "تعداد", "چند مورد", "چند ردیف", "sum", "total", "avg", "average", "count")
-    )
+    has_explicit_agg = _mentions(low, "جمع", "مجموع", "کل", "میانگین", "متوسط", "تعداد", "چند مورد", "چند ردیف", "sum", "total", "avg", "average", "count")
     if (min_val is not None or max_val is not None) and (
         any(
             k in low
@@ -455,7 +458,7 @@ def infer_analytics_spec_from_query(
             max_value=max_val,
         )
 
-    if any(k in low for k in ("جمع", "مجموع", "کل ", "میانگین", "حداقل", "حداکثر", "تعداد", "sum", "total", "avg", "count")) or min_val is not None or max_val is not None:
+    if _mentions(low, "جمع", "مجموع", "کل", "میانگین", "حداقل", "حداکثر", "تعداد", "sum", "total", "avg", "count") or min_val is not None or max_val is not None:
         secondaries = tuple(op for op in requested_stats if op != agg)
         return AnalyticsQuerySpec(
             operation=agg,
@@ -480,6 +483,11 @@ def build_safe_pg_analytics_query(
         raise ValueError(f"Unsupported analytics operation: {spec.operation}")
 
     norm_val_expr = "COALESCE(f.normalized_value, f.numeric_value * COALESCE(f.scale_factor, 1))"
+    # Values are summed at full size, so "میلیون ریال" and "ریال" are one group and the size word must go.
+    base_unit_expr = (
+        "CASE WHEN COALESCE(f.currency, '') <> '' THEN '' "
+        "ELSE TRIM(regexp_replace(COALESCE(f.unit, ''), '(میلیارد|میلیون|هزار)', '')) END"
+    )
     agg_sql_map = {
         "sum": f"SUM({norm_val_expr})",
         "avg": f"AVG({norm_val_expr})",
@@ -526,7 +534,7 @@ def build_safe_pg_analytics_query(
                 f.entity AS grp_label,
                 f.metric AS metric_name,
                 {norm_val_expr} AS agg_value,
-                f.unit AS unit_name,
+                {base_unit_expr} AS unit_name,
                 f.currency AS currency_code,
                 f.period AS period_label,
                 1::integer AS row_cnt
@@ -539,6 +547,8 @@ def build_safe_pg_analytics_query(
         return sql.strip(), params
 
     if spec.operation == "growth_pct":
+        # Rows here are periods to compare, not results to show; a short list would lose some of them.
+        params["lim"] = 5000
         entity_sel = "f.entity AS grp_label," if spec.group_by == "entity" else "'' AS grp_label,"
         entity_grp = "f.entity, " if spec.group_by == "entity" else ""
         sql = f"""
@@ -547,14 +557,14 @@ def build_safe_pg_analytics_query(
                 f.period AS period_label,
                 f.metric AS metric_name,
                 SUM({norm_val_expr}) AS agg_value,
-                f.unit AS unit_name,
+                {base_unit_expr} AS unit_name,
                 f.currency AS currency_code,
                 COUNT(*)::integer AS row_cnt
             FROM extracted_facts f
             JOIN documents d ON d.id = f.document_id
             WHERE {where_sql}
-            GROUP BY {entity_grp}f.period, f.metric, f.unit, f.currency
-            ORDER BY f.period ASC
+            GROUP BY {entity_grp}f.period, f.metric, {base_unit_expr}, f.currency
+            ORDER BY f.period DESC
             LIMIT :lim
         """
         return sql.strip(), params
@@ -568,13 +578,13 @@ def build_safe_pg_analytics_query(
             {group_col} AS grp_label,
             f.metric AS metric_name,
             {agg_expr} AS agg_value,
-            f.unit AS unit_name,
+            {base_unit_expr} AS unit_name,
             f.currency AS currency_code,
             COUNT(*)::integer AS row_cnt
         FROM extracted_facts f
         JOIN documents d ON d.id = f.document_id
         WHERE {where_sql}
-        GROUP BY {group_col}, f.metric, f.unit, f.currency
+        GROUP BY {group_col}, f.metric, {base_unit_expr}, f.currency
         ORDER BY agg_value {order_dir} NULLS LAST
         LIMIT :lim
     """
@@ -717,8 +727,8 @@ async def _execute_single_pg_spec(
         total_cnt += cnt
         grp = str(r["grp_label"] or "")
         metric = str(r["metric_name"] or "")
-        unit = str(r["unit_name"] or "")
         cur = str(r["currency_code"] or "")
+        unit = base_unit(str(r["unit_name"] or ""), cur)
         analytics_rows.append(AnalyticsRow(grp, metric, val, unit, cur, cnt))
         label = f"{metric} [{grp}]" if grp and grp != metric else metric
         math_results.append(
@@ -852,7 +862,7 @@ def _execute_single_inmemory_spec(
     if spec.operation == "row_lookup":
         ordered = sorted(matched, key=lambda f: f.normalized_value, reverse=spec.order_desc)[: max(1, min(spec.limit, 200))]
         a_rows = [
-            AnalyticsRow(f.entity or f.period, f.metric, f.normalized_value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP), f.unit, f.currency, 1)
+            AnalyticsRow(f.entity or f.period, f.metric, f.normalized_value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP), base_unit(f.unit, f.currency), f.currency, 1)
             for f in ordered
         ]
         m_res = [
@@ -914,7 +924,7 @@ def _execute_single_inmemory_spec(
 
     grouped: dict[tuple[str, str, str, str], list[FactRecord]] = {}
     for f in matched:
-        key = (_group_val(f), f.metric, f.unit, f.currency)
+        key = (_group_val(f), f.metric, base_unit(f.unit, f.currency), f.currency)
         grouped.setdefault(key, []).append(f)
 
     agg_mode = spec.operation if spec.operation in {"sum", "avg", "min", "max", "count", "median", "stddev"} else spec.aggregate

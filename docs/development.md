@@ -1,6 +1,6 @@
 # Development
 
-You need Node.js 22 or later, Python 3.12 with [uv](https://docs.astral.sh/uv/), and Docker for the full stack.
+You need Node.js 22 or later (the image uses 26), Python 3.12 or later (the image uses 3.14) with [uv](https://docs.astral.sh/uv/), and Docker for the full stack.
 
 ## Run it
 
@@ -32,15 +32,20 @@ npm run build
 
 # Backend
 cd backend && uv sync
-uv run pytest auth security_guard db rag_core workspaces ingestion research tests
-uv run pytest tests_pure_unit.py tests_rag_v2.py tests_audit_remediation.py
+uv run pytest
 ```
 
-Plain `uv run pytest` leaves out `backend/tests/` and the `tests_*.py` files. Name those yourself, as above.
+Two tests keep the interface and the API together. `backend/tests/test_interface_fields.py` compares the accepted request fields with `lib/api-fields.json`, and `lib/api-contract.test.ts` checks every `v2Client` call against that file. After you change a request body, refresh the file:
+
+```bash
+cd backend && UPDATE_API_FIELDS=1 uv run pytest tests/test_interface_fields.py
+```
+
+`tests/test_end_to_end.py` uploads a contract and asks questions about it on real Postgres and Qdrant, with a small stand-in for the model. It is skipped unless `LENZ_E2E=1` is set. Point `DATABASE_URL`, `WORKER_DATABASE_URL`, `QDRANT_URL` and `QDRANT_API_KEY` at throwaway servers, and run `alembic -c db/alembic.ini upgrade head` first. GitHub Actions runs it on every pull request (`.github/workflows/tests.yml`).
+
+`tests/test_retrieval_quality.py` runs under the same switch. It indexes twenty Persian documents and checks which passage research cites for sixty questions: exact wording, paraphrase, Arabic letters, spoken Persian, table cells, twelve near-identical monthly reports, questions without an answer, and an amendment. Without a model it checks keyword search. To measure an embedding model and a reranker, set `LENZ_EVAL_EMBEDDING_URL`, `LENZ_EVAL_EMBEDDING_MODEL`, `LENZ_EVAL_EMBEDDING_DIMENSIONS`, `LENZ_EVAL_RERANKER_URL` and `LENZ_EVAL_RERANKER_MODEL`, and run it with `-s` to see the table. Run it before and after any change to splitting, scoring or the refusal check; the numbers of the last run are in [research](research.md#measured-quality).
 
 `npm run dev` writes to `.next-dev/` and `npm run build` writes to `.next/`. Git ignores both. If a build or `tsc` reports errors inside `.next-dev/`, delete that folder: it can mention routes that no longer exist.
-
-Some tests and type checks already fail. When you compare results, compare with the commit you started from.
 
 ## Where to put things
 

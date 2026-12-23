@@ -6,6 +6,7 @@ import asyncio
 import io
 import os
 import unittest
+import unittest.mock
 import zipfile
 
 from qdrant_store.filters import SearchScopeFilter, build_filter_spec
@@ -43,8 +44,9 @@ class SecretBoxTests(unittest.TestCase):
 
         # Tampering with ciphertext must raise an error.
         prefix, payload = encrypted.rsplit(":", 1)
-        flipped = ("A" if payload[-2] != "A" else "B")
-        tampered = f"{prefix}:{payload[:-2]}{flipped}{payload[-1]}"
+        # Not the last character: its spare bits are ignored by base64, so a change there can be harmless.
+        flipped = "A" if payload[20] != "A" else "B"
+        tampered = f"{prefix}:{payload[:20]}{flipped}{payload[21:]}"
         with self.assertRaises(Exception):
             decrypt_secret(tampered)
 
@@ -55,6 +57,7 @@ class SecretBoxTests(unittest.TestCase):
 
 
 class SsrfGuardTests(unittest.TestCase):
+    @unittest.mock.patch.dict(os.environ, {"ALLOW_PRIVATE_NETWORK_ENDPOINTS": "false"})
     def test_user_allowlist_cannot_bypass_private_or_metadata_ips(self) -> None:
         async def _run() -> None:
             for bad_url in (

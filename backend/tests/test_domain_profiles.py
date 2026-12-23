@@ -17,7 +17,6 @@ from domain_profiles.prompt_resolver import (
     resolve_stage_prompt,
     resolve_workspace_prompts,
 )
-from qdrant_store.filters import SearchScopeFilter, build_filter_spec
 from rag_core.pg_table_analytics import infer_analytics_spec_from_query
 from rag_core.query_planner import plan_query
 from rag_core.schema_extractor import extract_section_schema_heuristic
@@ -42,7 +41,6 @@ class TestDynamicDomainProfiles(unittest.TestCase):
 
         clinical = get_builtin_profile("clinical_patient")
         self.assertTrue(clinical["defaultPrivacy"]["airGapMode"])
-        self.assertTrue(clinical["defaultPrivacy"]["phiMode"])
 
     def test_alias_resolution_and_deep_merge(self) -> None:
         self.assertEqual(get_builtin_profile("hr")["domainKey"], "corporate_governance")
@@ -80,7 +78,9 @@ class TestDynamicPromptResolver(unittest.TestCase):
         synth = next(v for v in views if v["stage"] == "research_synthesis")
         self.assertEqual(synth["source"], "domain_preset")
         self.assertIn("SOAP", synth["systemRendered"])
-        self.assertIn("هشدار بالینی", synth["systemRendered"])
+        # The answer gets both prompts; the notice is in the first, so it is not said twice.
+        system = next(v for v in views if v["stage"] == "research_system")
+        self.assertIn("هشدار بالینی", system["systemRendered"])
 
     def test_five_level_precedence(self) -> None:
         # 1. system_default
@@ -157,26 +157,6 @@ class TestDynamicPromptResolver(unittest.TestCase):
 
 
 class TestQdrantAndRagDynamicPipelines(unittest.TestCase):
-    def test_qdrant_filter_compiles_dynamic_domain_payloads(self) -> None:
-        spec = build_filter_spec(
-            SearchScopeFilter(
-                owner_id="user-1",
-                workspace_id="ws-clinical",
-                workspace_domains=("clinical_patient",),
-                record_subjects=("PT-1042",),
-                custom_tags=("cardiology", "follow_up"),
-                compliance_tags=("PHI",),
-                document_categories=("clinical",),
-            )
-        )
-        must = spec["must"]
-        keys = {item.get("key") for item in must if isinstance(item, dict) and "key" in item}
-        self.assertIn("workspace_domain", keys)
-        self.assertIn("record_subject", keys)
-        self.assertIn("custom_tags", keys)
-        self.assertIn("compliance_tags", keys)
-        self.assertIn("document_category", keys)
-
     def test_query_planner_and_analytics_recognize_all_domains(self) -> None:
         clinical_profile = get_builtin_profile("clinical_patient")
         plan_clinical = plan_query(

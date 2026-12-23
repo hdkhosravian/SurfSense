@@ -15,7 +15,6 @@ class AuthenticatedUser:
     email_verified: bool
     auth_time: int
     display_name: str | None = None
-    photo_url: str | None = None
     session_id: str | None = None
     system_role: str = "member"
 

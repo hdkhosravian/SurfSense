@@ -1,16 +1,22 @@
-"""Dense embedder (OpenAI-compatible + Gemini MRL), Redis content-hash LRU, batching, dimension validation, and 4-probe cosineFloor calibration."""
+"""Dense embedder (OpenAI-compatible + Gemini MRL), Redis cache, batching, dimension validation, and 4-probe cosineFloor calibration."""
 
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 import os
 import time
 from dataclasses import dataclass
 from typing import Any
 
-from rag_core.llm_client import get_gemini_client, should_attach_server_api_key
+from rag_core.embedding_cache import read_vectors, write_vectors
+from rag_core.llm_client import (
+    get_gemini_client,
+    model_timeout_seconds,
+    require_gemini_allowed,
+    should_attach_server_api_key,
+)
+from security_guard.pinned_http import pinned_client
 from security_guard.ssrf import validate_safe_http_url
 
 _MAX_EMBED_BATCH_SIZE = 64
@@ -96,31 +102,18 @@ async def embed_texts(
     air_gapped: bool = True,
     redis_client: Any | None = None,
     strict_dimensions: bool = True,
+    user_allowlist: set[str] | None = None,
 ) -> list[list[float]]:
-    """Embed texts in bounded batches (<=64) with Redis content-hash LRU caching and dimension validation."""
+    """Embed texts in bounded batches (<=64) with a Redis cache and dimension validation."""
     if not texts:
         return []
 
     prefixed = [f"{prefix}{t}" if prefix else t for t in texts]
-    results: list[list[float] | None] = [None] * len(prefixed)
-    missing_indices: list[int] = []
-    cache_keys: dict[int, str] = {}
-
-    for idx, item in enumerate(prefixed):
-        h = hashlib.sha256(f"{runner_kind}|{model_id}|{dimensions}|{item}".encode("utf-8")).hexdigest()
-        ck = f"lenz:emb:{h}"
-        cache_keys[idx] = ck
-        if redis_client is not None:
-            try:
-                cached = await redis_client.get(ck)
-                if cached:
-                    parsed = json.loads(cached)
-                    if isinstance(parsed, list) and (dimensions <= 0 or len(parsed) == dimensions):
-                        results[idx] = parsed
-                        continue
-            except Exception:
-                pass
-        missing_indices.append(idx)
+    # Two servers can offer the same model name with different vectors.
+    source = f"{runner_kind}|{base_url}|{model_id}|{dimensions}"
+    cache_keys = [f"lenz:vec:{hashlib.sha256(f'{source}|{item}'.encode()).hexdigest()}" for item in prefixed]
+    results = await read_vectors(redis_client, cache_keys, dimensions=dimensions)
+    missing_indices = [i for i, vector in enumerate(results) if vector is None]
 
     if missing_indices:
         for batch_start in range(0, len(missing_indices), _MAX_EMBED_BATCH_SIZE):
@@ -134,19 +127,15 @@ async def embed_texts(
                 dimensions=dimensions,
                 send_dimensions_param=send_dimensions_param,
                 air_gapped=air_gapped,
+                user_allowlist=user_allowlist,
             )
             if len(fresh) != len(batch_indices):
                 raise RuntimeError(
                     f"Embedding provider returned {len(fresh)} vectors for batch of {len(batch_indices)} texts."
                 )
             for pos, vec in zip(batch_indices, fresh):
-                final_vec = _finalize_embedding_vector(vec, dimensions, strict_dimensions=strict_dimensions)
-                results[pos] = final_vec
-                if redis_client is not None:
-                    try:
-                        await redis_client.setex(cache_keys[pos], 86400 * 7, json.dumps(final_vec))
-                    except Exception:
-                        pass
+                results[pos] = _finalize_embedding_vector(vec, dimensions, strict_dimensions=strict_dimensions)
+            await write_vectors(redis_client, {cache_keys[pos]: results[pos] or [] for pos in batch_indices})
 
     return [r or [] for r in results]
 
@@ -160,6 +149,7 @@ async def _call_embed_provider(
     dimensions: int,
     send_dimensions_param: bool,
     air_gapped: bool,
+    user_allowlist: set[str] | None = None,
 ) -> list[list[float]]:
     if runner_kind == "gemini":
         if air_gapped:
@@ -167,6 +157,7 @@ async def _call_embed_provider(
         api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured.")
+        await require_gemini_allowed(user_allowlist)
         from google.genai import types
 
         client = get_gemini_client(api_key)
@@ -187,14 +178,13 @@ async def _call_embed_provider(
         resolved_base_url,
         allow_loopback_only=True,
         specific_allowlist_env="ALLOWED_EMBEDDING_HOSTS",
+        user_allowlist=user_allowlist,
         skip_dns_in_offline=air_gapped,
     )
     if not validation.valid or not validation.normalized:
         raise RuntimeError(validation.error or "Embedding base URL rejected by SSRF guard.")
     if air_gapped and not validation.is_internal:
         raise RuntimeError("External embedding endpoints are blocked while Air-Gapped mode is on.")
-
-    import httpx
 
     headers = {"Content-Type": "application/json"}
     emb_key = os.environ.get("EMBEDDING_API_KEY", "").strip()
@@ -211,7 +201,7 @@ async def _call_embed_provider(
     if send_dimensions_param and dimensions > 0:
         payload["dimensions"] = dimensions
 
-    async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
+    async with pinned_client(validation, timeout=model_timeout_seconds()) as client:
         res = await client.post(endpoint, headers=headers, json=payload)
         res.raise_for_status()
         data = res.json()
@@ -229,6 +219,7 @@ async def probe_embedding_model(
     query_prefix: str = "",
     document_prefix: str = "",
     air_gapped: bool = True,
+    user_allowlist: set[str] | None = None,
 ) -> EmbedProbeResult:
     """Probe any configured embedder with 4 Persian/English texts to verify dims and calibrate cosineFloor."""
     started = time.perf_counter()
@@ -243,6 +234,7 @@ async def probe_embedding_model(
             prefix=document_prefix or query_prefix,
             air_gapped=air_gapped,
             strict_dimensions=False,
+            user_allowlist=user_allowlist,
         )
         latency_ms = int((time.perf_counter() - started) * 1000)
         actual_dim = len(vectors[0]) if vectors else 0

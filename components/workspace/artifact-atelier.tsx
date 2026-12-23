@@ -43,6 +43,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { FilenameLabel } from "@/components/workspace/filename-label";
+import { formatPersianTimestamp } from "@/components/workspace/security-center-panel";
 import { buildDocxBlob } from "@/lib/export-builders";
 import { toPersianDigits } from "@/lib/research-engine";
 import { escapeHtml } from "@/lib/security";
@@ -51,8 +52,8 @@ import type { ArtifactKind, DomainProfileConfig, StudioArtifact } from "@/lib/ty
 interface ArtifactAtelierProps {
   artifacts: StudioArtifact[];
   scopedReadyCount: number;
-  onGenerateArtifact: (kind: ArtifactKind, title: string) => Promise<StudioArtifact>;
-  onRegenerateArtifact: (artifact: StudioArtifact) => Promise<StudioArtifact>;
+  onGenerateArtifact: (kind: ArtifactKind, title: string) => Promise<StudioArtifact | null>;
+  onRegenerateArtifact: (artifact: StudioArtifact) => Promise<StudioArtifact | null>;
   isGenerating: boolean;
   onRenameArtifact: (artifactId: string, newTitle: string) => void;
   onDeleteArtifact: (artifactId: string) => void;
@@ -79,12 +80,12 @@ const ARTIFACT_META: Record<
   },
   podcast: {
     label: "پادکست دوگوینده",
-    description: "گفت‌وگوی صوتی محلی با متن زمان‌بندی‌شده",
+    description: "متن گفت‌وگوی دو نفره با پخش گفتار مرورگر",
     icon: Headphones,
   },
   webpage: {
     label: "صفحه وب تعاملی",
-    description: "خروجی HTML آماده اشتراک‌گذاری داخلی",
+    description: "گزارش صفحه‌ای با دریافت فایل HTML",
     icon: Globe,
   },
   infographic: {
@@ -94,7 +95,7 @@ const ARTIFACT_META: Record<
   },
   document: {
     label: "سند اداری (DOCX)",
-    description: "تولید خودکار گزارش Word یا Excel آماده دانلود",
+    description: "گزارش ساختاریافته با دریافت فایل Word",
     icon: FileOutput,
   },
   flashcards: {
@@ -244,23 +245,27 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [podcastPlaying, activeArtifact?.id]);
 
-  const handleSelectArtifact = (artifact: StudioArtifact) => {
-    setSelectedId(artifact.id);
+  const handleSelectArtifact = (artifact: StudioArtifact) => setSelectedId(artifact.id);
+
+  // Card and question ids repeat between outputs, so their progress must not carry over.
+  useEffect(() => {
     setFlashcardIndex(0);
     setIsFlipped(false);
+    setMasteredIds({});
+    setQuizAnswers({});
     setSlideIndex(0);
     setPodcastPlaying(false);
     setActivePodcastLine(0);
-    setActiveBranchId(artifact.mindmap?.branches[0]?.id ?? null);
-  };
+    setActiveBranchId(null);
+  }, [activeArtifact?.id]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const created = await onGenerateArtifact(newKind, newTitle);
+    if (!created) return;
     handleSelectArtifact(created);
     setNewTitle("");
     setGenerateOpen(false);
-    toast.success(`خروجی «${created.title}» از اسناد فعال تولید شد.`);
   };
 
   const renderViewer = (artifact: StudioArtifact) => {
@@ -309,7 +314,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                   <ul className="mt-3 space-y-1.5 border-t border-border/70 pt-3">
                     {branch.children.map((child) => (
                       <li
-                        key={child}
+                        key={`${branch.id}-${child}`}
                         className="text-xs text-foreground/90 flex items-center gap-2"
                       >
                         <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
@@ -348,7 +353,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                 <p className="text-xs text-primary font-medium">
                   {ttsMode === "caption"
                     ? "پخش متنی (موتور گفتار مرورگر در دسترس نیست)"
-                    : (artifact.podcast.voiceModel ?? "پخش گفتار مرورگر (Web Speech TTS · فارسی)")}
+                    : "پخش با گفتار مرورگر · کیفیت به صدای فارسی دستگاه شما بستگی دارد"}
                 </p>
                 <h3 className="text-base font-bold text-foreground mt-0.5">
                   {artifact.title}
@@ -444,7 +449,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
             <div className="flex items-center justify-between gap-2 border-b border-border bg-secondary/60 px-4 py-2.5 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5 font-medium text-foreground">
                 <FileCode2 className="h-3.5 w-3.5 text-primary" />
-                <span>پیش‌نمایش زنده صفحه وب (HTML ایزوله)</span>
+                <span>پیش‌نمایش صفحه وب</span>
               </span>
               <Button
                 type="button"
@@ -453,13 +458,16 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                 onClick={() => {
                   const safeTitle = escapeHtml(wp.htmlTitle);
                   const safeTagline = escapeHtml(wp.tagline);
+                  const safeKpis = wp.kpis
+                    .map((k) => `<li>${escapeHtml(k.label)}: <strong>${escapeHtml(k.value)}</strong></li>`)
+                    .join("");
                   const safeSections = wp.sections
                     .map(
                       (s) =>
                         `<section><h2>${escapeHtml(s.heading)}</h2><p>${escapeHtml(s.body)}</p></section>`
                     )
                     .join("");
-                  const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"><title>${safeTitle}</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:2rem auto;padding:0 1rem;line-height:1.8;color:#121b22;background:#f7f6f2;}section{background:#fff;border:1px solid #e2ddd2;border-radius:12px;padding:1.25rem;margin-top:1rem;}</style></head><body><h1>${safeTitle}</h1><p>${safeTagline}</p>${safeSections}</body></html>`;
+                  const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"><title>${safeTitle}</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:2rem auto;padding:0 1rem;line-height:1.8;color:#121b22;background:#f7f6f2;}p{white-space:pre-line;}section{background:#fff;border:1px solid #e2ddd2;border-radius:12px;padding:1.25rem;margin-top:1rem;}</style></head><body><h1>${safeTitle}</h1><p>${safeTagline}</p>${safeKpis ? `<ul>${safeKpis}</ul>` : ""}${safeSections}</body></html>`;
                   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
@@ -500,11 +508,11 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
               <div className="space-y-3">
                 {wp.sections.map((sec) => (
                   <div
-                    key={sec.heading}
+                    key={`${sec.heading}-${sec.body.slice(0, 40)}`}
                     className="rounded-xl border border-border bg-card p-4 space-y-1.5"
                   >
                     <h4 className="text-sm font-bold text-foreground">{sec.heading}</h4>
-                    <p className="text-xs sm:text-sm leading-7 text-muted-foreground">
+                    <p className="text-xs sm:text-sm leading-7 text-muted-foreground whitespace-pre-line">
                       {sec.body}
                     </p>
                   </div>
@@ -530,7 +538,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {info.points.map((pt) => (
               <div
-                key={pt.metric}
+                key={`${pt.metric}-${pt.title}`}
                 className="rounded-xl border border-border bg-card p-4 space-y-1.5"
               >
                 <span className="text-xs font-bold text-saffron">{pt.metric}</span>
@@ -628,7 +636,11 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
               {isFlipped ? card.back : card.front}
             </p>
             <span className="text-xs text-muted-foreground">
-              منبع: <FilenameLabel title={card.sourceTitle} showExtension={false} />
+              {card.sourceTitle && (
+                <>
+                  منبع: <FilenameLabel title={card.sourceTitle} showExtension={false} />
+                </>
+              )}
             </span>
           </motion.button>
 
@@ -794,9 +806,11 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                 </li>
               ))}
             </ul>
-            <p className="border-t border-white/15 pt-3 text-xs text-white/80">
-              پیام کلیدی: {slide.takeaway}
-            </p>
+            {slide.takeaway && (
+              <p className="border-t border-white/15 pt-3 text-xs text-white/80">
+                پیام کلیدی: {slide.takeaway}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -872,7 +886,11 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
       );
     }
 
-    return null;
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        این خروجی محتوای قابل نمایش ندارد. آن را بازتولید کنید.
+      </p>
+    );
   };
 
   return (
@@ -988,7 +1006,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                           <span aria-hidden="true">·</span>
                           <span>{toPersianDigits(art.sourceCount)} منبع</span>
                           <span aria-hidden="true">·</span>
-                          <span>{art.createdAt}</span>
+                          <span>{formatPersianTimestamp(art.createdAt)}</span>
                         </div>
                       </div>
                     </div>
@@ -1012,7 +1030,12 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                     <h2 className="text-lg sm:text-xl font-bold text-foreground">
                       {activeArtifact.title}
                     </h2>
-                    <p className="text-xs sm:text-sm text-muted-foreground">
+                    <p
+                      role={activeArtifact.fallbackUsed ? "alert" : undefined}
+                      className={`text-xs sm:text-sm ${
+                        activeArtifact.fallbackUsed ? "font-medium text-destructive" : "text-muted-foreground"
+                      }`}
+                    >
                       {activeArtifact.summary}
                     </p>
                   </div>
@@ -1025,8 +1048,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                       disabled={isGenerating}
                       onClick={async () => {
                         const regenerated = await onRegenerateArtifact(activeArtifact);
-                        handleSelectArtifact(regenerated);
-                        toast.success("نسخه تازه‌ای از این خروجی تولید شد.");
+                        if (regenerated) handleSelectArtifact(regenerated);
                       }}
                     >
                       {isGenerating ? (
@@ -1053,10 +1075,7 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
                       variant="ghost"
                       size="icon-sm"
                       aria-label="حذف خروجی"
-                      onClick={() => {
-                        onDeleteArtifact(activeArtifact.id);
-                        toast.info("خروجی از کارگاه حذف شد.");
-                      }}
+                      onClick={() => onDeleteArtifact(activeArtifact.id)}
                       className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1165,7 +1184,6 @@ export const ArtifactAtelier = React.memo(function ArtifactAtelier({
               if (renameTarget && renameValue.trim()) {
                 onRenameArtifact(renameTarget.id, renameValue.trim());
                 setRenameTarget(null);
-                toast.success("عنوان خروجی به‌روزرسانی شد.");
               }
             }}
             className="space-y-4"

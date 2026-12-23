@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 import uuid
@@ -9,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import Field
 from sqlalchemy import text
 
@@ -19,6 +21,7 @@ from auth.settings import AuthSettings
 from auth.tokens import NativeTokenService, hash_refresh_token, mint_refresh_token
 from db.rls import tenant_session
 from db.schema import AuthSessionRow, UserRow
+from security_guard.client_address import client_address
 from security_guard.schemas import ApiModel
 from security_guard.validators import sanitize_bounded_text
 
@@ -99,7 +102,7 @@ def _set_refresh_cookie(
         max_age=max_age,
         httponly=True,
         secure=secure,
-        samesite="none" if secure else "lax",
+        samesite="lax",
         path="/api/v2/auth",
     )
 
@@ -110,7 +113,7 @@ def _clear_refresh_cookie(response: Response, request: Request, settings: AuthSe
         key=REFRESH_COOKIE_NAME,
         httponly=True,
         secure=secure,
-        samesite="none" if secure else "lax",
+        samesite="lax",
         path="/api/v2/auth",
     )
 
@@ -195,7 +198,7 @@ async def bootstrap_admin(
                         "fid": family_id,
                         "rhash": refresh_hash,
                         "ua": sanitize_bounded_text(request.headers.get("user-agent", ""), 400),
-                        "ip": request.client.host if request.client else "unknown",
+                        "ip": client_address(request.scope, request.headers),
                         "exp": expires_at,
                     },
                 )
@@ -271,7 +274,7 @@ async def register_user(
                         "fid": family_id,
                         "rhash": refresh_hash,
                         "ua": sanitize_bounded_text(request.headers.get("user-agent", ""), 400),
-                        "ip": request.client.host if request.client else "unknown",
+                        "ip": client_address(request.scope, request.headers),
                         "exp": expires_at,
                     },
                 )
@@ -304,6 +307,26 @@ async def register_user(
     }
 
 
+# Password checks for one account in ten minutes. The limit by address alone can be passed with many addresses.
+_ACCOUNT_ATTEMPTS = 10
+_ACCOUNT_WINDOW_SECONDS = 600
+
+
+async def limit_password_attempts(request: Request, account: str) -> None:
+    """Refuse further password checks for this account for a while, whoever sends them."""
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    if limiter is None:
+        return
+    key = f"password_attempts:{hashlib.sha256(account.encode()).hexdigest()[:32]}"
+    decision = await limiter.check(key, limit=_ACCOUNT_ATTEMPTS, window_seconds=_ACCOUNT_WINDOW_SECONDS)
+    if not decision.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="تلاش برای ورود به این حساب بیش از حد بود. چند دقیقه دیگر دوباره تلاش کنید.",
+            headers={"Retry-After": str(decision.retry_after_sec)},
+        )
+
+
 @router.post("/login")
 async def login_user(
     body: LoginBody,
@@ -312,6 +335,7 @@ async def login_user(
 ) -> dict[str, Any]:
     """Authenticate an email + password credential against PostgreSQL and open a rotating session."""
     email = _normalize_email(body.email)
+    await limit_password_attempts(request, email)
     settings = _auth_settings(request)
     pool = _db_pool(request)
 
@@ -344,7 +368,7 @@ async def login_user(
                     "fid": family_id,
                     "rhash": refresh_hash,
                     "ua": sanitize_bounded_text(request.headers.get("user-agent", ""), 400),
-                    "ip": request.client.host if request.client else "unknown",
+                    "ip": client_address(request.scope, request.headers),
                     "exp": expires_at,
                 },
             )
@@ -377,7 +401,7 @@ async def login_user(
 async def refresh_session(
     request: Request,
     response: Response,
-) -> dict[str, Any]:
+) -> Any:
     """Rotate the HttpOnly refresh cookie and mint a fresh short-lived access token."""
     raw_cookie = request.cookies.get(REFRESH_COOKIE_NAME, "").strip()
     if not raw_cookie:
@@ -403,22 +427,27 @@ async def refresh_session(
                         "new_sid": new_sid,
                         "new_hash": new_hash,
                         "ua": sanitize_bounded_text(request.headers.get("user-agent", ""), 400),
-                        "ip": request.client.host if request.client else "unknown",
+                        "ip": client_address(request.scope, request.headers),
                         "new_exp": new_expires_at,
                     },
                 )
             ).mappings().first()
 
-            if row is None:
-                _clear_refresh_cookie(response, request, settings)
-                raise HTTPException(status_code=401, detail="نشست منقضی یا ابطال شده است. لطفاً دوباره وارد شوید.")
+    if row is None:
+        # Answer after the commit: raising inside the transaction would undo the revocation of a stolen token's
+        # family, and FastAPI drops the cookie header of an injected response when an exception is raised.
+        denied = JSONResponse(
+            status_code=401, content={"detail": "نشست منقضی یا ابطال شده است. لطفاً دوباره وارد شوید."}
+        )
+        _clear_refresh_cookie(denied, request, settings)
+        return denied
 
-            uid = str(row["uid"])
-            email = str(row["email"] or "")
-            display_name = str(row["display_name"] or "")
-            system_role = str(row["system_role"] or "member")
-            auth_dt: datetime = row["auth_time"]
-            auth_ts = int((auth_dt.replace(tzinfo=timezone.utc) if auth_dt.tzinfo is None else auth_dt).timestamp())
+    uid = str(row["uid"])
+    email = str(row["email"] or "")
+    display_name = str(row["display_name"] or "")
+    system_role = str(row["system_role"] or "member")
+    auth_dt: datetime = row["auth_time"]
+    auth_ts = int((auth_dt.replace(tzinfo=timezone.utc) if auth_dt.tzinfo is None else auth_dt).timestamp())
 
     access_token, exp_ts = _token_service(request).issue_access_token(
         uid=uid,
@@ -531,14 +560,18 @@ async def step_up_reauth(
     request: Request,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    """Verify current password and issue a fresh access token with updated auth_time for 10-min Step-Up."""
+    """Verify current password and issue a fresh access token with updated auth_time for 10-min Step-Up.
+
+    A wrong password is 403: 401 tells the client that the access token expired and makes it retry.
+    """
+    await limit_password_attempts(request, user.uid)
     pool = _db_pool(request)
     now = datetime.now(timezone.utc)
     auth_ts = int(now.timestamp())
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(UserRow, user.uid)
         if row is None or not verify_password(body.password, row.password_hash):
-            raise HTTPException(status_code=401, detail="رمز عبور فعلی نادرست است.")
+            raise HTTPException(status_code=403, detail="رمز عبور فعلی نادرست است.")
         row.last_auth_at = now
         if user.session_id:
             sess = await session.get(AuthSessionRow, user.session_id)
@@ -559,6 +592,13 @@ async def step_up_reauth(
         "expiresIn": max(60, exp_ts - int(time.time())),
         "authTime": auth_ts,
         "stepUpVerified": True,
+        "user": _serialize_user(
+            uid=user.uid,
+            email=user.email,
+            display_name=user.display_name,
+            system_role=user.system_role,
+            auth_time=auth_ts,
+        ),
     }
 
 
@@ -573,20 +613,21 @@ async def change_password(
     if pw_err:
         raise HTTPException(status_code=400, detail=pw_err)
 
+    await limit_password_attempts(request, user.uid)
     pool = _db_pool(request)
     now = datetime.now(timezone.utc)
     auth_ts = int(now.timestamp())
     async with tenant_session(pool.session_factory, user.uid) as session:
         row = await session.get(UserRow, user.uid)
         if row is None or not verify_password(body.current_password, row.password_hash):
-            raise HTTPException(status_code=401, detail="رمز عبور فعلی نادرست است.")
+            raise HTTPException(status_code=403, detail="رمز عبور فعلی نادرست است.")
         row.password_hash = hash_password(body.new_password)
         row.last_auth_at = now
         # Revoke all OTHER sessions so stolen sessions immediately expire.
         await session.execute(
             text(
                 "UPDATE auth_sessions SET revoked_at = :now "
-                "WHERE user_id = :uid AND revoked_at IS NULL AND (:sid IS NULL OR id <> :sid)"
+                "WHERE user_id = :uid AND revoked_at IS NULL AND (CAST(:sid AS varchar) IS NULL OR id <> :sid)"
             ),
             {"now": now, "uid": user.uid, "sid": user.session_id},
         )

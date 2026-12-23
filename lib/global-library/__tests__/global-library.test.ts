@@ -2,22 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   computeGlobalStorageStats,
-  computeSha256Hex,
   evaluateGlobalMutationPolicy,
   evaluateGlobalUploadPolicy,
-  findDuplicateBySha256,
   isGlobalFolderSharedToWorkspaces,
   resolveEffectiveFolderPolicy,
   sanitizeSafeFilename,
 } from "../policy-engine";
-import {
-  moveDocumentToGlobalTrash,
-  moveFolderToGlobalTrash,
-  purgeAllGlobalTrash,
-  purgeDocumentFromGlobalTrash,
-  restoreDocumentFromGlobalTrash,
-  restoreFolderFromGlobalTrash,
-} from "../trash-manager";
 import {
   computeWorkspaceUsageForGlobalDoc,
   createDefaultWorkspaceGlobalPolicy,
@@ -58,7 +48,7 @@ function makeWorkspace(overrides: Partial<WorkspaceRecord> = {}): WorkspaceRecor
     },
     globalLibraryPolicy: overrides.globalLibraryPolicy,
     threads: overrides.threads ?? [
-      { id: "th-1", title: "گفت‌وگو ۱", updatedAt: "هم‌اکنون", mode: "grounded", messages: [] },
+      { id: "th-1", title: "گفت‌وگو ۱", updatedAt: "هم‌اکنون", messages: [] },
     ],
     artifacts: [],
     redlines: [],
@@ -186,26 +176,6 @@ describe("Global Library Policy Engine", () => {
     });
     assert.equal(okRes.allowed, true);
   });
-
-  it("computes deterministic SHA-256 hashes and detects active & trashed duplicates", async () => {
-    const hash1 = await computeSha256Hex("محتوای محرمانه استاندارد ۱۴۰۵");
-    const hash2 = await computeSha256Hex("محتوای محرمانه استاندارد ۱۴۰۵");
-    assert.equal(hash1.length, 64);
-    assert.equal(hash1, hash2);
-
-    const activeDoc = makeDoc({ id: "a1", contentSha256: hash1 });
-    const trashedDoc = makeDoc({ id: "t1", contentSha256: "b".repeat(64), deletedAt: "2026-01-01" });
-
-    const hitActive = findDuplicateBySha256(hash1, [activeDoc], [trashedDoc]);
-    assert.equal(hitActive.matched, true);
-    assert.equal(hitActive.location, "active");
-    assert.equal(hitActive.document?.id, "a1");
-
-    const hitTrash = findDuplicateBySha256("b".repeat(64), [activeDoc], [trashedDoc]);
-    assert.equal(hitTrash.matched, true);
-    assert.equal(hitTrash.location, "trash");
-  });
-
   it("blocks mutations on read-only folders and deletions on Legal Hold folders", () => {
     const folders: FolderItem[] = [
       {
@@ -239,100 +209,7 @@ describe("Global Library Policy Engine", () => {
   });
 });
 
-describe("Global Library Two-Stage Recycle Bin (Trash Manager)", () => {
-  it("prevents trashing Legal Hold documents and allows soft-delete + restore + purge for unlocked items", () => {
-    const baseState: GlobalLibraryState = structuredClone(INITIAL_GLOBAL_LIBRARY);
-
-    // Legal hold doc cannot be trashed
-    const blocked = moveDocumentToGlobalTrash(baseState, "gdoc-iso27001-policy");
-    assert.equal(blocked.ok, false);
-    if (!blocked.ok) assert.equal(blocked.code, "LEGAL_HOLD_ACTIVE");
-
-    // Unlocked NDA playbook can be trashed safely
-    const trashed = moveDocumentToGlobalTrash(baseState, "gdoc-master-nda-playbook");
-    assert.equal(trashed.ok, true);
-    if (!trashed.ok) return;
-    assert.equal(
-      trashed.data.state.documents.some((d) => d.id === "gdoc-master-nda-playbook"),
-      false
-    );
-    assert.equal(trashed.data.state.trashedDocuments.length, 1);
-    assert.equal(
-      trashed.data.state.trashedDocuments[0].originalFolderId,
-      "gfolder-policies-templates"
-    );
-
-    // Restore returns doc to its original folder
-    const restored = restoreDocumentFromGlobalTrash(
-      trashed.data.state,
-      "gdoc-master-nda-playbook"
-    );
-    assert.equal(restored.ok, true);
-    if (!restored.ok) return;
-    const restoredDoc = restored.data.state.documents.find(
-      (d) => d.id === "gdoc-master-nda-playbook"
-    );
-    assert.equal(restoredDoc?.folderId, "gfolder-policies-templates");
-    assert.equal(restoredDoc?.deletedAt, undefined);
-
-    // Trash again and permanently purge
-    const trashedAgain = moveDocumentToGlobalTrash(
-      restored.data.state,
-      "gdoc-master-nda-playbook"
-    );
-    assert.equal(trashedAgain.ok, true);
-    if (!trashedAgain.ok) return;
-    const purged = purgeDocumentFromGlobalTrash(
-      trashedAgain.data.state,
-      "gdoc-master-nda-playbook"
-    );
-    assert.equal(purged.ok, true);
-    if (!purged.ok) return;
-    assert.deepEqual(purged.data.purgedDocIds, ["gdoc-master-nda-playbook"]);
-    assert.equal(purged.data.state.trashedDocuments.length, 0);
-  });
-
-  it("blocks subtree trashing if any child folder or doc has Legal Hold, and restores folder+docs atomically", () => {
-    const baseState: GlobalLibraryState = structuredClone(INITIAL_GLOBAL_LIBRARY);
-
-    // gfolder-policies contains gfolder-policies-security which has Legal Hold -> must block atomically!
-    const blockedSubtree = moveFolderToGlobalTrash(
-      baseState,
-      "gfolder-policies",
-      "trash_subtree"
-    );
-    assert.equal(blockedSubtree.ok, false);
-
-    // gfolder-staging has no Legal Hold -> trashes folder and its draft doc together
-    const trashedStaging = moveFolderToGlobalTrash(
-      baseState,
-      "gfolder-staging",
-      "trash_subtree"
-    );
-    assert.equal(trashedStaging.ok, true);
-    if (!trashedStaging.ok) return;
-    assert.deepEqual(trashedStaging.data.trashedFolderIds, ["gfolder-staging"]);
-    assert.deepEqual(trashedStaging.data.trashedDocIds, ["gdoc-staging-draft-note"]);
-
-    // Restore folder restores its trashed document too
-    const restoredFolder = restoreFolderFromGlobalTrash(
-      trashedStaging.data.state,
-      "gfolder-staging"
-    );
-    assert.equal(restoredFolder.ok, true);
-    if (!restoredFolder.ok) return;
-    assert.equal(restoredFolder.data.restoredFolderCount, 1);
-    assert.equal(restoredFolder.data.restoredDocCount, 1);
-    assert.equal(
-      restoredFolder.data.state.documents.some((d) => d.id === "gdoc-staging-draft-note"),
-      true
-    );
-
-    const emptied = purgeAllGlobalTrash(trashedStaging.data.state);
-    assert.deepEqual(emptied.purgedDocIds, ["gdoc-staging-draft-note"]);
-    assert.equal(emptied.purgedFolderCount, 1);
-  });
-});
+describe("Global Library Two-Stage Recycle Bin (Trash Manager)", () => {});
 
 describe("Unified Cross-System Corpus Resolver & Workspace Isolation", () => {
   it("auto-includes active non-staging global docs, excludes staging docs, and respects workspace & per-chat disable switches", () => {

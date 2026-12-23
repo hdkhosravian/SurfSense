@@ -18,6 +18,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -25,7 +26,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
-    pass
+    # Without this an UPDATE expires `updated_at`, and reading it afterwards is a
+    # synchronous query, which an async session refuses.
+    __mapper_args__ = {"eager_defaults": True}
 
 
 # --- 1. Identity, Vault & Immutable Audit ---
@@ -38,7 +41,6 @@ class UserRow(Base):
     email: Mapped[str | None] = mapped_column(String(320), nullable=True, unique=True, index=True)
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     display_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    photo_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     system_role: Mapped[str] = mapped_column(String(24), nullable=False, default="member")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -74,21 +76,13 @@ class VaultKeyringRow(Base):
     owner_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("users.uid", ondelete="CASCADE"), primary_key=True
     )
+    # Counts saves, so a browser with an old copy cannot overwrite newer keys.
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    kdf_algorithm: Mapped[str] = mapped_column(String(32), nullable=False, default="PBKDF2-SHA256")
-    kdf_iterations: Mapped[int] = mapped_column(Integer, nullable=False, default=600000)
-    kdf_salt_b64: Mapped[str] = mapped_column(String(256), nullable=False)
-    verification_token: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    wrapped_workspace_deks: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    recovery_code_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # The browser's own record of wrapped keys, stored and returned unchanged.
+    record: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
-    )
-
-    __table_args__ = (
-        CheckConstraint("kdf_algorithm = 'PBKDF2-SHA256'", name="ck_vault_kdf_alg"),
-        CheckConstraint("kdf_iterations >= 600000", name="ck_vault_kdf_iter"),
     )
 
 
@@ -124,7 +118,7 @@ class StorageBlobRow(Base):
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     byte_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     mime_type: Mapped[str] = mapped_column(String(255), nullable=False, default="application/octet-stream")
-    is_encrypted_blob: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_encrypted_blob: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="active", index=True)
     orphaned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -154,12 +148,12 @@ class WorkspaceRow(Base):
     air_gapped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     vault_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     vault_server_indexing_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    pii_redaction_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="none")
     folders: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    # Raised on every change of `folders`; a client that replaces the list must send the one it read.
+    folders_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     scope: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     global_library_policy: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     rag_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -174,8 +168,8 @@ class GlobalLibraryRow(Base):
     )
     quota_limit_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=524_288_000)
     folders: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    folders_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     trashed_folders: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
@@ -212,13 +206,17 @@ class DocumentRow(Base):
     triage_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Where the document was when it went to the recycle bin; the folder itself may be gone since.
+    original_folder_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    original_folder_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prevent_delete: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    source_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     default_shared_to_workspaces: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_superseded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     supersedes_doc_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     superseded_by_doc_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     vector_indexing_state: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     is_redacted_for_server: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -248,7 +246,6 @@ class DocumentSectionRow(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     schema_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     extraction_status: Mapped[str] = mapped_column(String(24), nullable=False, default="ready")
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class DocumentChunkRow(Base):
@@ -272,7 +269,6 @@ class DocumentChunkRow(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     llm_context: Mapped[str] = mapped_column(Text, nullable=False, default="")
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class ExtractedTableRow(Base):
@@ -296,7 +292,6 @@ class ExtractedTableRow(Base):
     unit_hint: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     currency_hint: Mapped[str] = mapped_column(String(32), nullable=False, default="")
     row_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class ExtractedFactRow(Base):
@@ -417,9 +412,12 @@ class ResearchThreadRow(Base):
         String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(320), nullable=False, default="پژوهش جدید")
+    # None follows the workspace policy.
+    include_global_library: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # None: not recorded. Row security hides the row from a member who cannot open every source.
+    source_doc_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String(128)), nullable=True)
     # Messages kept as JSONB to preserve exact ResearchThread & Vault AAD envelope parity.
     messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -438,7 +436,6 @@ class StudioArtifactRow(Base):
     title: Mapped[str] = mapped_column(String(320), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     source_doc_ids: Mapped[list[str]] = mapped_column(ARRAY(String(128)), nullable=False, default=list)
-    encrypted_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -451,8 +448,10 @@ class RedlineClauseRow(Base):
         String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
     document_id: Mapped[str | None] = mapped_column(
-        String(128), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True
+        String(128), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # None: not recorded. Row security hides the row from a member who cannot open every source.
+    source_doc_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String(128)), nullable=True)
     clause_title: Mapped[str] = mapped_column(String(320), nullable=False)
     risk_level: Mapped[str] = mapped_column(String(24), nullable=False, default="medium")
     original_text: Mapped[str] = mapped_column(Text, nullable=False)
@@ -474,6 +473,8 @@ class QuestionnaireRowModel(Base):
     workspace_id: Mapped[str] = mapped_column(
         String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    # None: not recorded. Row security hides the row from a member who cannot open every source.
+    source_doc_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String(128)), nullable=True)
     row_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     category: Mapped[str] = mapped_column(String(160), nullable=False, default="")
     question: Mapped[str] = mapped_column(Text, nullable=False)
@@ -525,8 +526,7 @@ class AccessGrantRow(Base):
     invited_by_uid: Mapped[str | None] = mapped_column(String(128), nullable=True)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="viewer")
     effect: Mapped[str] = mapped_column(String(16), nullable=False, default="allow")
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="accepted", index=True)
-    wrapped_shared_dek: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", index=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -552,6 +552,8 @@ class ShareLinkRow(Base):
     used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A temporary admin's link must not give access that outlives that admin.
+    grant_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
@@ -570,7 +572,11 @@ class CompiledMemberGateRow(Base):
         String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
     member_uid: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    # The highest role held anywhere; base_role, folder_roles and document_roles say where it applies.
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="viewer")
+    base_role: Mapped[str] = mapped_column(String(32), nullable=False, default="viewer")
+    folder_roles: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False, default=dict)
+    document_roles: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False, default=dict)
     allowed_folder_ids: Mapped[list[str]] = mapped_column(ARRAY(String(128)), nullable=False, default=list)
     denied_folder_ids: Mapped[list[str]] = mapped_column(ARRAY(String(128)), nullable=False, default=list)
     allowed_document_ids: Mapped[list[str]] = mapped_column(ARRAY(String(128)), nullable=False, default=list)
@@ -600,6 +606,16 @@ class EmbeddingIndexRow(Base):
     chunks_collection: Mapped[str] = mapped_column(String(200), nullable=False)
     sections_collection: Mapped[str] = mapped_column(String(200), nullable=False)
     tables_collection: Mapped[str] = mapped_column(String(200), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    base_url: Mapped[str] = mapped_column(String(1024), nullable=False, default="")
+    send_dimensions_param: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    query_prefix: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    document_prefix: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    # status is building, active, inactive or failed; search reads only the active one.
+    build_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    build_done: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    build_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    build_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -633,6 +649,9 @@ class VectorSyncOutboxRow(Base):
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -700,6 +719,7 @@ class McpServerRow(Base):
         String(128), ForeignKey("users.uid", ondelete="CASCADE"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     url: Mapped[str] = mapped_column(String(1024), nullable=False)
     transport: Mapped[str] = mapped_column(String(32), nullable=False, default="streamable_http")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

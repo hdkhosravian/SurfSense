@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import asyncio
 import os
 import re
 import threading
@@ -309,6 +310,27 @@ def test_a_members_own_library_stays_out_of_a_shared_workspace(client):
 
     assert "به‌لیمو" in saved_text(owner)
     # The member holds the whole workspace with no rule that closes anything, and still must not read it.
+    assert "به‌لیمو" not in saved_text(member)
+
+    # A conversation from before sources were recorded may quote anything, so members do not read it either.
+    async def forget_sources() -> None:
+        from sqlalchemy import text
+
+        from db.engine import create_database_pool
+        from db.rls import worker_session
+        from db.settings import DatabaseSettings
+
+        pool = create_database_pool(DatabaseSettings(), use_worker_url=True)
+        try:
+            async with worker_session(pool.session_factory) as session:
+                await session.execute(
+                    text("UPDATE research_threads SET source_doc_ids = NULL WHERE workspace_id = :ws"), {"ws": shared}
+                )
+        finally:
+            await pool.close()
+
+    asyncio.run(forget_sources())
+    assert "به‌لیمو" in saved_text(owner)
     assert "به‌لیمو" not in saved_text(member)
 
     assert cited(member, shared) == ["انبار.md"]

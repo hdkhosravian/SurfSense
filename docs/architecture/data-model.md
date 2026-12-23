@@ -135,5 +135,6 @@ Alembic runs them with `DATABASE_MIGRATION_URL`. The first revision creates the 
 | `0017_closed_targets` | Hide the names of denied targets |
 | `0018_saved_content_sources` | Apply the source check on saved content to every member |
 | `0019_drop_unused_blob_flag` | Drop a column that nothing used |
+| `0020_unknown_sources_closed` | Hide saved content with unknown sources from members |
 
 Upgrade steps for a running system are in [operations](../guides/operations.md).

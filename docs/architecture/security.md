@@ -103,7 +103,7 @@ Row-level security is forced on tenant tables. The app and worker roles are not 
 
 An owner's saved conversation that quotes the owner's global library is hidden from members, because they cannot open that source. The same happens to a conversation that quotes a document which was later deleted.
 
-A conversation that cites and mentions no document, such as some refusals, is visible to limited members too. One whose sources are not recorded is visible to members with the whole workspace only.
+A conversation that cites and mentions no document, such as some refusals, is visible to limited members too. One whose sources are not recorded may quote anything, so only the owner sees it.
 
 A member's own global library is searched only in workspaces that the member owns. Documents a member uploads to a shared workspace belong to its owner.
 

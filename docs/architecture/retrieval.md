@@ -101,15 +101,15 @@ Arithmetic over tables runs as a calculation, not as model text. Table analytics
 
 - Fixed answer rules and writing rules follow the workspace's own system prompt, so the workspace cannot replace them ([answer_prompt.py](../../backend/research/answer_prompt.py)).
 - Evidence is numbered and wrapped as untrusted text. The model is told to treat it as data.
-- Temperature is 0.1, with at most 2048 output tokens.
+- Temperature is 0.1, with at most 2048 output tokens. An answer that reaches this limit ends with a warning that it is incomplete.
 - If the model fails, the answer lists the top 4 excerpts instead.
 
 ## Checks on the answer
 
 1. **Persian polish.** Arabic letter forms, digits, half-spaces and punctuation. Code, math and links are skipped. Stored documents are never changed ([polish.py](../../backend/persian_writing/polish.py)).
 2. **Citations.** Marks that point to no evidence are removed. A mark can move to a passage that clearly supports the sentence better.
-3. **Numbers.** Each number must appear in the evidence, the question, the history or a calculation. Scaled forms count. A single sum, difference, ratio or growth rate of the first 24 evidence numbers also counts ([fact_math.py](../../backend/rag_core/fact_math.py)).
-4. **Failure.** When half or more of the numbers are unsupported (at least 2) and no calculation exists, the answer is withheld and excerpts are shown. Smaller failures add a warning.
+3. **Numbers.** Each number must stand in a passage that its own sentence or paragraph cites, in the user's question, or in a calculation. A passage counts with the parent section and tables that the model saw beside it. "12 million" matches 12,000,000. A sum, difference or percentage that the model worked out itself does not count ([number_check.py](../../backend/research/number_check.py)).
+4. **Failure.** A sentence with an unsupported number is removed, and a warning names the number. When no cited sentence remains and no calculation exists, the answer is withheld and excerpts are shown.
 5. **Subject.** A number that belongs to a different subject adds a warning, or in some cases withholds the answer.
 
 These checks reduce errors. They do not prove that an answer is correct. Check important figures in the cited passage.

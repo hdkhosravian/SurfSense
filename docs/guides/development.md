@@ -54,6 +54,27 @@ Tests of a feature live in its own `tests/` folder. `uv run pytest` with no argu
 
 Most tests need no services. The end-to-end and retrieval-quality tests run only with `LENZ_E2E=1`, against **throwaway** PostgreSQL and Qdrant servers with migrations applied. They use a stand-in model. See the CI workflow for the exact variables.
 
+### Golden questions
+
+Unit tests show that the code does what it should. They do not show that the answers are right for your documents. For that, write a golden file: questions whose answers a person worked out by hand. Each line is one case ([golden.py](../../backend/eval/golden.py)).
+
+```json
+{"id": "F1-1", "type": "total", "question": "جمع درآمد عملیاتی سال ۱۴۰۲ چقدر است؟", "values": ["1000000000"]}
+{"id": "L1-1", "type": "list", "question": "همه قراردادهای پیش از سال ۱۳۹۵ را فهرست کن", "documents": ["قرارداد الف.pdf"]}
+{"id": "S1-1", "type": "refusal", "question": "نرخ ارز سال ۱۴۱۰ چقدر است؟", "refuse": true}
+```
+
+- `values` are full amounts in rials, or percentages.
+- `documents` are titles as the library shows them. A document that the answer leaves out makes the answer wrong.
+- A right answer gives 1 point, "I cannot answer" gives 0, and a wrong answer costs 4 points.
+
+```bash
+cd backend
+LENZ_TOKEN=<access token> uv run python -m eval.golden cases.jsonl --api http://localhost:8000 --workspace <id>
+```
+
+The command asks the model that the workspace uses, so it can cost money. It exits with 1 when any answer is wrong. No wrong answer in 60 questions still allows a true error rate of up to 5%; showing less than 1% takes 300 questions. Keep golden files with real documents outside the repository.
+
 ## Continuous integration
 
 | Workflow | Runs on | Jobs |

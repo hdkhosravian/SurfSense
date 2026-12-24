@@ -19,7 +19,7 @@ What the application does not do yet, or does in a way that may surprise you. De
 
 ## Answers
 
-- The number check accepts a figure that is one sum, difference, ratio or growth rate of figures in the evidence, so it does not prove that the figure is right.
+- The number check proves that a figure stands in the cited passage. It does not prove that the sentence describes the figure correctly.
 - A question that names documents with `@` is answered even when the evidence is weak.
 - Offline mode does not accept a Compose service name as a model host. Use `host.docker.internal`, a loopback name or a permitted private address.
 

@@ -1,0 +1,73 @@
+import io
+import zipfile
+
+from rag_core.xlsx_cells import blocks, read_sheets
+from tests.workbook import workbook
+
+_MAIN = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def styled_book() -> bytes:
+    """Number formats, a formula without a value, a merged label and a hidden sheet."""
+    text = '<c r="{}" t="inlineStr"><is><t>{}</t></is></c>'.format
+    first = (
+        f"<worksheet {_MAIN}><sheetData>"
+        f'<row r="1">{text("A1", "شعبه")}{text("B1", "مبلغ (ریال)")}{text("C1", "درصد")}{text("D1", "تاریخ")}</row>'
+        f'<row r="2">{text("A2", "تهران")}<c r="B2"><v>900719925474099</v></c><c r="C2" s="1"><v>0.25</v></c><c r="D2" s="3"><v>45370</v></c></row>'
+        f'<row r="3">{text("A3", "شیراز")}<c r="B3"><f>B2*2</f></c><c r="C3" s="2"><v>1.05</v></c><c r="D3" s="4"><v>1200.5</v></c></row>'
+        "</sheetData></worksheet>"
+    )
+    merged = (
+        f"<worksheet {_MAIN}><sheetData>"
+        f'<row r="1">{text("A1", "گروه")}{text("B1", "شرح")}</row>'
+        f'<row r="2">{text("A2", "دارایی")}{text("B2", "نقد")}</row><row r="3">{text("B3", "مطالبات")}</row>'
+        '</sheetData><mergeCells count="1"><mergeCell ref="A2:A3"/></mergeCells></worksheet>'
+    )
+    styles = (
+        f'<styleSheet {_MAIN}><numFmts count="2"><numFmt numFmtId="170" formatCode="yyyy/mm/dd"/>'
+        '<numFmt numFmtId="171" formatCode="#,##0 &quot;ریال day&quot;"/></numFmts>'
+        '<cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="9"/><xf numFmtId="10"/><xf numFmtId="170"/><xf numFmtId="171"/></cellXfs></styleSheet>'
+    )
+    book = (
+        f'<workbook {_MAIN} xmlns:r="{_REL}"><sheets><sheet name="گزارش" sheetId="1" r:id="rId1"/>'
+        '<sheet name="ادغام" sheetId="2" state="hidden" r:id="rId2"/></sheets></workbook>'
+    )
+    relations = (
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="rId1" Type="{_REL}/worksheet" Target="worksheets/sheet1.xml"/>'
+        f'<Relationship Id="rId2" Type="{_REL}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>'
+    )
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as file:
+        for name, content in {
+            "xl/workbook.xml": book,
+            "xl/_rels/workbook.xml.rels": relations,
+            "xl/styles.xml": styles,
+            "xl/worksheets/sheet1.xml": first,
+            "xl/worksheets/sheet2.xml": merged,
+        }.items():
+            file.writestr(name, content)
+    return out.getvalue()
+
+
+def test_cells_keep_their_digits_their_format_and_their_address():
+    report, merged = read_sheets(styled_book())
+    assert (report.cells[2, 2].text, report.cells[2, 2].address) == ("900719925474099", "B2")
+    assert (report.cells[2, 3].text, report.cells[3, 3].text) == ("25%", "105%")
+    assert (report.cells[2, 4].text, report.cells[3, 4].text) == ("2024-03-19", "1200.5")
+    assert report.cells[3, 2].empty_formula
+    assert merged.hidden and not report.hidden
+    assert merged.cells[3, 1].text == "دارایی"
+
+
+def test_two_tables_on_one_sheet_stay_apart():
+    [sheet] = read_sheets(workbook({"دو جدول": [["شعبه", "فروش"], ["الف", "10"], [], ["انبار", "موجودی"], ["ب", "7"]]}))
+    first, second = blocks(sheet)
+    assert [cell.text for cell in second[0]] == ["انبار", "موجودی"]
+    assert len(first) == 2
+
+
+def test_a_blank_row_inside_a_statement_does_not_cut_it():
+    [sheet] = read_sheets(workbook({"ترازنامه": [["شرح", "1402"], ["نقد", "10"], [], ["مطالبات", "7"]]}))
+    assert [len(block) for block in blocks(sheet)] == [3]

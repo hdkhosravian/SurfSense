@@ -9,7 +9,6 @@ from typing import Any
 
 from rag_core.llm_client import generate_text, parse_json_object_lenient
 from rag_core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted_block
-from rag_core.pg_table_analytics import AnalyticsQuerySpec, infer_analytics_spec_from_query
 from rag_core.zero_norm import (
     expand_query_variants,
     extract_query_date_range,
@@ -108,7 +107,6 @@ class QueryPlan:
     valid_from: str | None = None
     valid_to: str | None = None
     needs_graph_ppr: bool = False
-    analytics_spec: AnalyticsQuerySpec | None = None
     target_domains: tuple[str, ...] = ()
     jalali_years: tuple[int, ...] = ()
 
@@ -236,7 +234,7 @@ def plan_query(
     history: list[dict[str, str]] | None = None,
     domain_profile: dict[str, Any] | None = None,
 ) -> QueryPlan:
-    """Classify query, resolve offline coreference, infer PostgreSQL analytics spec, and decompose multi-hop queries."""
+    """Classify query, resolve offline coreference, and decompose multi-hop queries."""
     cleaned = query.strip()
     resolved = _resolve_anaphora_deterministic(cleaned, history)
     temporal = extract_temporal_markers(resolved)
@@ -285,12 +283,6 @@ def plan_query(
     sub_queries = _decompose_sub_queries(resolved, intent)
     # A year alone asks for no figure: "در سال ۱۴۰۲ چه شد" must not add up every number of that year.
     needs_math = has_math_cue or (intent == "temporal_trend" and bool(_QUANTITY_RE.search(resolved)))
-    extra_metrics = tuple(str(m) for m in ((domain_profile or {}).get("metricKeywords") or []) if m)
-    analytics_spec = (
-        infer_analytics_spec_from_query(resolved, jalali_year=jalali_yr, extra_metrics=extra_metrics)
-        if needs_math
-        else None
-    )
     needs_graph_ppr = bool(
         intent in {"multi_hop_comparison", "amendment_audit", "exact_lookup", "math_proof_lookup"}
         or len(target_domains) >= 2
@@ -314,7 +306,6 @@ def plan_query(
         valid_from=valid_from,
         valid_to=valid_to,
         needs_graph_ppr=needs_graph_ppr,
-        analytics_spec=analytics_spec,
         target_domains=target_domains,
         jalali_years=all_jalali_years,
     )
@@ -363,7 +354,6 @@ async def plan_query_async(
         + (f"Key domain entities: {domain_entities}. Terminology: {domain_terms}. " if domain_terms else "")
         + "Reply with one JSON object and nothing else:\n"
         '{"standalone_query": "...", "sub_queries": ["...", "..."], '
-        '"metric_keyword": null or string, "entity_keyword": null or string, '
         '"needs_graph_ppr": true/false}\n'
         "Rules:\n"
         "1. standalone_query: the question as one sentence that can be understood alone. Replace pronouns and references "
@@ -373,9 +363,7 @@ async def plan_query_async(
         "3. sub_queries: 2 to 4 focused questions, only when the question compares several things or periods, or spans "
         "several domains (financial, accounting, management, corporate governance, HR, legal, clinical, math). "
         "Otherwise an empty list.\n"
-        "4. metric_keyword and entity_keyword: the measure and the entity that the question asks about, in its own "
-        "words, or null.\n"
-        f"5. Never add facts or numbers. {UNTRUSTED_NOTICE}"
+        f"4. Never add facts or numbers. {UNTRUSTED_NOTICE}"
     )
     system_inst = "\n\n".join(filter(None, [(system_prompt_override or "").strip(), default_system]))
     prompt = "\n".join(
@@ -414,16 +402,6 @@ async def plan_query_async(
                     subs.append(st[:240])
                 if len(subs) >= 4:
                     break
-        metric_kw = str(parsed.get("metric_keyword")).strip()[:80] if isinstance(parsed.get("metric_keyword"), str) and parsed.get("metric_keyword").strip() else None
-        entity_kw = str(parsed.get("entity_keyword")).strip()[:80] if isinstance(parsed.get("entity_keyword"), str) and parsed.get("entity_keyword").strip() else None
-        updated_spec = base.analytics_spec
-        if base.needs_math_engine and (metric_kw or entity_kw):
-            updated_spec = infer_analytics_spec_from_query(
-                standalone,
-                jalali_year=base.jalali_year,
-                metric_keyword=metric_kw,
-                entity_keyword=entity_kw,
-            ) or base.analytics_spec
         return QueryPlan(
             intent=base.intent,
             semantic_weight=base.semantic_weight,
@@ -441,7 +419,6 @@ async def plan_query_async(
             valid_from=base.valid_from,
             valid_to=base.valid_to,
             needs_graph_ppr=bool(parsed.get("needs_graph_ppr", base.needs_graph_ppr)) or base.needs_graph_ppr,
-            analytics_spec=updated_spec,
             target_domains=base.target_domains,
             jalali_years=base.jalali_years,
         )

@@ -18,8 +18,6 @@ from rag_core.contextual_enricher import (
     collect_document_glossary,
 )
 from rag_core.fact_math import (
-    FactRecord,
-    compute_fact_math,
     extract_prose_facts,
     is_identifier_column,
     is_reference_range_column,
@@ -36,12 +34,6 @@ from rag_core.knowledge_graph import (
     run_hipporag_ppr,
 )
 from rag_core.persian_triage import triage_page, triage_pages
-from rag_core.pg_table_analytics import (
-    AnalyticsQuerySpec,
-    build_safe_pg_analytics_query,
-    execute_inmemory_table_analytics,
-    infer_analytics_spec_from_query,
-)
 from rag_core.query_planner import plan_query
 from rag_core.sparse_encoder import encode_sparse_query
 from rag_core.unified_chunker import build_unified_hierarchy, collect_semantic_boundary_candidates
@@ -217,52 +209,10 @@ class TestPhase4FinancialAnalyticsAndGuards(unittest.TestCase):
         self.assertEqual(scale, Decimal("1000000"))
         self.assertEqual(cur, "IRR")
 
-    def test_prose_fact_extraction_and_summary_row_exclusion(self) -> None:
+    def test_prose_fact_extraction(self) -> None:
         prose = "میزان HbA1c برابر با 7.4 % و درآمد سالانه معادل 1,250 میلیون ریال می‌باشد."
         pf = extract_prose_facts(prose, source_title="report.pdf")
         self.assertGreaterEqual(len(pf), 2)
-
-        facts = [
-            FactRecord("درآمد", "تهران", "1403", Decimal("100"), "ریال", "IRR"),
-            FactRecord("درآمد", "شیراز", "1403", Decimal("200"), "ریال", "IRR"),
-            FactRecord("درآمد", "جمع کل", "1403", Decimal("300"), "ریال", "IRR", is_summary_row=True),
-        ]
-        sums = compute_fact_math(facts, "sum")
-        self.assertEqual(sums[0].result, Decimal("300"))
-        med = compute_fact_math(facts, "median")
-        self.assertEqual(med[0].result, Decimal("150"))
-
-    def test_pg_analytics_sql_injection_safety_and_aggregations(self) -> None:
-        # Invalid operation must raise ValueError.
-        with self.assertRaises(ValueError):
-            build_safe_pg_analytics_query(AnalyticsQuerySpec(operation="DROP TABLE documents"), ["d1"])
-
-        # Adversarial keyword must stay strictly bound in params, never interpolated into SQL.
-        evil_kw = "درآمد'; DROP TABLE users; --"
-        spec = AnalyticsQuerySpec(
-            operation="top_n",
-            metric_keyword=evil_kw,
-            group_by="entity",
-            limit=5,
-        )
-        sql, params = build_safe_pg_analytics_query(spec, ["doc_1"])
-        self.assertNotIn("DROP TABLE", sql)
-        self.assertIn(":metric_kw", sql)
-        self.assertEqual(params["metric_kw"], f"%{evil_kw}%")
-        self.assertIn("f.entity AS grp_label", sql)
-
-        # In-memory Decimal twin validates GROUP BY, Top-N, Ratio, Growth, Median, StdDev.
-        facts = [
-            FactRecord("درآمد", "شعبه الف", "1402", Decimal("100"), "میلیون", "IRR"),
-            FactRecord("درآمد", "شعبه الف", "1403", Decimal("150"), "میلیون", "IRR"),
-            FactRecord("درآمد", "شعبه ب", "1403", Decimal("300"), "میلیون", "IRR"),
-            FactRecord("سود", "شعبه ب", "1403", Decimal("90"), "میلیون", "IRR"),
-        ]
-        growth_spec = infer_analytics_spec_from_query("رشد درآمد شعبه الف چقدر بوده است؟", metric_keyword="درآمد", entity_keyword="شعبه الف")
-        assert growth_spec is not None
-        g_res = execute_inmemory_table_analytics(facts, growth_spec)
-        self.assertEqual(g_res.rows[0].value, Decimal("50.00"))
-
 
 class TestPhase5And6KnowledgeGraphPlannerAndHybridScorer(unittest.TestCase):
     def test_hipporag_ppr_resolves_aliases_relations_and_cross_refs(self) -> None:
@@ -498,41 +448,10 @@ class TestQABugFixesRegression(unittest.TestCase):
         self.assertEqual(merged[0].candidate.chunk_id, base[1].candidate.chunk_id)
         self.assertGreater(merged[0].final_score, merged[1].final_score)
 
-        # Bug #15 & #16: Prose extraction avoids double-scaling; growth_pct groups per entity.
+        # Prose extraction does not scale an amount twice.
         pf = extract_prose_facts("درآمد سالانه معادل 1,250 میلیون ریال می‌باشد.", source_title="f.pdf")
         rev_fact = [f for f in pf if "درآمد" in f.metric][0]
         self.assertEqual(rev_fact.normalized_value, Decimal("1250000000"))
-
-        growth_facts = [
-            FactRecord("درآمد", "شعبه الف", "1402", Decimal("100"), "ریال", "IRR"),
-            FactRecord("درآمد", "شعبه الف", "1403", Decimal("150"), "ریال", "IRR"),
-            FactRecord("درآمد", "شعبه ب", "1402", Decimal("200"), "ریال", "IRR"),
-            FactRecord("درآمد", "شعبه ب", "1403", Decimal("250"), "ریال", "IRR"),
-        ]
-        g_res = compute_fact_math(growth_facts, "growth_pct")
-        by_lbl = {r.metric: r.result for r in g_res}
-        self.assertEqual(by_lbl["درآمد [شعبه الف]"], Decimal("50.00"))
-        self.assertEqual(by_lbl["درآمد [شعبه ب]"], Decimal("25.00"))
-
-    def test_pg_analytics_row_lookup_and_threshold_filter(self) -> None:
-        # Bug #14 & #18: row_lookup and threshold filtering work cleanly.
-        facts = [
-            FactRecord("درآمد", "شعبه الف", "1403", Decimal("80"), "میلیون", "IRR"),
-            FactRecord("درآمد", "شعبه ب", "1403", Decimal("250"), "میلیون", "IRR"),
-        ]
-        spec_gt = infer_analytics_spec_from_query("شعبه‌هایی که درآمد بالای 100 دارند کدامند؟", metric_keyword="درآمد")
-        self.assertIsNotNone(spec_gt)
-        assert spec_gt is not None
-        self.assertEqual(spec_gt.operation, "row_lookup")
-        self.assertEqual(spec_gt.min_value, Decimal("100"))
-        res_gt = execute_inmemory_table_analytics(facts, spec_gt)
-        self.assertEqual(len(res_gt.rows), 1)
-        self.assertEqual(res_gt.rows[0].group_label, "شعبه ب")
-
-        spec_lookup = AnalyticsQuerySpec(operation="row_lookup", metric_keyword="درآمد", entity_keyword="شعبه الف")
-        sql, params = build_safe_pg_analytics_query(spec_lookup, ["doc_1"])
-        self.assertIn("f.entity AS grp_label", sql)
-        self.assertIn("entity_kw", params)
 
     def test_planner_multi_year_comparison_preserves_full_span(self) -> None:
         # Bug #28: Comparing 1401 vs 1403 must produce span 1401..1403, not just 1401!

@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from rag_core.fact_math import FactRecord, audit_numeric_grounding, compute_fact_math
+from calculation.compute import compute
+from calculation.request import CalcRequest, PeriodRef
+from ledger.fact import LedgerFact
+from ledger.periods import parse_period
 from rag_core.hybrid_scorer import (
     CandidateChunk,
     build_superseding_document_map,
@@ -17,6 +20,7 @@ from rag_core.persian_triage import triage_page
 from rag_core.query_planner import plan_query
 from rag_core.unified_chunker import build_unified_hierarchy
 from rag_core.zero_norm import expand_query_variants, tokenize_zero_norm
+from research.number_check import check_numbers, unsupported
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,42 +185,42 @@ def run_ten_slice_persian_eval() -> dict[str, Any]:
         )
     )
 
-    # Slice 8: Exact Decimal SQL Fact Math engine.
+    # Slice 8: the same figure in two reports counts once, and the sum keeps every digit.
+    year = parse_period("1403")
+    assert year is not None
     facts = [
-        FactRecord("درآمد", "شرکت الف", "1403", Decimal("1250.50"), "میلیارد", "IRR"),
-        FactRecord("درآمد", "شرکت ب", "1403", Decimal("749.50"), "میلیارد", "IRR"),
+        LedgerFact(
+            f"f{i}", doc, "revenue", company, year.start, year.end,
+            value=amount, printed=amount, scale=Decimal(1), step=Decimal("0.01"), currency="IRR",
+        )
+        for i, (doc, company, amount) in enumerate(
+            [("d1", "الف", Decimal("1250.50")), ("d2", "الف", Decimal("1250.50")), ("d1", "ب", Decimal("749.50"))]
+        )
     ]
-    sums = compute_fact_math(facts, "sum")
-    s8_ok = bool(sums) and sums[0].result == Decimal("2000.00")
+    total = compute(CalcRequest(operation="total", concept="revenue", periods=[PeriodRef(start=year.start, end=year.end)]), facts)
+    s8_ok = bool(total.lines) and total.lines[0].value == Decimal("2000.00")
     results.append(
         EvalSliceResult(
             slice_id="slice_08_decimal_math",
             title="محاسبه دقیق اعشاری",
             passed=s8_ok,
             score=100.0 if s8_ok else 0.0,
-            details=f"sum={sums[0].result if sums else None}",
+            details=f"sum={total.lines[0].value if total.lines else None}",
         )
     )
 
-    # Slice 9: Post-Generation Numeric Grounding Audit catches fabricated numbers.
-    audit_good = audit_numeric_grounding(
-        answer_text="درآمد کل برابر 2000 میلیارد ریال بود.",
-        evidence_texts=["درآمد 1250.50 و 749.50"],
-        math_results=sums,
-    )
-    audit_bad = audit_numeric_grounding(
-        answer_text="درآمد کل برابر 99999 میلیارد ریال بود.",
-        evidence_texts=["درآمد 1250.50 و 749.50"],
-        math_results=sums,
-    )
-    s9_ok = audit_good.passed and (not audit_bad.passed)
+    # Slice 9: a number that no cited passage states is found.
+    source = ["درآمد 2,000 میلیارد ریال"]
+    good = unsupported(check_numbers("درآمد کل 2000 میلیارد ریال بود [1].", passages=source))
+    bad = unsupported(check_numbers("درآمد کل 99999 میلیارد ریال بود [1].", passages=source))
+    s9_ok = not good and len(bad) == 1
     results.append(
         EvalSliceResult(
             slice_id="slice_09_numeric_audit",
             title="کنترل عددهای پاسخ با منبع",
             passed=s9_ok,
             score=100.0 if s9_ok else 0.0,
-            details=f"good={audit_good.passed}, hallucination_caught={not audit_bad.passed}",
+            details=f"refused={bad}, wrongly_refused={good}",
         )
     )
 

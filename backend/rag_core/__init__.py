@@ -1,6 +1,5 @@
 """Frontend-parity Persian RAG v4 core engine (zero stored-text normalization)."""
 
-from rag_core.fact_math import audit_numeric_grounding, compute_fact_math
 from rag_core.hybrid_scorer import (
     build_superseding_document_map,
     evaluate_abstention_gate,
@@ -13,10 +12,8 @@ from rag_core.unified_chunker import build_unified_hierarchy
 from rag_core.zero_norm import expand_query_variants, tokenize_zero_norm
 
 __all__ = [
-    "audit_numeric_grounding",
     "build_superseding_document_map",
     "build_unified_hierarchy",
-    "compute_fact_math",
     "encode_six_field_sparse",
     "encode_sparse_query",
     "evaluate_abstention_gate",

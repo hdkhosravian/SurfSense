@@ -14,9 +14,6 @@ from decimal import Decimal
 from qdrant_store.filters import SearchScopeFilter, build_filter_spec
 from rag_core.binary_parser import _deduplicate_headers, _escape_md_cell, _parse_csv
 from rag_core.fact_math import (
-    FactRecord,
-    audit_numeric_grounding,
-    compute_fact_math,
     format_decimal_plain,
     parse_decimal_safe,
 )
@@ -160,33 +157,6 @@ class MathAndScoringFixesTest(unittest.TestCase):
         self.assertEqual(parse_decimal_safe("-1,250.50"), Decimal("-1250.50"))
         self.assertEqual(format_decimal_plain(Decimal("1E+3")), "1000")
         self.assertEqual(format_decimal_plain(Decimal("12500000.00")), "12500000")
-
-    def test_negative_math_and_tight_numeric_audit(self) -> None:
-        facts = [
-            FactRecord(metric="زیان خالص", entity="الف", period="1402", value=Decimal("-100"), unit="ریال"),
-            FactRecord(metric="زیان خالص", entity="الف", period="1403", value=Decimal("-50"), unit="ریال"),
-        ]
-        sum_res = compute_fact_math(facts, "sum")
-        min_res = compute_fact_math(facts, "min")
-        max_res = compute_fact_math(facts, "max")
-        self.assertEqual(format_decimal_plain(sum_res[0].result), "-150")
-        self.assertEqual(format_decimal_plain(min_res[0].result), "-100")
-        self.assertEqual(format_decimal_plain(max_res[0].result), "-50")
-
-        # 101 vs 100 is 1% error -> must fail with tightened 0.05% tolerance!
-        audit_fail = audit_numeric_grounding(
-            answer_text="درآمد کل 101 میلیارد ریال است.",
-            evidence_texts=["درآمد 100 میلیارد ریال"],
-        )
-        self.assertFalse(audit_fail.passed)
-        self.assertIn("101", audit_fail.ungrounded_numbers)
-
-        # Negative number audit
-        audit_neg = audit_numeric_grounding(
-            answer_text="تراز -250 میلیون تومان است.",
-            evidence_texts=["تراز کل -250 میلیون تومان"],
-        )
-        self.assertTrue(audit_neg.passed)
 
     def test_hybrid_scorer_multi_year_and_bounds_checked_rerank(self) -> None:
         cands = [

@@ -6,7 +6,6 @@ import asyncio
 import json
 import tempfile
 import unittest
-from decimal import Decimal
 
 
 from blob_store.keys import blob_key_for_tenant, validate_blob_key  # noqa: E402
@@ -25,11 +24,6 @@ from qdrant_store.protocol import (  # noqa: E402
     SparseVectorData,
     merge_dedup_hits,
     serialize_points_for_outbox,
-)
-from rag_core.fact_math import (  # noqa: E402
-    FactRecord,
-    audit_numeric_grounding,
-    compute_fact_math,
 )
 from rag_core.hybrid_scorer import (  # noqa: E402
     CandidateChunk,
@@ -131,26 +125,6 @@ class BackendPureUnitTests(unittest.TestCase):
         resolved = build_superseding_document_map([("B", "A"), ("C", "B")])
         self.assertEqual(resolved["A"], "C")
         self.assertEqual(resolved["B"], "C")
-
-    def test_fact_math_and_numeric_grounding_audit(self) -> None:
-        facts = [
-            FactRecord("فروش", "شعبه ۱", "1403", Decimal("100.25"), "تومان", "IRR"),
-            FactRecord("فروش", "شعبه ۲", "1403", Decimal("200.75"), "تومان", "IRR"),
-        ]
-        sums = compute_fact_math(facts, "sum")
-        self.assertEqual(sums[0].result, Decimal("301.00"))
-        ok = audit_numeric_grounding(
-            answer_text="جمع فروش برابر 301 تومان است.",
-            evidence_texts=["100.25 و 200.75"],
-            math_results=sums,
-        )
-        bad = audit_numeric_grounding(
-            answer_text="جمع فروش برابر 987654 تومان است.",
-            evidence_texts=["100.25 و 200.75"],
-            math_results=sums,
-        )
-        self.assertTrue(ok.passed)
-        self.assertFalse(bad.passed)
 
     def test_blob_store_atomic_write_dedup_and_traversal_block(self) -> None:
         async def _run() -> None:

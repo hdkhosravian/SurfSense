@@ -21,7 +21,6 @@ def test_whole_and_problem_do_not_start_a_sum() -> None:
     for question in ("کل سند را خلاصه کن", "مشکل پروژه در سال ۱۴۰۲ چه بود؟", "در سال ۱۴۰۲ چه اتفاقی افتاد؟"):
         plan = plan_query(question)
         assert not plan.needs_math_engine, question
-        assert plan.analytics_spec is None
 
 
 def test_real_sums_still_use_the_math_engine() -> None:

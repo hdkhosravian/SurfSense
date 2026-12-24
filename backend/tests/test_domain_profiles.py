@@ -17,7 +17,6 @@ from domain_profiles.prompt_resolver import (
     resolve_stage_prompt,
     resolve_workspace_prompts,
 )
-from rag_core.pg_table_analytics import infer_analytics_spec_from_query
 from rag_core.query_planner import plan_query
 from rag_core.schema_extractor import extract_section_schema_heuristic
 from rag_core.unified_chunker import ChunkSection
@@ -165,7 +164,6 @@ class TestQdrantAndRagDynamicPipelines(unittest.TestCase):
         )
         self.assertIn("medical", plan_clinical.target_domains)
         self.assertTrue(plan_clinical.needs_math_engine)
-        self.assertIsNotNone(plan_clinical.analytics_spec)
 
         gov_profile = get_builtin_profile("corporate_governance")
         plan_gov = plan_query(
@@ -175,16 +173,6 @@ class TestQdrantAndRagDynamicPipelines(unittest.TestCase):
         self.assertIn("corporate_governance", plan_gov.target_domains)
         self.assertIn("hr", plan_gov.target_domains)
         self.assertIn("finance", plan_gov.target_domains)
-
-        # Custom domain metric keyword flows into PG table analytics spec
-        custom_spec = infer_analytics_spec_from_query(
-            "مجموع شاخص سفارشی‌ایکس به تفکیک واحد چقدر است؟",
-            extra_metrics=("شاخص سفارشی‌ایکس",),
-        )
-        self.assertIsNotNone(custom_spec)
-        assert custom_spec is not None
-        self.assertEqual(custom_spec.metric_keyword, "شاخص سفارشی‌ایکس")
-        self.assertEqual(custom_spec.group_by, "entity")
 
     def test_schema_extractor_detects_governance_hr_and_clinical_entities(self) -> None:
         sec_gov = ChunkSection(

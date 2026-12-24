@@ -1226,6 +1226,8 @@ async def execute_research_pipeline(
         passages=passages,
         question="\n".join([query, *(str(h.get("content") or "") for h in history if h.get("role") == "user")]),
         calculated=calculated,
+        # Definitions, section overviews and relations are a model's words, so their numbers prove nothing.
+        beside=[amendment_block],
         ledger=years,
     )
     issues = unsupported(checked)

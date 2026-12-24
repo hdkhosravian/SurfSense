@@ -12,9 +12,12 @@ from rag_core.fact_math import parse_decimal_safe
 from rag_core.zero_norm import to_ascii_digits
 
 _SCALES = {"هزار": 3, "میلیون": 6, "میلیارد": 9, "تریلیون": 12, "thousand": 3, "million": 6, "billion": 9}
+_DATE = r"(?:1[34]|20)\d{2}[/\-]\d{1,2}[/\-]\d{1,2}(?!\d)"
 _NUMBER = re.compile(
-    r"(?<![\w.,/])(?P<date>(?:1[34]|20)\d{2}[/\-]\d{1,2}[/\-]\d{1,2})(?!\d)"
-    r"|(?<![\w/])(?P<number>\(?[-−]?\d[\d,٬]*(?:[.٫/]\d+)?\)?)[ \u200c]*(?P<scale>"
+    rf"(?<![\w.,/])(?P<date>{_DATE})"
+    # A date in brackets is not a loss in brackets.
+    rf"|(?<![\w/])(?!\({_DATE})"
+    r"(?P<number>\(?[-−]?\d[\d,٬]*(?:[.٫/]\d+)?\)?)[ \u200c]*(?P<scale>"
     + "|".join(_SCALES)
     + r")?(?:[ \u200c]*(?P<percent>%|٪|درصد))?"
 )
@@ -28,6 +31,8 @@ _ABOUT = re.compile(r"حدود|تقریب|نزدیک به|about|approximately")
 _COMPARES = re.compile(r"نسبت به|مقایسه|قبل|پیش|compared|versus|than")
 _YEAR = re.compile(r"(?:1[34]|20)\d{2}")
 
+# An amount without its sign, and whether it is a percentage, with the years for which a table states it.
+Stated = Mapping[tuple[Decimal, bool], Collection[int]]
 State = Literal["in_source", "calculated", "in_question", "unsupported", "wrong_period"]
 
 
@@ -93,15 +98,20 @@ def check_numbers(
     passages: Sequence[str],
     question: str = "",
     calculated: Collection[Decimal] = (),
-    ledger: Mapping[int, Mapping[Decimal, Collection[int]]] | None = None,
+    beside: Sequence[str] = (),
+    ledger: Mapping[int, Stated] | None = None,
 ) -> list[CheckedNumber]:
-    """Return the state of each number. `ledger` gives, for a passage, the years in which its document states a value.
+    """Return the state of each number.
+
+    `ledger` gives, for a passage, the amounts in the tables of its document. There the header of a column
+    has given each number its scale. `beside` holds what code wrote from the register or copied from a document.
 
     No sum, difference or percentage of source numbers is accepted here: a calculation comes from the
     calculation engine, or the number is unsupported.
     """
     asked = _numbers(question)
     held = [_numbers(passage) for passage in passages]
+    noted = [n for text in beside for n in _numbers(text)]
     results: list[CheckedNumber] = []
     for index, (sentence, paragraph) in enumerate(_sentences(answer)):
         plain = _LIST_NUMBER.sub("", to_ascii_digits(sentence))
@@ -111,7 +121,7 @@ def check_numbers(
         claims = _numbers(_MARK.sub(" ", plain))
         years = set() if _COMPARES.search(plain) else {int(c.text) for c in claims if _YEAR.fullmatch(c.text)}
         for claim in claims:
-            judged = _judge(claim, cited, held, asked, calculated, ledger or {}, years, about)
+            judged = _judge(claim, cited, held, noted, asked, calculated, ledger or {}, years, about)
             results.append(replace(judged, sentence=index))
     return results
 
@@ -139,7 +149,7 @@ def without_unsupported(answer: str, results: Sequence[CheckedNumber]) -> str:
     return re.sub(r"\n{3,}", "\n\n", kept).strip()
 
 
-def _judge(claim, cited, held, asked, calculated, ledger, years, about) -> CheckedNumber:
+def _judge(claim, cited, held, noted, asked, calculated, ledger, years, about) -> CheckedNumber:
     if not isinstance(claim.value, str) and any(
         abs(claim.value) == abs(v)
         or (claim.step < 1 or about)
@@ -148,11 +158,13 @@ def _judge(claim, cited, held, asked, calculated, ledger, years, about) -> Check
     ):
         return CheckedNumber(claim.text, "calculated")
     for n in cited:
-        if any(_same(claim, source, about=about) for source in held[n - 1]):
-            stated = ledger.get(n, {}).get(claim.value) if not isinstance(claim.value, str) else None
+        stated = None if isinstance(claim.value, str) else ledger.get(n, {}).get((abs(claim.value), claim.percent))
+        if stated is not None or any(_same(claim, source, about=about) for source in held[n - 1]):
             if stated and len(years) == 1 and not years & set(stated):
                 return CheckedNumber(claim.text, "wrong_period", n)
             return CheckedNumber(claim.text, "in_source", n)
+    if any(_same(claim, source, about=False) for source in noted):
+        return CheckedNumber(claim.text, "in_source")
     if any(_same(claim, source, about=False) for source in asked):
         return CheckedNumber(claim.text, "in_question")
     return CheckedNumber(claim.text, "unsupported")

@@ -123,6 +123,39 @@ def test_the_register_of_a_contract_and_its_amendment(contracts):
     assert api.get("/api/v2/register/missing").json() == {"count": 0}
 
 
+def ask(api, workspace_id: str, question: str) -> dict:
+    reply = api.post("/api/v2/research/query", json={"workspaceId": workspace_id, "query": question})
+    assert reply.status_code == 200, reply.text
+    return reply.json()
+
+
+def test_a_list_and_a_total_come_from_every_contract(contracts):
+    api, workspace_id, ids = contracts
+    old = ask(api, workspace_id, "همه قراردادهای قبل از سال ۱۳۹۵ را فهرست کن")
+    assert old["listedDocumentIds"] == [ids["قرارداد الف.md"]], old["content"]
+    assert [c["documentId"] for c in old["citations"]] == [ids["قرارداد الف.md"]]
+    large = ask(api, workspace_id, "کدام قراردادها بیش از ۴۵ میلیون تومان ارزش دارند؟")
+    assert large["listedDocumentIds"] == [ids["قرارداد الف.md"]], large["content"]
+
+    worth = "جمع مبلغ قراردادهای فعال در تاریخ ۱۴۰۳/۰۱/۱۵ چقدر است؟"
+    total = ask(api, workspace_id, worth)["content"]
+    assert "۹۰۰٬۰۰۰٬۰۰۰ ریال" in total and "پیوند میان سندها هنوز تأیید نشده است" in total, total
+    [link] = api.get(f"/api/v2/register/documents/{ids['الحاقیه.md']}").json()["links"]
+    assert api.patch(f"/api/v2/register/links/{link['id']}", json={"state": "confirmed"}).status_code == 200
+    assert "هنوز تأیید نشده" not in ask(api, workspace_id, worth)["content"]
+
+    replaced = {"documentId": ids["قرارداد پ.md"], "changesId": ids["قرارداد الف.md"], "kind": "replaces"}
+    assert api.post("/api/v2/register/links", json=replaced).status_code == 201
+    assert "۴۰۰٬۰۰۰٬۰۰۰ ریال" in ask(api, workspace_id, worth)["content"], "a replaced contract is not in force"
+
+
+def test_an_answer_from_passages_says_that_not_every_contract_was_read(contracts):
+    api, workspace_id, _ = contracts
+    reply = ask(api, workspace_id, "کدام قراردادها جریمه تأخیر دارند؟")
+    assert "listedDocumentIds" not in reply
+    assert reply["abstained"] or "نه از خواندن همه‌ی سندها" in reply["content"], reply["content"]
+
+
 def test_an_amendment_waits_for_its_contract(contracts):
     api, workspace_id, _ = contracts
     early = upload(api, workspace_id, "الحاقیه ۲.md", FILES["الحاقیه.md"].replace("۱۴۰۱/۲۲", "۱۴۰۳/۴۴"))

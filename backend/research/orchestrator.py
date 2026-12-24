@@ -32,6 +32,8 @@ from db.schema import (
     ExtractedTableRow,
     KgEdgeRow,
 )
+from document_register.answer import NOT_ALL_READ, ask_register
+from document_register.register_question import asks_for_all
 from domain_profiles.prompt_resolver import PromptResolutionContext, resolve_stage_prompt
 from domain_profiles.router import load_workspace_prompt_context
 from job_packs.active_packs import load_active_packs
@@ -407,8 +409,30 @@ async def execute_research_pipeline(
         )
         return _abstained(reason, plan)
 
-    # Figures come from the ledger, before any search: a question about a sum shares few words with a table.
+    # A list of contracts or laws comes from the register of every document, not from the best passages.
     today = datetime.now(_TEHRAN).date()
+    listed = await ask_register(
+        session_factory,
+        read_scope,
+        question=effective_query,
+        document_ids=resolved_doc_ids,
+        folder_ids=expanded_mention_folder_ids,
+        today=today,
+    )
+    if listed is not None:
+        return {
+            "content": listed.text,
+            "thinkingSummary": "پاسخ از شناسنامه‌ی همه‌ی سندهای این دامنه، بدون دخالت مدل زبانی.",
+            "citations": listed.places,
+            "engineLabel": ENGINE_LABEL,
+            "queryPlan": _query_plan(plan),
+            "abstained": False,
+            "abstentionReason": None,
+            "listedDocumentIds": listed.found,
+            "sourceDocumentIds": listed.source_doc_ids,
+        }
+
+    # Figures come from the ledger, before any search: a question about a sum shares few words with a table.
     calculation = await answer_from_ledger(
         session_factory,
         read_scope,
@@ -1235,6 +1259,8 @@ async def execute_research_pipeline(
 
     if not_calculated:
         answer_text = f"> **⚠️ {not_calculated}**\n\n{answer_text}"
+    elif asks_for_all(query):
+        answer_text = f"> **⚠️ {NOT_ALL_READ}**\n\n{answer_text}"
     if reply_cut:
         answer_text = f"{answer_text}\n\n> **⚠️ {REPLY_CUT}**"
 

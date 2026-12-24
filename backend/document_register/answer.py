@@ -12,7 +12,13 @@ from sqlalchemy import or_, select
 from db.rls import tenant_session
 from db.schema import DocumentChunkRow, DocumentLinkRow, DocumentRegisterRow, DocumentRow
 from document_register.in_force import Change
-from document_register.register_question import Entry, answer_from_register, read_register_question, register_text
+from document_register.register_question import (
+    Entry,
+    answer_from_register,
+    asks_for_all,
+    read_register_question,
+    register_text,
+)
 from research.scope import ReadScope
 
 NOT_ALL_READ = "این پاسخ از قطعه‌های پیداشده است، نه از خواندن همه‌ی سندها. ممکن است سندی جا مانده باشد."
@@ -38,7 +44,7 @@ async def ask_register(
     today: date,
 ) -> RegisterReply | None:
     """None when the question is not about a list of documents, or when no document of its kind has a register."""
-    if read_register_question(question, [], today=today) is None:
+    if not asks_for_all(question):
         return None
     # A replaced version was in force once, so it takes part; the links and the dates decide.
     filters = scope.filters(document_ids=list(document_ids), folder_ids=list(folder_ids), include_superseded=True)
@@ -120,7 +126,7 @@ async def _first_passages(session: Any, documents: Sequence[DocumentRow]) -> lis
             "folderPath": d.folder_path,
             "format": d.format,
             "pageLabel": "",
-            "sourceOrigin": "global_library" if d.container_type == "global_library" else "workspace",
+            "sourceOrigin": "global" if d.container_type == "global_library" else "workspace",
             "excerpt": first[d.id][1][:400],
             "score": 100,
         }

@@ -24,6 +24,7 @@ _SAVED_ANSWER_FIELDS = (
     "abstained",
     "abstentionReason",
     "calculation",
+    "listedDocumentIds",
     "numericAudit",
     "numericWarning",
     "graphPaths",

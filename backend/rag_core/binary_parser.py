@@ -293,7 +293,11 @@ def extract_smart_table_from_matrix(
         r0_non_empty = sum(1 for c in first_row if c)
         r1_non_empty = sum(1 for c in second_row if c)
         r1_numeric = sum(1 for c in second_row if _is_numeric_cell(c))
-        r0_has_blanks = r0_non_empty < max_cols and r0_non_empty >= 1
+        # A merged cell that a file repeats in every column is as good as a blank, when dates stand below it.
+        r0_repeats = len({c for c in first_row if c}) < r0_non_empty and any(
+            _YEAR_HEADER_RE.fullmatch(to_ascii_digits(c)) for c in second_row
+        )
+        r0_has_blanks = r0_repeats or 1 <= r0_non_empty < max_cols
         # A blank header cell alone is not proof: the second row must also look like part of the header.
         r1_continues_header = (
             any(top and (not sub or sub == top) for top, sub in zip(first_row, second_row))
@@ -315,6 +319,7 @@ def extract_smart_table_from_matrix(
                     r"(?:13\d{2}|14\d{2}|20\d{2}|Q[1-4]|سه‌ماهه.*|دوره.*|سال.*|جمع|تغییر.*|%|شرح|ردیف)",
                     to_ascii_digits(c),
                 )
+                or _YEAR_HEADER_RE.fullmatch(to_ascii_digits(c))
                 or not _is_numeric_cell(c)
                 for c in second_row
                 if c

@@ -6,14 +6,14 @@ from decimal import Decimal
 
 import pytest
 
-from ingestion.table_facts import table_row_facts
+from ingestion.table_facts import read_table
 from rag_core.binary_parser import extract_smart_table_from_matrix
 from rag_core.fact_math import extract_prose_facts
 
 
 def _facts(matrix: list[list[str]], *context: str, fallback: str = ""):
     table = extract_smart_table_from_matrix(matrix, sheet_name="t", context_lines=list(context))
-    return [f for row in table.rows for f in table_row_facts(table, row, fallback_period=fallback)]
+    return [f for f in read_table(table, fallback_period=fallback).facts if f.role == "detail"]
 
 
 @pytest.mark.parametrize("years", [("سال ۱۴۰۲", "سال ۱۴۰۳"), ("۱۴۰۲", "۱۴۰۳"), ("1402", "1403")])
@@ -32,6 +32,55 @@ def test_year_columns_of_a_list_of_branches_measure_what_the_title_says():
 def test_balance_sheet_date_columns():
     facts = _facts([["شرح", "۱۴۰۲/۱۲/۲۹", "۱۴۰۳/۱۲/۳۰"], ["موجودی نقد", "10", "12"]])
     assert [f.period for f in facts] == ["1402/12/29", "1403/12/30"]
+
+
+@pytest.mark.parametrize(
+    "header,stated",
+    [
+        ("سال مالی منتهی به ۲۹ اسفند ۱۴۰۲", "سال مالی منتهی به 29 اسفند 1402"),
+        ("سال مالي منتهي به 1402/12/29", "سال مالی منتهی به 1402/12/29"),
+        ("۶ ماهه منتهی به ۳۱ شهریور ۱۴۰۲ (حسابرسی نشده)", "6 ماهه منتهی به 31 شهریور 1402"),
+        ("شش‌ماهه اول ۱۴۰۲", "شش ماهه اول 1402"),
+        ("تلفیقی - سه ماهه دوم ۱۴۰۲", "سه ماهه دوم 1402"),
+        ("۲۹ اسفند ۱۴۰۲", "29 اسفند 1402"),
+        ("29/12/1402", "29/12/1402"),
+        ("فروردین ۱۴۰۲", "فروردین 1402"),
+        ("1402/06", "1402/06"),
+    ],
+)
+def test_words_that_say_the_period_are_not_the_figure(header, stated):
+    [fact] = _facts([["شرح", header], ["درآمد عملیاتی", "10"]])
+    assert (fact.metric, fact.stated_period) == ("درآمد عملیاتی", stated)
+
+
+def test_a_header_with_two_years_settles_no_period():
+    [fact] = _facts([["شرح", "سال مالی ۱۴۰۲-۱۴۰۳"], ["درآمد عملیاتی", "10"]])
+    assert (fact.metric, fact.stated_period) == ("درآمد عملیاتی", "سال مالی 1402-1403")
+
+
+def test_the_end_of_a_word_is_not_a_month():
+    [fact] = _facts([["شعبه", "فروش نقدی ۱۴۰۲"], ["تهران", "10"]])
+    assert (fact.metric, fact.stated_period) == ("فروش نقدی", "1402")
+
+
+def test_month_columns_without_a_year():
+    facts = _facts([["فروش شعب"], ["شعبه", "فروردین", "اردیبهشت"], ["تهران", "10", "12"]], fallback="1402")
+    assert [(f.metric, f.stated_period, f.period) for f in facts] == [
+        ("فروش شعب", "فروردین", "فروردین 1402"),
+        ("فروش شعب", "اردیبهشت", "اردیبهشت 1402"),
+    ]
+    # One such column alone may be a name.
+    [fact] = _facts([["قطعه", "بهمن"], ["درب", "10"]])
+    assert fact.metric == "بهمن" and fact.stated_period == ""
+
+
+@pytest.mark.parametrize("second", ["سال مالی منتهی به", ""])
+def test_a_header_whose_second_row_holds_the_dates(second):
+    rows = [["شرح", "سال مالی منتهی به", second], ["", "1402/12/29", "1401/12/29"], ["فروش", "10", "12"]]
+    assert [(f.metric, f.stated_period) for f in _facts(rows)] == [
+        ("فروش", "سال مالی منتهی به 1402/12/29"),
+        ("فروش", "سال مالی منتهی به 1401/12/29"),
+    ]
 
 
 def test_grouped_year_columns_keep_the_group_as_metric():

@@ -496,6 +496,35 @@ export interface NumericAuditReport {
   groundedCount: number;
   ungroundedIssues: NumericAuditIssue[];
 }
+
+/** What a document is. Dates are ISO days; null means that the document does not say. */
+export interface DocumentRegister {
+  documentId: string;
+  company: string;
+  basis: "" | "consolidated" | "separate";
+  audited: boolean | null;
+  issuedOn: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  yearEndMonth: number;
+  /** Field name to the words of the document that it was read from. */
+  evidence: Record<string, string>;
+  setByPerson: string[];
+  unreadCount: number;
+  unreadCells: string[];
+}
+
+export interface FigureConcept {
+  key: string;
+  label: string;
+  kind: string;
+}
+
+export interface FigureWording {
+  name: string;
+  concept: string;
+}
+
 export interface ResearchMessage {
   id: string;
   role: "user" | "assistant";

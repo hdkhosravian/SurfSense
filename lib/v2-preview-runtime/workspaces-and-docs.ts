@@ -233,6 +233,22 @@ function fromTrash(doc: SourceDocument, folders: FolderItem[]): SourceDocument {
   return { ...rest, folderId, folderPath: buildFolderPath(folders, folderId) };
 }
 
+/** The document, when this person may open it, or change it with `write`. */
+export function findOpenDocument(
+  user: { uid: string; email: string },
+  docId: string,
+  { write = false }: { write?: boolean } = {}
+): SourceDocument | undefined {
+  const state = getPreviewState();
+  const inWorkspaces = Object.values(state.workspaces).flatMap((ws) => {
+    const gate = resolveWorkspaceGate(ws.id, user.uid, user.email);
+    return gate && !(write && gate.role === "viewer")
+      ? ws.documents.filter((d) => isPreviewDocumentAccessible(gate, d.id, d.folderId, ws.folders))
+      : [];
+  });
+  return [...inWorkspaces, ...(state.globalLibraries[user.uid]?.documents ?? [])].find((d) => d.id === docId);
+}
+
 export async function handlePreviewWorkspacesAndDocsRoute(
   request: NextRequest,
   subPath: string
@@ -1082,15 +1098,7 @@ export async function handlePreviewWorkspacesAndDocsRoute(
     const auth = requirePreviewUser(request);
     if ("error" in auth) return auth.error;
     const docId = decodeURIComponent(docDownloadMatch[1]);
-    const inWorkspaces = Object.values(state.workspaces).flatMap((ws) => {
-      const gate = resolveWorkspaceGate(ws.id, auth.user.uid, auth.user.email);
-      return gate
-        ? ws.documents.filter((d) => isPreviewDocumentAccessible(gate, d.id, d.folderId, ws.folders))
-        : [];
-    });
-    const doc = [...inWorkspaces, ...(state.globalLibraries[auth.user.uid]?.documents ?? [])].find(
-      (d) => d.id === docId
-    );
+    const doc = findOpenDocument(auth.user, docId);
     if (!doc) return NextResponse.json({ detail: "سند یافت نشد." }, { status: 404 });
     return new Response(documentText(doc), {
       headers: {

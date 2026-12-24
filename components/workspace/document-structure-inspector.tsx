@@ -21,6 +21,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RegisterPanel } from "@/components/workspace/document-register/register-panel";
 import { toPersianDigits } from "@/lib/research-engine";
 import type {
   DefinedTermEntry,
@@ -395,7 +396,7 @@ export function DocumentStructureInspector({
 
       {/* Inspector Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-3">
-        <TabsList className="grid w-full grid-cols-4 h-9">
+        <TabsList className="grid w-full grid-cols-5 h-9">
           <TabsTrigger value="sections" className="text-[11px] px-1.5">
             بخش‌ها ({toPersianDigits(sections.length)})
           </TabsTrigger>
@@ -408,7 +409,14 @@ export function DocumentStructureInspector({
           <TabsTrigger value="chunks" className="text-[11px] px-1.5">
             قطعات ({toPersianDigits(doc.chunkCount ?? doc.chunks.length)})
           </TabsTrigger>
+          <TabsTrigger value="register" className="text-[11px] px-1.5">
+            شناسنامه
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="register" className="mt-0">
+          <RegisterPanel key={doc.id} documentId={doc.id} />
+        </TabsContent>
 
         {/* Tab 1: Parent Sections */}
         <TabsContent value="sections" className="space-y-2.5 mt-0">

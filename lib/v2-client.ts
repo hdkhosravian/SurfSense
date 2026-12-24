@@ -1,12 +1,15 @@
 import type {
   ApiConnection,
   ArtifactKind,
+  DocumentRegister,
   DomainProfileConfig,
   EffectiveModel,
   EgressCategory,
   EgressHost,
   EmbeddingIndex,
   EmbeddingRunnerKind,
+  FigureConcept,
+  FigureWording,
   GlobalLibraryState,
   JobPack,
   PromptStage,
@@ -637,6 +640,26 @@ export const v2Client = {
     }),
   deleteArtifact: (artifactId: string) =>
     v2Fetch<{ deleted: boolean }>(`/studio/${encodeURIComponent(artifactId)}`, { method: "DELETE" }),
+
+  // Document register and the wordings of figures
+  getDocumentRegister: (docId: string) =>
+    v2Fetch<{ register: DocumentRegister }>(`/register/documents/${encodeURIComponent(docId)}`),
+  updateDocumentRegister: (
+    docId: string,
+    body: Partial<
+      Pick<
+        DocumentRegister,
+        "company" | "basis" | "audited" | "issuedOn" | "periodStart" | "periodEnd" | "yearEndMonth"
+      >
+    >
+  ) =>
+    v2Fetch<{ register: DocumentRegister; changedFacts: number }>(
+      `/register/documents/${encodeURIComponent(docId)}`,
+      { method: "PATCH", body }
+    ),
+  listConcepts: () => v2Fetch<{ concepts: FigureConcept[]; aliases: FigureWording[] }>("/register/concepts"),
+  setFigureWording: (body: { wording: string; concept: string }) =>
+    v2Fetch<{ changedFacts: number }>("/register/aliases", { method: "PUT", body }),
 
   // Redline & Questionnaires
   listRedlines: (workspaceId: string) =>

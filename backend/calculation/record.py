@@ -50,8 +50,8 @@ def as_record(result: CalcResult) -> dict[str, Any]:
 
 
 def same_result(old: dict[str, Any], new: dict[str, Any]) -> bool:
-    """Whether two records state the same amounts for the same things."""
+    """Whether two records state the same amounts for the same things, or both give none for the same reason."""
     keys = ("entity", "part", "period", "value", "unit")
-    return old["status"] == new["status"] and [[x[k] for k in keys] for x in old["lines"]] == [
-        [x[k] for k in keys] for x in new["lines"]
-    ]
+    lines = [[[line[k] for k in keys] for line in record["lines"]] for record in (old, new)]
+    # A result may be less sure than before, because a new document waits to be read. Its amounts are still the same.
+    return lines[0] == lines[1] and (bool(lines[0]) or old["status"] == new["status"])

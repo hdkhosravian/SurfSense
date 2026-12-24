@@ -62,3 +62,10 @@ def test_the_record_keeps_every_digit():
     b = as_record(CalcResult("computed", lines=[Line("", "", Y1402, D("12345678901234567.88"), "IRR", ("f",))]))
     assert a["lines"][0]["value"] == "12345678901234567.89"
     assert same_result(a, a) and not same_result(a, b)
+
+
+def test_a_repeat_is_the_same_when_only_its_certainty_changed():
+    line = Line("", "", Y1402, D(5), "IRR", ("f",))
+    sure, less_sure = as_record(CalcResult("verified", lines=[line])), as_record(CalcResult("computed", lines=[line]))
+    assert same_result(sure, less_sure)
+    assert not same_result(as_record(CalcResult("not_found")), as_record(CalcResult("refused")))

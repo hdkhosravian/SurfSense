@@ -47,6 +47,10 @@ def amount(value: Decimal, unit: str) -> str:
     return f"{text.translate(_DIGITS)} {_UNITS.get(unit, unit)}".strip()
 
 
+def count(number: int) -> str:
+    return f"{number:,}".translate(_DIGITS)
+
+
 def day(value: date) -> str:
     return "{:04d}/{:02d}/{:02d}".format(*to_jalali(value)).translate(_DIGITS)
 

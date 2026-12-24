@@ -35,7 +35,9 @@ class Line:
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    name: Literal["recomputed", "sources_tied", "complete", "known_basis", "whole_period", "each_row_once"]
+    name: Literal[
+        "recomputed", "sources_tied", "complete", "known_basis", "whole_period", "each_row_once", "documents_read"
+    ]
     passed: bool
     detail: str = ""
 

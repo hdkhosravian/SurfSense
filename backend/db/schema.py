@@ -545,6 +545,28 @@ class QuestionnaireRowModel(Base):
     )
 
 
+class CalculationRunRow(Base):
+    """One calculation with everything needed to repeat it. Amounts are strings, so that JSON keeps every digit."""
+
+    __tablename__ = "calculation_runs"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    workspace_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # None: not recorded. Row security hides the row from a member who cannot open every source.
+    source_doc_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String(128)), nullable=True)
+    asked_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    request: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    # The documents that the question could reach, for a replay on the same set.
+    document_ids: Mapped[list[str]] = mapped_column(ARRAY(String(128)), nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class EvalReportRow(Base):
     __tablename__ = "eval_reports"
 

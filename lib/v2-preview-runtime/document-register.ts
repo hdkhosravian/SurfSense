@@ -33,6 +33,7 @@ export async function handlePreviewRegisterRoute(request: NextRequest, subPath: 
   if (subPath === "/register/concepts" && method === "GET") {
     return NextResponse.json({ concepts: [], aliases: [] });
   }
+  if (subPath === "/register/missing") return NextResponse.json({ count: 0, queued: 0 });
   const match = subPath.match(/^\/register\/documents\/([^/]+)$/);
   if (!match || (method !== "GET" && method !== "PATCH")) return null;
   const documentId = decodeURIComponent(match[1]);

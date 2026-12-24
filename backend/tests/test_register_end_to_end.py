@@ -6,6 +6,8 @@ import time
 
 import pytest
 
+from db.rls import tenant_session
+from db.schema import DocumentRegisterRow
 from tests.test_end_to_end import _person, client, model_url, pytestmark  # noqa: F401
 from tests.workbook import workbook
 
@@ -70,6 +72,25 @@ def test_a_correction_and_a_wording_give_stored_facts_a_new_meaning(report):
     named = api.put("/api/v2/register/aliases", json={"wording": "عواید اصلی", "concept": "revenue"})
     assert named.json() == {"changedFacts": 2}, named.text
     assert api.put("/api/v2/register/aliases", json={"wording": "الف", "concept": "nothing"}).status_code == 422
+
+
+def test_a_document_from_before_the_ledger_is_found_and_read(report):
+    api, document_id = report
+    owner = api.get("/api/v2/auth/me").json()["user"]["uid"]
+
+    async def forget() -> None:
+        async with tenant_session(api.app.state.db_pool.session_factory, owner) as session:
+            await session.delete(await session.get(DocumentRegisterRow, document_id))
+
+    api.portal.call(forget)
+    assert api.get("/api/v2/register/missing").json() == {"count": 1}
+    assert api.post("/api/v2/register/missing").json() == {"queued": 1}
+    for _ in range(120):
+        if api.get(f"/api/v2/register/documents/{document_id}").status_code == 200:
+            break
+        time.sleep(0.25)
+    assert api.get(f"/api/v2/register/documents/{document_id}").json()["register"]["company"] == "آلفا"
+    assert api.get("/api/v2/register/missing").json() == {"count": 0}
 
 
 def test_a_stranger_cannot_open_the_register(report):

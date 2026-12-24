@@ -5,6 +5,7 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FigureWordings } from "@/components/workspace/document-register/figure-wordings";
+import { MissingRegisters } from "@/components/workspace/document-register/missing-registers";
 import { REGISTER_FIELDS, readField, showField } from "@/components/workspace/document-register/register-fields";
 import { toPersianDigits } from "@/lib/research-engine";
 import type { DocumentRegister } from "@/lib/types";
@@ -31,7 +32,13 @@ export function RegisterPanel({ documentId }: { documentId: string }) {
     };
   }, [documentId]);
 
-  if (problem) return <p className="text-xs text-muted-foreground leading-relaxed">{problem}</p>;
+  if (problem)
+    return (
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground leading-relaxed">{problem}</p>
+        <MissingRegisters />
+      </div>
+    );
   if (!register) return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="در حال خواندن" />;
 
   const save = async () => {
@@ -144,6 +151,7 @@ export function RegisterPanel({ documentId }: { documentId: string }) {
         </div>
       )}
 
+      <MissingRegisters />
       <FigureWordings />
     </div>
   );

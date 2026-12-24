@@ -7,13 +7,14 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from access_control.workspace_guard import assert_document_access, require_workspace_write_context
 from auth.dependency import require_user
 from auth.protocol import AuthenticatedUser
 from db.rls import tenant_session
 from db.schema import ConceptAliasRow, DocumentRegisterRow, DocumentRow
+from ingestion.router import prepare_reindex_all, start_jobs
 from ledger.aliases import load_aliases
 from ledger.concepts import CONCEPTS, name_key
 from ledger.rekey import rekey_document
@@ -110,6 +111,33 @@ async def correct_register(
         aliases = await load_aliases(session, user.uid) if row.owner_id == user.uid else None
         changed = await rekey_document(session, row, aliases)
         return {"register": _serialize(row), "changedFacts": changed}
+
+
+def _without_register(uid: str) -> list[Any]:
+    """Documents stored before the ledger existed. One that waits in the queue is not counted twice."""
+    return [
+        DocumentRow.owner_id == uid,
+        DocumentRow.is_deleted.is_(False),
+        DocumentRow.vector_indexing_state != "queued",
+        DocumentRow.id.not_in(select(DocumentRegisterRow.document_id)),
+    ]
+
+
+@router.get("/missing")
+async def count_missing(request: Request, user: AuthenticatedUser = Depends(require_user)) -> dict[str, int]:
+    async with tenant_session(_session_factory(request), user.uid) as session:
+        stmt = select(func.count()).select_from(DocumentRow).where(*_without_register(user.uid))
+        return {"count": (await session.execute(stmt)).scalar_one()}
+
+
+@router.post("/missing", status_code=202)
+async def read_missing(request: Request, user: AuthenticatedUser = Depends(require_user)) -> dict[str, int]:
+    """Index every document of this owner that has no register, so that its figures can be calculated."""
+    state = request.app.state
+    async with tenant_session(_session_factory(request), user.uid) as session:
+        jobs = await prepare_reindex_all(state, session, user.uid, where=_without_register(user.uid))
+    await start_jobs(state, jobs)
+    return {"queued": len(jobs)}
 
 
 @router.get("/concepts")

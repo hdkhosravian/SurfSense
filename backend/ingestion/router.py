@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import uuid
+from collections.abc import Sequence
 from typing import Any
 from urllib.parse import quote
 
@@ -818,13 +819,14 @@ async def prepare_reindex(st: Any, session: Any, doc: DocumentRow, caller_uid: s
 
 
 async def prepare_reindex_all(
-    st: Any, session: Any, owner_id: str, *, workspace_id: str | None = None
+    st: Any, session: Any, owner_id: str, *, workspace_id: str | None = None, where: Sequence[Any] = ()
 ) -> list[dict[str, Any]]:
-    """Record a job for every live document of an owner, or of one of their workspaces."""
+    """Record a job for every live document of an owner, of one of their workspaces, or that `where` selects."""
     stmt = select(DocumentRow).where(
         DocumentRow.owner_id == owner_id,
         DocumentRow.is_deleted.is_(False),
         or_(DocumentRow.storage_key.is_not(None), DocumentRow.raw_text != ""),
+        *where,
     )
     if workspace_id is not None:
         stmt = stmt.where(DocumentRow.container_type == "workspace", DocumentRow.container_id == workspace_id)

@@ -657,6 +657,8 @@ export const v2Client = {
       `/register/documents/${encodeURIComponent(docId)}`,
       { method: "PATCH", body }
     ),
+  countMissingRegisters: () => v2Fetch<{ count: number }>("/register/missing"),
+  readMissingRegisters: () => v2Fetch<{ queued: number }>("/register/missing", { method: "POST" }),
   listConcepts: () => v2Fetch<{ concepts: FigureConcept[]; aliases: FigureWording[] }>("/register/concepts"),
   setFigureWording: (body: { wording: string; concept: string }) =>
     v2Fetch<{ changedFacts: number }>("/register/aliases", { method: "PUT", body }),

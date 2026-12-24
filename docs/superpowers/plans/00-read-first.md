@@ -24,20 +24,17 @@ You may stop after any plan. Each one is useful on its own.
    git --version && docker info --format '{{.ServerVersion}}' && uv --version && node --version
    ```
 
-2. Work from the repository root, on a branch of its own. The plans start from commit `a47596e4d`. Commits after it are fine as long as they did not change the same lines or the three lines around them.
+   A computer can hold several versions of Node. If this one prints an older version, look with `which -a node` for a newer one and put its folder first in `PATH` for every `npm` and `npx` command.
+
+2. Work from the repository root, and do all five plans on the one branch `exact-answers`. The plans start from commit `a47596e4d`. Commits after it are fine as long as they did not change the same lines or the three lines around them.
 
    ```bash
-   git switch -c exact-answers
-   git status --short        # may list only docs/ and scripts/check_docs.py
-   ```
-
-   If the plan files themselves are not committed yet, do that first. Then the tree must be clean, because `plan_step.py` commits exactly the files of one task:
-
-   ```bash
-   git add docs scripts/check_docs.py && git commit -m "docs: add the design and the plans for exact answers"
+   git switch exact-answers || git switch -c exact-answers
    git status --short        # must print nothing
    npm ci
    ```
+
+   The tree must be clean, because `plan_step.py` commits exactly the files of one task.
 
 3. See that everything works before you change anything:
 
@@ -69,7 +66,7 @@ python3 docs/superpowers/plans/plan_step.py commit 2 3     #         and commit
 - **One commit for each task.** Running these plans includes those commits on your branch. Nothing is pushed.
 - Tasks without a failing test (documentation, or moving code without a change in behaviour) have three steps: write, check, commit.
 
-`plan_step.py list 2` prints the tasks of plan 2. To find the place where work stopped, compare it with `git log --oneline`: each task ends with the commit message that the task names.
+`plan_step.py list 2` prints the tasks of plan 2. `plan_step.py status` reads the commits and prints how many tasks of each plan are done, which one is next and which files are not as the plans leave them. Run it when you start, when you come back and after each plan.
 
 ## End-to-end tests
 
@@ -106,6 +103,14 @@ If you tried a step three times and it still fails, stop. Write down the task, t
 5. Never push. A person decides when the branch is merged.
 
 ## After the last plan
+
+First make sure that nothing was left out. This must say `all tasks are committed`, and name no file that you did not adapt by hand:
+
+```bash
+python3 docs/superpowers/plans/plan_step.py status
+```
+
+Then:
 
 1. Start the app with the new version. The migrations `0021` to `0024` run at the start. Make a backup of the database before.
 2. Open the tab «شناسنامه». It shows how many documents were indexed before the ledger. Read them again with the button. This calls your model once for each legal document and can cost money.

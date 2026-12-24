@@ -720,6 +720,7 @@ export const DocumentVault = React.memo(function DocumentVault({
 
         <DocumentStructureInspector
           doc={doc}
+          siblings={documents}
           isReindexing={reindexingDocId === doc.id}
           onReindexDocument={onReindexDocument}
           onRetryFailedSections={onRetryFailedSections}

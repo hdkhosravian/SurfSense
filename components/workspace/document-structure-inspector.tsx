@@ -35,6 +35,8 @@ import type {
 
 interface DocumentStructureInspectorProps {
   doc: SourceDocument;
+  /** The documents of the same place, among which a person finds the one that this document changes. */
+  siblings: SourceDocument[];
   isReindexing?: boolean;
   onReindexDocument?: (docId: string) => Promise<void>;
   onRetryFailedSections?: (docId: string, sectionIds?: string[]) => Promise<void>;
@@ -170,6 +172,7 @@ function formatSectionLocation(sec: DocumentSection): string {
 
 export function DocumentStructureInspector({
   doc,
+  siblings,
   isReindexing = false,
   onReindexDocument,
   onRetryFailedSections,
@@ -415,7 +418,7 @@ export function DocumentStructureInspector({
         </TabsList>
 
         <TabsContent value="register" className="mt-0">
-          <RegisterPanel key={doc.id} documentId={doc.id} />
+          <RegisterPanel key={doc.id} documentId={doc.id} documents={siblings} />
         </TabsContent>
 
         {/* Tab 1: Parent Sections */}

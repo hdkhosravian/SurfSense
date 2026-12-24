@@ -438,6 +438,7 @@ export function GlobalDocumentInspector({
             )}
             <DocumentStructureInspector
               doc={doc}
+              siblings={globalLibrary.documents}
               isReindexing={doc.status === "indexing"}
               onReindexDocument={onReindexDocument}
             />

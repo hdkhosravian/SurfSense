@@ -4,19 +4,21 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DocumentLinks, type LinkableDocument } from "@/components/workspace/document-register/document-links";
 import { FigureWordings } from "@/components/workspace/document-register/figure-wordings";
 import { MissingRegisters } from "@/components/workspace/document-register/missing-registers";
 import { REGISTER_FIELDS, readField, showField } from "@/components/workspace/document-register/register-fields";
 import { toPersianDigits } from "@/lib/research-engine";
-import type { DocumentRegister } from "@/lib/types";
+import type { DocumentLink, DocumentRegister } from "@/lib/types";
 import { v2Client } from "@/lib/v2-client";
 
 const CONTROL =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** What the system read about this document. Every calculation rests on it, so a person can correct each field. */
-export function RegisterPanel({ documentId }: { documentId: string }) {
+export function RegisterPanel({ documentId, documents }: { documentId: string; documents: LinkableDocument[] }) {
   const [register, setRegister] = useState<DocumentRegister | null>(null);
+  const [links, setLinks] = useState<DocumentLink[]>([]);
   const [problem, setProblem] = useState("");
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -25,7 +27,11 @@ export function RegisterPanel({ documentId }: { documentId: string }) {
     let shown = true;
     v2Client
       .getDocumentRegister(documentId)
-      .then((reply) => shown && setRegister(reply.register))
+      .then((reply) => {
+        if (!shown) return;
+        setRegister(reply.register);
+        setLinks(reply.links);
+      })
       .catch((error: Error) => shown && setProblem(error.message));
     return () => {
       shown = false;
@@ -111,6 +117,11 @@ export function RegisterPanel({ documentId }: { documentId: string }) {
                     </span>
                   )
                 )}
+                {draft === null && register.refusedFields.includes(field.name) && (
+                  <span className="block text-[11px] text-amber-700 dark:text-amber-400">
+                    مدل برای این بخش عبارتی آورد که در متن سند نیست یا یک مقدار روشن ندارد؛ آن را دستی کامل کنید.
+                  </span>
+                )}
               </dd>
             </div>
           );
@@ -151,6 +162,7 @@ export function RegisterPanel({ documentId }: { documentId: string }) {
         </div>
       )}
 
+      <DocumentLinks documentId={documentId} documents={documents} links={links} onChange={setLinks} />
       <MissingRegisters />
       <FigureWordings />
     </div>

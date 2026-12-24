@@ -21,6 +21,15 @@ function registerOf(documentId: string): DocumentRegister {
       setByPerson: [],
       unreadCount: 0,
       unreadCells: [],
+      kind: "",
+      number: "",
+      parties: [],
+      signedOn: null,
+      startsOn: null,
+      endsOn: null,
+      amount: null,
+      currency: "",
+      refusedFields: [],
     }
   );
 }
@@ -34,6 +43,9 @@ export async function handlePreviewRegisterRoute(request: NextRequest, subPath: 
     return NextResponse.json({ concepts: [], aliases: [] });
   }
   if (subPath === "/register/missing") return NextResponse.json({ count: 0, queued: 0 });
+  if (subPath.startsWith("/register/links")) {
+    return NextResponse.json({ detail: "پیوند سندها در پیش‌نمایش ثبت نمی‌شود." }, { status: 409 });
+  }
   const match = subPath.match(/^\/register\/documents\/([^/]+)$/);
   if (!match || (method !== "GET" && method !== "PATCH")) return null;
   const documentId = decodeURIComponent(match[1]);
@@ -48,5 +60,6 @@ export async function handlePreviewRegisterRoute(request: NextRequest, subPath: 
     registers.set(documentId, register);
     return NextResponse.json({ register, changedFacts: 0 });
   }
-  return NextResponse.json({ register });
+  // The preview proposes no links, because it reads no documents.
+  return NextResponse.json({ register, links: [] });
 }

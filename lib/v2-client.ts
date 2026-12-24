@@ -1,6 +1,7 @@
 import type {
   ApiConnection,
   ArtifactKind,
+  DocumentLink,
   DocumentRegister,
   DomainProfileConfig,
   EffectiveModel,
@@ -643,20 +644,23 @@ export const v2Client = {
 
   // Document register and the wordings of figures
   getDocumentRegister: (docId: string) =>
-    v2Fetch<{ register: DocumentRegister }>(`/register/documents/${encodeURIComponent(docId)}`),
+    v2Fetch<{ register: DocumentRegister; links: DocumentLink[] }>(
+      `/register/documents/${encodeURIComponent(docId)}`
+    ),
   updateDocumentRegister: (
     docId: string,
     body: Partial<
-      Pick<
-        DocumentRegister,
-        "company" | "basis" | "audited" | "issuedOn" | "periodStart" | "periodEnd" | "yearEndMonth"
-      >
+      Omit<DocumentRegister, "documentId" | "evidence" | "setByPerson" | "unreadCount" | "unreadCells" | "refusedFields">
     >
   ) =>
     v2Fetch<{ register: DocumentRegister; changedFacts: number }>(
       `/register/documents/${encodeURIComponent(docId)}`,
       { method: "PATCH", body }
     ),
+  decideDocumentLink: (linkId: string, body: { state: DocumentLink["state"]; changesId?: string }) =>
+    v2Fetch<{ links: DocumentLink[] }>(`/register/links/${encodeURIComponent(linkId)}`, { method: "PATCH", body }),
+  addDocumentLink: (body: Pick<DocumentLink, "documentId" | "kind" | "clause"> & { changesId: string }) =>
+    v2Fetch<{ links: DocumentLink[] }>("/register/links", { method: "POST", body }),
   countMissingRegisters: () => v2Fetch<{ count: number }>("/register/missing"),
   readMissingRegisters: () => v2Fetch<{ queued: number }>("/register/missing", { method: "POST" }),
   listConcepts: () => v2Fetch<{ concepts: FigureConcept[]; aliases: FigureWording[] }>("/register/concepts"),

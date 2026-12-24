@@ -513,6 +513,33 @@ export interface DocumentRegister {
   setByPerson: string[];
   unreadCount: number;
   unreadCells: string[];
+  kind: "" | "contract" | "amendment" | "law" | "regulation" | "ruling" | "letter" | "report" | "other";
+  number: string;
+  parties: string[];
+  signedOn: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  /** A decimal in full units, as text, so that no digit is lost. */
+  amount: string | null;
+  currency: "" | "IRR" | "IRT" | "IRN" | "USD" | "EUR";
+  /** Fields that a model named and whose words are not in the document. */
+  refusedFields: string[];
+}
+
+/** One document changes another. Only a confirmed link takes part in an answer. */
+export interface DocumentLink {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  /** `null` when the changed document is not among the files. */
+  changesId: string | null;
+  changesTitle: string;
+  number: string;
+  kind: "amends" | "replaces" | "repeals";
+  /** Such as "ماده:5". Empty when the whole document changes. */
+  clause: string;
+  quote: string;
+  state: "proposed" | "confirmed" | "rejected";
 }
 
 export interface FigureConcept {

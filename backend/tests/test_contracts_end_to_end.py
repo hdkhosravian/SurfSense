@@ -170,7 +170,7 @@ def test_an_answer_from_passages_says_that_not_every_contract_was_read(contracts
     api, workspace_id, _ = contracts
     reply = ask(api, workspace_id, "کدام قراردادها جریمه تأخیر دارند؟")
     assert "listedDocumentIds" not in reply
-    assert reply["abstained"] or "نه از خواندن همه‌ی سندها" in reply["content"], reply["content"]
+    assert reply["abstained"] or "«بررسی کامل» را اجرا کنید" in reply["content"], reply["content"]
 
 
 def test_an_amendment_waits_for_its_contract(contracts):

@@ -21,7 +21,10 @@ from document_register.register_question import (
 )
 from research.scope import ReadScope
 
-NOT_ALL_READ = "این پاسخ از قطعه‌های پیداشده است، نه از خواندن همه‌ی سندها. ممکن است سندی جا مانده باشد."
+NOT_ALL_READ = (
+    "این پاسخ از قطعه‌های پیداشده است، نه از خواندن همه‌ی سندها. ممکن است سندی جا مانده باشد. "
+    "برای خواندن تک‌تک سندها، در صفحه‌ی بازبینی «بررسی کامل» را اجرا کنید."
+)
 _OPENED = 50
 
 
@@ -61,13 +64,17 @@ async def ask_register(
         if request is None or not any(e.kind == request.kind for e in entries):
             return None
         links = (
-            await session.execute(
-                select(DocumentLinkRow).where(
-                    or_(DocumentLinkRow.document_id.in_(read), DocumentLinkRow.changes_id.in_(read)),
-                    DocumentLinkRow.state != "rejected",
+            (
+                await session.execute(
+                    select(DocumentLinkRow).where(
+                        or_(DocumentLinkRow.document_id.in_(read), DocumentLinkRow.changes_id.in_(read)),
+                        DocumentLinkRow.state != "rejected",
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         changes = [
             Change(k.document_id, k.changes_id, k.kind, k.clause)
             for k in links
@@ -75,7 +82,9 @@ async def ask_register(
         ]
         # A person who uploads a new version says so there, without a link.
         changes += [
-            Change(doc.id, doc.supersedes_doc_id, "amends" if row is not None and row.kind == "amendment" else "replaces")
+            Change(
+                doc.id, doc.supersedes_doc_id, "amends" if row is not None and row.kind == "amendment" else "replaces"
+            )
             for doc, row in held
             if doc.supersedes_doc_id
         ]

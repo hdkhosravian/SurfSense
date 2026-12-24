@@ -248,7 +248,7 @@ def register_text(request: RegisterRequest, result: RegisterAnswer, *, reviewed:
     if request.unread:
         lines.append(
             f"**این شرط‌ها بررسی نشده است: «{'»، «'.join(request.unread)}».** "
-            "فهرست زیر فقط بر پایه‌ی تاریخ، طرف و مبلغ قرارداد است."
+            "فهرست زیر فقط بر پایه‌ی تاریخ، طرف و مبلغ قرارداد است. برای سنجیدن این شرط در متن همه‌ی سندها، در صفحه‌ی بازبینی «بررسی کامل» را اجرا کنید."
         )
     lines.append(f"**{amount(Decimal(len(result.found)), '')} سند پیدا شد.**")
     # A total that leaves out a condition of the question would be read as its answer.

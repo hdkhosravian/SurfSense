@@ -51,7 +51,11 @@ def change_notes(
 
 
 def _note(title: str, link: Link, source: Dated | None) -> str:
-    where = f"{link.change.clause.replace(':', ' ').translate(_DIGITS)} از «{title}»" if link.change.clause else f"«{title}»"
+    where = (
+        f"{link.change.clause.replace(':', ' ').translate(_DIGITS)} از «{title}»"
+        if link.change.clause
+        else f"«{title}»"
+    )
     when = f" ({written_day(source.starts)})" if source and source.starts else " (تاریخ نامعلوم)"
     verb = "شده است" if link.confirmed else "شده باشد؛ کسی این پیوند را تأیید نکرده است"
     maybe = "" if link.confirmed else "ممکن است "

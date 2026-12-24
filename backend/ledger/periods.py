@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from typing import Literal
 
 from ledger.concepts import name_key
-from rag_core.zero_norm import is_jalali_leap_year, is_valid_jalali_date, jalali_to_iso_date, to_ascii_digits
+from rag_core.zero_norm import is_jalali_leap_year, is_valid_jalali_date, jalali_to_iso_date, to_ascii_digits, to_jalali
 
 MONTHS = ("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
 COUNTS = {
@@ -181,3 +181,26 @@ def only_period_in(text: str) -> FiscalPeriod | None:
     """The period of a name such as «گزارش فروش خرداد ۱۴۰۳». Two periods in one name settle nothing."""
     labels = LABEL.findall(plain_dates(text))
     return parse_label(labels[0]) if len(labels) == 1 else None
+
+
+def within(label: str, report: FiscalPeriod, *, year_end_month: int = 12) -> FiscalPeriod | None:
+    """The dates of a label without a year, such as "مهر", in the year of the report that shows it."""
+    if report.start is None or re.search(YEAR, to_ascii_digits(label)):
+        return None
+    for year in sorted({to_jalali(report.start)[0], to_jalali(report.end)[0]}):
+        period = parse_period(f"{label} {year}", year_end_month=year_end_month)
+        if period and period.start and report.start <= period.start and period.end <= report.end:
+            return period
+    return None
+
+
+def as_long_as(report: FiscalPeriod, day: date) -> FiscalPeriod | None:
+    """The span that ends on `day` and is as long as the report's, when both end on the same day of the year."""
+    if report.start is None:
+        return None
+    (year, month, last), (other, other_month, other_last) = to_jalali(report.end), to_jalali(day)
+    first_year, first_month, first_day = to_jalali(report.start)
+    # The last day of Esfand is the 29th or the 30th.
+    if month != other_month or first_day != 1 or (last != other_last and min(last, other_last) < 29):
+        return None
+    return FiscalPeriod("duration", _month_start(first_year + other - year, first_month), day, report.months)

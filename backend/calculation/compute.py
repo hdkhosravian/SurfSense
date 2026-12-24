@@ -3,23 +3,28 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
+from itertools import combinations
 from typing import Literal
 
 from calculation.engine import NotAllowed, confirms, growth, ratio, recomputed_total, total
 from calculation.limits import meets
 from calculation.formulas import BY_KEY
 from calculation.request import CalcRequest, PeriodRef
-from ledger.choose import choose_facts
+from ledger.choose import Chosen, agree, choose_facts
 from ledger.fact import LedgerFact
 from ledger.rows import join_rows
 
 Status = Literal["verified", "computed", "partial", "needs_choice", "not_found", "refused"]
 # A company and one of its parts; the part is empty for the company as a whole.
 Unit = tuple[str, str]
+# A document and one of its tables.
+Table = tuple[str, str]
+# Rows of a conflict that the answer shows; the rest look the same.
+_SHOWN_ROWS = 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,9 +94,18 @@ def compute(request: CalcRequest, facts: Sequence[LedgerFact]) -> CalcResult:
             conflicts=conflicts,
             reason="سندها برای یک رقم مقدارهای متفاوت دارند و تاریخ آن‌ها نشان نمی‌دهد کدام معتبر است.",
         )
+    chosen, two_units = _one_unit(selection.chosen)
+    if two_units := [group for group in two_units if any(_covers(p, group[0]) for p in request.periods)]:
+        return CalcResult(
+            "needs_choice",
+            conflicts=two_units,
+            reason="این رقم در سندها با دو واحد آمده است. هر دو را ببینید؛ سند نمی‌گوید کدام مبنای محاسبه است.",
+        )
     by_unit: dict[tuple[str, str], list[LedgerFact]] = defaultdict(list)
-    for item in selection.chosen:
+    for item in chosen:
         by_unit[item.fact.concept, item.fact.entity].append(item.fact)
+    # Every table that states a figure, also those whose copy was not chosen.
+    tables = {c.fact.id: {(f.document_id, f.table_id) for f in (c.fact, *c.same, *c.replaced)} for c in chosen}
 
     companies = sorted({f.entity for f in pool})
     if request.entities and request.operation != "share":
@@ -104,6 +118,8 @@ def compute(request: CalcRequest, facts: Sequence[LedgerFact]) -> CalcResult:
     units = inner if by_part else whole
     cells: dict[tuple[str, Unit, int], list[LedgerFact]] = {}
     missing: list[Missing] = []
+    # The periods, by position, for which a figure is missing.
+    short: set[int] = set()
     dated_rows = False
     for concept in sorted(wanted):
         for unit in dict.fromkeys([*units, *(whole if request.operation == "share" and by_part else [])]):
@@ -111,13 +127,20 @@ def compute(request: CalcRequest, facts: Sequence[LedgerFact]) -> CalcResult:
                 own = by_unit[concept, unit[0]]
                 found = _cover([f for f in own if f.part == unit[1]], period)
                 if not found and not unit[1]:
-                    found = _all_parts(own, period)
+                    found = _all_parts(own, period, tables)
                 if not found and (rows := _dated_rows([f for f in own if not unit[1] or f.part == unit[1]], period)):
+                    if not _apart(rows, tables):
+                        return CalcResult(
+                            "needs_choice",
+                            conflicts=[tuple(rows[:_SHOWN_ROWS])],
+                            reason="ردیف‌های تاریخ‌دار این رقم در چند جدول با تاریخ‌های مشترک آمده است و معلوم نیست تکراری هستند یا نه. یک سند را انتخاب کنید.",
+                        )
                     found, dated_rows = rows, True
                 if found:
                     cells[concept, unit, i] = found
                 else:
                     missing.append(Missing(concept, *unit, period))
+                    short.add(i)
     if not cells:
         return CalcResult("not_found", missing=missing, reason="این رقم برای این دوره در سندها پیدا نشد.")
     used = list({f.id: f for parts in cells.values() for f in parts}.values())
@@ -129,7 +152,7 @@ def compute(request: CalcRequest, facts: Sequence[LedgerFact]) -> CalcResult:
             reason="جمعی که جدول نوشته با جمع ردیف‌هایش یکی نیست. جدول را ببینید.",
         )
     try:
-        lines = _lines(request, cells, units, whole)
+        lines = _lines(request, cells, units, whole, short)
     except NotAllowed as refusal:
         return CalcResult("refused", reason=str(refusal), used=used)
     if not all(confirms(total(parts), recomputed_total(parts)) for parts in cells.values()):
@@ -140,7 +163,7 @@ def compute(request: CalcRequest, facts: Sequence[LedgerFact]) -> CalcResult:
             reason="بازمحاسبه از متن سند به همین نتیجه نرسید.",
         )
     if not lines or (
-        missing and request.operation in ("difference", "growth", "ratio", "share") and request.group_by == "none"
+        missing and request.operation in ("difference", "growth") and request.group_by not in ("entity", "part")
     ):
         return CalcResult(
             "not_found", used=used, missing=missing, reason="یکی از رقم‌های لازم برای این محاسبه در سندها پیدا نشد."
@@ -168,7 +191,7 @@ def compute(request: CalcRequest, facts: Sequence[LedgerFact]) -> CalcResult:
         checks=checks,
         used=used,
         missing=missing,
-        replaced=[f for c in selection.chosen if c.fact.id in by_id for f in c.replaced],
+        replaced=[f for c in chosen if c.fact.id in by_id for f in c.replaced],
     )
 
 
@@ -191,11 +214,9 @@ def _unclear_owner(request: CalcRequest, near: Sequence[LedgerFact]) -> CalcResu
             conflicts=[tuple(f for f in near if not f.entity)],
             reason="شرکتِ بعضی از سندها معلوم نیست. نام شرکت را در شناسنامه‌ی سند بنویسید یا یک شرکت را انتخاب کنید.",
         )
-    if (
-        bases == ["consolidated"]
-        and request.operation in ("total", "average", "share")
-        and request.group_by != "entity"
-    ):
+    # A share is a part of the sum of all companies, however its lines are divided. A ranking adds nothing.
+    adds = request.operation == "share" or (request.operation != "rank" and request.group_by != "entity")
+    if bases == ["consolidated"] and adds:
         return CalcResult(
             "needs_choice",
             choices=companies,
@@ -209,6 +230,28 @@ def _in_rials(fact: LedgerFact) -> LedgerFact:
     if fact.currency != "IRT":
         return fact
     return replace(fact, currency="IRR", value=fact.value * 10, scale=fact.scale * 10, step=fact.step * 10)
+
+
+def _one_unit(chosen: Sequence[Chosen]) -> tuple[list[Chosen], list[tuple[LedgerFact, ...]]]:
+    """The figures that stand in one currency or unit, and the groups that stand in several.
+
+    A table that leaves out its currency and repeats the amount of another one says nothing new.
+    """
+    groups: dict[tuple, list[Chosen]] = defaultdict(list)
+    for item in chosen:
+        f = item.fact
+        groups[f.concept, f.entity, f.part, f.start, f.end, f.basis].append(item)
+    kept: list[Chosen] = []
+    several: list[tuple[LedgerFact, ...]] = []
+    for group in groups.values():
+        named = [c for c in group if c.fact.currency or c.fact.unit]
+        if len(group) == 1:
+            kept += group
+        elif len(named) == 1 and all(agree(named[0].fact, c.fact) for c in group):
+            kept += named
+        else:
+            several.append(tuple(c.fact for c in group))
+    return kept, several
 
 
 def _covers(period: PeriodRef, fact: LedgerFact) -> bool:
@@ -240,10 +283,10 @@ def _cover(facts: Sequence[LedgerFact], period: PeriodRef) -> list[LedgerFact]:
     return (fill(period.start) or []) if period.start else []
 
 
-def _all_parts(facts: Sequence[LedgerFact], period: PeriodRef) -> list[LedgerFact]:
+def _all_parts(facts: Sequence[LedgerFact], period: PeriodRef, tables: Mapping[str, set[Table]]) -> list[LedgerFact]:
     """Without a figure for the whole company, the parts that one table lists. Two tables may list the same parts."""
     parts = [f for f in facts if f.part and f.end == period.end and f.start in (period.start, None)]
-    return parts if len({f.table_id or f.document_id for f in parts}) == 1 else []
+    return parts if parts and set.intersection(*(tables[f.id] for f in parts)) else []
 
 
 def _dated_rows(facts: Sequence[LedgerFact], period: PeriodRef) -> list[LedgerFact]:
@@ -251,6 +294,30 @@ def _dated_rows(facts: Sequence[LedgerFact], period: PeriodRef) -> list[LedgerFa
     if period.start is None:
         return []
     return [f for f in facts if f.start == f.end and period.start <= f.end <= period.end]
+
+
+def _apart(rows: Sequence[LedgerFact], tables: Mapping[str, set[Table]]) -> bool:
+    """Whether the rows may be added. One table may list the sales of a month by customer and another by branch."""
+    held: dict[Table, set[str]] = defaultdict(set)
+    for row in rows:
+        for table in tables[row.id]:
+            held[table].add(row.id)
+    by_id = {row.id: row for row in rows}
+    left = set(by_id)
+    lists: list[tuple[str, date, date, Decimal]] = []
+    # The largest table first, so that a file with a part of the same list brings nothing new.
+    for (document_id, _), ids in sorted(held.items(), key=lambda item: (-len(item[1]), item[0])):
+        if ids & left:
+            left -= ids
+            days = [by_id[i].end for i in ids]
+            lists.append((document_id, min(days), max(days), total([by_id[i] for i in ids])))
+    return all(
+        a_last < b_first
+        or b_last < a_first
+        # The pages of one long list share their days. Two views of the same entries have the same sum.
+        or (a_document == b_document and a_sum != b_sum)
+        for (a_document, a_first, a_last, a_sum), (b_document, b_first, b_last, b_sum) in combinations(lists, 2)
+    )
 
 
 def _unit(facts: Sequence[LedgerFact]) -> str:
@@ -270,41 +337,47 @@ def _ids(*groups: Sequence[LedgerFact]) -> tuple[str, ...]:
     return tuple(i for group in groups for f in group for i in (f.id, *f.joined))
 
 
-def _lines(request: CalcRequest, cells: dict, units: Sequence[Unit], whole: Sequence[Unit]) -> list[Line]:
+def _lines(
+    request: CalcRequest, cells: dict, units: Sequence[Unit], whole: Sequence[Unit], short: set[int]
+) -> list[Line]:
     if request.operation in ("total", "average", "rank"):
         return _sums(request, cells, units)
+    split = request.group_by in ("entity", "part")
+    # With one company missing, a quotient of sums would compare two different sets of companies.
+    whole_periods = [i for i in range(len(request.periods)) if split or i not in short]
+    lines = []
     if request.operation == "share":
-        part = [
-            f
-            for u in units
-            if request.parts or u[0] in request.entities
-            for f in cells.get((request.concept, u, 0), [])
-        ]
-        every = [f for u in whole for f in cells.get((request.concept, u, 0), [])]
-        if not part or not every:
-            return []
-        return [Line("", "", request.periods[0], ratio(_add(part), _add(every)) * 100, "%", _ids(part, every))]
+        named = [u for u in units if request.parts or u[0] in request.entities]
+        for i in whole_periods:
+            part, every = (
+                [f for u in group for f in cells.get((request.concept, u, i), [])] for group in (named, whole)
+            )
+            if part and every:
+                share = ratio(_add(part), _add(every)) * 100
+                lines.append(Line("", "", request.periods[i], share, "%", _ids(part, every)))
+        return lines
 
     if request.operation == "ratio":
-        columns = [(request.concept, 0), (request.second_concept, 0)]
+        columns = [((request.concept, i), (request.second_concept, i)) for i in whole_periods]
     else:
-        columns = [(request.concept, 0), (request.concept, 1)]
-    lines = []
-    for members in [[u] for u in units] if request.group_by in ("entity", "part") else [units]:
-        first, second = ([f for u in members for f in cells.get((concept, u, i), [])] for concept, i in columns)
-        if not first or not second:
-            continue
-        unit = _unit([*first, *second])
-        a, b = _add(first), _add(second)
-        owner = members[0] if request.group_by in ("entity", "part") else ("", "")
-        if request.operation == "ratio":
-            percent = bool(request.formula) and BY_KEY[request.formula].percent
-            value, unit, period = ratio(a, b) * (100 if percent else 1), "%" if percent else "", request.periods[0]
-        elif request.operation == "growth":
-            value, unit, period = growth(a, b), "%", None
-        else:
-            value, period = b - a, None
-        lines.append(Line(*owner, period, value, unit, _ids(first, second)))
+        columns = [((request.concept, 0), (request.concept, 1))]
+    for members in [[u] for u in units] if split else [units]:
+        for pair in columns:
+            first, second = ([f for u in members for f in cells.get((concept, u, i), [])] for concept, i in pair)
+            if not first or not second:
+                continue
+            unit = _unit([*first, *second])
+            a, b = _add(first), _add(second)
+            owner = members[0] if split else ("", "")
+            if request.operation == "ratio":
+                percent = bool(request.formula) and BY_KEY[request.formula].percent
+                value, unit = ratio(a, b) * (100 if percent else 1), "%" if percent else ""
+                period = request.periods[pair[0][1]]
+            elif request.operation == "growth":
+                value, unit, period = growth(a, b), "%", None
+            else:
+                value, period = b - a, None
+            lines.append(Line(*owner, period, value, unit, _ids(first, second)))
     return lines
 
 

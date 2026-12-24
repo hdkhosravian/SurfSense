@@ -9,7 +9,7 @@ from calculation.compute import CalcResult, Line
 from calculation.request import PeriodRef
 
 # Raise it when a rule of `compute` changes, so that a repeat can say why its result differs.
-ENGINE_VERSION = "1"
+ENGINE_VERSION = "2"
 
 
 def _plain(value: Decimal) -> str:

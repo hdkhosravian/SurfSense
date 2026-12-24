@@ -237,3 +237,69 @@ def test_formula():
     assert one(r) == Decimal("1.5") and r.lines[0].unit == ""
     r = compute(CalcRequest(operation="ratio", formula="net_margin", periods=[period("1402")]), f)
     assert one(r) == 15 and r.lines[0].unit == "%"
+
+
+def test_a_ratio_of_several_years_has_a_line_for_each():
+    f = [figure(v, y, c=c) for y, v, c in (("1401", 300, "revenue"), ("1401", 100, "net_profit"))]
+    f += [figure(400, "1402"), figure(200, "1402", c="net_profit")]
+    r = compute(ask("ratio", ("1401", "1402"), c="revenue", second_concept="net_profit"), f)
+    assert [(l.period, l.value) for l in r.lines] == [(period("1401"), 3), (period("1402"), 2)]
+    e = [figure(10, "1401"), figure(30, "1401", e="ب"), figure(50, "1402"), figure(50, "1402", e="ب")]
+    r = compute(ask("share", ("1401", "1402"), entities=["الف"]), e)
+    assert [l.value for l in r.lines] == [25, 50]
+    r = compute(ask("ratio", ("1401", "1402"), c="revenue", second_concept="net_profit"), f[:3])
+    assert [l.value for l in r.lines] == [3] and r.status == "partial" and r.missing[0].concept == "net_profit"
+    # The first year lacks the profit of one company, so its ratio would compare two different sets.
+    short = [*f, figure(50, "1401", e="ب"), figure(50, "1402", e="ب"), figure(50, "1402", c="net_profit", e="ب")]
+    r = compute(ask("ratio", ("1401", "1402"), c="revenue", second_concept="net_profit"), short)
+    assert [l.value for l in r.lines] == [Decimal("1.8")]
+
+
+def test_a_figure_in_two_currencies_is_not_taken_from_one_of_them():
+    for a, b in ((figure(1000), figure(2, cur="USD")), (figure(1000, checked=False), figure(900, cur=""))):
+        r = compute(ask("total"), [a, b])
+        assert r.status == "needs_choice" and {f.id for f in r.conflicts[0]} == {a.id, b.id}
+    # A second table without its unit repeats the figure, and the one that names the currency counts.
+    for pair in ([figure(1000), figure(1000, cur="")], [figure(1000, cur=""), figure(1000)]):
+        r = compute(ask("total"), pair)
+        assert one(r) == 1000 and r.lines[0].unit == "IRR"
+
+
+def test_dated_rows_of_tables_that_overlap_are_not_added():
+    def entry(value, day, part, table):
+        return replace(f := figure(value, day, part=part, table=table, doc=table), start=f.end)
+
+    by_customer = [entry(100, "1402/02/01", "مشتری ۱", "t"), entry(50, "1402/03/01", "مشتری ۲", "t")]
+    by_branch = [entry(120, "1402/02/01", "تهران", "u"), entry(30, "1402/03/01", "شیراز", "u")]
+    r = compute(ask("total"), by_customer + by_branch)
+    assert r.status == "needs_choice" and not r.lines
+    next_month = [entry(70, "1402/04/01", "مشتری ۱", "v")]
+    assert one(compute(ask("total"), by_customer + next_month)) == 220
+    # A list in a PDF goes on over several pages, each of which is a table.
+    pages = [replace(f, document_id="t") for f in [*by_customer, entry(40, "1402/02/15", "مشتری ۳", "w")]]
+    assert one(compute(ask("total"), pages)) == 190
+    # A file with a part of the same list adds nothing.
+    assert one(compute(ask("total"), by_customer + [entry(100, "1402/02/01", "مشتری ۱", "a")])) == 150
+
+
+def test_a_group_and_its_company_are_added_in_no_operation():
+    f = [figure(v, y, e=e, basis="consolidated") for y, e, v in (("1401", "الف", 100), ("1402", "الف", 200))]
+    f += [figure(v, y, e="ب", basis="consolidated") for y, v in (("1401", 10), ("1402", 90))]
+    f += [figure(20, "1402", e=e, c="net_profit", basis="consolidated") for e in ("الف", "ب")]
+    both = ("1401", "1402")
+    assert compute(ask("growth", both), f).status == "needs_choice"
+    assert compute(ask("difference", both), f).status == "needs_choice"
+    assert compute(ask("ratio", c="net_profit", second_concept="revenue"), f).status == "needs_choice"
+    assert compute(ask("share", entities=["ب"], group_by="entity"), f).status == "needs_choice"
+    assert len(compute(ask("growth", both, group_by="entity"), f).lines) == 2
+
+
+def test_a_line_that_one_table_prints_twice_counts_once():
+    twice = [figure(300, table="t"), figure(300, table="t")]
+    assert one(compute(ask("total"), twice)) == 300
+    restated = [replace(figure(800, table="t"), column="1401"), replace(figure(790, table="t"), column="1401 (تجدید)")]
+    assert compute(ask("total"), restated).status == "needs_choice"
+    # Two rows of one customer are two entries, even when their amounts are equal.
+    assert (
+        one(compute(ask("total"), [figure(300, part="مشتری", table="t"), figure(300, part="مشتری", table="t")])) == 600
+    )

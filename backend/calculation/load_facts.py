@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from calculation.read_question import Known, known_names
 from calculation.request import CalcRequest
 from db.schema import DocumentRegisterRow, DocumentRow, ExtractedFactRow
-from ledger.concepts import name_key
+from ledger.concepts import FOLDED, UNWRITTEN, WRITTEN, name_key
 from ledger.fact import LedgerFact
 from research.scope import ReadScope
 
@@ -37,12 +37,10 @@ class Loaded:
 
 
 def _plain(column: Any) -> Any:
-    """Close to `name_key`, in SQL. `read_question` compares exactly."""
-    return func.btrim(
-        func.regexp_replace(
-            func.lower(func.translate(column, "يك۰۱۲۳۴۵۶۷۸۹", "یک0123456789")), r"[^[:alnum:]_]+", " ", "g"
-        )
-    )
+    """`name_key` in SQL: a name that is folded in another way would not be found in the question."""
+    # `translate` drops the letters at the end that have no partner.
+    letters = f"{WRITTEN}۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩{UNWRITTEN}", f"{FOLDED}{'0123456789' * 2}"
+    return func.btrim(func.regexp_replace(func.lower(func.translate(column, *letters)), r"[^[:alnum:]_]+", " ", "g"))
 
 
 async def _hidden(session: Any, scope: ReadScope, filters: Sequence[Any]) -> set[str]:
@@ -68,16 +66,15 @@ async def load_known(session: Any, scope: ReadScope, filters: Sequence[Any], que
         )
         return (await session.execute(stmt.where(_fact.document_id.not_in(hidden)) if hidden else stmt)).all()
 
-    companies = (
-        await session.execute(
-            select(_register.document_id, _register.company)
-            .join(DocumentRow, DocumentRow.id == _register.document_id)
-            .where(*filters, _register.company != "")
-        )
-    ).all()
+    registers = await session.execute(
+        select(_register.document_id, _register.company, _register.year_end_month)
+        .join(DocumentRow, DocumentRow.id == _register.document_id)
+        .where(*filters, _register.company != "")
+    )
+    companies = [(name_key(company), company, month) for doc_id, company, month in registers if doc_id not in hidden]
     return Known(
         known_names(await pairs(_fact.concept, _fact.metric)),
-        {name_key(company): company for doc_id, company in companies if doc_id not in hidden},
+        {key: company for key, company, _ in companies},
         # There may be a million customers; the database keeps only the few whose name stands in the question.
         {
             name_key(part): part
@@ -85,6 +82,8 @@ async def load_known(session: Any, scope: ReadScope, filters: Sequence[Any], que
                 _fact.part, where=[_fact.part != "", func.strpos(name_key(question), _plain(_fact.part)) > 0]
             )
         },
+        # A letter or a report of six months gives no year of its own, and its register then says 12.
+        {key: month for key, _, month in sorted(companies, key=lambda c: c[2] != 12)},
     )
 
 
@@ -117,6 +116,7 @@ async def load_facts(session: Any, scope: ReadScope, filters: Sequence[Any], req
             _fact.part,
             _fact.check_state,
             _fact.table_id,
+            _fact.column_label,
             _register.company,
             _register.basis.label("report_basis"),
             _register.issued_on,
@@ -151,4 +151,5 @@ def _ledger_fact(row: Any) -> LedgerFact:
         audited=bool(row.audited),
         check=row.check_state,
         table_id=row.table_id or "",
+        column=row.column_label,
     )

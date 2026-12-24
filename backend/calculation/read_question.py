@@ -18,7 +18,8 @@ from calculation.formulas import formula_in
 from calculation.limits import limits_in
 from calculation.question_periods import periods_in
 from calculation.request import CalcRequest
-from ledger.concepts import CONCEPTS, name_key
+from ledger.concepts import CONCEPTS, figure_key, name_key
+from ledger.periods import balance_day
 from rag_core.amounts_in_words import NUMBER, value_of
 
 _OPERATIONS: tuple[tuple[str, str], ...] = (
@@ -76,6 +77,14 @@ class Known:
     concepts: Mapping[str, str]
     companies: Mapping[str, str] = field(default_factory=dict)
     parts: Mapping[str, str] = field(default_factory=dict)
+    # The last month of the financial year of each company.
+    year_ends: Mapping[str, int] = field(default_factory=dict)
+
+    def year_end_month(self, question: str) -> int:
+        """The month in which the financial year of this question ends: that of the companies it names, or of all."""
+        plain = f" {name_key(question)} "
+        months = {m for name, m in self.year_ends.items() if f" {name} " in plain} or set(self.year_ends.values())
+        return months.pop() if len(months) == 1 else 12
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,7 +116,9 @@ def known_names(stored: Iterable[tuple[str, str]]) -> dict[str, str]:
     pairs = list(stored)
     keys = {key for key, _ in pairs}
     names = {name_key(name): c.key for c in CONCEPTS if c.key in keys for name in (*c.names, c.label)}
-    return {**{name_key(wording): key for key, wording in pairs}, **names}
+    # A report has the title "گزارش فروش سال ۱۴۰۲", and the question says only "فروش".
+    without_title = {figure_key(wording): key for key, wording in pairs}
+    return without_title | {name_key(wording): key for key, wording in pairs} | names
 
 
 def read_question(
@@ -115,12 +126,12 @@ def read_question(
     known: Known,
     *,
     today: date | None = None,
-    year_end_month: int = 12,
     meant: Mapping[str, Any] | None = None,
 ) -> Reading:
     """`meant` is a model's reply that maps words of the question to names in `known`; see `names_from_reply`."""
     limits, without_limits = limits_in(question)
-    periods, rest = periods_in(without_limits, year_end_month=year_end_month, today=today)
+    periods, rest = periods_in(without_limits, year_end_month=known.year_end_month(question), today=today)
+    periods = [p if p.start else p.model_copy(update={"end": balance_day(p.end)}) for p in periods]
     fields: dict[str, Any] = {"periods": periods, "limits": limits}
 
     def take(pattern: str) -> bool:

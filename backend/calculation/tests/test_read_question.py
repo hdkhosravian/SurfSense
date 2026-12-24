@@ -166,3 +166,24 @@ def test_reasons_are_not_a_calculation():
 def test_a_plain_question_never_reaches_the_ledger():
     assert not may_ask_for_a_figure("طرفین قرارداد چه کسانی هستند؟")
     assert may_ask_for_a_figure("درآمد سال ۱۴۰۲") and may_ask_for_a_figure("نسبت جاری شرکت")
+
+
+def test_the_title_of_a_report_does_not_hide_its_figure():
+    names = known_names([("own:فروش شعب", "گزارش فروش شعب سال ۱۴۰۲")])
+    assert names["فروش شعب"] == "own:فروش شعب"
+
+
+def test_a_company_whose_year_ends_in_another_month():
+    known = Known({}, {"الف": "الف", "ب": "ب"}, year_ends={"الف": 6, "ب": 12})
+    assert known.year_end_month("درآمد شرکت الف در سال مالی ۱۴۰۲") == 6
+    assert known.year_end_month("درآمد شرکت ب در سال مالی ۱۴۰۲") == 12
+    # Companies of two different years have no common year, so the calendar decides.
+    assert known.year_end_month("درآمد سال ۱۴۰۲") == 12
+    assert Known({}, {"الف": "الف"}, year_ends={"الف": 6}).year_end_month("درآمد سال ۱۴۰۲") == 6
+
+
+def test_the_last_day_of_a_leap_year():
+    known = Known({"جمع دارایی ها": "total_assets"})
+    for day in ("۱۴۰۳/۱۲/۲۹", "۱۴۰۳/۱۲/۳۰"):
+        read = read_question(f"جمع دارایی‌ها در {day} چقدر است؟", known)
+        assert read.request.periods[0].end == date(2025, 3, 20)

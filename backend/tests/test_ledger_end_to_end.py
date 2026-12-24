@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import date
 from http.server import ThreadingHTTPServer
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, literal, select
 
+from calculation.load_facts import _plain
 from db.rls import tenant_session
 from db.schema import DocumentRegisterRow, ExtractedFactRow
+from ledger.concepts import name_key
 from tests.test_answer_numbers_end_to_end import _Scripted
 from tests.test_end_to_end import _person, client, model_url, pytestmark  # noqa: F401
 from tests.workbook import workbook
@@ -116,6 +119,53 @@ def test_a_wording_of_the_owner(workspace):
     named = api.put("/api/v2/register/aliases", json={"wording": "عواید اصلی", "concept": "revenue"})
     assert named.status_code == 200 and named.json()["changedFacts"] == 2, named.text
     assert "۷۰٬۰۰۰٬۰۰۰ ریال" in ask("درآمد عملیاتی سال ۱۴۰۲ چقدر است؟")["content"]
+    # The title of a report names the same figure.
+    removed = api.put("/api/v2/register/aliases", json={"wording": "جدول عواید اصلی ۱۴۰۲", "concept": ""})
+    assert removed.json()["changedFacts"] == 2, removed.text
+
+
+def test_the_database_folds_a_name_as_the_code_does(workspace):
+    api, *_ = workspace
+    names = ["شعبه نائین", "مسئول ١٢٣ و ۴۵۶", "شركة أمين", "گُل‌هایِ مـهـر", "هزینهٔ مالی", "Tehran_2 (HQ)"]
+
+    async def folded() -> list[str]:
+        async with api.app.state.db_pool.session_factory() as session:
+            return list((await session.execute(select(*[_plain(literal(n)) for n in names]))).one())
+
+    assert api.portal.call(folded) == [name_key(n) for n in names]
+
+
+def test_a_company_whose_year_ends_in_shahrivar(workspace):
+    _, upload, ask, _ = workspace
+    rows = [
+        ["شرکت گاما (سهامی عام)"],
+        ["صورت سود و زیان جداگانه"],
+        ["سال مالی منتهی به 31 شهریور 1402"],
+        ["مبالغ به میلیون ریال"],
+        ["شرح", "1402", "1401"],
+        ["درآمد عملیاتی", "1,000", "800"],
+        ["سایر", "7", "9"],
+    ]
+    upload("گزارش شهریور.xlsx", workbook({"سود و زیان": rows}))
+    assert "۱٬۰۰۰٬۰۰۰٬۰۰۰ ریال" in ask("درآمد عملیاتی سال مالی ۱۴۰۲ چقدر است؟")["content"]
+
+
+def test_a_corrected_period_keeps_a_balance_a_balance(workspace):
+    """The title of the table says that it is a balance sheet; its sheet has only a number."""
+    api, upload, _, _ = workspace
+    rows = [["صورت وضعیت مالی"], ["شرح", "مبلغ"], ["ودایع ویژه", "70"], ["علی‌الحساب ویژه", "30"]]
+    document_id = upload("وضعیت.xlsx", workbook({"Sheet1": rows}))
+    period = {"periodStart": "2023-03-21", "periodEnd": "2024-03-19"}
+    changed = api.patch(f"/api/v2/register/documents/{document_id}", json=period).json()["changedFacts"]
+    owner = api.get("/api/v2/auth/me").json()["user"]["uid"]
+
+    async def dates() -> set[tuple]:
+        async with tenant_session(api.app.state.db_pool.session_factory, owner) as session:
+            fact = ExtractedFactRow
+            rows = select(fact.period_start, fact.period_end).where(fact.document_id == document_id)
+            return {tuple(row) for row in await session.execute(rows.where(fact.table_id.is_not(None)))}
+
+    assert changed == 2 and api.portal.call(dates) == {(None, date(2024, 3, 19))}
 
 
 def test_a_figure_told_for_the_wrong_year_is_removed(workspace, model_url):  # noqa: F811

@@ -65,6 +65,7 @@ testpaths = [
     "persian_writing",
     "worker",
     "ledger",
+    "calculation",
     "document_register",
     "tests",
 ]

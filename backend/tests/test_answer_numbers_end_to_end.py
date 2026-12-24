@@ -80,3 +80,9 @@ def test_an_invented_number_never_reaches_the_reader(ask):
 
     invented = ask("جریمه‌ی تأخیر ۳۷ درصد است [1].")
     assert invented["abstained"] is True, invented
+
+
+def test_a_reply_that_hit_the_token_limit_says_so(ask):
+    whole, cut = ask("سقف مسئولیت ۲۰ درصد است [1]."), ask("سقف مسئولیت ۲۰ درصد است [1].", finish="length")
+    assert "ناتمام" not in whole["content"]
+    assert "ناتمام" in cut["content"], cut

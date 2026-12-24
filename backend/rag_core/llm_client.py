@@ -185,14 +185,22 @@ async def generate_text(
     except Exception as exc:
         logger.warning("Gemini generation failed (model=%s): %s", gemini_model, exc)
         raise LlmClientError(f"Gemini generation failed: {exc}") from exc
-    return _require_reply(response.text)
+    candidate = (response.candidates or [None])[0]
+    return _require_reply(response.text, cut=getattr(candidate, "finish_reason", None) == types.FinishReason.MAX_TOKENS)
 
 
-def _require_reply(content: Any) -> str:
+class Reply(str):
+    """The text of a model that knows whether the token limit cut it off."""
+
+    cut: bool = False
+
+
+def _require_reply(content: Any, *, cut: bool = False) -> Reply:
     """Refusals and reasoning-only replies arrive as null. Treat them as a failure, not as the text "None"."""
-    text = content.strip() if isinstance(content, str) else ""
+    text = Reply(content.strip() if isinstance(content, str) else "")
     if not text:
         raise LlmClientError("The model returned an empty reply.")
+    text.cut = cut
     return text
 
 
@@ -352,9 +360,10 @@ async def _call_openai_compatible(
             res = await client.post(endpoint, headers=headers, json=body)
             res.raise_for_status()
             choice = res.json()["choices"][0]
-            if choice.get("finish_reason") == "length":
+            cut = choice.get("finish_reason") == "length"
+            if cut:
                 logger.warning("Model %s stopped at the %d token limit; its reply is cut.", model_id, max_tokens)
-            return _require_reply(choice["message"]["content"])
+            return _require_reply(choice["message"]["content"], cut=cut)
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise LlmClientError(f"LLM endpoint failed: {exc}") from exc
 

@@ -165,6 +165,7 @@ def _build_pg_corpus_condition(
 MAX_CALCULATION_DOCS = 2000
 _MARKED = re.compile(r"\[\d{1,3}\]")
 ENGINE_LABEL = "دستیار پژوهش لنز"
+REPLY_CUT = "پاسخ به سقف طول رسید و ناتمام ماند. پرسش را کوچک‌تر کنید یا آن را در چند پرسش بپرسید."
 
 
 # Other files have no pages; the parser stores 1 for them.
@@ -1322,8 +1323,9 @@ async def execute_research_pipeline(
 
     llm_error: str | None = None
     fallback_used = False
+    reply_cut = False
     try:
-        answer_text = await generate_text(
+        reply = await generate_text(
             prompt=synthesis_prompt,
             system_instruction=system_instruction,
             rag_config=effective_rag_config,
@@ -1331,7 +1333,8 @@ async def execute_research_pipeline(
             temperature=0.1,
             max_tokens=2048,
         )
-        answer_text = repair_citations(known_citations_only(polish(answer_text), len(citations)), evidence_blocks)
+        reply_cut = getattr(reply, "cut", False)
+        answer_text = repair_citations(known_citations_only(polish(reply), len(citations)), evidence_blocks)
     except Exception as exc:
         logger.warning("Research LLM synthesis failed (ws=%s); using extractive fallback: %s", workspace_id, exc)
         llm_error = "مدل زبانی پاسخ نداد."
@@ -1398,6 +1401,9 @@ async def execute_research_pipeline(
                 )
             else:
                 answer_text = f"{answer_text}\n\n> **⚠️ {numeric_warning}**"
+
+    if reply_cut:
+        answer_text = f"{answer_text}\n\n> **⚠️ {REPLY_CUT}**"
 
     dense_used = dense_q is not None and qdrant_answered and "chunks" not in failed_branches
     retrieval_mode = "hybrid_dense_bm25f_kg" if (dense_used and graph_paths) else (

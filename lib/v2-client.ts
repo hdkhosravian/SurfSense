@@ -104,7 +104,7 @@ export interface ResearchApiResponse {
   abstentionReason?: string;
   engineLabel?: string;
   numericAudit?: ResearchMessage["numericAudit"];
-  mathComputations?: ResearchMessage["mathComputations"];
+  calculation?: ResearchMessage["calculation"];
 }
 
 export interface McpServer {
@@ -662,6 +662,11 @@ export const v2Client = {
   listConcepts: () => v2Fetch<{ concepts: FigureConcept[]; aliases: FigureWording[] }>("/register/concepts"),
   setFigureWording: (body: { wording: string; concept: string }) =>
     v2Fetch<{ changedFacts: number }>("/register/aliases", { method: "PUT", body }),
+
+  repeatCalculation: (runId: string) =>
+    v2Fetch<{ same: boolean; rulesChanged: boolean }>(`/calculations/${encodeURIComponent(runId)}/repeat`, {
+      method: "POST",
+    }),
 
   // Redline & Questionnaires
   listRedlines: (workspaceId: string) =>

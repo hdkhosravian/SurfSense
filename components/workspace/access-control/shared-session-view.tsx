@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CalculationCard } from "@/components/workspace/calculation/calculation-card";
 import { v2Client, type ResearchApiResponse } from "@/lib/v2-client";
 import {
   RESOURCE_TYPE_LABELS_FA,
@@ -961,31 +962,7 @@ export function SharedSessionView({
                   {qaResult.content}
                 </p>
 
-                {qaResult.mathComputations &&
-                  qaResult.mathComputations.length > 0 && (
-                    <div className="rounded-lg border border-border bg-card/80 p-2.5 space-y-1">
-                      <p className="text-[11px] font-semibold text-foreground flex items-center gap-1">
-                        <Calculator className="h-3 w-3 text-primary" />
-                        <span>محاسبات قطعی روی جداول و ارقام:</span>
-                      </p>
-                      {qaResult.mathComputations.map((mc, idx) => (
-                        <p
-                          key={idx}
-                          className="text-[11px] text-muted-foreground persian-nums"
-                        >
-                          {mc.metricLabel}:{" "}
-                          <span className="font-medium text-foreground">
-                            {mc.formattedValue}
-                          </span>
-                          {mc.formulaSummary ? (
-                            <span className="text-[10px] text-muted-foreground mr-1.5">
-                              ({mc.formulaSummary})
-                            </span>
-                          ) : null}
-                        </p>
-                      ))}
-                    </div>
-                  )}
+                {qaResult.calculation && <CalculationCard calculation={qaResult.calculation} />}
 
                 {qaResult.citations && qaResult.citations.length > 0 && (
                   <div className="space-y-1.5 pt-1 border-t border-border/60">

@@ -429,16 +429,6 @@ export type QueryIntent =
   | "bilingual"
   | "general";
 
-export type MathComputationOperation =
-  | "sum"
-  | "avg"
-  | "count"
-  | "min"
-  | "max"
-  | "pct_change"
-  | "balance"
-  | "comparison";
-
 export interface QueryDateRange {
   startJalali?: string;
   endJalali?: string;
@@ -456,32 +446,43 @@ export interface QueryPlanResult {
   cacheHit?: boolean;
   subQueries?: string[];
   dateRange?: QueryDateRange;
-  needsMathTool?: boolean;
-  mathOperation?: MathComputationOperation;
 }
 
-export interface MathBreakdownEntry {
-  label: string;
-  value: number;
-  rawText?: string;
-  unit?: string;
-  currency?: string;
+/** One figure that a calculation used, as the document prints it. */
+export interface CalculationSource {
+  factId: string;
+  documentId: string;
   documentTitle: string;
-  jalaliDate?: string;
+  format: string;
+  /** Null when the text of the document leaves the row out, as it does in the middle of a long sheet. */
+  chunkId: string | null;
+  sheet: string;
+  cell: string;
+  page: number | null;
+  row: string;
+  column: string;
+  printed: string;
+  scale: string;
+  check: "unchecked" | "tied" | "mismatch" | "confirmed";
 }
 
-export interface MathComputationResult {
-  operation: MathComputationOperation;
-  metricLabel: string;
-  resultValue: number;
-  formattedValue: string;
-  unit?: string;
-  currency?: string;
-  matchedCount: number;
-  totalScanned: number;
-  formulaSummary: string;
-  currencyWarning?: string;
-  breakdown: MathBreakdownEntry[];
+export interface CalculationCheck {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+/** Amounts are strings, because a JavaScript number loses digits above 2^53. */
+export interface CalculationResult {
+  lines: { entity: string; part: string; value: string; unit: string }[];
+  checks: CalculationCheck[];
+}
+
+export interface Calculation {
+  runId: string;
+  status: "verified" | "computed" | "partial" | "needs_choice" | "not_found" | "refused";
+  result: CalculationResult;
+  sources: CalculationSource[];
 }
 
 export interface NumericAuditIssue {
@@ -543,7 +544,7 @@ export interface ResearchMessage {
   queryPlan?: QueryPlanResult;
   abstained?: boolean;
   abstentionReason?: string;
-  mathComputations?: Omit<MathComputationResult, "totalScanned" | "breakdown">[];
+  calculation?: Calculation;
   numericAudit?: NumericAuditReport;
   numericWarning?: string;
   graphPaths?: string[];

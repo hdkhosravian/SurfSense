@@ -12,7 +12,6 @@ import {
   ArrowUpLeft,
   AtSign,
   BookOpen,
-  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -51,6 +50,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { CalculationCard } from "@/components/workspace/calculation/calculation-card";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { FormatIcon } from "@/components/workspace/format-icon";
 import {
@@ -1624,7 +1624,7 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                     )}
 
                     {/* Abstention Gate Banner when corpus lacks reliable evidence */}
-                    {!isUser && msg.abstained && (
+                    {!isUser && msg.abstained && !msg.calculation && (
                       <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-foreground flex items-start gap-2.5">
                         <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                         <div className="space-y-1">
@@ -1638,43 +1638,15 @@ export const ResearchDesk = React.memo(function ResearchDesk({
                       </div>
                     )}
 
-                    {/* Deterministic Math Verification Card (immune to LLM mental-math & Top-K cutoff) */}
-                    {!isUser && msg.mathComputations && msg.mathComputations.length > 0 && (
-                      <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-                          <Calculator className="h-4 w-4 shrink-0" />
-                          <span>محاسبه دقیق روی ردیف‌های جدول‌ها</span>
-                        </div>
-                        <div className="space-y-2">
-                          {msg.mathComputations.map((calc, idx) => (
-                            <div
-                              key={`${calc.metricLabel}-${idx}`}
-                              className="rounded-lg border border-border/70 bg-card px-3 py-2.5 space-y-1 text-xs"
-                            >
-                              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                <span className="font-semibold text-foreground">
-                                  {calc.metricLabel}
-                                </span>
-                                <span className="font-mono font-bold text-primary text-sm" dir="ltr">
-                                  {calc.formattedValue}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground">
-                                {calc.formulaSummary} ·{" "}
-                                {toPersianDigits(calc.matchedCount)} ردیف محاسبه‌شده
-                              </p>
-                              {calc.currencyWarning && (
-                                <p className="text-[11px] text-amber-700 dark:text-amber-400 pt-0.5">
-                                  {calc.currencyWarning}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
                     {renderMessageContent(msg.content, msg.citations)}
+
+                    {!isUser && msg.calculation && (
+                      <CalculationCard
+                        calculation={msg.calculation}
+                        citations={msg.citations}
+                        onOpenSource={handleCitationClick}
+                      />
+                    )}
 
                     {/* Knowledge Graph Paths when multi-hop KG traversal contributed */}
                     {!isUser && msg.graphPaths && msg.graphPaths.length > 0 && (

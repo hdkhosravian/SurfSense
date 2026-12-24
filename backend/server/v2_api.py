@@ -20,6 +20,7 @@ from auth.settings import AuthSettings
 from auth.tokens import NativeTokenService
 from blob_store.factory import create_blob_store, create_driver_registry
 from blob_store.settings import BlobStoreSettings
+from calculation.router import router as calculation_router
 from connections.router import router as connections_router
 from db.engine import create_database_pool
 from db.rls import tenant_session
@@ -125,6 +126,7 @@ def v2_api() -> APIRouter:
     router.include_router(ingestion_router)
     router.include_router(index_router)
     router.include_router(research_router)
+    router.include_router(calculation_router)
     router.include_router(studio_router)
     router.include_router(redline_router)
     router.include_router(questionnaires_router)

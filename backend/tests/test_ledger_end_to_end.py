@@ -167,3 +167,21 @@ def test_a_document_that_the_ledger_did_not_read_is_named(workspace):
     assert answer["calculation"]["status"] == "computed", answer
     assert "۱ سند این محدوده هنوز" in answer["content"], answer["content"]
     assert "۱ سند این محدوده هنوز" in ask("درآمد عملیاتی سال ۱۴۰۳ چقدر است؟")["content"]
+
+
+def test_a_saved_calculation_can_be_opened_and_repeated(workspace):
+    api, upload, ask, _ = workspace
+    upload("گزارش 1402.xlsx", report(1402, ("درآمد عملیاتی", "1,000", "800"), ("سایر", "7", "9")))
+    run_id = ask("درآمد عملیاتی سال ۱۴۰۲ چقدر است؟")["calculation"]["runId"]
+    opened = api.get(f"/api/v2/calculations/{run_id}").json()
+    assert opened["sources"][0]["printed"] == "1,000", opened
+    assert api.post(f"/api/v2/calculations/{run_id}/repeat").json()["same"] is True
+
+    upload("گزارش 1403.xlsx", report(1403, ("درآمد عملیاتی", "1,500", "1,100"), ("سایر", "7", "9")))
+    # A repeat reads the documents of the first run. A new question sees the later report.
+    assert api.post(f"/api/v2/calculations/{run_id}/repeat").json()["same"] is True
+    assert "۱٬۱۰۰٬۰۰۰٬۰۰۰ ریال" in ask("درآمد عملیاتی سال ۱۴۰۲ چقدر است؟")["content"]
+
+    _, stranger = _person(api, "غریبه")
+    hidden = api.get(f"/api/v2/calculations/{run_id}", headers={"Authorization": f"Bearer {stranger}"})
+    assert hidden.status_code == 404

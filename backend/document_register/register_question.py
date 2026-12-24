@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -13,7 +13,7 @@ from calculation.limits import limits_in, meets
 from calculation.question_periods import periods_in
 from calculation.request import Limit
 from calculation.sentence import amount, day, limit_words
-from document_register.in_force import Change, Dated, Force, state_on
+from document_register.in_force import Change, Dated, Force, extended_end, state_on
 from ledger.concepts import name_key
 
 _PLURAL = " ?ها(?:ی|یی)?"
@@ -181,7 +181,8 @@ def answer_from_register(
     result = RegisterAnswer()
     register = {e.document_id: Dated(e.document_id, e.starts, e.ends_on) for e in entries}
     by_id: Mapping[str, Entry] = {e.document_id: e for e in entries}
-    for entry in entries:
+    for stated in entries:
+        entry = replace(stated, ends_on=extended_end(register[stated.document_id], changes, register))
         if entry.kind != request.kind or (request.party and request.party not in entry.parties):
             continue
         if request.by == "any":

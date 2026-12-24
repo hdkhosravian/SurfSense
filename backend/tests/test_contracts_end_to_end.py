@@ -191,3 +191,32 @@ def test_a_person_states_a_change_that_no_document_names(contracts):
     assert added.status_code == 201 and added.json()["links"][0]["state"] == "confirmed", added.text
     assert len(api.post("/api/v2/register/links", json=new).json()["links"]) == 1, "the same link is stored once"
     assert api.post("/api/v2/register/links", json={**new, "changesId": new["documentId"]}).status_code == 422
+
+
+def test_a_contract_in_the_trash_does_not_make_a_number_unclear(contracts):
+    api, workspace_id, ids = contracts
+    trashed = api.post(f"/api/v2/workspaces/{workspace_id}/documents/{ids['قرارداد ب.md']}/trash")
+    assert trashed.status_code == 200, trashed.text
+    again = upload(api, workspace_id, "قرارداد ب تازه.md", FILES["قرارداد ب.md"])
+    late = upload(api, workspace_id, "الحاقیه تازه.md", FILES["الحاقیه.md"])
+    [link] = api.get(f"/api/v2/register/documents/{late}").json()["links"]
+    assert link["changesId"] == again
+
+
+def test_an_amount_of_a_person_keeps_its_currency(contracts, monkeypatch):
+    api, _, ids = contracts
+    path = f"/api/v2/register/documents/{ids['قرارداد ب.md']}"
+    assert api.patch(path, json={"amount": "35000000"}).status_code == 200
+    reply = LegalModel.reply
+    # The next reading finds no amount, so it has no currency either.
+    monkeypatch.setattr(LegalModel, "reply", lambda *a: {k: v for k, v in reply(*a).items() if k != "amount"})
+    sent = api.post(f"/api/v2/ingestion/documents/{ids['قرارداد ب.md']}/reindex")
+    assert sent.status_code == 202, sent.text
+    for _ in range(120):
+        job = api.get(f"/api/v2/ingestion/jobs/{sent.json()['jobId']}").json()
+        if job["status"] in {"ready", "failed"}:
+            break
+        time.sleep(0.25)
+    assert job["status"] == "ready", job
+    register = api.get(path).json()["register"]
+    assert (register["amount"], register["currency"]) == ("35000000.00", "IRT")

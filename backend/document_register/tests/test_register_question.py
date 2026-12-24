@@ -110,3 +110,21 @@ def test_the_largest_contracts_come_first():
 def test_which_questions_want_every_document(question, wants_all, has_a_list):
     assert asks_for_all(question) == wants_all
     assert (read_register_question(question, [], today=TODAY) is not None) == has_a_list
+
+
+def test_an_extended_contract_ends_with_its_amendment():
+    entries = [
+        Entry("c", "قرارداد", "contract", signed_on=date(2020, 1, 1), ends_on=date(2023, 1, 1)),
+        Entry("x", "تمدید", "amendment", signed_on=date(2022, 12, 1), ends_on=date(2025, 1, 1)),
+    ]
+    changes = [Change("x", "c", "amends")]
+
+    def found(question):
+        request = read_register_question(question, [], today=TODAY)
+        result = answer_from_register(request, entries, changes)
+        return [e.document_id for e in result.found], register_text(request, result, reviewed=2, unregistered=0)
+
+    assert found("همه قراردادهای فعال")[0] == ["c"]
+    assert found("همه قراردادهای منقضی شده")[0] == []
+    ids, text = found("کدام قراردادها تا پایان سال ۱۴۰۳ منقضی می‌شوند؟")
+    assert ids == ["c"] and "۱۴۰۳/۱۰/۱۲" in text, "the list shows the new end"

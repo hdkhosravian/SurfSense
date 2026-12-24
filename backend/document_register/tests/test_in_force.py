@@ -45,3 +45,15 @@ def test_the_changes_of_one_clause():
     assert [c.document_id for c in dated] == ["amendment"] and [c.document_id for c in undated] == ["undated"]
     assert changes_of_clause("law", "ماده:15", date(2012, 1, 1), CHANGES, REGISTER)[0] == []
     assert changes_of_clause("law", "ماده:14", date(2009, 1, 1), CHANGES, REGISTER)[0] == []
+
+
+def test_an_amendment_extends_a_contract():
+    longer = {**REGISTER, "more": Dated("more", date(2002, 6, 1), date(2005, 1, 1))}
+    change = [Change("more", "contract", "amends")]
+    assert state_on(REGISTER["contract"], date(2004, 1, 1), change, longer) == "in_force"
+    assert state_on(REGISTER["contract"], date(2005, 1, 2), change, longer) == "ended"
+    undated = {**REGISTER, "more": Dated("more", None, date(2005, 1, 1))}
+    assert state_on(REGISTER["contract"], date(2004, 1, 1), change, undated) == "unknown"
+    # An extra order that ends early does not shorten the contract.
+    short = {**REGISTER, "more": Dated("more", date(2001, 6, 1), date(2002, 1, 1))}
+    assert state_on(REGISTER["contract"], date(2002, 6, 1), change, short) == "in_force"

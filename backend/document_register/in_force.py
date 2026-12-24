@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
@@ -27,14 +27,33 @@ class Change:
     clause: str = ""
 
 
-def state_on(document: Dated, day: date, changes: Iterable[Change], register: dict[str, Dated]) -> Force:
+def _amendments(document: Dated, changes: Iterable[Change], register: dict[str, Dated]) -> list[Dated]:
+    """Those that carry the end of the document further. An extra order that ends early does not shorten it."""
+    if document.ends is None:
+        return []
+    newer = [
+        register[c.document_id]
+        for c in changes
+        if c.changes_id == document.document_id and c.kind == "amends" and c.document_id in register
+    ]
+    return [n for n in newer if n.ends is not None and n.ends > document.ends]
+
+
+def extended_end(document: Dated, changes: Iterable[Change], register: dict[str, Dated]) -> date | None:
+    """The end of a document after all its amendments."""
+    return max((n.ends for n in _amendments(document, changes, register) if n.ends), default=document.ends)
+
+
+def state_on(document: Dated, day: date, changes: Sequence[Change], register: dict[str, Dated]) -> Force:
     """A missing start date gives `unknown`, never a guess."""
     if document.starts is None:
         return "unknown"
     if document.starts > day:
         return "not_yet"
     if document.ends is not None and document.ends < day:
-        return "ended"
+        longer = [n for n in _amendments(document, changes, register) if n.ends and n.ends >= day]
+        if not any(n.starts and n.starts <= day for n in longer):
+            return "unknown" if any(n.starts is None for n in longer) else "ended"
     for change in changes:
         if change.changes_id != document.document_id or change.kind == "amends" or change.clause:
             continue

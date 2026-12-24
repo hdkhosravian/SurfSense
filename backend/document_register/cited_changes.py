@@ -9,6 +9,7 @@ from datetime import date
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import defer
 
 from calculation.sentence import day as written_day
 from db.schema import DocumentLinkRow, DocumentRegisterRow, DocumentRow
@@ -77,6 +78,7 @@ async def changes_of_cited(
                 DocumentRow.is_deleted.is_(False),
             )
             .order_by(DocumentLinkRow.id)
+            .options(defer(DocumentRow.raw_text))
         )
     ).all()
     # A change is worth knowing although the person left its document out of this conversation.

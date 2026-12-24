@@ -8,6 +8,7 @@ from datetime import date
 from typing import Any
 
 from sqlalchemy import or_, select
+from sqlalchemy.orm import defer
 
 from db.rls import tenant_session
 from db.schema import DocumentChunkRow, DocumentLinkRow, DocumentRegisterRow, DocumentRow
@@ -56,6 +57,8 @@ async def ask_register(
             select(DocumentRow, DocumentRegisterRow)
             .outerjoin(DocumentRegisterRow, DocumentRegisterRow.document_id == DocumentRow.id)
             .where(*filters)
+            # The register answers, so the text of every document in the scope stays in the database.
+            .options(defer(DocumentRow.raw_text))
         )
         held = [(doc, row) for doc, row in rows if scope.readable(doc.id, doc.container_type, doc.folder_id)]
         read = {doc.id: (doc, row) for doc, row in held if row is not None and row.kind}

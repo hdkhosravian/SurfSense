@@ -14,6 +14,7 @@ from document_register.fields_from_quotes import Fields
 from document_register.propose_links import number_key, propose_links
 
 _FIELDS = ("kind", "number", "parties", "signed_on", "starts_on", "ends_on", "amount", "currency")
+_MONEY = {"amount", "currency"}
 
 
 async def save_contract(
@@ -25,8 +26,12 @@ async def save_contract(
             row.kind = "report" if row.period_end else "other"
         return
     if read is not None:
+        kept = set(row.set_by_person)
+        if kept & _MONEY:
+            # The number of a person with the currency of a model is an amount that nobody stated.
+            kept |= _MONEY
         for name in _FIELDS:
-            if name not in row.set_by_person:
+            if name not in kept:
                 setattr(row, name, getattr(read, name))
         row.kind = row.kind or "other"
         row.evidence = {**{k: v for k, v in row.evidence.items() if k not in _FIELDS}, **read.evidence}
@@ -47,7 +52,13 @@ async def _save_links(session: Any, row: DocumentRegisterRow, document: Document
     known = await session.execute(
         select(DocumentRegisterRow.number_key, DocumentRegisterRow.document_id)
         .join(DocumentRow, DocumentRow.id == DocumentRegisterRow.document_id)
-        .where(DocumentRegisterRow.owner_id == row.owner_id, DocumentRegisterRow.number_key != "", *beside)
+        .where(
+            DocumentRegisterRow.owner_id == row.owner_id,
+            DocumentRegisterRow.number_key != "",
+            # A contract in the trash would make the number of the new copy unclear.
+            DocumentRow.is_deleted.is_(False),
+            *beside,
+        )
     )
     for key, document_id in known:
         by_number[key].append(document_id)

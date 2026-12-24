@@ -64,6 +64,8 @@ testpaths = [
     "job_packs",
     "persian_writing",
     "worker",
+    "ledger",
+    "document_register",
     "tests",
 ]
 addopts = "-v --tb=short -ra --strict-markers --import-mode=importlib"

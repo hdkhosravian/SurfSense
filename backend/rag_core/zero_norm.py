@@ -7,6 +7,7 @@ Persian/Arabic/ASCII digit equivalences, and LaTeX/Unicode math aliases are gene
 from __future__ import annotations
 
 import re
+from datetime import date
 
 _PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 _ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"
@@ -174,8 +175,6 @@ def _jalali_to_iso_unchecked(jy: int, jm: int = 1, jd: int = 1) -> str:
 
 def is_jalali_leap_year(jy: int) -> bool:
     """Determine whether a Jalali year has 366 days (Esfand has 30 days) using the Borkowski epoch."""
-    from datetime import date
-
     d0 = date.fromisoformat(_jalali_to_iso_unchecked(jy, 1, 1))
     d1 = date.fromisoformat(_jalali_to_iso_unchecked(jy + 1, 1, 1))
     return (d1 - d0).days == 366
@@ -197,6 +196,18 @@ def jalali_to_iso_date(jy: int, jm: int = 1, jd: int = 1) -> str:
     if not is_valid_jalali_date(jy, jm, jd):
         raise ValueError(f"Invalid Jalali date: {jy:04d}/{jm:02d}/{jd:02d}")
     return _jalali_to_iso_unchecked(jy, jm, jd)
+
+
+def to_jalali(day: date) -> tuple[int, int, int]:
+    """Convert a Gregorian date to Jalali year, month and day."""
+    year = day.year - 621
+    start = date.fromisoformat(jalali_to_iso_date(year))
+    if start > day:
+        year -= 1
+        start = date.fromisoformat(jalali_to_iso_date(year))
+    passed = (day - start).days
+    month = passed // 31 + 1 if passed < 186 else (passed - 186) // 30 + 7
+    return year, month, passed - (month - 1) * 31 + 1 if passed < 186 else (passed - 186) % 30 + 1
 
 
 def tokenize_zero_norm(text: str, *, include_math: bool = True) -> list[str]:

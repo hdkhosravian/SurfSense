@@ -149,6 +149,13 @@ def test_a_list_and_a_total_come_from_every_contract(contracts):
     assert "۴۰۰٬۰۰۰٬۰۰۰ ریال" in ask(api, workspace_id, worth)["content"], "a replaced contract is not in force"
 
 
+def test_an_answer_names_the_amendment_of_the_clause_that_it_quotes(contracts):
+    api, workspace_id, ids = contracts
+    question = {"workspaceId": workspace_id, "query": "جریمه تأخیر در قرارداد ۱۴۰۱/۲۲ چند درصد است؟"}
+    reply = api.post("/api/v2/research/query", json={**question, "mentionedDocIds": [ids["قرارداد ب.md"]]}).json()
+    assert "ممکن است ماده ۵ از «قرارداد ب.md» با «الحاقیه.md» (۱۴۰۲/۰۲/۰۲) اصلاح شده باشد" in reply["content"], reply
+
+
 def test_an_answer_from_passages_says_that_not_every_contract_was_read(contracts):
     api, workspace_id, _ = contracts
     reply = ask(api, workspace_id, "کدام قراردادها جریمه تأخیر دارند؟")

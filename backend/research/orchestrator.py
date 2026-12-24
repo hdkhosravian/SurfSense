@@ -33,6 +33,7 @@ from db.schema import (
     KgEdgeRow,
 )
 from document_register.answer import NOT_ALL_READ, ask_register
+from document_register.cited_changes import changes_of_cited
 from document_register.register_question import asks_for_all
 from domain_profiles.prompt_resolver import PromptResolutionContext, resolve_stage_prompt
 from domain_profiles.router import load_workspace_prompt_context
@@ -852,6 +853,7 @@ async def execute_research_pipeline(
     await _emit_stage(on_stage, "hydrating", {"rankedCount": len(ranked)})
     cited_doc_ids = list({item.candidate.document_id for item in ranked})
     amendment_warnings: list[str] = []
+    clause_changes: list[str] = []
     for doc_id in list(cited_doc_ids):
         latest = superseding_map.get(doc_id)
         if latest and latest not in cited_doc_ids:
@@ -950,6 +952,13 @@ async def execute_research_pipeline(
             if c.position > 0:
                 neighbor_keys.append((c.document_id, c.position - 1))
             neighbor_keys.append((c.document_id, c.position + 1))
+
+        cited_text: dict[str, tuple[str, str]] = {}
+        for item in ranked:
+            c = item.candidate
+            title, before = cited_text.get(c.document_id, (c.title, ""))
+            cited_text[c.document_id] = (title, f"{before}\n{c.heading}\n{hydrated_texts[c.chunk_id]}")
+        clause_changes = await changes_of_cited(session, read_scope, cited_text, today=today)
 
         formats = {
             str(r[0]): str(r[1])
@@ -1131,7 +1140,7 @@ async def execute_research_pipeline(
     # The ledger's own words and digits. The prompt forbids changing them, and the number check enforces it.
     math_block = calculation.text if calculation is not None else ""
     glossary_block = "\n".join(glossary_notes[:10])
-    amendment_block = "\n".join(amendment_warnings)
+    amendment_block = "\n".join([*amendment_warnings, *clause_changes])
     table_context = "\n\n".join(table_blocks[:4])
     section_context = "\n".join(section_summaries[:6])
     parent_sections_context = "\n\n".join(hydrated_parent_blocks[:3])
@@ -1261,6 +1270,9 @@ async def execute_research_pipeline(
         answer_text = f"> **⚠️ {not_calculated}**\n\n{answer_text}"
     elif asks_for_all(query):
         answer_text = f"> **⚠️ {NOT_ALL_READ}**\n\n{answer_text}"
+    if clause_changes and not fallback_used:
+        # Written by code: a model may leave out that the text it quotes is no longer in force.
+        answer_text += "\n\n**تغییرهای ثبت‌شده در متن‌های این پاسخ:**\n" + "\n".join(f"- {n}" for n in clause_changes)
     if reply_cut:
         answer_text = f"{answer_text}\n\n> **⚠️ {REPLY_CUT}**"
 

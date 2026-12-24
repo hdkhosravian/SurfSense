@@ -24,6 +24,8 @@ _LIST_NUMBER = re.compile(r"^[ \t]*(?:[-*>][ \t]+)?\d{1,3}[.)\-][ \t]+")
 _ONLY_LIST_NUMBER = re.compile(r"\s*(?:[-*>][ \t]+)?\d{1,3}\.")
 _SENTENCE_END = re.compile(r"(?<=[؟!?\n])|(?<=\.)(?=\s)")
 _ABOUT = re.compile(r"حدود|تقریب|نزدیک به|about|approximately")
+# "نسبت به ۱۴۰۲ به ۱۵۰۰ رسید" names a year that the amount does not belong to.
+_COMPARES = re.compile(r"نسبت به|مقایسه|قبل|پیش|compared|versus|than")
 _YEAR = re.compile(r"(?:1[34]|20)\d{2}")
 
 State = Literal["in_source", "calculated", "in_question", "unsupported", "wrong_period"]
@@ -107,7 +109,7 @@ def check_numbers(
         cited = [n for n in dict.fromkeys(marks) if 1 <= n <= len(passages)]
         about = bool(_ABOUT.search(plain))
         claims = _numbers(_MARK.sub(" ", plain))
-        years = {int(c.text) for c in claims if _YEAR.fullmatch(c.text)}
+        years = set() if _COMPARES.search(plain) else {int(c.text) for c in claims if _YEAR.fullmatch(c.text)}
         for claim in claims:
             judged = _judge(claim, cited, held, asked, calculated, ledger or {}, years, about)
             results.append(replace(judged, sentence=index))

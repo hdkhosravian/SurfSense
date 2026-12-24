@@ -54,6 +54,12 @@ def test_a_value_of_another_year_does_not_pass():
     )
 
 
+def test_a_comparison_may_name_the_other_year():
+    passage = "| درآمد | 1500 | 1000 | سال 1403 | 1402"
+    ledger = {1: {Decimal(1500): {1403}}}
+    assert not bad("درآمد نسبت به سال ۱۴۰۲ به 1500 رسید [1].", passage, ledger=ledger)
+
+
 def test_only_the_unsupported_sentence_goes():
     a = "سقف ۲۰ درصد است [1]. جریمه ۷ درصد است [1].\n\n۲. مهلت ۳۰ روز است [1].\n"
     r = check_numbers(a, passages=["سقف ۲۰ درصد؛ مهلت ۳۰ روز"])

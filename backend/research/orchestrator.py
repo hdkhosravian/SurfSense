@@ -8,6 +8,7 @@ import re
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import and_, case, or_, select
@@ -21,13 +22,13 @@ from access_control.workspace_guard import (
     is_document_accessible,
     is_folder_accessible,
 )
+from calculation.run import CalcAnswer, answer_from_ledger
 from db.rls import tenant_session
 from db.schema import (
     DocumentChunkRow,
     DocumentRow,
     DocumentSectionRow,
     EmbeddingIndexRow,
-    ExtractedFactRow,
     ExtractedTableRow,
     KgEdgeRow,
 )
@@ -43,12 +44,6 @@ from qdrant_store.settings import QdrantSettings
 from rag_core.contextual_enricher import bind_glossary_for_text
 from rag_core.embedder import embed_texts
 from rag_core.excerpt import relevant_excerpt
-from rag_core.fact_math import (
-    compute_fact_math,
-    MathResult,
-    format_decimal_plain,
-    query_sql_numeric_facts,
-)
 from rag_core.hybrid_scorer import (
     amendments_first,
     CandidateChunk,
@@ -61,20 +56,20 @@ from rag_core.hybrid_scorer import (
 )
 from rag_core.knowledge_graph import query_kg_subgraph_pg
 from rag_core.llm_client import generate_text, user_allowlist_from
-from rag_core.pg_table_analytics import execute_pg_table_analytics
 from rag_core.query_planner import QueryPlan, canonical_domain, plan_query, plan_query_async
 from rag_core.sparse_encoder import encode_sparse_query
 from rag_core.zero_norm import tokenize_zero_norm
 from research.answer_checks import numbers_about_something_else, repair_citations
 from research.answer_prompt import answer_prompt, answer_system, evidence_block, known_citations_only
-from research.number_check import check_numbers, unsupported, without_unsupported
+from research.number_check import amounts_in, check_numbers, unsupported, without_unsupported
 from research.scope import resolve_scope
+from research.stated_years import stated_years
 from settings_store.model_resolution import resolve_model_config
 from workspaces.policy import expand_descendant_folder_ids, folder_ancestors
 
 StageCallback = Callable[[str, dict[str, Any]], Awaitable[None]]
 
-MAX_CALCULATION_DOCS = 2000
+
 _MARKED = re.compile(r"\[\d{1,3}\]")
 ENGINE_LABEL = "دستیار پژوهش لنز"
 REPLY_CUT = "پاسخ به سقف طول رسید و ناتمام ماند. پرسش را کوچک‌تر کنید یا آن را در چند پرسش بپرسید."
@@ -82,6 +77,8 @@ REPLY_CUT = "پاسخ به سقف طول رسید و ناتمام ماند. پر
 
 # Other files have no pages; the parser stores 1 for them.
 PAGED_FORMATS = {"pdf", "pptx"}
+# Iran keeps one offset the whole year. A container without the time zone files would fail on "Asia/Tehran".
+_TEHRAN = timezone(timedelta(hours=3, minutes=30))
 
 
 def _page_label(payload: dict[str, Any]) -> str:
@@ -127,6 +124,52 @@ def _abstained(reason: str, plan: QueryPlan, embedding_error: str | None = None)
     }
 
 
+def _calculation_card(answer: CalcAnswer) -> dict[str, Any]:
+    return {"runId": answer.run_id, "status": answer.result.status, "result": answer.record, "sources": answer.sources}
+
+
+def _places(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The passages that hold the figures, in the form from which the interface opens a passage."""
+    by_chunk: dict[str, dict[str, Any]] = {}
+    for source in sources:
+        if source["chunkId"]:
+            by_chunk.setdefault(source["chunkId"], source)
+    return [
+        {
+            "id": f"cit_{n}",
+            "index": n,
+            "documentId": s["documentId"],
+            "chunkId": chunk_id,
+            "documentTitle": s["documentTitle"],
+            "headingPath": s["sheet"],
+            "section": s["sheet"],
+            "folderPath": s["folderPath"],
+            "format": s["format"],
+            "pageLabel": str(s["page"]) if s["page"] and s["format"] in PAGED_FORMATS else "",
+            "sourceOrigin": s["sourceOrigin"],
+            "excerpt": f"{s['row']} | {s['column']}: {s['printed']}",
+            "score": 100,
+        }
+        for n, (chunk_id, s) in enumerate(by_chunk.items(), start=1)
+    ]
+
+
+def _calculated(answer: CalcAnswer, plan: QueryPlan) -> dict[str, Any]:
+    """An answer that code wrote. No model saw it, so it needs no check of its numbers."""
+    no_answer = not answer.result.lines
+    return {
+        "content": answer.text,
+        "thinkingSummary": f"محاسبه از {len(answer.sources)} رقم ثبت‌شده در سندها، بدون دخالت مدل زبانی.",
+        "citations": _places(answer.sources),
+        "engineLabel": ENGINE_LABEL,
+        "queryPlan": _query_plan(plan),
+        "abstained": no_answer,
+        "abstentionReason": answer.result.reason if no_answer else None,
+        "calculation": _calculation_card(answer),
+        "sourceDocumentIds": answer.source_doc_ids,
+    }
+
+
 def _query_plan(plan: QueryPlan) -> dict[str, Any]:
     return {
         "intent": plan.intent,
@@ -137,21 +180,6 @@ def _query_plan(plan: QueryPlan) -> dict[str, Any]:
         "targetDomains": list(plan.target_domains),
         "needsMathEngine": plan.needs_math_engine,
         "needsGraphPpr": plan.needs_graph_ppr,
-    }
-
-
-def _math_computation(m: MathResult) -> dict[str, Any]:
-    unit = m.unit or m.currency
-    return {
-        "operation": "pct_change" if m.operation == "growth_pct" else m.operation,
-        "metricLabel": m.metric,
-        "resultValue": float(m.result),
-        "formattedValue": f"{m.result.normalize():,f} {unit}".strip(),
-        "unit": m.unit,
-        "currency": m.currency,
-        "matchedCount": m.operand_count,
-        "formulaSummary": m.formula,
-        "currencyWarning": m.warning or None,
     }
 
 
@@ -378,6 +406,25 @@ async def execute_research_pipeline(
             else "هیچ سند یا پوشه‌ای در دامنه پژوهش فعال انتخاب نشده است."
         )
         return _abstained(reason, plan)
+
+    # Figures come from the ledger, before any search: a question about a sum shares few words with a table.
+    today = datetime.now(_TEHRAN).date()
+    calculation = await answer_from_ledger(
+        session_factory,
+        read_scope,
+        question=effective_query,
+        document_ids=resolved_doc_ids,
+        folder_ids=expanded_mention_folder_ids,
+        rag_config=effective_rag_config,
+        air_gapped=effective_air_gapped,
+        today=today,
+    )
+    if calculation is not None and calculation.settles_the_question:
+        return _calculated(calculation, plan)
+    # The question names a sum or a comparison of something that the ledger does not hold.
+    not_calculated = calculation.text if calculation is not None and not calculation.run_id else ""
+    if not_calculated:
+        calculation = None
 
     # Optional LLM-assisted coreference & multi-domain decomposition using resolved workspace policy & dynamic query_planner prompt.
     if history or len(plan.target_domains) >= 2 or plan.intent in {"multi_hop_comparison", "analytical_computation"}:
@@ -760,7 +807,7 @@ async def execute_research_pipeline(
     # Gate on base hybrid lexical/semantic evidence BEFORE cross-encoder sigmoid blending can inflate noise.
     abstention = evaluate_abstention_gate(base_ranked)
     # "Summarise this document" shares no words with the document. A document that the user named is evidence.
-    if abstention.abstain and not (base_ranked and mentioned_doc_ids):
+    if abstention.abstain and calculation is None and not (base_ranked and mentioned_doc_ids):
         reason = abstention.reason or "در سندهای انتخاب‌شده متنی که به این پرسش پاسخ دهد پیدا نشد."
         if dense_q is None and not embedding_error:
             # Keyword search finds a passage only by its own words; the person should know why nothing came up.
@@ -795,10 +842,8 @@ async def execute_research_pipeline(
     table_blocks: list[str] = []
     # Section or document id to the text of it that the model sees besides the passages.
     shown_beside: dict[str, list[str]] = defaultdict(list)
-    math_results: list[MathResult] = []
     section_summaries: list[str] = []
     source_doc_ids: set[str] = set()
-    analytics_engine = "none"
     hop_count = 1
 
     async with tenant_session(session_factory, owner_id) as session:
@@ -1014,74 +1059,12 @@ async def execute_research_pipeline(
                     f"جدول ({tbl.sheet_name}, {tbl.row_count or len(tbl.rows or [])} ردیف){scale_note}: {tbl.table_purpose}\n{hdr}\n{sample}"
                 )
 
-        if plan.needs_math_engine:
-            # Query ALL active, non-denied, scope-matched documents (not just Top-K cited_doc_ids) so aggregations are complete.
-            math_filters = _build_pg_base_filters(
-                include_superseded_flag=plan.include_superseded or has_partial_amendments
-            )
-            math_rows = (
-                await session.execute(
-                    select(DocumentRow.id, DocumentRow.container_type, DocumentRow.folder_id)
-                    .where(*math_filters)
-                    .order_by(DocumentRow.updated_at.desc())
-                    .limit(MAX_CALCULATION_DOCS + 1)
-                )
-            ).all()
-            if len(math_rows) > MAX_CALCULATION_DOCS:
-                amendment_warnings.append(
-                    f"هشدار محاسبه: فقط {MAX_CALCULATION_DOCS} سند تازه‌تر در محاسبه عددی به کار رفته است و نتیجه کامل نیست."
-                )
-            math_doc_ids = [
-                str(d_id) for d_id, c_type, f_id in math_rows[:MAX_CALCULATION_DOCS] if _readable(str(d_id), c_type, f_id)
-            ]
-
-            # Execute PostgreSQL-native SQL tabular analytics first (handles thousands of rows via GROUP BY / TOP-N / RATIO / MEDIAN / STDDEV).
-            if plan.analytics_spec is not None and math_doc_ids:
-                try:
-                    # A failed statement ends the transaction; the savepoint keeps it for the queries below.
-                    async with session.begin_nested():
-                        analytics_res = await execute_pg_table_analytics(
-                            session,
-                            spec=plan.analytics_spec,
-                            document_ids=math_doc_ids,
-                        )
-                    if analytics_res.math_results:
-                        math_results.extend(analytics_res.math_results)
-                        analytics_engine = analytics_res.engine
-                except Exception as pg_ana_exc:
-                    logger.warning("PostgreSQL tabular analytics fallback (ws=%s): %s", workspace_id, pg_ana_exc)
-
-            if not math_results:
-                facts = await query_sql_numeric_facts(
-                    session,
-                    document_ids=math_doc_ids,
-                    metric_keyword=plan.analytics_spec.metric_keyword if plan.analytics_spec else None,
-                    entity_keyword=plan.analytics_spec.entity_keyword if plan.analytics_spec else None,
-                    period_year=plan.jalali_year,
-                )
-                # Never silently drop an explicitly requested period_year to aggregate unrelated years!
-                if not facts and plan.jalali_year is not None:
-                    amendment_warnings.append(
-                        f"هشدار دوره زمانی: هیچ داده عددی برای سال {plan.jalali_year} در اسناد بازیابی‌شده ثبت نشده است."
-                    )
-                elif facts:
-                    analytics_engine = "decimal_fact_math"
-                    for op in plan.math_operations or ("sum", "avg"):
-                        math_results.extend(compute_fact_math(facts, op, use_normalized_scale=True))
-
-            if math_results:
-                source_doc_ids.update(
-                    (
-                        await session.execute(
-                            select(ExtractedFactRow.document_id).where(ExtractedFactRow.document_id.in_(math_doc_ids)).distinct()
-                        )
-                    ).scalars()
-                )
-
     source_doc_ids.update(cited_doc_ids)
+    if calculation is not None:
+        source_doc_ids.update(calculation.source_doc_ids)
 
     # 6. Grounded answer synthesis (with prompt boundary escaping) + Post-Generation Numeric Grounding Audit.
-    await _emit_stage(on_stage, "synthesizing", {"citations": len(ranked), "mathFacts": len(math_results), "hops": hop_count})
+    await _emit_stage(on_stage, "synthesizing", {"citations": len(ranked), "mathFacts": len(calculation.sources) if calculation is not None else 0, "hops": hop_count})
     evidence_blocks: list[str] = []
     citations: list[dict[str, Any]] = []
     for idx, scored in enumerate(ranked, start=1):
@@ -1121,10 +1104,8 @@ async def execute_research_pipeline(
             }
         )
 
-    math_block = "\n".join(
-        f"- {m.metric} ({m.operation}): {format_decimal_plain(m.result)} {m.unit} {m.currency} [{m.formula}]"
-        for m in math_results[:16]
-    )
+    # The ledger's own words and digits. The prompt forbids changing them, and the number check enforces it.
+    math_block = calculation.text if calculation is not None else ""
     glossary_block = "\n".join(glossary_notes[:10])
     amendment_block = "\n".join(amendment_warnings)
     table_context = "\n\n".join(table_blocks[:4])
@@ -1204,12 +1185,15 @@ async def execute_research_pipeline(
         "\n".join([block, *shown_beside.get(c["parentSectionId"] or "", []), *shown_beside.get(c["documentId"], [])])
         for block, c in zip(evidence_blocks, citations, strict=True)
     ]
-    calculated = [m.result for m in math_results]
+    calculated = [line.value for line in calculation.result.lines] if calculation is not None else []
+    async with tenant_session(session_factory, owner_id) as session:
+        years = await stated_years(session, amounts_in(answer_text), [c["documentId"] for c in citations])
     checked = check_numbers(
         answer_text,
         passages=passages,
         question="\n".join([query, *(str(h.get("content") or "") for h in history if h.get("role") == "user")]),
         calculated=calculated,
+        ledger=years,
     )
     issues = unsupported(checked)
     numeric_abstained = False
@@ -1249,6 +1233,8 @@ async def execute_research_pipeline(
             else:
                 answer_text = f"{answer_text}\n\n> **⚠️ {numeric_warning}**"
 
+    if not_calculated:
+        answer_text = f"> **⚠️ {not_calculated}**\n\n{answer_text}"
     if reply_cut:
         answer_text = f"{answer_text}\n\n> **⚠️ {REPLY_CUT}**"
 
@@ -1283,13 +1269,12 @@ async def execute_research_pipeline(
         "fallbackUsed": fallback_used,
         "llmError": llm_error,
         "hopCount": hop_count,
-        "analyticsEngine": analytics_engine,
         "graphPaths": graph_paths,
         "queryPlan": _query_plan(plan),
         "abstained": numeric_abstained,
         "abstentionReason": numeric_warning if numeric_abstained else None,
         "numericWarning": numeric_warning,
-        "mathComputations": [_math_computation(m) for m in math_results],
+        "calculation": _calculation_card(calculation) if calculation is not None else None,
         "numericAudit": {
             "passed": not issues,
             "totalNumbersChecked": len(checked),

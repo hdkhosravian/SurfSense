@@ -13,6 +13,7 @@ import {
   PackagePlus,
   Play,
   RotateCcw,
+  ScanSearch,
   Settings2,
   ShieldAlert,
   X,
@@ -31,6 +32,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FullReviewPanel } from "@/components/workspace/full-review/full-review-panel";
 import { FilenameLabel } from "@/components/workspace/filename-label";
 import { buildDocxBlob, buildXlsxBlob } from "@/lib/export-builders";
 import {
@@ -41,6 +43,7 @@ import {
 import { escapeCsvCell } from "@/lib/security";
 import type {
   DomainProfileConfig,
+  FolderItem,
   JobPack,
   QuestionnaireRow,
   RedlineClause,
@@ -49,6 +52,8 @@ import type {
 } from "@/lib/types";
 
 interface RedlineStudioProps {
+  workspaceId: string;
+  folders: FolderItem[];
   clauses: RedlineClause[];
   onDecideClause: (clauseId: string, decision: RedlineDecision) => void;
   onResetAll: (clauseIds: string[]) => void;
@@ -88,6 +93,8 @@ function rowStatus(row: QuestionnaireRow): string {
 }
 
 export const RedlineStudio = React.memo(function RedlineStudio({
+  workspaceId,
+  folders,
   clauses: allClauses,
   onDecideClause,
   onResetAll,
@@ -320,7 +327,7 @@ export const RedlineStudio = React.memo(function RedlineStudio({
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-2">
+          <TabsList className="grid w-full grid-cols-1 sm:w-auto sm:inline-grid sm:grid-cols-3">
             <TabsTrigger value="redline" className="min-h-10 px-2 sm:px-3">
               <FileDiff className="h-3.5 w-3.5 shrink-0" />
               <span>{reviewTabTitle}</span>
@@ -328,6 +335,10 @@ export const RedlineStudio = React.memo(function RedlineStudio({
             <TabsTrigger value="questionnaire" className="min-h-10 px-2 sm:px-3">
               <ClipboardCheck className="h-3.5 w-3.5 shrink-0" />
               <span>{checklistTabTitle}</span>
+            </TabsTrigger>
+            <TabsTrigger value="full-review" className="min-h-10 px-2 sm:px-3">
+              <ScanSearch className="h-3.5 w-3.5 shrink-0" />
+              <span>بررسی کامل</span>
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -605,6 +616,10 @@ export const RedlineStudio = React.memo(function RedlineStudio({
             </div>
           </ScrollArea>
         </div>
+      )}
+
+      {activeTab === "full-review" && (
+        <FullReviewPanel key={workspaceId} workspaceId={workspaceId} folders={folders} documents={documents} />
       )}
 
       {/* Tab 2: Security Questionnaire (workbook-rows/1) */}

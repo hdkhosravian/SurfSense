@@ -5,6 +5,7 @@ import { handlePreviewResearchAndStudioRoute } from "@/lib/v2-preview-runtime/re
 import { handlePreviewSettingsAccessVaultRoute } from "@/lib/v2-preview-runtime/settings-access-vault";
 import { handlePreviewDomainProfilesRoute } from "@/lib/v2-preview-runtime/domain-profiles";
 import { handlePreviewRegisterRoute } from "@/lib/v2-preview-runtime/document-register";
+import { handlePreviewFullReviewRoute } from "@/lib/v2-preview-runtime/full-review";
 
 /**
  * Embedded V2 Preview Runtime dispatcher.
@@ -40,6 +41,7 @@ export async function handlePreviewV2Request(
     handlePreviewAuthRoute,
     handlePreviewDomainProfilesRoute,
     handlePreviewRegisterRoute,
+    handlePreviewFullReviewRoute,
     handlePreviewWorkspacesAndDocsRoute,
     handlePreviewResearchAndStudioRoute,
     handlePreviewSettingsAccessVaultRoute,

@@ -832,6 +832,8 @@ export function LenzShell() {
 
                 {activeNav === "redline" && (
                   <RedlineStudio
+                    workspaceId={store.activeWorkspace.id}
+                    folders={store.activeWorkspace.folders}
                     clauses={store.activeWorkspace.redlines}
                     onDecideClause={store.decideClause}
                     onResetAll={store.resetRedlines}

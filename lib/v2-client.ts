@@ -1,4 +1,9 @@
 import type {
+  FullReview,
+  FullReviewItem,
+  FullReviewItemState,
+  FullReviewScope,
+  FullReviewThreshold,
   ApiConnection,
   ArtifactKind,
   DocumentLink,
@@ -671,6 +676,31 @@ export const v2Client = {
     v2Fetch<{ same: boolean; rulesChanged: boolean }>(`/calculations/${encodeURIComponent(runId)}/repeat`, {
       method: "POST",
     }),
+
+  // Full review: every document of a scope is read
+  estimateFullReview: (body: FullReviewScope) =>
+    v2Fetch<{ documents: number; unreadable: number; modelCalls: number; tooMany: boolean }>("/full-reviews/estimate", {
+      method: "POST",
+      body,
+    }),
+  startFullReview: (body: FullReviewScope & { criterion: string; threshold: FullReviewThreshold | null }) =>
+    v2Fetch<{ review: FullReview }>("/full-reviews", { method: "POST", body }),
+  listFullReviews: (workspaceId: string) =>
+    v2Fetch<{ reviews: FullReview[] }>(`/full-reviews/workspaces/${encodeURIComponent(workspaceId)}`),
+  openFullReview: (reviewId: string, state: FullReviewItemState | "sample" | "", offset = 0) =>
+    v2Fetch<{ review: FullReview; items: FullReviewItem[] }>(
+      `/full-reviews/${encodeURIComponent(reviewId)}?offset=${offset}${state && `&state=${state}`}`
+    ),
+  decideFullReviewItem: (reviewId: string, itemId: string, decision: FullReviewItem["decision"]) =>
+    v2Fetch<{ review: FullReview }>(
+      `/full-reviews/${encodeURIComponent(reviewId)}/items/${encodeURIComponent(itemId)}`,
+      { method: "PATCH", body: { decision } }
+    ),
+  /** `sample` chooses documents for a person to read, once. */
+  changeFullReview: (reviewId: string, action: "sample" | "stop" | "resume") =>
+    v2Fetch<{ review: FullReview }>(`/full-reviews/${encodeURIComponent(reviewId)}/${action}`, { method: "POST" }),
+  downloadFullReview: (reviewId: string) =>
+    v2Fetch<File>(`/full-reviews/${encodeURIComponent(reviewId)}/table.csv`, { asFile: true }),
 
   // Redline & Questionnaires
   listRedlines: (workspaceId: string) =>

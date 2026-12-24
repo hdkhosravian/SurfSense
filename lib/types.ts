@@ -526,6 +526,59 @@ export interface DocumentRegister {
   refusedFields: string[];
 }
 
+export type FullReviewItemState = "found" | "uncertain" | "not_found" | "failed" | "unreadable" | "pending";
+
+export interface FullReviewSummary {
+  total: number;
+  states: Record<FullReviewItemState, number>;
+  /** Finds that a person confirmed. */
+  relevant: number;
+  /** Finds that wait for a person. */
+  waiting: number;
+  sample: { size: number; checked: number; missed: number };
+  everyDocumentRead: boolean;
+  /** At worst, this share of the relevant documents was found (95% confidence). `null` until every decision is made. */
+  lowestRecall: number | null;
+}
+
+export interface FullReviewThreshold {
+  compare: ">" | ">=" | "<" | "<=";
+  value: string | number;
+  unit: "percent" | "rial" | "day";
+}
+
+export interface FullReview {
+  id: string;
+  workspaceId: string;
+  criterion: string;
+  threshold: FullReviewThreshold | null;
+  status: "running" | "finished" | "stopped" | "failed";
+  error: string | null;
+  createdAt: string | null;
+  summary: FullReviewSummary;
+}
+
+export interface FullReviewItem {
+  id: string;
+  documentId: string;
+  title: string;
+  state: FullReviewItemState;
+  quotes: { start: number; end: number; text: string }[];
+  note: string;
+  decision: "" | "relevant" | "not_relevant";
+  sampled: boolean;
+}
+
+export interface FullReviewScope {
+  workspaceId: string;
+  folderIds: string[];
+  includeGlobalLibrary: boolean;
+  includeSuperseded: boolean;
+  kind: "" | "contract" | "law" | "regulation" | "ruling" | "report";
+  startsFrom: string | null;
+  startsTo: string | null;
+}
+
 /** One document changes another. Only a confirmed link takes part in an answer. */
 export interface DocumentLink {
   id: string;

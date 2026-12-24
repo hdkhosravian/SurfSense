@@ -19,6 +19,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -605,6 +606,51 @@ class CalculationRunRow(Base):
     # The documents that the question could reach, for a replay on the same set.
     document_ids: Mapped[list[str]] = mapped_column(ARRAY(String(128)), nullable=False, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FullReviewRow(Base):
+    """One criterion, checked against every document of a scope."""
+
+    __tablename__ = "full_reviews"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    workspace_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    asked_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    criterion: Mapped[str] = mapped_column(Text, nullable=False)
+    threshold: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="running", server_default="running")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FullReviewItemRow(Base):
+    """What the review found in one document, and what a person decided about it."""
+
+    __tablename__ = "full_review_items"
+    __table_args__ = (UniqueConstraint("review_id", "document_id"),)
+
+    id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    review_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("full_reviews.id", ondelete="CASCADE"), nullable=False
+    )
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    document_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    state: Mapped[str] = mapped_column(String(12), nullable=False, default="pending", server_default="pending")
+    # [{"start", "end", "text"}] with the document's own words.
+    quotes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    decision: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
+    decided_by: Mapped[str] = mapped_column(String(128), nullable=False, default="", server_default="")
+    sampled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
 
 
 class EvalReportRow(Base):

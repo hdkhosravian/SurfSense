@@ -19,12 +19,16 @@ def _sentence(text: str, word: str) -> dict | None:
 
 
 class LegalModel(_Model):
-    """Points at sentences, as a model would."""
+    """Points at sentences, as a model would. It reports 25% for a contract that does not say so."""
+
+    away = False
 
     def do_POST(self) -> None:
         if self.path.endswith("/embeddings"):
             return super().do_POST()
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.away:
+            return self.send_error(400)
         system, prompt = body["messages"][0]["content"], body["messages"][-1]["content"]
         raw = json.dumps(
             {"choices": [{"message": {"role": "assistant", "content": json.dumps(self.reply(system, prompt))}}]}
@@ -35,6 +39,12 @@ class LegalModel(_Model):
         self.wfile.write(raw)
 
     def reply(self, system: str, prompt: str) -> dict:
+        if "against one criterion" in system:
+            part = prompt.split("<part>")[1]
+            if "دروغ" in part:
+                return {"answer": "yes", "quotes": ["جریمه تأخیر معادل بیست و پنج درصد مبلغ قرارداد است"]}
+            fine = _sentence(part, "جریمه تأخیر")
+            return {"answer": "yes", "quotes": [fine["quote"]]} if fine else {"answer": "no", "quotes": []}
         if "register entry" not in system:
             return {}
         text = prompt.split("<document>")[1]

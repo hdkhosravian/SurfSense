@@ -16,6 +16,7 @@ from db.engine import create_database_pool
 from access_control.gate_compiler import recompile_ended_gates
 from db.rls import worker_session
 from db.settings import DatabaseSettings
+from full_review.run import reviews_without_a_worker, start_review_here, stop_reviews_here
 from ingestion.failed_jobs import sweep_stale_jobs
 from ingestion.pipeline import JOB_TIMEOUT_SECONDS, run_seven_stage_ingestion
 from ingestion.index_build import builds_without_a_worker, start_build_here, stop_builds_here
@@ -46,6 +47,7 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 async def shutdown(ctx: dict[str, Any]) -> None:
     await stop_builds_here()
+    await stop_reviews_here()
     if ctx.get("redis_client") is not None:
         await ctx["redis_client"].aclose()
     if ctx.get("qdrant") is not None:
@@ -88,6 +90,22 @@ async def resume_index_builds_cron(ctx: dict[str, Any]) -> int:
     lost = await builds_without_a_worker(pool.session_factory)
     for index_id, owner_id in lost:
         await run_index_build_job(ctx, index_id, owner_id)
+    return len(lost)
+
+
+async def run_full_review_job(ctx: dict[str, Any], review_id: str, asked_by: str) -> None:
+    """Start reading every document of a review. Like an index build, it can take hours and is a task of its own."""
+    start_review_here(review_id=review_id, asked_by=asked_by, session_factory=ctx["db_pool"].session_factory)
+
+
+async def resume_full_reviews_cron(ctx: dict[str, Any]) -> int:
+    """Pick up reviews that a restart interrupted, or that were requested while the queue was away."""
+    pool = ctx.get("db_pool")
+    if pool is None:
+        return 0
+    lost = await reviews_without_a_worker(pool.session_factory)
+    for review_id, asked_by in lost:
+        await run_full_review_job(ctx, review_id, asked_by)
     return len(lost)
 
 
@@ -138,12 +156,13 @@ async def sweep_blobs_cron(ctx: dict[str, Any]) -> dict[str, int]:
 
 
 class WorkerSettings:
-    functions = [run_ingestion_job, run_index_build_job]
+    functions = [run_ingestion_job, run_index_build_job, run_full_review_job]
     cron_jobs = [
         cron(drain_outbox_cron, second={0, 30}),
         cron(recompile_ended_gates_cron, second={5, 35}),
         cron(sweep_stale_jobs_cron, second=15),
         cron(resume_index_builds_cron, second=45),
+        cron(resume_full_reviews_cron, second=50),
         cron(sweep_blobs_cron, minute=17),
     ]
     on_startup = startup

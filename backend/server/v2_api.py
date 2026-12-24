@@ -28,6 +28,8 @@ from db.settings import DatabaseSettings
 from document_register.router import router as document_register_router
 from domain_profiles.router import router as domain_profiles_router
 from eval.router import router as eval_router
+from full_review.router import router as full_review_router
+from full_review.run import stop_reviews_here
 from global_library.router import router as global_library_router
 from ingestion.index_build import stop_builds_here
 from ingestion.index_router import router as index_router
@@ -107,6 +109,7 @@ async def v2_lifespan(app: FastAPI) -> AsyncIterator[None]:
             maintenance.cancel()
             await asyncio.gather(maintenance, return_exceptions=True)
         await stop_builds_here()
+        await stop_reviews_here()
         await stop_jobs_here(app.state)
         if redis_client is not None:
             await redis_client.aclose()
@@ -136,6 +139,7 @@ def v2_api() -> APIRouter:
     router.include_router(vault_router)
     router.include_router(eval_router)
     router.include_router(document_register_router)
+    router.include_router(full_review_router)
     router.include_router(connections_router)
     router.include_router(settings_router)
     router.include_router(domain_profiles_router)

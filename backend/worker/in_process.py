@@ -13,7 +13,7 @@ from db.settings import DatabaseSettings
 from ingestion.failed_jobs import sweep_stale_jobs
 from ingestion.index_build import builds_without_a_worker, start_build_here
 from ingestion.pipeline import JOB_TIMEOUT_SECONDS
-from worker.tasks import drain_outbox_cron, recompile_ended_gates_cron, sweep_blobs_cron
+from worker.tasks import drain_outbox_cron, recompile_ended_gates_cron, resume_full_reviews_cron, sweep_blobs_cron
 
 logger = logging.getLogger("lenz.maintenance")
 
@@ -55,7 +55,7 @@ async def run_maintenance(state: Any) -> None:
     blobs_due = time.monotonic() + _EVERY_SECONDS
     try:
         while True:
-            steps = [drain_outbox_cron, recompile_ended_gates_cron, _sweep_jobs]
+            steps = [drain_outbox_cron, recompile_ended_gates_cron, _sweep_jobs, resume_full_reviews_cron]
             if state.qdrant is not None:
                 steps.append(_resume_index_builds)
             if time.monotonic() >= blobs_due:

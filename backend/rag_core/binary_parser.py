@@ -16,11 +16,12 @@ import zipfile
 from collections import Counter
 from collections.abc import Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from rag_core.pdf_reading_order import has_rtl_letters, rtl_page_blocks, rtl_table_matrix
 from rag_core.persian_triage import DocumentTriageReport, triage_pages
+from rag_core.xlsx_cells import Cell, blocks, read_sheets
 from rag_core.zero_norm import to_ascii_digits
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ _SCALE_PATTERNS: tuple[tuple[re.Pattern[str], float, str], ...] = (
     (re.compile(r"(?:به\s*)?هزار\s*(?:ریال|تومان|دلار|یورو)?|in\s+thousands?|000['’]?s", re.IGNORECASE), 1_000.0, "هزار"),
 )
 _CURRENCY_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"ریال\s+جدید"), "IRN"),
     (re.compile(r"میلیون\s*ریال|میلیارد\s*ریال|هزار\s*ریال|ریال|\bIRR\b", re.IGNORECASE), "IRR"),
     (re.compile(r"تومان|\bIRT\b", re.IGNORECASE), "IRT"),
     (re.compile(r"دلار|\bUSD\b|\$", re.IGNORECASE), "USD"),
@@ -56,6 +58,20 @@ _MD_TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\
 _PERSIAN_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
 _LATIN_CHAR_RE = re.compile(r"[A-Za-z]")
 _NUMERIC_LIKE_RE = re.compile(r"^[\s\(\)\[\]+\-−–.,٬،0-9۰-۹٠-٩%٪$€£]+$")
+
+
+class CellText(str):
+    """The text of a cell that remembers where it stands in the workbook."""
+
+    address: str = ""
+    empty_formula: bool = False
+
+    @classmethod
+    def of(cls, cell: Cell | None) -> CellText:
+        text = cls(_sanitize_spreadsheet_cell(cell.text) if cell else "")
+        if cell:
+            text.address, text.empty_formula = cell.address, cell.empty_formula
+        return text
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +86,9 @@ class ParsedTable:
     unit_hint: str = ""
     footnotes: tuple[str, ...] = ()
     title: str = ""
+    hidden: bool = False
+    # The lines above the table: whose report it is, for which year, in which unit.
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +241,11 @@ def _is_numeric_cell(val: str) -> bool:
     return bool(_NUMERIC_LIKE_RE.match(s)) and any(ch.isdigit() or "\u06F0" <= ch <= "\u06F9" for ch in s)
 
 
+def _cell_text(value: object) -> str:
+    # A CellText also carries its address, which strip() would drop.
+    return value if isinstance(value, CellText) else str(value or "").strip()
+
+
 def extract_smart_table_from_matrix(
     matrix: list[list[str]],
     *,
@@ -230,11 +254,7 @@ def extract_smart_table_from_matrix(
     context_lines: list[str] | None = None,
 ) -> ParsedTable | None:
     """Detect title/scale banner rows, multi-row merged headers, and trailing footnotes from a 2D cell grid."""
-    cleaned = [
-        [str(c or "").strip() for c in row]
-        for row in matrix
-        if row and any(str(c or "").strip() for c in row)
-    ]
+    cleaned = [cells for row in matrix if row and any(cells := [_cell_text(c) for c in row])]
     if len(cleaned) < 2:
         return None
 
@@ -1223,148 +1243,56 @@ async def _parse_pdf(
     )
 
 
-def _col_letters_to_index(col_ref: str) -> int:
-    idx = 0
-    for ch in col_ref:
-        if "A" <= ch <= "Z":
-            idx = idx * 26 + (ord(ch) - ord("A") + 1)
-    return max(0, idx - 1)
+_NOT_A_TITLE = re.compile(r"ارقام|مبالغ|واحد|منتهی به|تاریخ|\(سهامی|^\W*شرکت\s")
 
 
-def _parse_xlsx_stdlib(data: bytes) -> BinaryParseResult:
-    """Stdlib OOXML .xlsx parser fallback when fastexcel/polars are unavailable."""
+def _title_last(lines: list[str]) -> list[str]:
+    """The reader of tables takes the last line above a table as its title; units, dates and owners are not one."""
+    title = next((line for line in reversed(lines) if not _NOT_A_TITLE.search(line)), None)
+    return lines if title is None else [*(line for line in lines if line is not title), title]
+
+
+def _parse_xlsx(data: bytes) -> BinaryParseResult:
+    if not zipfile.is_zipfile(io.BytesIO(data)):
+        return _parse_old_excel(data)
+    with zipfile.ZipFile(io.BytesIO(data)) as book:
+        file_meta = _extract_ooxml_core_metadata(book)
     try:
-        zf_ctx = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as exc:
-        raise ValueError("فایل اکسل (XLSX) معتبر نیست یا آسیب دیده است.") from exc
+        sheets = list(read_sheets(data))
+    except (KeyError, IndexError, ET.ParseError, zipfile.BadZipFile) as exc:
+        raise ValueError("فایل اکسل (XLSX/XLS) معتبر نیست یا قابل خواندن نیست.") from exc
 
     tables: list[ParsedTable] = []
-    markdown_blocks: list[str] = []
-    file_meta: dict[str, Any] = {}
-
-    with zf_ctx as zf:
-        file_meta = _extract_ooxml_core_metadata(zf)
-        namelist = set(zf.namelist())
-        shared_strings: list[str] = []
-        if "xl/sharedStrings.xml" in namelist:
-            try:
-                ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
-                for si in ss_root:
-                    if si.tag.endswith("}si"):
-                        txt = "".join(t.text or "" for t in si.iter() if t.tag.endswith("}t"))
-                        shared_strings.append(txt)
-            except ET.ParseError:
-                pass
-
-        # Resolve sheet names and target paths from workbook.xml + rels.
-        sheet_targets: list[tuple[str, str]] = []
-        rels_map: dict[str, str] = {}
-        if "xl/_rels/workbook.xml.rels" in namelist:
-            try:
-                r_root = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
-                for rel in r_root.iter():
-                    if rel.tag.endswith("}Relationship"):
-                        rid = rel.attrib.get("Id")
-                        target = rel.attrib.get("Target")
-                        if rid and target:
-                            resolved = target.lstrip("/")
-                            if not resolved.startswith("xl/"):
-                                resolved = posixpath.normpath(posixpath.join("xl", resolved))
-                            rels_map[rid] = resolved
-            except ET.ParseError:
-                pass
-
-        if "xl/workbook.xml" in namelist:
-            try:
-                wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
-                for sh in wb_root.iter():
-                    if sh.tag.endswith("}sheet"):
-                        name = sh.attrib.get("name") or f"Sheet{len(sheet_targets) + 1}"
-                        rid = next((v for k, v in sh.attrib.items() if k.endswith("}id") or k == "r:id"), "")
-                        target = rels_map.get(rid, "")
-                        if target and target in namelist:
-                            sheet_targets.append((name, target))
-            except ET.ParseError:
-                pass
-
-        if not sheet_targets:
-            ws_paths = sorted(
-                (n for n in namelist if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
-                key=_natural_sort_key,
-            )
-            sheet_targets = [(f"Sheet{i + 1}", p) for i, p in enumerate(ws_paths)]
-
-        if not sheet_targets:
-            raise ValueError("هیچ کاربرگ (Worksheet) معتبری در فایل اکسل یافت نشد.")
-
-        for sheet_name, ws_path in sheet_targets:
-            try:
-                ws_root = ET.fromstring(zf.read(ws_path))
-            except ET.ParseError:
+    # Titles, notes and tables in the order of the workbook.
+    pieces: list[str] = []
+    for sheet in sheets:
+        above: list[str] = []
+        for block in blocks(sheet):
+            matrix = [[CellText.of(cell) for cell in row] for row in block]
+            # Lines of one cell are the title or the unit note of the table below them.
+            first = next((i for i, row in enumerate(matrix) if sum(map(bool, row)) > 1), len(matrix))
+            lines = [" ".join(filter(None, row)) for row in matrix[:first]]
+            pieces.extend(lines)
+            above = [*above, *lines][-8:]
+            if first == len(matrix):
                 continue
-            raw_matrix: list[list[str]] = []
-            for row_el in ws_root.iter():
-                if not row_el.tag.endswith("}row"):
-                    continue
-                row_vals: dict[int, str] = {}
-                next_col = 0
-                for c_el in row_el:
-                    if not c_el.tag.endswith("}c"):
-                        continue
-                    ref = c_el.attrib.get("r", "")
-                    col_match = re.match(r"([A-Z]+)", ref.upper())
-                    col_idx = _col_letters_to_index(col_match.group(1)) if col_match else next_col
-                    next_col = col_idx + 1
-                    cell_type = c_el.attrib.get("t", "")
-                    val_str = ""
-                    if cell_type == "inlineStr":
-                        val_str = "".join(t.text or "" for t in c_el.iter() if t.tag.endswith("}t"))
-                    else:
-                        v_el = next((ch for ch in c_el if ch.tag.endswith("}v")), None)
-                        if v_el is not None and v_el.text is not None:
-                            if cell_type == "s":
-                                try:
-                                    ss_idx = int(v_el.text)
-                                    val_str = shared_strings[ss_idx] if 0 <= ss_idx < len(shared_strings) else ""
-                                except ValueError:
-                                    val_str = v_el.text
-                            else:
-                                val_str = v_el.text
-                    row_vals[col_idx] = _sanitize_spreadsheet_cell(val_str)
-                if row_vals:
-                    width = max(row_vals.keys()) + 1
-                    raw_matrix.append([row_vals.get(i, "") for i in range(width)])
-
-            if not raw_matrix:
+            table = extract_smart_table_from_matrix(
+                matrix[first:], sheet_name=sheet.name, page_number=len(tables) + 1, context_lines=_title_last(above)
+            )
+            if table is None:
+                pieces.extend(" ".join(filter(None, row)) for row in matrix[first:])
                 continue
-            parsed_tbl = extract_smart_table_from_matrix(
-                raw_matrix, sheet_name=sheet_name, page_number=len(tables) + 1
-            )
-            if parsed_tbl is None:
-                headers = _deduplicate_headers(raw_matrix[0])
-                rows = [
-                    {headers[i]: row[i] if i < len(row) else "" for i in range(len(headers))}
-                    for row in raw_matrix[1:]
-                    if any(c.strip() for c in row)
-                ]
-                parsed_tbl = ParsedTable(
-                    sheet_name=sheet_name, headers=headers, rows=rows, page_number=len(tables) + 1
-                )
-            tables.append(parsed_tbl)
-            markdown_blocks.append(
-                _table_to_markdown(
-                    parsed_tbl.sheet_name,
-                    parsed_tbl.headers,
-                    parsed_tbl.rows,
-                    unit_hint=parsed_tbl.unit_hint,
-                    footnotes=parsed_tbl.footnotes,
-                )
-            )
+            table = replace(table, hidden=sheet.hidden, notes=tuple(above))
+            above = []
+            tables.append(table)
+            pieces.append(_table_to_markdown(table.sheet_name, table.headers, table.rows, unit_hint=table.unit_hint, footnotes=table.footnotes))
+    if not pieces:
+        raise ValueError("هیچ داده‌ای در این فایل اکسل پیدا نشد.")
 
-    file_meta["sheetNames"] = [t.sheet_name for t in tables]
+    file_meta["sheetNames"] = [sheet.name for sheet in sheets]
     file_meta["totalRows"] = sum(len(t.rows) for t in tables)
     file_meta["tableScales"] = {t.sheet_name: t.scale_factor for t in tables if t.scale_factor != 1.0}
-    raw_text = "\n\n".join(b for b in markdown_blocks if b)
+    raw_text = "\n\n".join(pieces)
     return BinaryParseResult(
         raw_text=raw_text,
         page_count=max(1, len(tables)),
@@ -1372,24 +1300,17 @@ def _parse_xlsx_stdlib(data: bytes) -> BinaryParseResult:
         used_vlm=False,
         vlm_page_numbers=(),
         tables=tuple(tables),
-        extraction_source="xlsx_ooxml_stdlib",
+        extraction_source="xlsx_cells",
         metadata=file_meta,
     )
 
 
-def _parse_xlsx(data: bytes) -> BinaryParseResult:
-    try:
-        import fastexcel
-        import polars  # noqa: F401  # fastexcel needs it for to_polars()
-    except ImportError:
-        return _parse_xlsx_stdlib(data)
+def _parse_old_excel(data: bytes) -> BinaryParseResult:
+    """The .xls format of Excel 97. It gives values without addresses."""
+    import fastexcel
+    import polars  # noqa: F401  # fastexcel needs it for to_polars()
 
     file_meta: dict[str, Any] = {}
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            file_meta = _extract_ooxml_core_metadata(zf)
-    except zipfile.BadZipFile:
-        file_meta = {}
 
     try:
         reader = fastexcel.read_excel(data)

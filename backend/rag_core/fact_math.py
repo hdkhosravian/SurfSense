@@ -43,6 +43,7 @@ _INLINE_SCALE_RE: tuple[tuple[re.Pattern[str], Decimal], ...] = (
     (re.compile(r"(?:هزار|thousand|\bK\b)", re.IGNORECASE), Decimal("1000")),
 )
 _INLINE_CURRENCY_RE: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"ریال\s+جدید"), "IRN"),
     (re.compile(r"ریال|\bIRR\b", re.IGNORECASE), "IRR"),
     (re.compile(r"تومان|\bIRT\b", re.IGNORECASE), "IRT"),
     (re.compile(r"دلار|\bUSD\b|\$", re.IGNORECASE), "USD"),

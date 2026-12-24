@@ -74,7 +74,7 @@ jobs:
           LENZ_E2E: "1"
         run: |
           uv run alembic -c db/alembic.ini upgrade head
-          uv run pytest -q -s tests/test_end_to_end.py tests/test_answer_numbers_end_to_end.py tests/test_register_end_to_end.py tests/test_retrieval_quality.py
+          uv run pytest -q -s tests/test_end_to_end.py tests/test_answer_numbers_end_to_end.py tests/test_register_end_to_end.py tests/test_ledger_end_to_end.py tests/test_retrieval_quality.py
 
   interface:
     name: Interface

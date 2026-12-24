@@ -20,6 +20,7 @@ Related pages: [backend](backend.md), [ingestion](ingestion.md), [retrieval](ret
 | | `extracted_tables`, `extracted_facts` | Tables, and the ledger: one row for each figure of a table |
 | | `document_register` | What a document is: company, basis, period, dates, cells that could not be read |
 | | `concept_aliases` | A person's own wordings of figures, such as «عواید اصلی» for revenue |
+| | `calculation_runs` | Each calculation: question, request, result, sources. Nobody can change one |
 | Knowledge graph | `kg_entities`, `kg_edges`, `kg_entity_chunks`, `kg_cross_refs` | Names, relations, mentions, references |
 | Work | `research_threads` | Conversations, messages in JSONB |
 | | `studio_artifacts` | Generated outputs |
@@ -140,5 +141,6 @@ Alembic runs them with `DATABASE_MIGRATION_URL`. The first revision creates the 
 | `0019_drop_unused_blob_flag` | Drop a column that nothing used |
 | `0020_unknown_sources_closed` | Hide saved content with unknown sources from members |
 | `0021_ledger` | Ledger columns of facts, document register, own wordings |
+| `0022_calculation_runs` | Record of every calculation |
 
 Upgrade steps for a running system are in [operations](../guides/operations.md).

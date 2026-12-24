@@ -18,7 +18,7 @@ These pages describe what the code does now. When you change behaviour that a pa
 | [Frontend](architecture/frontend.md) | Work on the Next.js app and the preview mode |
 | [Data model](architecture/data-model.md) | Understand the tables, row-level security and migrations |
 | [Ingestion](architecture/ingestion.md) | Follow a file from upload to searchable |
-| [Ledger and register](architecture/ledger.md) | See how a figure gets its company, period and check |
+| [Ledger, register and calculations](architecture/ledger.md) | See how a figure gets its company, period and check, and how totals are calculated |
 | [Retrieval](architecture/retrieval.md) | Follow a question to a checked answer |
 | [Security](architecture/security.md) | Understand sign-in, access control, the vault and outbound rules |
 

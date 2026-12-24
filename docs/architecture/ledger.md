@@ -1,8 +1,8 @@
-# Ledger and document register
+# Ledger, register and calculations
 
-Two stores tell the system what a number means. The **ledger** holds one row for each figure of a table (`extracted_facts`). The **register** holds one row for each document: whose report it is, for which period and on which basis (`document_register`). Both are written while a document is indexed, by code and not by a language model.
+Two stores tell the system what a number means, and code calculates from them. The **ledger** holds one row for each figure of a table (`extracted_facts`). The **register** holds one row for each document: whose report it is, for which period and on which basis (`document_register`). Both are written while a document is indexed, by code and not by a language model.
 
-Related pages: [ingestion](ingestion.md), [data model](data-model.md).
+Related pages: [ingestion](ingestion.md), [retrieval](retrieval.md), [data model](data-model.md).
 
 ## What a ledger row knows
 
@@ -38,3 +38,39 @@ A person can correct each field in the library, tab «شناسنامه». A corr
 ## Documents from before the ledger
 
 `GET /api/v2/register/missing` counts the owner's documents without a register and `POST` indexes them again. Indexing calls the language model as for a new document. The tab «شناسنامه» shows the same count and a button.
+
+## Calculations
+
+A question about a figure is answered from the ledger, not from passages. A language model never adds, compares or prints a number here.
+
+```mermaid
+flowchart LR
+    Q[Question] --> R[Typed request]
+    R --> L[Every matching ledger row in scope]
+    L --> C[One figure per company, part and period]
+    C --> E[Exact arithmetic, done twice]
+    E --> K[Checks]
+    K --> A[Answer written by code]
+    K --> S[(calculation_runs)]
+```
+
+1. **Read the question.** Fixed rules find the figure, companies, parts, periods and the operation ([read_question.py](../../backend/calculation/read_question.py)). When a wording is unknown, a model may point it to a name that exists in the ledger. It cannot invent a name or a year. "امسال", "سال قبل" and "سه سال گذشته" are counted from today's date, or from the one year that the question names. A comparison of companies, branches or years shows them side by side and never adds them. The first line of the answer says how the question was read. A list can have a condition on the amount, such as "above 2.5 milliard toman" or "between 5 and 10 milliard rial" ([limits.py](../../backend/calculation/limits.py)).
+2. **Load the figures.** All documents in scope take part, with no top-k. Above 200,000 figures the system asks for a narrower question instead of cutting the list ([load_facts.py](../../backend/calculation/load_facts.py)).
+3. **Choose one figure.** Several documents may state the same figure. The newest document wins, then the audited one. When dates do not settle it, the person must choose ([choose.py](../../backend/ledger/choose.py)).
+4. **Calculate.** Totals, averages, differences, growth, ratios, shares, rankings and lists use decimal numbers. A second path adds the printed digits in another number type. If the two differ, there is no answer ([engine.py](../../backend/calculation/engine.py)). Amounts in two currencies are never ranked or compared, and a list or ranking that shows only its first rows says how many more there are.
+5. **Check.** The status says how far to trust the result.
+
+| Status | Meaning |
+| --- | --- |
+| `verified` | Every check passed |
+| `computed` | The arithmetic is right, and a named check did not pass |
+| `partial` | Some figures are missing, and the answer lists them |
+| `needs_choice` | The question or the documents leave more than one meaning |
+| `not_found` | No document states the figure |
+| `refused` | A correct result is not possible, for example growth from a negative base |
+
+The checks cover the document's own totals, missing figures, consolidated or separate basis, whole periods, repeated rows, and documents or cells in scope that could not be read ([compute.py](../../backend/calculation/compute.py), [coverage.py](../../backend/calculation/coverage.py)).
+
+A question with a condition that a calculation cannot apply, such as "without exemptions", is refused. A question that also asks why is answered from passages, and the calculated figures are given to the model as fixed text.
+
+Each run is kept with its request, result and sources. **محاسبه‌ی دوباره** on the card under the answer repeats it on the current documents and says whether the amounts are still the same.

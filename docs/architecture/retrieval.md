@@ -12,6 +12,9 @@ sequenceDiagram
     U->>R: question, mentions, recent history
     R->>P: check access, resolve scope
     R->>R: plan the query
+    opt question about a figure
+        R->>P: calculate from the ledger, answer if that is enough
+    end
     R->>M: embed the query
     R->>Q: hybrid search, filtered by owner
     R->>P: load full text under row-level security
@@ -95,7 +98,7 @@ An external rerank service (`rerankerBaseUrl` and model, 20 second timeout) is b
 
 ## Calculations
 
-Arithmetic over tables runs as a calculation, not as model text. Table analytics covers all documents in scope, up to 2000, and warns beyond that. Otherwise, decimal math runs over extracted facts. A period year mismatch adds a warning.
+A question about a figure goes to the [ledger](ledger.md#calculations) before the search. When it asks for a number only, code writes the whole answer and no model runs. When it also asks for reasons, the calculated figures go into the prompt as fixed text. When the ledger does not hold the figure, passages answer the question, and the answer says that nothing was calculated.
 
 ## Prompt and model
 

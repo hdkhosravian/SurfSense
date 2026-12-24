@@ -34,7 +34,7 @@ The sections are defined in [nav-config.ts](../components/workspace/nav-config.t
 - Type `@` to limit a question to a document or folder.
 - You choose which documents and folders are in scope, and whether your global library is included. The global library is searched only in workspaces that you own.
 - Three retrieval profiles trade speed for depth: fast (5 sources), balanced (8) and maximum accuracy (12).
-- Numbers are checked against the evidence. Totals and similar figures are calculated from table rows.
+- Numbers are checked against the evidence. Totals, growth, ratios, shares and rankings are calculated by code from every table in scope. A card under the answer shows the checks and the cell behind each figure.
 - When the evidence is too weak, the app refuses to answer and says why.
 - When the model does not reply, you get excerpts from the sources, and the answer says so.
 - You can copy an answer or generate it again.

@@ -155,7 +155,14 @@ A workspace with the vault on and server indexing off refuses new documents with
 
 A question needs `workspaceId` and `query`. Send `threadId` to save the exchange, and `replaceLast` to replace the previous one. A workspace can hold many conversations.
 
-An answer includes `content`, `citations`, `thinkingSummary`, `queryPlan`, `retrievalMode`, `abstained`, `abstentionReason`, `fallbackUsed`, `llmError`, `embeddingError`, `numericAudit`, `numericWarning`, `mathComputations` and `graphPaths`.
+An answer includes `content`, `citations`, `thinkingSummary`, `queryPlan`, `retrievalMode`, `abstained`, `abstentionReason`, `fallbackUsed`, `llmError`, `embeddingError`, `numericAudit`, `numericWarning`, `calculation` and `graphPaths`.
+
+`calculation` appears when figures were calculated. It holds `runId`, `status`, `result` and `sources`. Amounts in it are strings, because a JSON number loses digits. See [calculations](../architecture/ledger.md#calculations).
+
+| Route | Purpose |
+|---|---|
+| `GET /api/v2/calculations/{run_id}` | Open a saved calculation: question, request, result, sources |
+| `POST /api/v2/calculations/{run_id}/repeat` | Calculate again on the current documents. Returns `same` and the new `result` |
 
 ### Stream events
 

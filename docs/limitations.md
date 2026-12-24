@@ -19,6 +19,10 @@ What the application does not do yet, or does in a way that may surprise you. De
 
 - The register reads the company, the basis and the dates only from fixed wordings on the first page. Other documents need a person to fill them in.
 - Figures in running text, outside tables, take no part in calculations.
+- A calculation handles one figure, or one ratio of two figures, per question. Conditions such as "without exemptions" are refused. A condition on the amount works for lists of rows, not for ratios, averages and rankings.
+- Dates in English words, such as "31 December 2023", give a figure no period, so no calculation uses it.
+- A question such as "which companies made a loss" is answered from passages, with a warning. "Net profit below zero, by company, in 1402" is calculated.
+- Toman becomes rial. No other currency is converted, so a total over two currencies is refused.
 
 ## Answers
 

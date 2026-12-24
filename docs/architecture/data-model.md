@@ -17,7 +17,9 @@ Related pages: [backend](backend.md), [ingestion](ingestion.md), [retrieval](ret
 | Files | `storage_blobs` | Ledger of stored files, by content hash |
 | Documents | `documents` | Text and metadata, in a workspace or the global library |
 | | `document_sections`, `document_chunks` | The parts used for search |
-| | `extracted_tables`, `extracted_facts` | Tables and numeric facts |
+| | `extracted_tables`, `extracted_facts` | Tables, and the ledger: one row for each figure of a table |
+| | `document_register` | What a document is: company, basis, period, dates, cells that could not be read |
+| | `concept_aliases` | A person's own wordings of figures, such as «عواید اصلی» for revenue |
 | Knowledge graph | `kg_entities`, `kg_edges`, `kg_entity_chunks`, `kg_cross_refs` | Names, relations, mentions, references |
 | Work | `research_threads` | Conversations, messages in JSONB |
 | | `studio_artifacts` | Generated outputs |
@@ -51,6 +53,7 @@ erDiagram
     documents ||--o{ extracted_tables : "contains"
     documents ||--o{ extracted_facts : "contains"
     extracted_tables |o--o{ extracted_facts : "source of"
+    documents ||--o| document_register : "described by"
     documents ||--o{ ingestion_jobs : "indexed by"
     documents ||--o{ kg_edges : "evidence for"
     kg_entities ||--o{ kg_edges : "source or target"
@@ -136,5 +139,6 @@ Alembic runs them with `DATABASE_MIGRATION_URL`. The first revision creates the 
 | `0018_saved_content_sources` | Apply the source check on saved content to every member |
 | `0019_drop_unused_blob_flag` | Drop a column that nothing used |
 | `0020_unknown_sources_closed` | Hide saved content with unknown sources from members |
+| `0021_ledger` | Ledger columns of facts, document register, own wordings |
 
 Upgrade steps for a running system are in [operations](../guides/operations.md).

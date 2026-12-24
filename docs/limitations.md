@@ -17,6 +17,9 @@ What the application does not do yet, or does in a way that may surprise you. De
 - While an index is rebuilt into collections that are in use, a document can be missing from search for a moment.
 - Keywords do not match words written with vowel marks or a stretched letter. Search by meaning still finds them.
 
+- The register reads the company, the basis and the dates only from fixed wordings on the first page. Other documents need a person to fill them in.
+- Figures in running text, outside tables, take no part in calculations.
+
 ## Answers
 
 - The number check proves that a figure stands in the cited passage. It does not prove that the sentence describes the figure correctly.

@@ -52,7 +52,7 @@ The percentages are progress markers, not restart points. A job that runs again 
 | Type | How it is read |
 |---|---|
 | PDF | PyMuPDF layout and table detection. Damaged pages can go to a vision model. |
-| XLSX, XLS, CSV | Sheets as tables. Cells are cleaned against formula injection. |
+| XLSX, XLS, CSV | Each table of a sheet on its own, with the lines above it, the printed digits and the cell addresses. Hidden sheets are marked. Cells are cleaned against formula injection. |
 | DOCX, PPTX, EPUB, HTML | Text and structure extraction. |
 | TXT, MD, JSON, YAML, XML, LOG, TSV | Plain text. |
 | DOC, PPT, RTF, archives, executables, audio, video, other binary files | Rejected. Image files fall here. |
@@ -80,7 +80,7 @@ If the embedding model fails, the job still finishes. The document is marked `le
 
 ## Storage
 
-Stage 6 is one Postgres transaction. It writes the raw text, sections, chunks, tables, numeric facts, the knowledge graph and the outbox rows. It stops if a newer job for the document exists, or if the vault closed while the job ran.
+Stage 6 is one Postgres transaction. It writes the raw text, sections, chunks, tables, the [ledger](ledger.md) and the document register, the knowledge graph and the outbox rows. It stops if a newer job for the document exists, or if the vault closed while the job ran.
 
 ## Qdrant collections
 

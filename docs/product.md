@@ -61,6 +61,7 @@ Scanned or broken PDF pages are read by a vision model when one is available. Im
 - Deleted documents go to the trash first.
 - Copy a document to your global library.
 - Folders can carry rules such as upload lock or read-only.
+- The tab «شناسنامه» shows whose report a document is, for which period and on which basis, and which table cells could not be read. Correct a field there when the document words it in an unusual way.
 
 ### File transforms
 

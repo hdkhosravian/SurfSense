@@ -48,7 +48,7 @@ Tests of a feature live in its own `tests/` folder. `uv run pytest` with no argu
 |---|---|
 | Server, sign-in, safety | `server`, `auth`, `security_guard`, `access_control` |
 | Storage | `blob_store`, `qdrant_store` |
-| Documents | `workspaces`, `ingestion`, `web_import`, `transforms`, `rag_core`, `worker` |
+| Documents | `workspaces`, `ingestion`, `document_register`, `ledger`, `web_import`, `transforms`, `rag_core`, `worker` |
 | AI features | `research`, `studio`, `redline`, `questionnaires`, `job_packs`, `mcp_hub`, `persian_writing`, `settings_store` |
 | Cross-feature | `tests` |
 

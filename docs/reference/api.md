@@ -132,6 +132,17 @@ Ingestion runs in the background. Poll `GET /api/v2/ingestion/jobs/{job_id}` for
 
 A workspace with the vault on and server indexing off refuses new documents with `403`.
 
+## Document register
+
+| Route | Purpose |
+|---|---|
+| `GET /api/v2/register/documents/{document_id}` | Company, basis, period and dates of a document, the words they came from, and the cells that could not be read |
+| `PATCH /api/v2/register/documents/{document_id}` | Correct fields. Only the fields that are sent change |
+| `GET /api/v2/register/missing` | Count the caller's documents that have no register |
+| `POST /api/v2/register/missing` | Index those documents again. Returns `202` with `queued` |
+| `GET /api/v2/register/concepts` | The figures that the system knows, and the caller's own wordings |
+| `PUT /api/v2/register/aliases` | Give a wording a meaning in all of the caller's documents. An empty `concept` removes it |
+
 ## Research
 
 | Route | Purpose |

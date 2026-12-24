@@ -15,6 +15,8 @@ Related pages: [overview](overview.md), [data model](data-model.md), [ingestion]
 | `workspaces` | Workspaces, folder tree, documents, recycle bin | [router.py](../../backend/workspaces/router.py) |
 | `global_library` | A person's shared library: documents, folders, storage limit | [router.py](../../backend/global_library/router.py) |
 | `ingestion` | Upload, the 7-stage indexing pipeline, embedding index builds | [router.py](../../backend/ingestion/router.py), [pipeline.py](../../backend/ingestion/pipeline.py) |
+| `document_register` | What a document is: company, period, basis; corrections by a person | [router.py](../../backend/document_register/router.py), [read_header.py](../../backend/document_register/read_header.py) |
+| `ledger` | Which figure each table cell is, and whether the document's own totals confirm it | [document_facts.py](../../backend/ledger/document_facts.py) |
 | `rag_core` | Parsing, chunking, embedding, scoring, knowledge graph, numeric checks, model client | [\_\_init\_\_.py](../../backend/rag_core/__init__.py) |
 | `research` | Retrieval and answer building, streaming, saved threads | [router.py](../../backend/research/router.py), [orchestrator.py](../../backend/research/orchestrator.py) |
 | `studio` | Generated outputs made from workspace documents | [router.py](../../backend/studio/router.py) |

@@ -23,10 +23,14 @@ def doc_files() -> list[Path]:
 def prose(path: Path) -> list[tuple[int, str]]:
     """Numbered lines outside code fences."""
     lines = []
-    fence = False
+    fence = ""
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if line.lstrip().startswith("```"):
-            fence = not fence
+        ticks = re.match(r"\s*(`{3,})", line)
+        if ticks and not fence:
+            fence = ticks[1]
+        elif ticks and len(ticks[1]) >= len(fence):
+            # A longer fence may hold a shorter one, so only one of the same length ends it.
+            fence = ""
         elif not fence:
             lines.append((number, line))
     return lines

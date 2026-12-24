@@ -30,3 +30,9 @@ These pages describe what the code does now. When you change behaviour that a pa
 | [Development](guides/development.md) | Set up, test and make a change |
 | [Operations](guides/operations.md) | Deploy, upgrade, back up and troubleshoot |
 | [Limitations](limitations.md) | See what the application does not do yet |
+
+## Plans
+
+| Plan | State |
+|---|---|
+| [Exact answers over many documents](superpowers/plans/00-read-first.md), with its [design](superpowers/specs/2026-12-23-exact-answers-design.md) | Designed and tried on a copy. Not built yet |

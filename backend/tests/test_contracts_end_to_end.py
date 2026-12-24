@@ -1,0 +1,143 @@
+"""Contracts, their register and the links between them, on real servers with a stand-in model."""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+from tests.test_end_to_end import _Model, _person, client, pytestmark  # noqa: F401
+
+
+def _sentence(text: str, word: str) -> dict | None:
+    found = re.search(rf"[^.\n]*{word}[^.\n]*", text)
+    return {"quote": found[0].strip()} if found else None
+
+
+class LegalModel(_Model):
+    """Points at sentences, as a model would."""
+
+    def do_POST(self) -> None:
+        if self.path.endswith("/embeddings"):
+            return super().do_POST()
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        system, prompt = body["messages"][0]["content"], body["messages"][-1]["content"]
+        raw = json.dumps(
+            {"choices": [{"message": {"role": "assistant", "content": json.dumps(self.reply(system, prompt))}}]}
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def reply(self, system: str, prompt: str) -> dict:
+        if "register entry" not in system:
+            return {}
+        text = prompt.split("<document>")[1]
+        reply: dict = {
+            "kind": "amendment" if "الحاقیه" in text else "contract",
+            "signed_on": _sentence(text, "منعقد"),
+            "ends_on": _sentence(text, "پایان"),
+            "amount": _sentence(text, "مبلغ کل"),
+        }
+        if number := re.search(r"شماره قرارداد: (\S+)", text):
+            reply["number"] = {"quote": number[0], "value": number[1]}
+        return reply
+
+
+def contract(number: str, signed: str, amount: str, fine: str) -> str:
+    return f"""# قرارداد خدمات
+شماره قرارداد: {number}
+این قرارداد در تاریخ {signed} میان طرفین منعقد شد.
+مدت قرارداد تا پایان روز ۱۴۰۵/۱۲/۲۹ است.
+مبلغ کل قرارداد {amount} است.
+
+ماده ۵ - جریمه
+{fine}
+"""
+
+
+FILES = {
+    "قرارداد الف.md": contract(
+        "۱۳۹۲/۱۱", "۱۳۹۲/۰۳/۱۰", "۵۰۰ میلیون ریال", "جریمه تأخیر معادل پانزده درصد مبلغ قرارداد است."
+    ),
+    "قرارداد ب.md": contract("۱۴۰۱/۲۲", "۱۴۰۱/۰۷/۰۱", "۳۰ میلیون تومان", "جریمه تأخیر معادل ۵ درصد مبلغ قرارداد است."),
+    "قرارداد پ.md": contract("۱۴۰۲/۳۳", "۱۴۰۲/۰۱/۲۰", "۱۰۰ میلیون ریال", "خسارتی پیش‌بینی نشده است. دروغ."),
+    "الحاقیه.md": "# الحاقیه شماره ۱ به قرارداد شماره ۱۴۰۱/۲۲\nاین الحاقیه در تاریخ ۱۴۰۲/۰۲/۰۲ منعقد شد.\n"
+    "ماده ۵ قرارداد به شرح زیر اصلاح می‌شود: جریمه تأخیر معادل ۷ درصد مبلغ قرارداد است.",
+}
+
+
+def upload(api, workspace_id: str, name: str, text: str) -> str:
+    sent = api.post(
+        "/api/v2/ingestion/upload",
+        data={"workspaceId": workspace_id},
+        files={"file": (name, text.encode(), "text/markdown")},
+    )
+    assert sent.status_code == 202, sent.text
+    for _ in range(120):
+        job = api.get(f"/api/v2/ingestion/jobs/{sent.json()['jobId']}").json()
+        if job["status"] in {"ready", "failed"}:
+            break
+        time.sleep(0.25)
+    assert job["status"] == "ready", job
+    return sent.json()["documentId"]
+
+
+@pytest.fixture
+def contracts(client):  # noqa: F811
+    server = ThreadingHTTPServer(("127.0.0.1", 0), LegalModel)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    client.headers["Authorization"] = f"Bearer {_person(client, 'مدیر حقوقی')[1]}"
+    workspace_id = client.post("/api/v2/workspaces", json={"name": "حقوقی"}).json()["workspace"]["id"]
+    url = f"http://127.0.0.1:{server.server_port}/v1"
+    config = {
+        "llmBaseUrl": url,
+        "llmModelId": "m",
+        "embeddingBaseUrl": url,
+        "embeddingModelId": "m",
+        "embeddingDimensions": 768,
+    }
+    assert client.patch(f"/api/v2/workspaces/{workspace_id}", json={"ragConfig": config}).status_code == 200
+    yield client, workspace_id, {name: upload(client, workspace_id, name, text) for name, text in FILES.items()}
+    server.shutdown()
+
+
+def test_the_register_of_a_contract_and_its_amendment(contracts):
+    api, _, ids = contracts
+    opened = api.get(f"/api/v2/register/documents/{ids['قرارداد ب.md']}").json()
+    register = opened["register"]
+    assert (register["kind"], register["number"], register["signedOn"]) == ("contract", "۱۴۰۱/۲۲", "2022-09-23")
+    assert (register["amount"], register["currency"]) == ("30000000.00", "IRT")
+    assert register["evidence"]["amount"] == "مبلغ کل قرارداد ۳۰ میلیون تومان است"
+
+    [link] = opened["links"]
+    assert (link["documentId"], link["changesId"]) == (ids["الحاقیه.md"], ids["قرارداد ب.md"])
+    assert (link["kind"], link["clause"], link["state"]) == ("amends", "ماده:5", "proposed")
+    confirmed = api.patch(f"/api/v2/register/links/{link['id']}", json={"state": "confirmed"})
+    assert confirmed.json()["links"][0]["state"] == "confirmed", confirmed.text
+    assert api.get("/api/v2/register/missing").json() == {"count": 0}
+
+
+def test_an_amendment_waits_for_its_contract(contracts):
+    api, workspace_id, _ = contracts
+    early = upload(api, workspace_id, "الحاقیه ۲.md", FILES["الحاقیه.md"].replace("۱۴۰۱/۲۲", "۱۴۰۳/۴۴"))
+    [link] = api.get(f"/api/v2/register/documents/{early}").json()["links"]
+    assert (link["changesId"], link["number"]) == (None, "۱۴۰۳/۴۴")
+    assert api.patch(f"/api/v2/register/links/{link['id']}", json={"state": "confirmed"}).status_code == 422
+    late = upload(api, workspace_id, "قرارداد ت.md", FILES["قرارداد ب.md"].replace("۱۴۰۱/۲۲", "۱۴۰۳/۴۴"))
+    [link] = api.get(f"/api/v2/register/documents/{early}").json()["links"]
+    assert link["changesId"] == late
+
+
+def test_a_person_states_a_change_that_no_document_names(contracts):
+    api, _, ids = contracts
+    new = {"documentId": ids["قرارداد پ.md"], "changesId": ids["قرارداد الف.md"], "kind": "replaces"}
+    added = api.post("/api/v2/register/links", json=new)
+    assert added.status_code == 201 and added.json()["links"][0]["state"] == "confirmed", added.text
+    assert len(api.post("/api/v2/register/links", json=new).json()["links"]) == 1, "the same link is stored once"
+    assert api.post("/api/v2/register/links", json={**new, "changesId": new["documentId"]}).status_code == 422

@@ -360,6 +360,46 @@ class DocumentRegisterRow(Base):
     set_by_person: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list, server_default="{}")
     unread_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     unread_cells: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    # Empty until a model or a person said it. Documents that are not legal texts get "report" or "other" by rule.
+    kind: Mapped[str] = mapped_column(String(24), nullable=False, default="", server_default="")
+    number: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    # `document_register.propose_links.number_key` of the number, so that two ways to write it meet.
+    number_key: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
+    parties: Mapped[list[str]] = mapped_column(ARRAY(String(240)), nullable=False, default=list, server_default="{}")
+    signed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(28, 2), nullable=True)
+    currency: Mapped[str] = mapped_column(String(8), nullable=False, default="", server_default="")
+    # Fields that the model named without words in the document that hold them.
+    refused_fields: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list, server_default="{}")
+    unread_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    unread_cells: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class DocumentLinkRow(Base):
+    """`document_id` changes `changes_id`. Only a link that a person confirmed changes what is in force."""
+
+    __tablename__ = "document_links"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    document_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # None: the changed document is not among the files.
+    changes_id: Mapped[str | None] = mapped_column(
+        String(128), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    number: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    number_key: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    clause: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    quote: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    state: Mapped[str] = mapped_column(String(12), nullable=False, default="proposed", server_default="proposed")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

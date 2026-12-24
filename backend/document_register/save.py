@@ -11,6 +11,7 @@ from ledger.periods import FiscalPeriod
 from rag_core.zero_norm import to_jalali
 
 _LISTED = 200
+_FROM_HEADER = frozenset({"company", "basis", "audited", "issued_on", "period"})
 
 
 async def save_register(session: Any, *, document_id: str, owner_id: str, read: Header) -> DocumentRegisterRow:
@@ -30,7 +31,7 @@ async def save_register(session: Any, *, document_id: str, owner_id: str, read: 
     for name, value in fields.items():
         if name not in row.set_by_person:
             setattr(row, name, value)
-    row.evidence = read.evidence
+    row.evidence = {**{k: v for k, v in (row.evidence or {}).items() if k not in _FROM_HEADER}, **read.evidence}
     await session.flush()
     return row
 

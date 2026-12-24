@@ -25,8 +25,10 @@ from db.schema import (
     IngestionJobRow,
     WorkspaceRow,
 )
+from document_register.read_contract import may_be_legal, one_line, read_contract
 from document_register.read_header import read_header
 from document_register.save import header_of, note_unread, save_register
+from document_register.save_contract import save_contract
 from domain_profiles.prompt_resolver import resolve_stage_prompt
 from domain_profiles.router import load_workspace_prompt_context
 from ingestion.embedding_texts import (
@@ -332,9 +334,15 @@ async def _ingest_document(
             )
         )
         doc_unit_scale_banner = "، ".join(scale_banners[:3])
+        legal = may_be_legal(filename, parse_result.raw_text)
+        contract = (
+            await read_contract(title=filename, text=parse_result.raw_text, rag_config=rag_config, air_gapped=air_gapped)
+            if legal
+            else None
+        )
         chunk_contexts = await enrich_chunks_contextual(
             chunks=list(hierarchy.chunks),
-            document_title=filename,
+            document_title=" | ".join(filter(None, [filename, one_line(contract)])),
             section_schemas=section_schemas,
             unit_scale_banner=doc_unit_scale_banner,
             rag_config=rag_config,
@@ -813,6 +821,9 @@ async def _ingest_document(
                 aliases=await load_aliases(session, owner_id),
             )
             note_unread(register, ledger.unread)
+            await save_contract(
+                session, row=register, document=doc, text=parse_result.raw_text, legal=legal, read=contract
+            )
             row_passages = passages_of_rows(parse_result.tables, hierarchy.chunks)
             facts_by_table: dict[int, list[DocumentFact]] = defaultdict(list)
             for item in ledger.facts:

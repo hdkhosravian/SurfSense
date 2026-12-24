@@ -67,13 +67,25 @@
     "status"
   ],
   "PATCH /register/documents/{document_id}": [
+    "amount",
     "audited",
     "basis",
     "company",
+    "currency",
+    "endsOn",
     "issuedOn",
+    "kind",
+    "number",
+    "parties",
     "periodEnd",
     "periodStart",
+    "signedOn",
+    "startsOn",
     "yearEndMonth"
+  ],
+  "PATCH /register/links/{link_id}": [
+    "changesId",
+    "state"
   ],
   "PATCH /settings/egress-hosts/{rule_id}": [
     "allowed",
@@ -276,6 +288,12 @@
     "playbookGuidance",
     "ragConfig",
     "workspaceId"
+  ],
+  "POST /register/links": [
+    "changesId",
+    "clause",
+    "documentId",
+    "kind"
   ],
   "POST /research/query": [
     "airGapped",

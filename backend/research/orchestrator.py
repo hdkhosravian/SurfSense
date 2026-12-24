@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
 
-from sqlalchemy import and_, case, false, or_, select
+from sqlalchemy import and_, case, or_, select
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,6 @@ _EXCERPT_CHARS = 600
 from access_control.workspace_guard import (
     is_document_accessible,
     is_folder_accessible,
-    require_workspace_read_access,
 )
 from db.rls import tenant_session
 from db.schema import (
@@ -30,7 +29,6 @@ from db.schema import (
     EmbeddingIndexRow,
     ExtractedFactRow,
     ExtractedTableRow,
-    GlobalLibraryRow,
     KgEdgeRow,
 )
 from domain_profiles.prompt_resolver import PromptResolutionContext, resolve_stage_prompt
@@ -70,97 +68,11 @@ from rag_core.zero_norm import tokenize_zero_norm
 from research.answer_checks import numbers_about_something_else, repair_citations
 from research.answer_prompt import answer_prompt, answer_system, evidence_block, known_citations_only
 from research.number_check import check_numbers, unsupported, without_unsupported
-from research.scope_parser import ParsedContainerScope, parse_container_scope
+from research.scope import resolve_scope
 from settings_store.model_resolution import resolve_model_config
 from workspaces.policy import expand_descendant_folder_ids, folder_ancestors
 
 StageCallback = Callable[[str, dict[str, Any]], Awaitable[None]]
-
-
-def _build_pg_single_container_cond(
-    *,
-    base_parts: list[Any],
-    parsed_scope: ParsedContainerScope,
-    rbac_allowed_folders: tuple[str, ...] = (),
-    rbac_allowed_docs: tuple[str, ...] = (),
-) -> Any | None:
-    if parsed_scope.is_empty:
-        return None
-    parts = list(base_parts)
-    if rbac_allowed_folders and rbac_allowed_docs:
-        parts.append(
-            or_(
-                DocumentRow.folder_id.in_(rbac_allowed_folders),
-                DocumentRow.id.in_(rbac_allowed_docs),
-            )
-        )
-    elif rbac_allowed_folders:
-        parts.append(DocumentRow.folder_id.in_(rbac_allowed_folders))
-    elif rbac_allowed_docs:
-        parts.append(DocumentRow.id.in_(rbac_allowed_docs))
-
-    if not parsed_scope.scope_all:
-        inc_clauses: list[Any] = []
-        if parsed_scope.doc_ids:
-            inc_clauses.append(DocumentRow.id.in_(parsed_scope.doc_ids))
-        if parsed_scope.folder_ids:
-            inc_clauses.append(DocumentRow.folder_id.in_(parsed_scope.folder_ids))
-        if not inc_clauses:
-            return None
-        parts.append(or_(*inc_clauses) if len(inc_clauses) > 1 else inc_clauses[0])
-
-    if parsed_scope.excluded_doc_ids:
-        parts.append(DocumentRow.id.not_in(parsed_scope.excluded_doc_ids))
-    if parsed_scope.excluded_folder_ids:
-        parts.append(
-            or_(
-                DocumentRow.folder_id.is_(None),
-                DocumentRow.folder_id.not_in(parsed_scope.excluded_folder_ids),
-            )
-        )
-    return and_(*parts)
-
-
-def _build_pg_corpus_condition(
-    *,
-    workspace_owner: str,
-    workspace_id: str,
-    caller_uid: str,
-    ws_scope: ParsedContainerScope,
-    include_global_library: bool,
-    global_scope: ParsedContainerScope,
-    rbac_allowed_folders: tuple[str, ...],
-    rbac_allowed_docs: tuple[str, ...],
-) -> Any:
-    ws_cond = _build_pg_single_container_cond(
-        base_parts=[
-            DocumentRow.owner_id == workspace_owner,
-            DocumentRow.container_type == "workspace",
-            DocumentRow.container_id == workspace_id,
-        ],
-        parsed_scope=ws_scope,
-        rbac_allowed_folders=rbac_allowed_folders,
-        rbac_allowed_docs=rbac_allowed_docs,
-    )
-    global_cond = (
-        _build_pg_single_container_cond(
-            base_parts=[
-                DocumentRow.owner_id == caller_uid,
-                DocumentRow.container_type == "global_library",
-                DocumentRow.default_shared_to_workspaces.is_(True),
-            ],
-            parsed_scope=global_scope,
-        )
-        if include_global_library
-        else None
-    )
-    branches = [b for b in (ws_cond, global_cond) if b is not None]
-    if len(branches) == 2:
-        return or_(*branches)
-    if len(branches) == 1:
-        return branches[0]
-    return false()
-
 
 MAX_CALCULATION_DOCS = 2000
 _MARKED = re.compile(r"\[\d{1,3}\]")
@@ -270,10 +182,6 @@ async def execute_research_pipeline(
 ) -> dict[str, Any]:
     """Execute Query Plan -> 3-Tier Qdrant + PG KG PPR Recall -> Full-Text Hydration -> BM25F+Dense+Graph Rescore -> Abstention -> Rerank -> Small-to-Big & 2-Hop -> PG SQL Analytics -> Grounded Synthesis -> Numeric Audit."""
     # 1. Load workspace policy (fail-closed access & air_gapped), domain profile, prompt templates, active Job Packs, tenant index, RBAC gate, SourceScope, @doc/#folder resolution, and amendment links under RLS.
-    rbac_allowed_folders: tuple[str, ...] = ()
-    rbac_allowed_docs: tuple[str, ...] = ()
-    denied_folders: tuple[str, ...] = ()
-    denied_docs: tuple[str, ...] = ()
     superseding_map: dict[str, str] = {}
     workspace_owner = owner_id
     chunks_col = CHUNKS_ALIAS
@@ -281,16 +189,9 @@ async def execute_research_pipeline(
     tables_col = TABLES_ALIAS
     active_cosine_floor: float | None = None
     index_dims: int | None = None
-    ws_folders: list[dict[str, Any]] = []
-    global_folders: list[dict[str, Any]] = []
-    ws_scope = ParsedContainerScope(True, (), (), (), ())
-    global_scope = ParsedContainerScope(True, (), (), (), ())
-    effective_include_global = bool(include_global_library)
     resolved_doc_ids: list[str] = []
     resolved_folder_ids: list[str] = []
     expanded_mention_folder_ids: list[str] = []
-    member_gate: Any = None
-    member_role: str = "owner"
     has_partial_amendments = False
     prompt_ctx: PromptResolutionContext | None = None
     domain_profile: dict[str, Any] = {}
@@ -300,22 +201,18 @@ async def execute_research_pipeline(
 
     amending_titles: dict[str, str] = {}
 
-    def _readable(doc_id: str, container_type: str, folder_id: str | None) -> bool:
-        if container_type != "workspace" or member_role == "owner":
-            return True
-        ancestors, _ = folder_ancestors(ws_folders, folder_id)
-        return is_document_accessible(member_gate, doc_id, folder_id, ancestors)
-
     async with tenant_session(session_factory, owner_id) as session:
-        ws, member_role, member_gate = await require_workspace_read_access(
-            session, workspace_id, owner_id
+        read_scope = await resolve_scope(
+            session, workspace_id=workspace_id, uid=owner_id, include_global_library=include_global_library
         )
+        _readable = read_scope.readable
+        ws, member_role, member_gate = read_scope.workspace, read_scope.role, read_scope.gate
         workspace_owner = ws.owner_id
-        if workspace_owner != owner_id:
-            # Answers are saved in the workspace, where its owner and other members read them. A member's
-            # own library is private, so it is searched only in the member's own workspaces.
-            effective_include_global = False
-        ws_folders = list(ws.folders or [])
+        effective_include_global = read_scope.include_global_library
+        ws_folders, global_folders = read_scope.folders, read_scope.global_folders
+        ws_scope, global_scope = read_scope.workspace_scope, read_scope.global_scope
+        rbac_allowed_folders, rbac_allowed_docs = read_scope.allowed_folders, read_scope.allowed_docs
+        denied_folders, denied_docs = read_scope.denied_folders, read_scope.denied_docs
         effective_rag_config, effective_air_gapped = await resolve_model_config(
             session,
             owner_id=ws.owner_id,
@@ -351,21 +248,6 @@ async def execute_research_pipeline(
                 "domainKey": prompt_ctx.domain_key,
             },
         )
-
-        ws_scope = parse_container_scope(ws.scope, ws_folders)
-        raw_gl_policy = ws.global_library_policy if isinstance(ws.global_library_policy, dict) else {}
-        if raw_gl_policy.get("enabled") is False:
-            effective_include_global = False
-        if effective_include_global:
-            gl_row = await session.get(GlobalLibraryRow, owner_id)
-            global_folders = list((gl_row.folders if gl_row is not None else None) or [])
-            global_scope = parse_container_scope(raw_gl_policy.get("scope"), global_folders)
-
-        if member_gate is not None:
-            rbac_allowed_folders = tuple(expand_descendant_folder_ids(ws_folders, member_gate.allowed_folder_ids or ()))
-            rbac_allowed_docs = tuple(getattr(member_gate, "allowed_document_ids", None) or ())
-            denied_folders = tuple(expand_descendant_folder_ids(ws_folders, member_gate.denied_folder_ids or ()))
-            denied_docs = tuple(member_gate.denied_document_ids or ())
 
         # Filter explicit #folder and @doc mentions against collaborator RBAC before searching.
         ws_folder_ids_set = {str(f.get("id")) for f in ws_folders if isinstance(f, dict) and f.get("id")}
@@ -413,16 +295,7 @@ async def execute_research_pipeline(
             active_cosine_floor = float(idx_row.cosine_floor)
             index_dims = idx_row.dimensions
 
-        scope_doc_cond = _build_pg_corpus_condition(
-            workspace_owner=workspace_owner,
-            workspace_id=workspace_id,
-            caller_uid=owner_id,
-            ws_scope=ws_scope,
-            include_global_library=effective_include_global,
-            global_scope=global_scope,
-            rbac_allowed_folders=rbac_allowed_folders,
-            rbac_allowed_docs=rbac_allowed_docs,
-        )
+        scope_doc_cond = read_scope.condition()
 
         # If caller explicitly passed denied/inaccessible @doc IDs, verify they are accessible.
         if resolved_doc_ids and member_role != "owner":
@@ -495,7 +368,7 @@ async def execute_research_pipeline(
 
     # Short-circuit cleanly when both workspace & global scopes are completely deselected,
     # or when explicit @doc/#folder mentions were all blocked/inaccessible.
-    corpus_empty = ws_scope.is_empty and ((not effective_include_global) or global_scope.is_empty)
+    corpus_empty = read_scope.is_empty
     explicit_mentions_requested = bool(mentioned_doc_ids or mentioned_folder_ids)
     explicit_mentions_empty = explicit_mentions_requested and not resolved_doc_ids and not resolved_folder_ids
     if corpus_empty or explicit_mentions_empty:
@@ -748,37 +621,11 @@ async def execute_research_pipeline(
             )
 
     def _build_pg_base_filters(*, include_superseded_flag: bool) -> list[Any]:
-        container_cond = _build_pg_corpus_condition(
-            workspace_owner=workspace_owner,
-            workspace_id=workspace_id,
-            caller_uid=owner_id,
-            ws_scope=ws_scope,
-            include_global_library=effective_include_global,
-            global_scope=global_scope,
-            rbac_allowed_folders=rbac_allowed_folders,
-            rbac_allowed_docs=rbac_allowed_docs,
+        return read_scope.filters(
+            document_ids=resolved_doc_ids,
+            folder_ids=expanded_mention_folder_ids,
+            include_superseded=include_superseded_flag,
         )
-        filters: list[Any] = [DocumentRow.is_deleted.is_(False), container_cond]
-        if not include_superseded_flag:
-            filters.append(DocumentRow.is_superseded.is_(False))
-        if resolved_doc_ids and expanded_mention_folder_ids:
-            filters.append(
-                or_(
-                    DocumentRow.id.in_(resolved_doc_ids),
-                    DocumentRow.folder_id.in_(expanded_mention_folder_ids),
-                )
-            )
-        elif resolved_doc_ids:
-            filters.append(DocumentRow.id.in_(resolved_doc_ids))
-        elif expanded_mention_folder_ids:
-            filters.append(DocumentRow.folder_id.in_(expanded_mention_folder_ids))
-        if denied_docs:
-            filters.append(DocumentRow.id.not_in(denied_docs))
-        if denied_folders:
-            filters.append(
-                or_(DocumentRow.folder_id.is_(None), DocumentRow.folder_id.not_in(denied_folders))
-            )
-        return filters
 
     # Scoped PostgreSQL lexical fallback when Qdrant is unavailable or empty (with lexical token ILIKE filtering).
     if not candidates:

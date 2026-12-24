@@ -68,6 +68,11 @@ def _numbers(text: str) -> list[_Number]:
     return found
 
 
+def amounts_in(text: str) -> set[Decimal]:
+    """Every amount and percentage of a text in full and without its sign: "۱۲ میلیون" is 12000000."""
+    return {abs(n.value) for n in _numbers(text) if isinstance(n.value, Decimal)}
+
+
 def _same(claim: _Number, source: _Number, *, about: bool) -> bool:
     if isinstance(claim.value, str) or isinstance(source.value, str):
         return claim.value == source.value

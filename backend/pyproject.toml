@@ -67,6 +67,7 @@ testpaths = [
     "ledger",
     "calculation",
     "document_register",
+    "full_review",
     "tests",
 ]
 addopts = "-v --tb=short -ra --strict-markers --import-mode=importlib"

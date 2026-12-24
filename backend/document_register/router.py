@@ -20,7 +20,7 @@ from document_register.propose_links import number_key
 from document_register.save_contract import link_id
 from ingestion.router import prepare_reindex_all, start_jobs
 from ledger.aliases import load_aliases
-from ledger.concepts import CONCEPTS, name_key
+from ledger.concepts import CONCEPTS, figure_key
 from ledger.rekey import rekey_document
 from rag_core.knowledge_graph import normalize_ref_key
 from security_guard.schemas import ApiModel, to_camel
@@ -278,7 +278,7 @@ async def set_alias(
     """Give one wording a meaning in all documents of this owner."""
     if body.concept and body.concept not in {c.key for c in CONCEPTS}:
         raise HTTPException(status_code=422, detail="این رقم در فهرست رقم‌های شناخته‌شده نیست.")
-    name = name_key(body.wording)
+    name = figure_key(body.wording)
     async with tenant_session(_session_factory(request), user.uid) as session:
         await session.execute(
             delete(ConceptAliasRow).where(ConceptAliasRow.owner_id == user.uid, ConceptAliasRow.name == name)

@@ -37,6 +37,8 @@ class LedgerFact:
     audited: bool = False
     check: CheckState = "unchecked"
     table_id: str = ""
+    # The heading of its column.
+    column: str = ""
     # The other rows of the same table that this figure adds up.
     joined: tuple[str, ...] = ()
 

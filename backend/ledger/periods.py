@@ -194,6 +194,12 @@ def within(label: str, report: FiscalPeriod, *, year_end_month: int = 12) -> Fis
     return None
 
 
+def balance_day(day: date) -> date:
+    """In a leap year Esfand has one day more, and many reports still write 29 for the end of the year."""
+    year, month, last = to_jalali(day)
+    return _month_end(year, 12) if (month, last) == (12, 29) else day
+
+
 def as_long_as(report: FiscalPeriod, day: date) -> FiscalPeriod | None:
     """The span that ends on `day` and is as long as the report's, when both end on the same day of the year."""
     if report.start is None:
@@ -203,4 +209,6 @@ def as_long_as(report: FiscalPeriod, day: date) -> FiscalPeriod | None:
     # The last day of Esfand is the 29th or the 30th.
     if month != other_month or first_day != 1 or (last != other_last and min(last, other_last) < 29):
         return None
-    return FiscalPeriod("duration", _month_start(first_year + other - year, first_month), day, report.months)
+    return FiscalPeriod(
+        "duration", _month_start(first_year + other - year, first_month), balance_day(day), report.months
+    )

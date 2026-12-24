@@ -10,7 +10,7 @@ from typing import Any
 from document_register.read_header import Header, basis_in
 from ingestion.table_facts import TableFact
 from ledger.concepts import BY_KEY, concept_key, name_key
-from ledger.periods import YEAR, FiscalPeriod, as_long_as, parse_period, within
+from ledger.periods import YEAR, FiscalPeriod, as_long_as, balance_day, parse_period, within
 from rag_core.zero_norm import to_ascii_digits
 
 _BALANCE = re.compile(r"مانده|موجودی|دارایی|بدهی|سرمایه|اندوخته|حقوق مالکانه|مطالبات|ذخیره|balance", re.IGNORECASE)
@@ -35,7 +35,7 @@ def period_dates(
     if period is None:
         return None, None
     if balance:
-        return None, period.end
+        return None, balance_day(period.end)
     if period.start is None:
         if stated and not re.search(YEAR, to_ascii_digits(column)):
             # An amount beside a day of its own is an entry of that day, such as a payment.

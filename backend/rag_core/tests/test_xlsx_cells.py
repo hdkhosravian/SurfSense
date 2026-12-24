@@ -71,3 +71,48 @@ def test_two_tables_on_one_sheet_stay_apart():
 def test_a_blank_row_inside_a_statement_does_not_cut_it():
     [sheet] = read_sheets(workbook({"ترازنامه": [["شرح", "1402"], ["نقد", "10"], [], ["مطالبات", "7"]]}))
     assert [len(block) for block in blocks(sheet)] == [3]
+
+
+def one_sheet(rows: str, merged: str = "") -> bytes:
+    book = f'<workbook {_MAIN} xmlns:r="{_REL}"><sheets><sheet name="s" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    relations = (
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="rId1" Type="{_REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
+    )
+    styles = f'<styleSheet {_MAIN}><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="9"/></cellXfs></styleSheet>'
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as file:
+        file.writestr("xl/workbook.xml", book)
+        file.writestr("xl/_rels/workbook.xml.rels", relations)
+        file.writestr("xl/styles.xml", styles)
+        file.writestr(
+            "xl/worksheets/sheet1.xml", f"<worksheet {_MAIN}><sheetData>{rows}</sheetData>{merged}</worksheet>"
+        )
+    return out.getvalue()
+
+
+def test_a_merged_amount_counts_once():
+    rows = '<row r="1"><c r="A1"><v>900</v></c><c r="B1"><v>1402</v></c></row><row r="2"/><row r="3"/>'
+    [sheet] = read_sheets(one_sheet(rows, '<mergeCells><mergeCell ref="A1:A3"/><mergeCell ref="B1:B3"/></mergeCells>'))
+    assert (1, 1) in sheet.cells and (2, 1) not in sheet.cells
+    assert sheet.cells[3, 2].text == "1402", "a merged year names every row"
+
+
+def test_the_noise_of_binary_numbers_is_not_shown():
+    rows = (
+        '<row r="1"><c r="A1" s="1"><v>0.28000000000000003</v></c><c r="B1"><v>1234.5600000000001</v></c>'
+        '<c r="C1"><v>900719925474099</v></c><c r="D1"><v>1.2E3</v></c></row>'
+    )
+    [sheet] = read_sheets(one_sheet(rows))
+    assert [sheet.cells[1, c].text for c in (1, 2, 3, 4)] == ["28%", "1234.56", "900719925474099", "1200"]
+
+
+def test_a_formula_with_an_empty_text_was_calculated():
+    rows = (
+        '<row r="1"><c r="A1" t="str"><f>IF(B1,1,"")</f><v></v></c><c r="B1"><f>C1</f><v></v></c>'
+        '<c r="C1" t="e"><f>1/0</f><v>#DIV/0!</v></c></row>'
+    )
+    [sheet] = read_sheets(one_sheet(rows))
+    assert (1, 1) not in sheet.cells
+    # A program that only writes files leaves the value of a formula empty.
+    assert sheet.cells[1, 2].empty_formula and sheet.cells[1, 3].empty_formula

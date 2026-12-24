@@ -24,7 +24,7 @@ async def rekey_document(session: Any, register: DocumentRegisterRow, aliases: d
             fact.period_start,
             fact.period_end,
             fact.table_id,
-            ExtractedTableRow.sheet_name,
+            ExtractedTableRow.place,
         )
         .join(ExtractedTableRow, ExtractedTableRow.id == fact.table_id)
         .where(fact.document_id == register.document_id)
@@ -32,9 +32,9 @@ async def rekey_document(session: Any, register: DocumentRegisterRow, aliases: d
     )
     report = header_of(register).period
     changed = 0
-    for metric, stated, column, concept, start, end, table_id, sheet in groups.all():
+    for metric, stated, column, concept, start, end, table_id, place in groups.all():
         key = concept if aliases is None else concept_key(metric, aliases)
-        balance = is_balance(key, metric, sheet) or (end is not None and start is None and key.startswith("own:"))
+        balance = is_balance(key, metric, place) or (end is not None and start is None and key.startswith("own:"))
         dates = period_dates(stated, report, column=column, balance=balance, year_end_month=register.year_end_month)
         if (key, *dates) == (concept, start, end):
             continue

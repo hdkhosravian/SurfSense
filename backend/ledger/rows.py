@@ -13,10 +13,15 @@ _EXACT = Context(prec=60)
 
 
 def join_rows(facts: Iterable[LedgerFact]) -> list[LedgerFact]:
-    """Add up the rows of a table that share an identity: two invoices of one customer on one day are one amount."""
+    """Add up the rows of a table that share an identity: two invoices of one customer on one day are one amount.
+
+    A line of a statement that is printed twice is one figure, and so is a figure in two columns, such as
+    "1401" and "1401 (تجدید ارائه شده)". `choose_facts` compares those.
+    """
     groups: dict[tuple, list[LedgerFact]] = defaultdict(list)
     for fact in facts:
-        groups[(fact.table_id, fact.identity) if fact.table_id else (fact.id,)].append(fact)
+        entry = fact.table_id and (fact.part or fact.start == fact.end)
+        groups[(fact.table_id, fact.column, fact.identity) if entry else (fact.id,)].append(fact)
     return [group[0] if len(group) == 1 else _joined(group) for group in groups.values()]
 
 

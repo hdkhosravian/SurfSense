@@ -86,11 +86,15 @@ CONCEPTS: tuple[Concept, ...] = (
 )
 
 
+# One letter that texts write in two ways, and the marks that they leave out. SQL folds the same ones.
+WRITTEN, FOLDED = "يكةأئ", "یکهای"
+UNWRITTEN = "".join(map(chr, range(0x064B, 0x0660))) + "\u0670\u0640"
+_FOLD = str.maketrans(WRITTEN, FOLDED, UNWRITTEN)
+
+
 def name_key(text: str) -> str:
     """The form in which two wordings are compared. It is never stored in place of the document's own words."""
-    plain = to_ascii_digits(text or "").lower().replace("ي", "ی").replace("ك", "ک").replace("ة", "ه").replace("أ", "ا")
-    plain = re.sub(r"[\u064b-\u0652\u0640]", "", plain).replace("ئ", "ی")
-    return re.sub(r"[^\w]+", " ", plain.replace("\u200c", " ")).strip()
+    return re.sub(r"[^\w]+", " ", to_ascii_digits(text or "").lower().translate(_FOLD)).strip()
 
 
 _BY_NAME = {name_key(name): concept for concept in CONCEPTS for name in concept.names}
@@ -99,11 +103,15 @@ _TITLE_WORD = re.compile(r"^(?:گزارش|جدول|آمار|خلاصه) (?!\d)")
 _TITLE_YEAR = re.compile(r"(?: (?:سال|دوره)(?: مالی)?)? (?:1[34]|20)\d{2}$")
 
 
+def figure_key(metric: str) -> str:
+    """The key of a wording without the title around it: "گزارش فروش سال ۱۴۰۲" names the figure "فروش"."""
+    name = name_key(metric)
+    return _TITLE_YEAR.sub("", _TITLE_WORD.sub("", name)) or name
+
+
 def concept_key(metric: str, aliases: dict[str, str] | None = None) -> str:
     """Return the concept of a wording, or `own:<wording>`, which is only ever equal to the same wording."""
-    name = name_key(metric)
-    # The title of a report often serves as the name of its figure: "گزارش فروش سال ۱۴۰۲".
-    name = _TITLE_YEAR.sub("", _TITLE_WORD.sub("", name)) or name
+    name = figure_key(metric)
     if aliases and name in aliases:
         return aliases[name]
     found = _BY_NAME.get(name)

@@ -29,6 +29,10 @@ class DocumentFacts:
     unread: list[str]
 
 
+def place_of(table: ParsedTable) -> str:
+    return " ".join([table.sheet_name, table.title, *table.notes])
+
+
 def facts_of_document(
     tables: Sequence[ParsedTable],
     header: Header,
@@ -41,7 +45,7 @@ def facts_of_document(
     unread: list[str] = []
     for index, table in enumerate(tables):
         reading = read_table(table, fallback_period=fallback_period)
-        place = " ".join([table.sheet_name, table.title, *table.notes])
+        place = place_of(table)
         unread.extend(f"{table.sheet_name}!{cell}" for cell in reading.unread)
         facts.extend(
             DocumentFact(

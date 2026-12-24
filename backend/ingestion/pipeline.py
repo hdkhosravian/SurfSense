@@ -42,7 +42,7 @@ from ingestion.failed_jobs import TIMED_OUT, IngestionFailure, failure_message, 
 from ingestion.parse_in_thread import parse_in_thread
 from ingestion.row_passages import passages_of_rows
 from ledger.aliases import load_aliases
-from ledger.document_facts import DocumentFact, facts_of_document
+from ledger.document_facts import DocumentFact, facts_of_document, place_of
 from qdrant_store.client import QdrantVectorStore
 from qdrant_store.collections import CHUNKS_ALIAS, SECTIONS_ALIAS, TABLES_ALIAS
 from qdrant_store.document_points import reserve_document_write, write_reserved_points
@@ -840,6 +840,7 @@ async def _ingest_document(
                         document_id=document_id,
                         sheet_name=tbl.sheet_name[:200],
                         table_purpose=str(t_schema.get("tablePurpose") or ""),
+                        place=place_of(tbl),
                         headers=tbl.headers,
                         column_semantics=list(t_schema.get("columnSemantics") or []),
                         rows=tbl.rows,

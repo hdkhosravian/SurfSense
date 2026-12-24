@@ -76,3 +76,12 @@ def test_the_owners_own_wording():
 def test_the_new_rial_is_another_currency():
     table = extract_smart_table_from_matrix([["شرح", "1405 (ریال جدید)"], ["درآمد عملیاتی", "5"]], sheet_name="s")
     assert [f.currency for f in read_table(table, fallback_period="").facts] == ["IRN"]
+
+
+def test_the_end_of_a_leap_year():
+    """Many reports write 29 Esfand in every year, and the question means the end of the year."""
+    year = read_header("", "صورت سود و زیان\nسال مالی منتهی به 1403/12/29")
+    [asset, revenue] = columns([["شرح", "1403/12/29"], ["جمع دارایی‌ها", "5"], ["درآمد عملیاتی", "9"]], year)
+    assert asset["period_end"] == revenue["period_end"] == date(2025, 3, 20)
+    [payment] = columns([["تاریخ", "پرداخت"], ["1403/12/29", "7"]], year)
+    assert payment["period_end"] == date(2025, 3, 19)

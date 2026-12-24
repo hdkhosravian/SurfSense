@@ -9,7 +9,7 @@ import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Context, InvalidOperation
 from xml.etree import ElementTree as ET
 
 from rag_core.zero_norm import to_ascii_digits
@@ -19,6 +19,8 @@ _DATE_FORMATS = {*range(14, 18), 22, *range(27, 37), *range(50, 59)}
 _DATE_CODE = re.compile(r"y|(?<![a-z])d|m{3,}", re.IGNORECASE)
 _QUOTED = re.compile(r'"[^"]*"|\[[^\]]*\]|\\.')
 _ADDRESS = re.compile(r"([A-Z]+)(\d+)")
+# Excel shows 15 digits. What the file holds beyond them is noise of binary numbers, such as 0.28000000000000003.
+_SHOWN_DIGITS = Context(prec=15, rounding=ROUND_HALF_UP)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,10 +76,10 @@ def _styles(book: zipfile.ZipFile) -> dict[int, str]:
 def _shown(text: str, kind: str, day_zero: datetime) -> str:
     try:
         if kind == "percent":
-            return f"{(Decimal(text) * 100).normalize():f}%"
+            return f"{(_SHOWN_DIGITS.create_decimal(text) * 100).normalize():f}%"
         if kind == "date":
             return (day_zero + timedelta(days=float(text))).date().isoformat()
-        number = Decimal(text)
+        number = _SHOWN_DIGITS.create_decimal(text)
         # A program may store 1200 as "1200.0" or "1.2E3".
         return f"{number.normalize():f}" if "." in text or "e" in text.lower() else text
     except (InvalidOperation, OverflowError, ValueError):
@@ -148,7 +150,8 @@ def _read_sheet(
                     value = ""
                 elif kind == "n" and value:
                     value = _shown(value, styles.get(int(item.get("s", 0)), ""), day_zero)
-                empty_formula = "f" in parts and value == ""
+                # A calculated empty text has a type and a value. A file that nobody calculated has neither.
+                empty_formula = "f" in parts and value == "" and not (kind == "str" and "v" in parts)
                 if value.strip() or empty_formula:
                     sheet.cells[row_number, column] = Cell(row_number, column, value.strip(), empty_formula)
             element.clear()
@@ -158,8 +161,8 @@ def _read_sheet(
             continue
         top, left, bottom, right = int(corners[0][2]), _index(corners[0][1]), int(corners[1][2]), _index(corners[1][1])
         source = sheet.cells.get((top, left))
-        # A label merged down a column names every row; a title merged across stays one cell.
-        if source and left == right and bottom - top < 1000:
+        # A label merged down a column names every row; a title merged across stays one cell, and so does an amount.
+        if source and left == right and bottom - top < 1000 and not _is_amount(source.text):
             for row in range(top + 1, bottom + 1):
                 sheet.cells.setdefault((row, left), Cell(row, left, source.text))
     return sheet

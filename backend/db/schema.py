@@ -281,6 +281,8 @@ class ExtractedTableRow(Base):
     )
     sheet_name: Mapped[str] = mapped_column(String(200), nullable=False, default="Sheet1")
     table_purpose: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # The sheet name, the title and the lines above the table, which say whether it is a balance sheet.
+    place: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     headers: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     column_semantics: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     # Complete table rows kept intact in JSONB — zero 500-row sharding.
@@ -624,6 +626,8 @@ class FullReviewRow(Base):
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="running", server_default="running")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Which run owns the review. A stopped run may still wait for its model when the next one starts.
+    run_token: Mapped[str] = mapped_column(String(32), nullable=False, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

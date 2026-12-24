@@ -147,5 +147,6 @@ Alembic runs them with `DATABASE_MIGRATION_URL`. The first revision creates the 
 | `0022_calculation_runs` | Record of every calculation |
 | `0023_contract_register` | Contract fields of the register, links between documents |
 | `0024_full_reviews` | Reviews that read every document |
+| `0025_review_run_and_table_place` | The run that owns a review, and the words around a table that say whether it is a balance sheet |
 
 Upgrade steps for a running system are in [operations](../guides/operations.md).

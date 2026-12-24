@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
@@ -44,7 +46,6 @@ from rag_core.contextual_enricher import bind_glossary_for_text
 from rag_core.embedder import embed_texts
 from rag_core.excerpt import relevant_excerpt
 from rag_core.fact_math import (
-    audit_numeric_grounding,
     compute_fact_math,
     MathResult,
     format_decimal_plain,
@@ -68,6 +69,7 @@ from rag_core.sparse_encoder import encode_sparse_query
 from rag_core.zero_norm import tokenize_zero_norm
 from research.answer_checks import numbers_about_something_else, repair_citations
 from research.answer_prompt import answer_prompt, answer_system, evidence_block, known_citations_only
+from research.number_check import check_numbers, unsupported, without_unsupported
 from research.scope_parser import ParsedContainerScope, parse_container_scope
 from settings_store.model_resolution import resolve_model_config
 from workspaces.policy import expand_descendant_folder_ids, folder_ancestors
@@ -161,6 +163,7 @@ def _build_pg_corpus_condition(
 
 
 MAX_CALCULATION_DOCS = 2000
+_MARKED = re.compile(r"\[\d{1,3}\]")
 ENGINE_LABEL = "دستیار پژوهش لنز"
 
 
@@ -942,6 +945,8 @@ async def execute_research_pipeline(
     hydrated_parent_blocks: list[str] = []
     glossary_notes: list[str] = []
     table_blocks: list[str] = []
+    # Section or document id to the text of it that the model sees besides the passages.
+    shown_beside: dict[str, list[str]] = defaultdict(list)
     math_results: list[MathResult] = []
     section_summaries: list[str] = []
     source_doc_ids: set[str] = set()
@@ -1084,6 +1089,7 @@ async def execute_research_pipeline(
                 hydrated_parent_blocks.append(
                     f"بخش کامل ({psec.heading_path or 'بخش'}):\n{psec.text[:3800]}"
                 )
+                shown_beside[psec.id].append(psec.text[:3800])
 
         # Document-wide Glossary Binding: load definedTerms across ALL sections of cited documents, bind only terms used in retrieved chunks.
         if cited_doc_ids:
@@ -1155,6 +1161,7 @@ async def execute_research_pipeline(
                     " | ".join(str(row.get(h, "")) for h in (tbl.headers or []))
                     for row in (tbl.rows or [])[:8]
                 )
+                shown_beside[tbl.document_id].append(f"{hdr}\n{sample}")
                 table_blocks.append(
                     f"جدول ({tbl.sheet_name}, {tbl.row_count or len(tbl.rows or [])} ردیف){scale_note}: {tbl.table_purpose}\n{hdr}\n{sample}"
                 )
@@ -1343,50 +1350,44 @@ async def execute_research_pipeline(
         if safety_notice and mode != "questionnaire":
             answer_text += f"\n\n> {safety_notice}"
 
-    numeric_audit = audit_numeric_grounding(
-        answer_text=answer_text,
-        # Everything the model was shown counts, the question and the earlier turns included.
-        evidence_texts=[
-            query,
-            *(str(h.get("content") or "") for h in history),
-            *evidence_blocks,
-            *(c["pageLabel"] for c in citations),
-            *hydrated_parent_blocks,
-            *table_blocks,
-            *section_summaries,
-            *glossary_notes,
-            *graph_paths,
-            *amendment_warnings,
-        ],
-        math_results=math_results,
+    passages = [
+        "\n".join([block, *shown_beside.get(c["parentSectionId"] or "", []), *shown_beside.get(c["documentId"], [])])
+        for block, c in zip(evidence_blocks, citations, strict=True)
+    ]
+    calculated = [m.result for m in math_results]
+    checked = check_numbers(
+        answer_text,
+        passages=passages,
+        question="\n".join([query, *(str(h.get("content") or "") for h in history if h.get("role") == "user")]),
+        calculated=calculated,
     )
-
+    issues = unsupported(checked)
     numeric_abstained = False
     numeric_warning: str | None = None
-    if not numeric_audit.passed:
-        ungrounded_preview = "، ".join(numeric_audit.ungrounded_numbers[:8])
-        numeric_warning = f"هشدار ممیزی عددی: ارقام ({ungrounded_preview}) مستقیماً در شواهد بازیابی‌شده تایید نشدند."
-        if numeric_audit.grounded_ratio < 0.5 and len(numeric_audit.ungrounded_numbers) >= 2 and not math_results:
-            numeric_abstained = True
-            answer_text = (
-                f"به دلیل عدم تطابق عددی ({numeric_warning})، پاسخ تولیدشده متوقف شد و فقط شواهد تاییدشده ارائه می‌شود:\n\n"
-                + "\n\n".join(f"- [{i}] **{c['documentTitle']}**: {c['excerpt']}" for i, c in enumerate(citations[:4], start=1))
-            )
-        else:
+    # The fallback text quotes the passages themselves.
+    if issues and not fallback_used:
+        answer_text = without_unsupported(answer_text, checked)
+        numeric_warning = f"جمله‌هایی با عدد {'، '.join(issues[:8])} حذف شد، چون قطعه‌ی منبعشان این عدد را ندارد."
+        if _MARKED.search(answer_text) or calculated:
             answer_text = f"{answer_text}\n\n> **⚠️ {numeric_warning}**"
+        else:
+            numeric_abstained = True
+            answer_text = f"پاسخی که منبع داشته باشد به دست نیامد. {numeric_warning} نزدیک‌ترین قطعه‌ها:\n\n" + "\n\n".join(
+                f"- [{i}] **{c['documentTitle']}**: {c['excerpt']}" for i, c in enumerate(citations[:4], start=1)
+            )
     elif not fallback_used:
         misplaced, subject, nothing_else = numbers_about_something_else(
             question=query,
             answer=answer_text,
             passages=evidence_blocks,
             semantic_scores=[item.semantic_score for item in ranked],
-            known=[m.result for m in math_results],
+            known=calculated,
         )
         if misplaced:
             numeric_warning = (
                 f"عدد {'، '.join(misplaced)} از قطعه‌ای برداشته شده که درباره «{'، '.join(subject[:4])}» نیست."
             )
-            if nothing_else and not math_results and dense_q is not None:
+            if nothing_else and not calculated and dense_q is not None:
                 # The answer rests on nothing else, so it answers a question that the documents do not.
                 # Without vectors only words say what a passage is about, which is too little to hold an
                 # answer back: then the warning below is added and the answer stays.
@@ -1437,12 +1438,11 @@ async def execute_research_pipeline(
         "numericWarning": numeric_warning,
         "mathComputations": [_math_computation(m) for m in math_results],
         "numericAudit": {
-            "passed": numeric_audit.passed,
-            "totalNumbersChecked": len(numeric_audit.checked_numbers),
-            "groundedCount": len(numeric_audit.checked_numbers) - len(numeric_audit.ungrounded_numbers),
+            "passed": not issues,
+            "totalNumbersChecked": len(checked),
+            "groundedCount": sum(c.text not in issues for c in checked),
             "ungroundedIssues": [
-                {"numberText": n, "contextSnippet": "", "reason": "این عدد در شواهد یافت نشد."}
-                for n in numeric_audit.ungrounded_numbers
+                {"numberText": n, "contextSnippet": "", "reason": "این عدد در قطعه‌ی منبع جمله نیست."} for n in issues
             ],
         },
     }

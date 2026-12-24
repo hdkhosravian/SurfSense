@@ -66,6 +66,15 @@
     "riskLevel",
     "status"
   ],
+  "PATCH /register/documents/{document_id}": [
+    "audited",
+    "basis",
+    "company",
+    "issuedOn",
+    "periodEnd",
+    "periodStart",
+    "yearEndMonth"
+  ],
   "PATCH /settings/egress-hosts/{rule_id}": [
     "allowed",
     "category",
@@ -378,6 +387,10 @@
     "systemPrompt",
     "userTemplate",
     "workspaceId"
+  ],
+  "PUT /register/aliases": [
+    "concept",
+    "wording"
   ],
   "PUT /research/threads": [
     "id",

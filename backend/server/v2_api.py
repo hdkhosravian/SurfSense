@@ -24,6 +24,7 @@ from connections.router import router as connections_router
 from db.engine import create_database_pool
 from db.rls import tenant_session
 from db.settings import DatabaseSettings
+from document_register.router import router as document_register_router
 from domain_profiles.router import router as domain_profiles_router
 from eval.router import router as eval_router
 from global_library.router import router as global_library_router
@@ -132,6 +133,7 @@ def v2_api() -> APIRouter:
     router.include_router(access_router)
     router.include_router(vault_router)
     router.include_router(eval_router)
+    router.include_router(document_register_router)
     router.include_router(connections_router)
     router.include_router(settings_router)
     router.include_router(domain_profiles_router)

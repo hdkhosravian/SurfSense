@@ -50,4 +50,8 @@ When the whole sample is decided, [recall_bound.py](../../backend/full_review/re
 
 The review runs in the worker as a task of its own, four model calls at a time ([run.py](../../backend/full_review/run.py)). It stores each document when it is read. After a restart, the worker continues a review that was silent for ten minutes. When five documents in a row get no reply, the review stops with an error and keeps its place. **ادامه‌ی بررسی** reads what is left and what failed.
 
+The worker's database role can read every row, so code checks the access of the person who asked, at the start and again before each document. When that person can no longer edit the workspace, the review stops with an error. A document that was closed to them or moved to the trash becomes `failed`, and its text is not read.
+
+Each run has a token of its own. A run that was stopped while it waited for the model cannot write into the run that a person started after it.
+
 One review reads at most 5,000 documents. The table can be downloaded as CSV for Excel.

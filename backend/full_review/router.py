@@ -385,6 +385,8 @@ async def resume_review(
         )
         # The one who continues it reads it: the first person may have left the workspace.
         review.status, review.error, review.heartbeat_at, review.asked_by = "running", None, None, user.uid
+        # A run that still waits for its model stops here; the next one takes a token of its own.
+        review.run_token = ""
         await session.flush()
         reply = await _reply(session, review)
     await _start(request, review_id, user.uid)

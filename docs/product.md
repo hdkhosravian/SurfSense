@@ -110,6 +110,15 @@ Pick a document and, if you like, type your review rules. The model reads the do
 - Without a model, it only marks paragraphs that contain sensitive words.
 - Editing the proposed text or risk level, and using another document as the rule book, exist only in the API.
 
+### Full review
+
+Use it when no document may be missed: "which contracts set a penalty for delay above 10 percent?" Write one criterion, choose a folder, a kind of document or dates, and see how many model calls it needs before it starts.
+
+- Every document is read from start to end. The result says how many were read and names each one that was not.
+- Each find shows the document's own words. A number in the criterion is compared by code.
+- You decide about each find, then read a random sample of the documents that were set aside. After that the app states the lowest share of relevant documents that was found.
+- You can stop, continue and download the table.
+
 ### Questionnaires
 
 Run the domain's checklist against your documents. Each row gets a suggested answer and its source. You confirm rows one by one or all at once, or mark them for review. A new run keeps confirmed rows. You can export Excel (XLSX) or CSV.

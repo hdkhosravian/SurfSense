@@ -26,6 +26,7 @@ Related pages: [backend](backend.md), [ingestion](ingestion.md), [retrieval](ret
 | Work | `research_threads` | Conversations, messages in JSONB |
 | | `studio_artifacts` | Generated outputs |
 | | `redline_clauses`, `questionnaire_rows` | Review findings and checklist answers |
+| | `full_reviews`, `full_review_items` | A criterion checked against every document, with one row and one decision for each |
 | | `eval_reports` | Results of the built-in checks |
 | Sharing | `access_grants` | Allow and deny rules and invitations |
 | | `share_links` | Links, stored by token hash |
@@ -145,5 +146,6 @@ Alembic runs them with `DATABASE_MIGRATION_URL`. The first revision creates the 
 | `0021_ledger` | Ledger columns of facts, document register, own wordings |
 | `0022_calculation_runs` | Record of every calculation |
 | `0023_contract_register` | Contract fields of the register, links between documents |
+| `0024_full_reviews` | Reviews that read every document |
 
 Upgrade steps for a running system are in [operations](../guides/operations.md).

@@ -31,6 +31,8 @@ What the application does not do yet, or does in a way that may surprise you. De
 
 - The number check proves that a figure stands in the cited passage. It does not prove that the sentence describes the figure correctly.
 - A question that names documents with `@` is answered even when the evidence is weak.
+- A full review depends on the model to notice a passage. The random sample measures what it missed; without the sample the app makes no statement about it.
+- A full review checks one criterion. Two conditions need two reviews.
 - Offline mode does not accept a Compose service name as a model host. Use `host.docker.internal`, a loopback name or a permitted private address.
 
 ## Interface and API

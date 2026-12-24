@@ -22,6 +22,7 @@ Related pages: [overview](overview.md), [data model](data-model.md), [ingestion]
 | `research` | Retrieval and answer building, streaming, saved threads | [router.py](../../backend/research/router.py), [orchestrator.py](../../backend/research/orchestrator.py) |
 | `studio` | Generated outputs made from workspace documents | [router.py](../../backend/studio/router.py) |
 | `redline` | Risk review of a document, decisions on clauses, export | [router.py](../../backend/redline/router.py) |
+| `full_review` | Read every document of a scope against one criterion, check the quotations, bound what may be missing | [run.py](../../backend/full_review/run.py), [verdict.py](../../backend/full_review/verdict.py) |
 | `questionnaires` | Answer a checklist from workspace documents | [router.py](../../backend/questionnaires/router.py) |
 | `transforms` | Build new documents from existing files (PDF, spreadsheets) | [router.py](../../backend/transforms/router.py) |
 | `web_import` | Fetch a web page or YouTube transcript, SearXNG search | [router.py](../../backend/web_import/router.py) |

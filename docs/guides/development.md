@@ -49,7 +49,7 @@ Tests of a feature live in its own `tests/` folder. `uv run pytest` with no argu
 | Server, sign-in, safety | `server`, `auth`, `security_guard`, `access_control` |
 | Storage | `blob_store`, `qdrant_store` |
 | Documents | `workspaces`, `ingestion`, `document_register`, `ledger`, `web_import`, `transforms`, `rag_core`, `worker` |
-| AI features | `calculation`, `research`, `studio`, `redline`, `questionnaires`, `job_packs`, `mcp_hub`, `persian_writing`, `settings_store` |
+| AI features | `calculation`, `full_review`, `research`, `studio`, `redline`, `questionnaires`, `job_packs`, `mcp_hub`, `persian_writing`, `settings_store` |
 | Cross-feature | `tests` |
 
 Most tests need no services. The end-to-end and retrieval-quality tests run only with `LENZ_E2E=1`, against **throwaway** PostgreSQL and Qdrant servers with migrations applied. They use a stand-in model. See the CI workflow for the exact variables.

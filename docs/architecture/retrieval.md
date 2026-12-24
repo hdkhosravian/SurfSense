@@ -101,7 +101,7 @@ An external rerank service (`rerankerBaseUrl` and model, 20 second timeout) is b
 
 ## Lists of contracts and laws
 
-A question about all contracts or laws with a date, a party or an amount goes to the [register](ledger.md#contracts-laws-and-versions) first. The register of every document in scope is read, so nothing depends on the ranking of passages.
+A question about all contracts or laws with a date, a party or an amount goes to the [register](ledger.md#contracts-laws-and-versions) first. The register of every document in scope is read, so nothing depends on the ranking of passages. When the condition stands only in the text, the answer points to the [full review](full-review.md).
 
 ## Calculations
 

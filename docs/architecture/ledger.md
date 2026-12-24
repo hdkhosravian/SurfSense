@@ -56,7 +56,7 @@ flowchart LR
 
 "All contracts before 1395", "contracts above 10 milliard rial" and "the worth of the contracts in force on 1403/01/15" are answered from the register of every document in scope, with no passages and no model ([answer.py](../../backend/document_register/answer.py)). The answer lists the documents without a date, without an amount and without a register, and counts the links that nobody confirmed. A condition that the register cannot apply is named, and no total is given.
 
-When an answer quotes a clause that another document changed, code adds the change, its date and its words below the answer ([cited_changes.py](../../backend/document_register/cited_changes.py)). A link that nobody confirmed is written as a possibility. A question about every contract that the register cannot answer is answered from passages, with a warning that not every document was read.
+When an answer quotes a clause that another document changed, code adds the change, its date and its words below the answer ([cited_changes.py](../../backend/document_register/cited_changes.py)). A link that nobody confirmed is written as a possibility. A question about every contract that the register cannot answer is answered from passages, with a warning that not every document was read. The warning points to the [full review](full-review.md).
 
 ## Documents from before the ledger
 

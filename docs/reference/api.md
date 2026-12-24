@@ -201,6 +201,22 @@ A refusal for lack of evidence can end the stream before all stages appear.
 
 `analyze` takes `documentId` or `contractDocId`, and optionally `playbookDocId`, `playbookGuidance` and `jobPackIds`. The response says whether the review is `complete` and whether `fallbackUsed`.
 
+## Full review
+
+| Route | Purpose |
+|---|---|
+| `POST /api/v2/full-reviews/estimate` | Count the documents and model calls of a scope |
+| `POST /api/v2/full-reviews` | Start a review. Returns `201` with `review` |
+| `GET /api/v2/full-reviews/workspaces/{workspace_id}` | List the newest 50 reviews with their counts |
+| `GET /api/v2/full-reviews/{review_id}` | Open a review. `state` filters the items (`sample` for the drawn sample), `offset` pages by 100 |
+| `PATCH /api/v2/full-reviews/{review_id}/items/{item_id}` | Decide: `relevant`, `not_relevant` or empty |
+| `POST /api/v2/full-reviews/{review_id}/sample` | Draw the random sample, once |
+| `POST /api/v2/full-reviews/{review_id}/stop` | Stop a running review |
+| `POST /api/v2/full-reviews/{review_id}/resume` | Read what is left and what failed |
+| `GET /api/v2/full-reviews/{review_id}/table.csv` | The table for Excel |
+
+A scope holds `workspaceId` and optionally `documentIds`, `folderIds`, `includeGlobalLibrary`, `includeSuperseded`, `kind`, `startsFrom` and `startsTo`. A review also needs `criterion`, and can have `threshold` with `compare` (`>`, `>=`, `<`, `<=`), `value` and `unit` (`percent`, `rial`, `day`). `summary.lowestRecall` stays `null` until every find and the whole sample are decided. See [full review](../architecture/full-review.md).
+
 ## Questionnaires
 
 | Route | Purpose |

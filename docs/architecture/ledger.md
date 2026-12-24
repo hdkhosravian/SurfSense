@@ -1,6 +1,6 @@
 # Ledger, register and calculations
 
-Two stores tell the system what a number means, and code calculates from them. The **ledger** holds one row for each figure of a table (`extracted_facts`). The **register** holds one row for each document: whose report it is, for which period and on which basis (`document_register`). Both are written while a document is indexed, by code and not by a language model.
+Two stores tell the system what a number means, and code calculates from them. The **ledger** holds one row for each figure of a table (`extracted_facts`). The **register** holds one row for each document: whose report it is, for which period and on which basis (`document_register`). Both are written while a document is indexed. Code writes every value. For contracts and laws a language model points at the words, and code reads the value from them.
 
 Related pages: [ingestion](ingestion.md), [retrieval](retrieval.md), [data model](data-model.md).
 
@@ -35,9 +35,32 @@ Amounts are decimal numbers, never floating point. New rials (10,000 old rials) 
 
 A person can correct each field in the library, tab «شناسنامه». A correction is kept when the document is indexed again, and changes the meaning of the stored figures at once ([rekey.py](../../backend/ledger/rekey.py)). In the same tab the owner can say that one of their own wordings is a known figure.
 
+## Contracts, laws and versions
+
+A document whose name or first lines say contract, amendment, law, regulation or ruling also gets a kind, a number, parties, dates and an amount.
+
+1. **The model points, code reads.** The model returns quotations from the first 14,000 and last 3,000 characters ([read_contract.py](../../backend/document_register/read_contract.py)). Code looks for each quotation in the document ([quotes.py](../../backend/rag_core/quotes.py)) and reads the date or amount from those words ([fields_from_quotes.py](../../backend/document_register/fields_from_quotes.py)). A quotation that is not in the document, or holds two dates, is refused and shown to the person.
+2. **A line before every passage.** Number, parties and date stand in the search context of each passage, because contracts share most of their words. The stored text does not change.
+3. **Links.** Code proposes "A amends clause 5 of B" when A names the number of B ([propose_links.py](../../backend/document_register/propose_links.py)). The changed document may arrive later, or be missing from the files; the link then waits with its number. A person confirms, rejects or adds links in the tab «شناسنامه».
+4. **In force on a day.** [in_force.py](../../backend/document_register/in_force.py) gives one of: in force, not yet, ended, replaced, unknown. A missing date gives "unknown", never a guess.
+
+```mermaid
+flowchart LR
+    Q["Question: every contract, a date"] --> R[Typed request]
+    R --> A[Register of every document in scope]
+    L[Confirmed links] --> F
+    A --> F[State on the day]
+    F --> T["List and totals written by code"]
+    F --> U["Listed apart: no date, no amount, no register"]
+```
+
+"All contracts before 1395", "contracts above 10 milliard rial" and "the worth of the contracts in force on 1403/01/15" are answered from the register of every document in scope, with no passages and no model ([answer.py](../../backend/document_register/answer.py)). The answer lists the documents without a date, without an amount and without a register, and counts the links that nobody confirmed. A condition that the register cannot apply is named, and no total is given.
+
+When an answer quotes a clause that another document changed, code adds the change, its date and its words below the answer ([cited_changes.py](../../backend/document_register/cited_changes.py)). A link that nobody confirmed is written as a possibility. A question about every contract that the register cannot answer is answered from passages, with a warning that not every document was read.
+
 ## Documents from before the ledger
 
-`GET /api/v2/register/missing` counts the owner's documents without a register and `POST` indexes them again. Indexing calls the language model as for a new document. The tab «شناسنامه» shows the same count and a button.
+`GET /api/v2/register/missing` counts the owner's documents without a register, or with a legal text that no model has read, and `POST` indexes them again. Indexing calls the language model as for a new document. The tab «شناسنامه» shows the same count and a button.
 
 ## Calculations
 

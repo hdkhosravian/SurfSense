@@ -18,7 +18,8 @@ Related pages: [backend](backend.md), [ingestion](ingestion.md), [retrieval](ret
 | Documents | `documents` | Text and metadata, in a workspace or the global library |
 | | `document_sections`, `document_chunks` | The parts used for search |
 | | `extracted_tables`, `extracted_facts` | Tables, and the ledger: one row for each figure of a table |
-| | `document_register` | What a document is: company, basis, period, dates, cells that could not be read |
+| | `document_register` | What a document is: company, basis, period, dates, cells that could not be read. For a contract or law also number, parties and amount |
+| | `document_links` | Which document amends, replaces or repeals which, and whether a person confirmed it |
 | | `concept_aliases` | A person's own wordings of figures, such as «عواید اصلی» for revenue |
 | | `calculation_runs` | Each calculation: question, request, result, sources. Nobody can change one |
 | Knowledge graph | `kg_entities`, `kg_edges`, `kg_entity_chunks`, `kg_cross_refs` | Names, relations, mentions, references |
@@ -55,6 +56,7 @@ erDiagram
     documents ||--o{ extracted_facts : "contains"
     extracted_tables |o--o{ extracted_facts : "source of"
     documents ||--o| document_register : "described by"
+    documents ||--o{ document_links : "changes"
     documents ||--o{ ingestion_jobs : "indexed by"
     documents ||--o{ kg_edges : "evidence for"
     kg_entities ||--o{ kg_edges : "source or target"
@@ -142,5 +144,6 @@ Alembic runs them with `DATABASE_MIGRATION_URL`. The first revision creates the 
 | `0020_unknown_sources_closed` | Hide saved content with unknown sources from members |
 | `0021_ledger` | Ledger columns of facts, document register, own wordings |
 | `0022_calculation_runs` | Record of every calculation |
+| `0023_contract_register` | Contract fields of the register, links between documents |
 
 Upgrade steps for a running system are in [operations](../guides/operations.md).

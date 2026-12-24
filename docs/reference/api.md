@@ -136,9 +136,11 @@ A workspace with the vault on and server indexing off refuses new documents with
 
 | Route | Purpose |
 |---|---|
-| `GET /api/v2/register/documents/{document_id}` | Company, basis, period and dates of a document, the words they came from, and the cells that could not be read |
+| `GET /api/v2/register/documents/{document_id}` | `register`: company, basis, period, contract fields, the words they came from, and the cells that could not be read. `links`: which document changes which |
 | `PATCH /api/v2/register/documents/{document_id}` | Correct fields. Only the fields that are sent change |
-| `GET /api/v2/register/missing` | Count the caller's documents that have no register |
+| `PATCH /api/v2/register/links/{link_id}` | Confirm or reject a link with `state`. `changesId` names the changed document when the system did not find it |
+| `POST /api/v2/register/links` | Add a confirmed link: `documentId`, `changesId`, `kind` (`amends`, `replaces`, `repeals`) and `clause` |
+| `GET /api/v2/register/missing` | Count the caller's documents that have no register, or whose legal text no model has read |
 | `POST /api/v2/register/missing` | Index those documents again. Returns `202` with `queued` |
 | `GET /api/v2/register/concepts` | The figures that the system knows, and the caller's own wordings |
 | `PUT /api/v2/register/aliases` | Give a wording a meaning in all of the caller's documents. An empty `concept` removes it |
@@ -155,7 +157,9 @@ A workspace with the vault on and server indexing off refuses new documents with
 
 A question needs `workspaceId` and `query`. Send `threadId` to save the exchange, and `replaceLast` to replace the previous one. A workspace can hold many conversations.
 
-An answer includes `content`, `citations`, `thinkingSummary`, `queryPlan`, `retrievalMode`, `abstained`, `abstentionReason`, `fallbackUsed`, `llmError`, `embeddingError`, `numericAudit`, `numericWarning`, `calculation` and `graphPaths`.
+An answer includes `content`, `citations`, `thinkingSummary`, `queryPlan`, `retrievalMode`, `abstained`, `abstentionReason`, `fallbackUsed`, `llmError`, `embeddingError`, `numericAudit`, `numericWarning`, `calculation`, `listedDocumentIds` and `graphPaths`.
+
+`listedDocumentIds` appears when the register answered a question about every contract or law. It holds the whole list, also when the text shows only the first 200.
 
 `calculation` appears when figures were calculated. It holds `runId`, `status`, `result` and `sources`. Amounts in it are strings, because a JSON number loses digits. See [calculations](../architecture/ledger.md#calculations).
 

@@ -12,6 +12,9 @@ sequenceDiagram
     U->>R: question, mentions, recent history
     R->>P: check access, resolve scope
     R->>R: plan the query
+    opt question about every contract or law with a date, party or amount
+        R->>P: list from the register, answer
+    end
     opt question about a figure
         R->>P: calculate from the ledger, answer if that is enough
     end
@@ -95,6 +98,10 @@ An external rerank service (`rerankerBaseUrl` and model, 20 second timeout) is b
 - Superseded versions are searched only for amendment questions. Answers warn about newer versions.
 - One extra hop can fetch missing cross-references or missing domains.
 - Context is added: one neighbor chunk on each side, up to 3 parent sections, up to 10 glossary terms, up to 6 section summaries and matching tables.
+
+## Lists of contracts and laws
+
+A question about all contracts or laws with a date, a party or an amount goes to the [register](ledger.md#contracts-laws-and-versions) first. The register of every document in scope is read, so nothing depends on the ranking of passages.
 
 ## Calculations
 

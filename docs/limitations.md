@@ -17,7 +17,10 @@ What the application does not do yet, or does in a way that may surprise you. De
 - While an index is rebuilt into collections that are in use, a document can be missing from search for a moment.
 - Keywords do not match words written with vowel marks or a stretched letter. Search by meaning still finds them.
 
-- The register reads the company, the basis and the dates only from fixed wordings on the first page. Other documents need a person to fill them in.
+- The register reads the company, the basis and the dates of a report only from fixed wordings on the first page. Other reports need a person to fill them in.
+- The fields of a contract come from its first 14,000 and last 3,000 characters. Fields that stand elsewhere need a person.
+- A link between two documents is proposed only when one names the number of the other. Laws that name each other by title need a person to add the link.
+- The worth of a contract is its first amount. An amount that an amendment changed is named, not applied.
 - Figures in running text, outside tables, take no part in calculations.
 - A calculation handles one figure, or one ratio of two figures, per question. Conditions such as "without exemptions" are refused. A condition on the amount works for lists of rows, not for ratios, averages and rankings.
 - Dates in English words, such as "31 December 2023", give a figure no period, so no calculation uses it.

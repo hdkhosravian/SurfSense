@@ -35,6 +35,8 @@ The sections are defined in [nav-config.ts](../components/workspace/nav-config.t
 - You choose which documents and folders are in scope, and whether your global library is included. The global library is searched only in workspaces that you own.
 - Three retrieval profiles trade speed for depth: fast (5 sources), balanced (8) and maximum accuracy (12).
 - Numbers are checked against the evidence. Totals, growth, ratios, shares and rankings are calculated by code from every table in scope. A card under the answer shows the checks and the cell behind each figure.
+- Questions about every contract or law with a date, a party or an amount, such as "all contracts before 1395" or "contracts above 10 milliard rial", are answered from the register of all documents, with the ones that could not be checked listed apart.
+- When a quoted clause was changed by an amendment, the answer names the amendment and its date.
 - When the evidence is too weak, the app refuses to answer and says why.
 - When the model does not reply, you get excerpts from the sources, and the answer says so.
 - You can copy an answer or generate it again.

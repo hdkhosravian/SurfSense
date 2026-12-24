@@ -38,6 +38,7 @@ from ingestion.embedding_texts import (
 )
 from ingestion.failed_jobs import TIMED_OUT, IngestionFailure, failure_message, record_job_failure
 from ingestion.parse_in_thread import parse_in_thread
+from ingestion.row_passages import passages_of_rows
 from ledger.aliases import load_aliases
 from ledger.document_facts import DocumentFact, facts_of_document
 from qdrant_store.client import QdrantVectorStore
@@ -812,6 +813,7 @@ async def _ingest_document(
                 aliases=await load_aliases(session, owner_id),
             )
             note_unread(register, ledger.unread)
+            row_passages = passages_of_rows(parse_result.tables, hierarchy.chunks)
             facts_by_table: dict[int, list[DocumentFact]] = defaultdict(list)
             for item in ledger.facts:
                 facts_by_table[item.table_index].append(item)
@@ -840,21 +842,6 @@ async def _ingest_document(
                     )
                 )
                 await session.flush()
-                # Locate the best matching ChildChunk for this table so ExtractedFactRow.chunk_id is populated.
-                table_chunk_id: str | None = None
-                for chk in hierarchy.chunks:
-                    if chk.is_table and chk.page_start <= tbl.page_number <= chk.page_end:
-                        if tbl.sheet_name in chk.heading_path or tbl.sheet_name in chk.text:
-                            table_chunk_id = chk.chunk_id
-                            break
-                        if table_chunk_id is None:
-                            table_chunk_id = chk.chunk_id
-                if table_chunk_id is None:
-                    table_chunk_id = next(
-                        (chk.chunk_id for chk in hierarchy.chunks if chk.page_start <= tbl.page_number <= chk.page_end),
-                        hierarchy.chunks[0].chunk_id if hierarchy.chunks else None,
-                    )
-
                 table_years: set[int] = set(jalali_years)
                 table_fact_metrics: set[str] = set()
                 for item in facts_by_table[t_idx]:
@@ -868,7 +855,7 @@ async def _ingest_document(
                             owner_id=owner_id,
                             document_id=document_id,
                             table_id=tbl_id,
-                            chunk_id=table_chunk_id,
+                            chunk_id=row_passages[t_idx][fact.row],
                             row_index=fact.row,
                             metric=fact.metric[:240],
                             entity=fact.entity[:240],

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from ledger.periods import parse_period
+from ledger.periods import only_period_in, parse_period
 from rag_core.zero_norm import jalali_to_iso_date
 
 
@@ -71,3 +71,10 @@ def test_one_day_and_other_financial_years():
 )
 def test_an_unclear_label_gives_nothing(label):
     assert parse_period(label) is None
+
+
+def test_a_period_inside_a_name():
+    assert only_period_in("گزارش فروش سه ماهه اول ۱۴۰۲ شعب").end == jalali(1402, 3, 31)
+    assert only_period_in("مانده در ۱۴۰۲/۰۶/۳۱").end == jalali(1402, 6, 31)
+    assert only_period_in("سود و زیان سال مالی منتهی به ۳۱ شهریور ۱۴۰۳ شرکت").start == jalali(1402, 7, 1)
+    assert only_period_in("مقایسه ۱۴۰۱ و ۱۴۰۲") is None and only_period_in("گزارش فروش") is None

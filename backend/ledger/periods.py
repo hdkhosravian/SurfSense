@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
 
+from ledger.concepts import name_key
 from rag_core.zero_norm import is_jalali_leap_year, is_valid_jalali_date, jalali_to_iso_date, to_ascii_digits
 
 MONTHS = ("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
@@ -43,6 +44,8 @@ PART_OF_YEAR = (
 BEFORE_YEAR = (
     rf"(?:{SAID})?(?:{PART_OF_YEAR} )?(?:{SAID})?(?:{YEAR} (?=منتهی به ))?(?:منتهی به )?(?:(?:\d{{1,2}} )?{_MONTH} )?"
 )
+# A period inside a longer text that `plain_dates` has made plain, where 1402/06/31 reads "1402 06 31".
+LABEL = re.compile(rf"(?<!\w){BEFORE_YEAR}{YEAR}(?: \d{{1,2}} \d{{1,2}})?(?!\w)")
 _NAMED_DAY = re.compile(
     rf"(?<!\d)(\d{{1,2}})[\s\u200c]*({'|'.join(MONTHS)})(?:[\s\u200c]*ماه)?[\s\u200c]*({YEAR})(?!\d)"
 )
@@ -95,6 +98,11 @@ def dates_as_digits(text: str) -> str:
     text = to_ascii_digits(text).replace("ي", "ی").replace("ك", "ک")
     text = _NAMED_DAY.sub(lambda m: f"{m[3]}/{MONTHS.index(m[2]) + 1}/{m[1]}", text)
     return _DAY_FIRST.sub(r"\3/\2/\1", text)
+
+
+def plain_dates(text: str) -> str:
+    """The text as `LABEL` expects it."""
+    return name_key(dates_as_digits(text))
 
 
 def parse_period(text: str, *, year_end_month: int = 12) -> FiscalPeriod | None:
@@ -162,3 +170,14 @@ def parse_period(text: str, *, year_end_month: int = 12) -> FiscalPeriod | None:
     rest = re.sub(r"سال|مالی|دوره|منتهی به|fy|year|\d{4}|[\s:/\-–—]", "", plain)
     # Anything else in the label, such as "بودجه" or "تا کنون", means that it is not simply the year.
     return after_year_start(1, 12) if not rest else None
+
+
+def parse_label(label: str, *, year_end_month: int = 12) -> FiscalPeriod | None:
+    """Read a match of `LABEL`."""
+    return parse_period(re.sub(rf"({YEAR}) (\d{{1,2}}) (\d{{1,2}})", r"\1/\2/\3", label), year_end_month=year_end_month)
+
+
+def only_period_in(text: str) -> FiscalPeriod | None:
+    """The period of a name such as «گزارش فروش خرداد ۱۴۰۳». Two periods in one name settle nothing."""
+    labels = LABEL.findall(plain_dates(text))
+    return parse_label(labels[0]) if len(labels) == 1 else None

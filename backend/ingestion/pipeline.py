@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import re
+from collections import defaultdict
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -24,6 +25,8 @@ from db.schema import (
     IngestionJobRow,
     WorkspaceRow,
 )
+from document_register.read_header import read_header
+from document_register.save import header_of, note_unread, save_register
 from domain_profiles.prompt_resolver import resolve_stage_prompt
 from domain_profiles.router import load_workspace_prompt_context
 from ingestion.embedding_texts import (
@@ -35,7 +38,8 @@ from ingestion.embedding_texts import (
 )
 from ingestion.failed_jobs import TIMED_OUT, IngestionFailure, failure_message, record_job_failure
 from ingestion.parse_in_thread import parse_in_thread
-from ingestion.table_facts import table_row_facts
+from ledger.aliases import load_aliases
+from ledger.document_facts import DocumentFact, facts_of_document
 from qdrant_store.client import QdrantVectorStore
 from qdrant_store.collections import CHUNKS_ALIAS, SECTIONS_ALIAS, TABLES_ALIAS
 from qdrant_store.document_points import reserve_document_write, write_reserved_points
@@ -53,7 +57,6 @@ from rag_core.unified_chunker import build_unified_hierarchy, collect_semantic_b
 from rag_core.zero_norm import extract_temporal_markers
 from workspaces.policy import folder_ancestors
 
-_MAX_FACT_ROWS_PER_TABLE = 50_000
 JOB_TIMEOUT_SECONDS = int(os.environ.get("ARQ_JOB_TIMEOUT_SECONDS", "600"))
 _PAGE_MARK_RE = re.compile(r"^## صفحه \d+$", re.MULTILINE)
 
@@ -796,6 +799,22 @@ async def _ingest_document(
 
             # Insert extracted tables + numeric facts (NUMERIC(28,8)) with scale banners & financial/clinical column guards.
             fact_count = 0
+            register = await save_register(
+                session, document_id=document_id, owner_id=owner_id, read=read_header(filename, parse_result.raw_text)
+            )
+            # A large workbook takes seconds; other requests must not wait for it.
+            ledger = await asyncio.to_thread(
+                facts_of_document,
+                parse_result.tables,
+                header_of(register),
+                fallback_period=fallback_period,
+                year_end_month=register.year_end_month,
+                aliases=await load_aliases(session, owner_id),
+            )
+            note_unread(register, ledger.unread)
+            facts_by_table: dict[int, list[DocumentFact]] = defaultdict(list)
+            for item in ledger.facts:
+                facts_by_table[item.table_index].append(item)
             for t_idx, (tbl, t_schema) in enumerate(zip(parse_result.tables, table_schemas)):
                 tbl_id = f"{document_id}__tbl_{t_idx}"
                 merged_footnotes = list(
@@ -838,34 +857,35 @@ async def _ingest_document(
 
                 table_years: set[int] = set(jalali_years)
                 table_fact_metrics: set[str] = set()
-                for r_idx, row_dict in enumerate(tbl.rows[:_MAX_FACT_ROWS_PER_TABLE]):
-                    for fact in table_row_facts(tbl, row_dict, fallback_period=fallback_period):
-                        fact_temporal = extract_temporal_markers(f"سال {fact.period}") if fact.period else {}
-                        table_years.update(int(yr) for yr in fact_temporal.get("jalali_years") or [])
-                        table_fact_metrics.add(fact.metric[:120])
-                        session.add(
-                            ExtractedFactRow(
-                                id=f"{tbl_id}__f_{r_idx}_{fact_count}",
-                                owner_id=owner_id,
-                                document_id=document_id,
-                                table_id=tbl_id,
-                                chunk_id=table_chunk_id,
-                                row_index=r_idx,
-                                metric=fact.metric[:240],
-                                entity=fact.entity[:240],
-                                period=fact.period,
-                                iso_date=str(fact_temporal.get("iso_date") or temporal.get("iso_date") or "") or None,
-                                numeric_value=fact.value,
-                                scale_factor=fact.scale,
-                                normalized_value=fact.normalized,
-                                raw_value_text=fact.raw_value[:120],
-                                unit=fact.unit[:64],
-                                currency=fact.currency[:32],
-                                source_quote=f"{tbl.sheet_name} | {fact.entity} | {fact.column}={fact.raw_value}"[:400],
-                                metadata_json={"is_summary_row": False, "scale_label": tbl.scale_label},
-                            )
+                for item in facts_by_table[t_idx]:
+                    fact = item.fact
+                    fact_temporal = extract_temporal_markers(f"سال {fact.period}") if fact.period else {}
+                    table_years.update(int(yr) for yr in fact_temporal.get("jalali_years") or [])
+                    table_fact_metrics.add(fact.metric[:120])
+                    session.add(
+                        ExtractedFactRow(
+                            id=f"{tbl_id}__f_{fact.row}_{fact_count}",
+                            owner_id=owner_id,
+                            document_id=document_id,
+                            table_id=tbl_id,
+                            chunk_id=table_chunk_id,
+                            row_index=fact.row,
+                            metric=fact.metric[:240],
+                            entity=fact.entity[:240],
+                            period=fact.period,
+                            iso_date=str(fact_temporal.get("iso_date") or temporal.get("iso_date") or "") or None,
+                            numeric_value=fact.value,
+                            scale_factor=fact.scale,
+                            normalized_value=fact.normalized,
+                            raw_value_text=fact.raw_value[:120],
+                            unit=fact.unit[:64],
+                            currency=fact.currency[:32],
+                            source_quote=f"{tbl.sheet_name} | {fact.entity} | {fact.column}={fact.raw_value}"[:400],
+                            metadata_json={"is_summary_row": fact.role != "detail", "scale_label": tbl.scale_label},
+                            **item.columns,
                         )
-                        fact_count += 1
+                    )
+                    fact_count += 1
 
                 tbl_vec_map: dict[str, Any] = {
                     "sparse_schema": encode_six_field_sparse(

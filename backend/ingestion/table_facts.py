@@ -175,11 +175,6 @@ def read_table(table: ParsedTable, *, fallback_period: str) -> TableReading:
     )
 
 
-def table_row_facts(table: ParsedTable, row: dict[str, Any], *, fallback_period: str) -> list[TableFact]:
-    """The facts of one row without totals. The pipeline uses it until it writes the ledger."""
-    return [] if _is_total_row(table, row) else _row_facts(table, row, fallback_period=fallback_period)
-
-
 def _row_facts(table: ParsedTable, row: dict[str, Any], *, fallback_period: str) -> list[TableFact]:
     headers = table.headers
 

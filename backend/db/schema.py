@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -10,6 +10,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -317,6 +318,62 @@ class ExtractedFactRow(Base):
     currency: Mapped[str] = mapped_column(String(32), nullable=False, default="")
     source_quote: Mapped[str] = mapped_column(Text, nullable=False, default="")
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    # The ledger: which figure this is. Without `concept` and `period_end` a fact is found by search only.
+    concept: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    # A branch, product, customer or project; empty for the company as a whole.
+    part: Mapped[str] = mapped_column(String(240), nullable=False, default="", server_default="")
+    # The period in the table's own words; empty when the table names none.
+    stated_period: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    # None for a balance on one day.
+    period_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Empty follows the register of the document.
+    basis: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
+    print_step: Mapped[Decimal | None] = mapped_column(Numeric(28, 8), nullable=True)
+    row_role: Mapped[str] = mapped_column(String(12), nullable=False, default="", server_default="")
+    column_label: Mapped[str] = mapped_column(String(240), nullable=False, default="", server_default="")
+    cell: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
+    check_state: Mapped[str] = mapped_column(String(12), nullable=False, default="unchecked", server_default="unchecked")
+
+
+class DocumentRegisterRow(Base):
+    """What a document is: whose it is, for which period and on which basis. A person can correct every field."""
+
+    __tablename__ = "document_register"
+
+    document_id: Mapped[str] = mapped_column(
+        String(128), ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
+    company: Mapped[str] = mapped_column(String(240), nullable=False, default="", server_default="")
+    # "consolidated", "separate" or empty when the document does not say.
+    basis: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
+    audited: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    issued_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    period_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # The last month of the financial year: 12 for Esfand, 6 for Shahrivar.
+    year_end_month: Mapped[int] = mapped_column(Integer, nullable=False, default=12, server_default="12")
+    # Field name to the words of the document that it was read from.
+    evidence: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    # Fields that a person set. Reading the document again does not change them.
+    set_by_person: Mapped[list[str]] = mapped_column(ARRAY(String(40)), nullable=False, default=list, server_default="{}")
+    unread_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    unread_cells: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ConceptAliasRow(Base):
+    """A wording that the owner of the documents gave a meaning, such as "فروش داخلی" for operating revenue."""
+
+    __tablename__ = "concept_aliases"
+
+    owner_id: Mapped[str] = mapped_column(String(128), ForeignKey("users.uid", ondelete="CASCADE"), primary_key=True)
+    # In the form of `ledger.concepts.name_key`.
+    name: Mapped[str] = mapped_column(String(240), primary_key=True)
+    concept: Mapped[str] = mapped_column(String(200), nullable=False)
 
 
 # --- 4b. PostgreSQL Dual-Node Knowledge Graph (HippoRAG 2 + Cross-Reference Graph) ---
